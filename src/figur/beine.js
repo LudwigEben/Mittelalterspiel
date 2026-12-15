@@ -9,7 +9,8 @@ const UNTEN = new THREE.Vector3(0, -1, 0);
 const GANGWERTE = ['schritt', 'stand', 'hub', 'arm', 'neigung', 'wippen', 'versatz'];
 const MIT_GROESSE = { schritt: 1, hub: 1, wippen: 1 };
 
-export function erzeugeBeinanimation(figur, physik, gelaende) {
+// ereignis(name, daten): 'tritt' bei jedem Aufsetzen eines Fußes (Spuren, Geräusche, Wasser)
+export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {}) {
   const S = CONFIG.beine, B = CONFIG.bewegung, Wa = CONFIG.wasser, M = figur.masse, GR = M.groesse;
   const fuesse = figur.beine.map((teile, index) => ({
     seite: teile.seite, teile, index,   // index 0 (links) hebt bei Phase 0 ab, index 1 bei Phase 0,5
@@ -24,7 +25,8 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
     abroll: 0,                      // rad, Abrollen über die Fußspitze beim Abdrücken (Ferse hebt sich)
     abrollRest: 0,                  // rad, davon bleibt nach dem Abheben die Neigung des Fußes (klingt ab)
     startBoden: 0,                  // Höhe des Knöchels am Boden beim Abheben
-    knieX: 0, knieZ: 0, knieEigen: false,  // eigene Beugerichtung des Knies (Reiten)
+    knieX: 0, knieY: 0.1, knieZ: 0, knieEigen: false,  // eigene Beugerichtung des Knies (Reiten, Sturzrolle)
+    hueftPunkt: null, quat: null,   // vorgegebenes Hüftgelenk und vorgegebene Lage des Fußes (Sturzrolle)
   }));
   // Stützwerte der Gangarten nach Tempo
   const STUETZEN = [
@@ -35,7 +37,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
   let phase = 0, warBewegt = false, warAmBoden = true, warImWasser = false;
   let hueftY = 0, armSchwung = 0, bereit = false, stillSeit = 0, schwimmPhase = 0;
   let letzteGier = 0, drehrate = 0, rumpfGier = 0, ausWasser = 0, laufAnteil = 0;
-  let z = null, lx = 1, lz = 0, schrittlaenge = 0.6;
+  let z = null, lx = 1, lz = 0, schrittlaenge = 0.6, hockeNach = 0;
   const H = new THREE.Vector3(), K = new THREE.Vector3(), A = new THREE.Vector3(), T = new THREE.Vector3();
   const n = new THREE.Vector3(), beuge = new THREE.Vector3(), r = new THREE.Vector3();
 
@@ -239,7 +241,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
   function richteBeineAus(mx, mz, breite, sinG, cosG) {
     const a = M.oberschenkel, b = M.unterschenkel;
     for (const f of fuesse) {
-      H.set(mx + lx * f.seite * breite, hueftY, mz + lz * f.seite * breite);
+      if (f.hueftPunkt) H.copy(f.hueftPunkt); else H.set(mx + lx * f.seite * breite, hueftY, mz + lz * f.seite * breite);
       knoechelpunkt(f, T);
       n.subVectors(T, H);
       let d = n.length();
@@ -249,7 +251,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
       const cosH = klemme((a * a + d * d - b * b) / (2 * a * d), -1, 1);
       const sinH = Math.sqrt(1 - cosH * cosH);
       // Knie beugt nach vorn (in Blickrichtung des Fußes), beim Reiten nach vorn außen
-      if (f.knieEigen) beuge.set(f.knieX, 0.1, f.knieZ); else beuge.set(Math.sin(f.gier), 0.15, Math.cos(f.gier));
+      if (f.knieEigen) beuge.set(f.knieX, f.knieY, f.knieZ); else beuge.set(Math.sin(f.gier), 0.15, Math.cos(f.gier));
       beuge.addScaledVector(n, -beuge.dot(n));
       if (beuge.lengthSq() < 1e-6) beuge.set(sinG, 0, cosG);
       beuge.normalize();
@@ -260,7 +262,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
       t.unter.position.copy(K);
       t.unter.quaternion.setFromUnitVectors(UNTEN, r.subVectors(A, K).normalize());
       t.fuss.position.copy(A);
-      t.fuss.rotation.set(f.neigung + f.hang + f.abroll + f.abrollRest, f.gier, 0);
+      if (f.quat) t.fuss.quaternion.copy(f.quat); else t.fuss.rotation.set(f.neigung + f.hang + f.abroll + f.abrollRest, f.gier, 0);
     }
   }
 
@@ -420,14 +422,18 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
         const frei = f.pos.y - mische(f.startBoden, f.ziel.y, s);
         const spitzeMax = Math.asin(klemme(frei / M.zehe, 0, 1));
         if (f.neigung + f.abrollRest > spitzeMax) { f.abrollRest = Math.min(f.abrollRest, spitzeMax); f.neigung = Math.min(f.neigung, spitzeMax - f.abrollRest); }
-        if (f.t >= 1) { f.schwingt = false; f.pos.copy(f.ziel); f.gier = f.ruhe ? z.gier : f.zielGier; f.hang = f.zielHang; f.neigung = 0; }
+        if (f.t >= 1) {
+          f.schwingt = false; f.pos.copy(f.ziel); f.gier = f.ruhe ? z.gier : f.zielGier; f.hang = f.zielHang; f.neigung = 0;
+          ereignis('tritt', { x: f.pos.x, y: f.pos.y - M.knoechel, z: f.pos.z, gier: f.gier, seite: f.seite, staerke: f.ruhe ? 0.2 : klemme(z.tempo / B.sprint, 0.25, 1) });
+        }
       }
     }
     warBewegt = bewegt; warAmBoden = z.amBoden; warImWasser = imWasser;
 
     // Becken: sinkt beim Schleichen, wippt beim Gehen und Laufen und senkt sich,
     // wenn ein Standfuß sonst nicht erreichbar wäre
-    const duck = z.duck * S.duckTiefe * GR;
+    const hocke = z.hocke || 0;
+    const duck = (z.duck * S.duckTiefe + hocke * S.sprungHockeTiefe) * GR;
     let ziel;
     if (imWasser) {
       ziel = z.pos.y + Wa.schwimmTiefe - Wa.hueftTiefe + 0.02 * Math.sin(4 * Math.PI * schwimmPhase);
@@ -464,7 +470,9 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
       }
       ziel = Math.max(ziel, soll - tiefMax);
     }
-    hueftY += (ziel - hueftY) * (1 - Math.exp(-dt * 22));
+    // (in die Hocke vor dem Sprung und beim Abdrücken geht es besonders zügig)
+    hockeNach = Math.max(hocke, hockeNach - dt * 5);
+    hueftY += (ziel - hueftY) * (1 - Math.exp(-dt * mische(22, S.sprungHockeRate, hockeNach)));
 
     // Rumpf, Kopf und Arme. Das Becken dreht mit den Füßen, der Oberkörper folgt leicht gedämpft.
     figur.wurzel.position.set(z.pos.x, z.sichtY, z.pos.z);
@@ -476,8 +484,8 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
     const sw = z.schwimmAnteil;
     // (im tiefen Wasser neigt sich die Figur schon vor dem Schwimmen etwas nach vorn)
     const waten = imWasser ? 0 : klemme((z.wattiefe - S.watNeigungAb) / (Wa.schwimmTiefe - S.watNeigungAb), 0, 1) * S.watNeigung;
-    const neigZiel = imWasser ? S.schwimmNeigung : z.duck * S.duckNeigung + (bewegt ? G.neigung : 0) + waten;
-    figur.rumpf.rotation.x += (neigZiel - figur.rumpf.rotation.x) * (1 - Math.exp(-dt * (imWasser ? 5 : 8)));
+    const neigZiel = imWasser ? S.schwimmNeigung : z.duck * S.duckNeigung + hocke * S.sprungHockeNeigung + (bewegt ? G.neigung : 0) + waten;
+    figur.rumpf.rotation.x += (neigZiel - figur.rumpf.rotation.x) * (1 - Math.exp(-dt * (imWasser ? 5 : mische(8, S.sprungHockeRate, hockeNach))));
     // Rollen um die Längsachse im Takt der Armzüge (die Schulter des zurückgeführten Arms hebt sich)
     const rollen = sw * S.schwimmRollen * Math.cos(2 * Math.PI * (schwimmPhase - 0.8));
     figur.rumpf.rotation.y = nach + rollen;
@@ -486,7 +494,8 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
     const schwungZiel = bewegt ? G.arm : z.amBoden || imWasser ? 0 : 0.3;
     armSchwung += (schwungZiel - armSchwung) * (1 - Math.exp(-dt * 8));
     for (const a of figur.arme) {
-      const gehX = a.seite * Math.sin(2 * Math.PI * phase) * armSchwung - z.duck * 0.25;
+      // (in der Hocke vor dem Sprung holen beide Arme nach hinten aus und schwingen beim Absprung nach vorn)
+      const gehX = a.seite * Math.sin(2 * Math.PI * phase) * armSchwung * (1 - hockeNach) - z.duck * 0.25 + hocke * 0.9 - (hockeNach - hocke) * 0.9;
       const gehE = -(0.18 + laufAnteil * 1.0 * Math.min(1, armSchwung * 2)) - z.duck * 0.5;
       // Kraul: Zug unter Wasser (Arm von vorn nach unten und hinten), Rückführung über Wasser
       // (angewinkelt von hinten nach oben und vorn); die Arme arbeiten im Wechsel
@@ -495,6 +504,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
       const u = imZug ? ph / S.schwimmZugAnteil : (ph - S.schwimmZugAnteil) / (1 - S.schwimmZugAnteil);
       const kraulX = imZug ? -Math.PI + Math.PI * u : Math.PI * u;
       const kraulE = imZug ? -0.25 - 0.55 * Math.sin(Math.PI * u) : -1.35 * Math.sin(Math.PI * u);
+      a.schulter.rotation.y = 0;
       a.schulter.rotation.x = mische(gehX, kraulX, sw);
       a.schulter.rotation.z = a.seite * mische(0.09, 0.2, sw);
       a.ellbogen.rotation.x = mische(gehE, kraulE, sw);
@@ -517,15 +527,20 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
     figur.rumpf.rotation.y = 0;
     figur.kopf.rotation.set(-figur.rumpf.rotation.x * 0.7, 0, 0);
     armSchwung = 0;
-    for (const a of figur.arme) {
-      a.schulter.rotation.x += (mische(0, -0.55 + s.wippen, s.arm) - a.schulter.rotation.x) * Math.min(1, dt * 10);
-      a.schulter.rotation.z = a.seite * mische(0.09, 0.05, s.arm);
-      a.ellbogen.rotation.x += (mische(-0.18, -1.15 - s.wippen, s.arm) - a.ellbogen.rotation.x) * Math.min(1, dt * 10);
-    }
+    figur.wurzel.updateMatrixWorld(true);
+    figur.arme.forEach((a, i) => {
+      // Grundhaltung (Zügel), darüber wahlweise die Hand per IK an einen Punkt (Sattel)
+      if (a.basisX === undefined) { a.basisX = a.schulter.rotation.x; a.basisE = a.ellbogen.rotation.x; }
+      a.basisX += (mische(0, -0.55 + s.wippen, s.arm) - a.basisX) * Math.min(1, dt * 10);
+      a.basisE += (mische(-0.18, -1.15 - s.wippen, s.arm) - a.basisE) * Math.min(1, dt * 10);
+      a.schulter.rotation.set(a.basisX, 0, a.seite * mische(0.09, 0.05, s.arm));
+      a.ellbogen.rotation.x = a.basisE;
+      if (s.hand && s.hand[i] && s.handGewicht[i] > 0) greife(a, s.hand[i], s.handGewicht[i]);
+    });
     fuesse.forEach((f, i) => {
       const q = s.fuss[i];
       f.pos.set(q.x, q.y, q.z);
-      f.schwingt = false; f.gier = s.gier + f.seite * 0.25 * s.arm; f.neigung = q.neigung || 0; f.hang = 0; f.abroll = 0;
+      f.schwingt = false; f.gier = s.gier + f.seite * 0.25 * s.arm; f.neigung = q.neigung || 0; f.hang = 0; f.abroll = 0; f.abrollRest = 0; f.knieY = 0.1;
       // Knie nach vorn und außen (um den Pferdeleib)
       f.knieEigen = true;
       f.knieX = sinG + lx * f.seite * 0.9 * s.arm; f.knieZ = cosG + lz * f.seite * 0.9 * s.arm;
@@ -534,8 +549,68 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
     rumpfGier = s.gier; letzteGier = s.gier; drehrate = 0; warBewegt = false; warAmBoden = true; warImWasser = false;
   }
 
+  // Arm per IK zu einem Punkt führen (Hand am Sattel). gewicht 0 … 1 mischt mit der Grundhaltung.
+  const LO = 0.17 * GR, LU = 0.165 * GR;
+  const S3 = new THREE.Vector3(), T3 = new THREE.Vector3(), U3 = new THREE.Vector3(), W3 = new THREE.Vector3(), E3 = new THREE.Vector3();
+  const X3 = new THREE.Vector3(), Y3 = new THREE.Vector3(), Z3 = new THREE.Vector3(), F3 = new THREE.Vector3();
+  const basis = new THREE.Matrix4(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  function greife(a, weltZiel, gewicht) {
+    T3.copy(weltZiel); figur.rumpf.worldToLocal(T3);
+    S3.copy(a.schulter.position);
+    U3.subVectors(T3, S3);
+    let d = U3.length();
+    if (d < 1e-4) return;
+    U3.multiplyScalar(1 / d);
+    d = klemme(d, Math.abs(LO - LU) + 0.02, (LO + LU) * 0.995);
+    const anteil = (LO * LO - LU * LU + d * d) / (2 * d), hoch = Math.sqrt(Math.max(0, LO * LO - anteil * anteil));
+    // Der Ellbogen zeigt nach unten, hinten und außen
+    W3.set(a.seite * 0.5, -1, -0.6); W3.addScaledVector(U3, -W3.dot(U3));
+    if (W3.lengthSq() < 1e-6) W3.set(a.seite, 0, 0);
+    W3.normalize();
+    E3.copy(S3).addScaledVector(U3, anteil).addScaledVector(W3, hoch);
+    Y3.subVectors(S3, E3).normalize();
+    F3.copy(S3).addScaledVector(U3, d).sub(E3).normalize();
+    X3.crossVectors(Y3, F3);
+    if (X3.lengthSq() < 1e-8) X3.set(1, 0, 0);
+    X3.normalize();
+    Z3.crossVectors(X3, Y3).normalize();
+    qb.setFromRotationMatrix(basis.makeBasis(X3, Y3, Z3));
+    const beugung = Math.atan2(-F3.dot(Z3), -F3.dot(Y3));
+    qa.copy(a.schulter.quaternion).slerp(qb, gewicht);
+    a.schulter.quaternion.copy(qa);
+    a.ellbogen.rotation.x = mische(a.ellbogen.rotation.x, beugung, gewicht);
+  }
+
+  // Freie Körperhaltung (Sturzrolle beim Abspringen): Becken und Drehung des ganzen Körpers sind vorgegeben.
+  // k: { pos: Becken (Welt), quat: Drehung des Körpers, rumpf: Beugung des Rumpfs nach vorn (rad),
+  //      kopf: Kinn zur Brust (rad), fuss: [Knöchel links, rechts] (Welt), arme: [{ x, z, e }, { x, z, e }] }
+  const hp = [new THREE.Vector3(), new THREE.Vector3()], quer = new THREE.Vector3(), vorn = new THREE.Vector3();
+  function koerper(dt, k) {
+    figur.wurzel.position.copy(k.pos); figur.wurzel.quaternion.copy(k.quat);
+    figur.rumpf.position.set(0, 0, 0); figur.rumpf.rotation.set(k.rumpf, 0, 0);
+    figur.kopf.rotation.set(k.kopf, 0, 0);
+    figur.arme.forEach((a, i) => {
+      const w = k.arme[i];
+      a.schulter.rotation.set(w.x, 0, a.seite * w.z); a.ellbogen.rotation.x = w.e;
+      a.basisX = w.x; a.basisE = w.e;
+    });
+    quer.set(1, 0, 0).applyQuaternion(k.quat);
+    vorn.set(0, 0.3, 1).applyQuaternion(k.quat);      // die Knie zeigen nach vorn zur Brust
+    hueftY = k.pos.y; armSchwung = 0;
+    for (const f of fuesse) {
+      f.hueftPunkt = hp[f.index].copy(k.pos).addScaledVector(quer, f.seite * M.hueftBreite);
+      f.pos.copy(k.fuss[f.index]);
+      f.schwingt = false; f.abroll = 0; f.abrollRest = 0; f.hang = 0; f.neigung = 0;
+      f.knieEigen = true; f.knieX = vorn.x; f.knieY = vorn.y; f.knieZ = vorn.z;
+      f.quat = k.quat;
+    }
+    richteBeineAus(k.pos.x, k.pos.z, M.hueftBreite, 0, 1);
+    for (const f of fuesse) { f.hueftPunkt = null; f.quat = null; f.knieY = 0.1; }
+    warBewegt = false; warAmBoden = true; warImWasser = false; drehrate = 0;
+  }
+
   return {
-    aktualisiere, setzeZurueck, sitze, fuesse, gang: G,
+    aktualisiere, setzeZurueck, sitze, koerper, fuesse, gang: G,
     get phase() { return phase; },
     get hueftY() { return hueftY; },
     get schrittlaenge() { return schrittlaenge; },

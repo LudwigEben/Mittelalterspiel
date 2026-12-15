@@ -1,5 +1,6 @@
 // Oberfläche: HUD, Bildschirmtasten, Startbildschirm, Menü, Hinweise und Meldungen.
 // Die Oberfläche kennt keine Spiellogik; sie meldet Aktionen über aktion(name, wert).
+import { KLEIDUNG, RUESTUNG, WAFFEN } from '../daten/gegenstaende.js';
 import './stil.css';
 import { VERSION, STUFE, CONFIG, BAUSTAND } from '../config.js';
 import { FELLFARBEN, MAEHNENFARBEN } from '../daten/pferde.js';
@@ -10,13 +11,12 @@ const h = (html) => { const t = document.createElement('template'); t.innerHTML 
 export function erzeugeOberflaeche(wurzel, aktion) {
   wurzel.innerHTML = '';
   const hud = h(`<div id="hud" class="versteckt">
-    <div id="hud-links"><div id="uhr"></div><div id="ausdauer" class="balken" title="Ausdauer"><div id="ausdauer-balken"></div></div>
+    <div id="hud-links"><div id="uhr"></div><div id="umwelt"></div><div id="ausdauer" class="balken" title="Ausdauer"><div id="ausdauer-balken"></div></div>
       <div id="pferd-ausdauer" class="balken versteckt" title="Ausdauer des Pferdes"><div id="pferd-balken"></div><span>Pferd</span></div></div>
     <div id="hud-rechts"><button id="k-fackel" type="button">Fackel</button><button id="k-sicht" type="button">Sicht</button><button id="k-menue" type="button">Menü</button></div>
     <div id="touch" class="versteckt">
       <div id="stick"><div id="stick-ring"></div><div id="stick-knopf"></div></div>
       <button id="k-schleichen" type="button">Schleichen</button>
-      <button id="k-laufen" type="button">Laufen</button>
       <button id="k-sprint" type="button">Sprint</button>
       <button id="k-springen" type="button">Sprung</button>
     </div>
@@ -72,16 +72,14 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     $('#stick').classList.toggle('aktiv', !!s.an);
     $('#stick-knopf').style.transform = `translate(${s.dx || 0}px, ${s.dy || 0}px)`;
   }
-  function setzeSchalter(laufen, schleichen, sprint, gesperrt) {
-    $('#k-laufen').classList.toggle('an', laufen);
+  function setzeSchalter(schleichen, sprint, gesperrt) {
     $('#k-schleichen').classList.toggle('an', schleichen);
     $('#k-sprint').classList.toggle('an', sprint);
     $('#k-sprint').classList.toggle('gesperrt', !!gesperrt);
   }
-  // Beim Reiten entfallen „Laufen“ und „Schleichen“; der Sprint-Knopf heißt dann „Galopp“
+  // Beim Reiten entfällt „Schleichen“; der Sprint-Knopf heißt dann „Galopp“
   function setzeReiten(an) {
     reitet = !!an;
-    $('#k-laufen').classList.toggle('versteckt', reitet);
     $('#k-schleichen').classList.toggle('versteckt', reitet);
     $('#k-sprint').textContent = reitet ? 'Galopp' : 'Sprint';
   }
@@ -107,6 +105,12 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       letztePferd = p;
     }
     if (pferd) $('#pferd-ausdauer').classList.toggle('knapp', pferd.knapp);
+  }
+  // Jahreszeit, Wetter und Zustand der Figur (durchnässt, friert, Hitze)
+  let letzteUmwelt = '';
+  function setzeUmwelt(jahreszeit, wetter, ...zustaende) {
+    const text = [jahreszeit, wetter, ...zustaende.filter(Boolean)].join(' · ');
+    if (text !== letzteUmwelt) { $('#umwelt').textContent = text; $('#umwelt').classList.toggle('warn', zustaende.some(Boolean)); letzteUmwelt = text; }
   }
   function zeigeZeitraffer(an) { $('#zeitraffer').classList.toggle('versteckt', !an); }
 
@@ -137,7 +141,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     $('#s-neu').classList.toggle('haupt', !hatStand);
   }
   $('#s-fortsetzen').addEventListener('click', () => aktion('fortsetzen'));
-  $('#s-neu').addEventListener('click', () => aktion('neu'));
+  $('#s-neu').addEventListener('click', () => aktion('baukasten'));
   $('#s-code').addEventListener('click', () => { zeigeMenue('code'); });
   function zeigeSpiel() {
     start.classList.add('versteckt');
@@ -151,6 +155,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
         <button class="haupt" data-a="weiter" type="button">Weiterspielen</button>
         <button data-a="speichern" type="button">Speichern</button>
         <button data-a="laden" type="button">Laden (letzter eigener Spielstand)</button>
+        <button data-s="inventar" type="button">Inventar und Ausrüstung</button>
         <button data-s="zeit" type="button">Rasten und warten</button>
         <button data-s="code" type="button">Spielstand-Code sichern oder einlesen</button>
         <button data-s="einstellungen" type="button">Einstellungen</button>
@@ -175,6 +180,21 @@ export function erzeugeOberflaeche(wurzel, aktion) {
         <button data-a="codeEinlesen" type="button">Einlesen</button>
       </div>
       <div class="knoepfe"><button data-s="zurueck" type="button">Zurück</button></div>`,
+    // Inventar: was die Figur trägt, mit Gewicht; in dieser Stufe frei wählbar (zum Testen)
+    inventar: () => {
+      const q = inventarQuelle(), w = q.werte, kg = (v) => `${v.toFixed(1).replace('.', ',')} kg`;
+      const teil = (id, t, extra) => `<div class="zeile"><label for="i-${id}">${t.name}<small>${kg(t.kg)}${extra}</small></label><input id="i-${id}" data-teil="${id}" type="checkbox"${q.ausruestung.includes(id) ? ' checked' : ''}></div>`;
+      return `<div class="inventar"><h2>Inventar und Ausrüstung</h2>
+        <p class="summe">Gesamtgewicht ${kg(w.kg)} (Rüstung und Waffen ${kg(w.kgAusruestung)}) · Schutzwert ${w.schutz.toFixed(1).replace('.', ',')} · Wärme +${w.waerme.toFixed(0)} °C · Regenschutz ${Math.round(w.regenschutz * 100)} %</p>
+        <p class="klein">Das Gewicht wirkt vorerst nur beim Schwimmen: Ausdauerverbrauch ×${q.last.schwimmKosten.toFixed(1).replace('.', ',')}, Tempo ×${q.last.schwimmTempo.toFixed(2).replace('.', ',')}. In dieser Stufe ist die Ausrüstung zum Testen frei wählbar; im Spiel folgt die Wahl nach der Schwertleite.</p>
+        <h3>Kleidung</h3>
+        ${Object.entries(KLEIDUNG).map(([id, k]) => `<div class="zeile"><label for="i-kl-${id}">${k.name}<small>${kg(k.kg)}</small></label><select id="i-kl-${id}" data-kleidung="${id}">${k.pflicht ? '' : '<option value="ohne">ohne</option>'}${Object.entries(k.farben).map(([f, d]) => `<option value="${f}"${q.kleidung[id] === f ? ' selected' : ''}>${d.name}</option>`).join('')}</select></div>`).join('')}
+        <h3>Rüstung</h3>
+        ${Object.entries(RUESTUNG).map(([id, t]) => teil(id, t, ` · Schutz ${t.schutz}`)).join('')}
+        <h3>Waffen</h3>
+        ${Object.entries(WAFFEN).map(([id, t]) => teil(id, t, ` · Tempo ${t.tempo} · Reichweite ${String(t.reichweite).replace('.', ',')} m`)).join('')}
+        <div class="knoepfe"><button data-s="haupt" type="button">Zurück</button></div></div>`;
+    },
     einstellungen: () => `<h2>Einstellungen</h2>
       <div class="zeile"><label for="e-qualitaet">Grafikqualität</label><select id="e-qualitaet">
         <option value="auto">Automatisch</option><option value="niedrig">Niedrig</option><option value="mittel">Mittel</option><option value="hoch">Hoch</option></select></div>
@@ -184,8 +204,9 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       <div class="zeile"><label for="e-nacht">Nachthelligkeit</label><input id="e-nacht" type="range" min="${CONFIG.nacht.helligkeitMin}" max="${CONFIG.nacht.helligkeitMax}" step="0.1"></div>
       <div class="zeile"><label for="e-tag">Dauer einer Spielstunde</label><select id="e-tag">
         ${CONFIG.zeit.stundenDauerWahl.map((m) => `<option value="${m}">${m} ${m === 1 ? 'Minute' : 'Minuten'}${m * 60 === STANDARD_STUNDE ? ' (Standard)' : ''}</option>`).join('')}</select></div>
-      <div class="zeile"><label for="e-ausruestung">Ausrüstung (zum Testen)</label><select id="e-ausruestung">
-        ${Object.entries(CONFIG.ausruestung.klassen).map(([id, k]) => `<option value="${id}">${k.name} (${k.kg} kg)</option>`).join('')}</select></div>
+      <div class="zeile"><label for="e-wetter">Wetter (zum Testen)</label><select id="e-wetter">
+        <option value="auto">von selbst</option>${Object.entries(CONFIG.wetter.lagen).map(([id, l]) => `<option value="${id}">${l.name}</option>`).join('')}</select></div>
+      <div class="zeile"><label>Jahreszeit (zum Testen)</label><button data-a="jahreszeitWeiter" type="button">Zur nächsten Jahreszeit</button></div>
       <div class="zeile"><label for="e-fell">Pferd: Fell</label><select id="e-fell">
         ${Object.entries(FELLFARBEN).map(([id, f]) => `<option value="${id}">${f.name}</option>`).join('')}</select></div>
       <div class="zeile"><label for="e-maehne">Pferd: Mähne und Schweif</label><select id="e-maehne">
@@ -197,17 +218,17 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       <dl class="steuerung">
         <dt>Stick unten links</dt><dd>gehen (fest verankert, nur innerhalb des Rings)</dd>
         <dt>Übriges Bild</dt><dd>wischen: umsehen</dd>
-        <dt>Sprung · Laufen · Schleichen</dt><dd>Tasten unten rechts</dd>
-        <dt>Sprint</dt><dd>Taste über „Laufen“: antippen schaltet ein und wieder aus; endet auch nach ${CONFIG.bewegung.sprintNachlaufSek} s Stillstand und bei leerer Ausdauer</dd>
+        <dt>Stick</dt><dd>unten links: laufen (jede Auslenkung ergibt Lauftempo)</dd>
+        <dt>Sprung · Schleichen</dt><dd>Tasten unten rechts</dd>
+        <dt>Sprint</dt><dd>Taste links neben „Sprung“: antippen schaltet ein und wieder aus; endet auch nach ${CONFIG.bewegung.sprintNachlaufSek} s Stillstand und bei leerer Ausdauer</dd>
         <dt>Aufsitzen · Absteigen</dt><dd>Taste rechts über den Bewegungstasten, erscheint am Pferd</dd>
         <dt>Reiten</dt><dd>Stick leicht: Schritt, voll: Trab; „Galopp“ (Sprint-Taste); „Sprung“</dd>
         <dt>Fackel · Sicht · Menü</dt><dd>Tasten oben rechts</dd>
       </dl>
       <p class="klein">Tastatur und Maus</p>
       <dl class="steuerung">
-        <dt>W A S D / Pfeile</dt><dd>gehen</dd>
+        <dt>W A S D / Pfeile</dt><dd>laufen</dd>
         <dt>Maus</dt><dd>umsehen (vorher ins Bild klicken)</dd>
-        <dt>Umschalt</dt><dd>laufen (halten)</dd>
         <dt>R</dt><dd>Sprint ein/aus</dd>
         <dt>C</dt><dd>schleichen ein/aus</dd>
         <dt>Leertaste</dt><dd>springen</dd>
@@ -248,22 +269,26 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     $('#e-empf').value = e.empfindlichkeit;
     $('#e-nacht').value = e.nachtHelligkeit;
     $('#e-tag').value = String(e.stundenDauer);
-    $('#e-ausruestung').value = e.ausruestung;
+    $('#e-wetter').value = wetterFest() || 'auto';
     const pf = pferdFarbe();
     $('#e-fell').value = pf.fell; $('#e-maehne').value = pf.maehne;
     $('#e-hinweise').checked = e.hinweise;
   }
   tafel.addEventListener('change', (e) => {
     const t = e.target;
+    if (t instanceof HTMLElement && t.dataset.teil) { aktion('inventar', { art: 'teil', id: t.dataset.teil, wert: t.checked }); return; }
+    if (t instanceof HTMLElement && t.dataset.kleidung) { aktion('inventar', { art: 'kleidung', id: t.dataset.kleidung, wert: t.value }); return; }
     if (!(t instanceof HTMLElement) || !t.id.startsWith('e-')) return;
     const wert = t.type === 'checkbox' ? t.checked : t.value;
     aktion('einstellung', { name: t.id.slice(2), wert });
   });
 
-  let pferdFarbe = () => ({ fell: 'brauner', maehne: 'schwarz' });
+  let pferdFarbe = () => ({ fell: 'brauner', maehne: 'schwarz' }), wetterFest = () => null, inventarQuelle = () => null;
   return {
-    setzeGeraet, setzeStick, setzeSchalter, setzeFackel, setzeHud, zeigeZeitraffer, setzeReiten, setzePferdTaste,
+    setzeGeraet, setzeStick, setzeSchalter, setzeFackel, setzeHud, setzeUmwelt, zeigeZeitraffer, setzeReiten, setzePferdTaste,
     setzePferdFarbeQuelle(fn) { pferdFarbe = fn; },
+    setzeWetterQuelle(fn) { wetterFest = fn; },
+    setzeInventarQuelle(fn) { inventarQuelle = fn; },
     stick: $('#stick'),
     meldung, hinweis, verbergeHinweis,
     zeigeStart, zeigeSpiel, startFehler, zeigeMenue, schliesseMenue,
@@ -273,6 +298,6 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     get geraet() { return geraet; },
     codeFeld: () => $('#code-feld'),
     diagnoseElement: diagnose,
-    tasten: { springen: $('#k-springen'), laufen: $('#k-laufen'), sprint: $('#k-sprint'), schleichen: $('#k-schleichen') },
+    tasten: { springen: $('#k-springen'), sprint: $('#k-sprint'), schleichen: $('#k-schleichen') },
   };
 }

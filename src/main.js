@@ -25,8 +25,19 @@ import { erzeugePferdmodell } from './pferd/pferdmodell.js';
 import { erzeugePferdbewegung } from './pferd/pferdbewegung.js';
 import { erzeugePferdanimation } from './pferd/pferdanimation.js';
 import { erzeugeReiten } from './pferd/reiten.js';
+import { erzeugePferdverhalten } from './pferd/pferdverhalten.js';
 import { erzeugeSpuren } from './umwelt/spuren.js';
 import { erzeugeSpritzer } from './umwelt/spritzer.js';
+import { erzeugeWasserringe } from './umwelt/wasserringe.js';
+import { erzeugeJahr } from './umwelt/jahr.js';
+import { erzeugeWetter } from './umwelt/wetter.js';
+import { erzeugeUmweltwirkung } from './umwelt/wirkung.js';
+import { erzeugeNiederschlag } from './umwelt/niederschlag.js';
+import { erzeugeUmweltton } from './ton/umweltton.js';
+import { NATUR } from './umwelt/natur.js';
+import { erzeugeInventar } from './inventar/inventar.js';
+import { erzeugeBaukasten } from './oberflaeche/baukasten.js';
+import { AUSSEHEN_STANDARD, HAUTTOENE, HAARFARBEN, GESICHTER, HAARLAENGEN, HAARSTILE, BAERTE } from './daten/aussehen.js';
 import { FELLFARBEN, MAEHNENFARBEN } from './daten/pferde.js';
 
 const leinwand = document.getElementById('leinwand');
@@ -38,12 +49,10 @@ const einstellungen = {
   qualitaet: 'auto', lautstaerke: CONFIG.ton.lautstaerke, stumm: false, empfindlichkeit: 1,
   stundenDauer: CONFIG.zeit.echtSekundenProSpielstunde / 60,   // Echtminuten je Spielstunde
   nachtHelligkeit: CONFIG.nacht.helligkeit,
-  ausruestung: CONFIG.ausruestung.start,                       // vorläufige Gewichtsklasse zum Testen
   hinweise: true, gesehen: {}, diagnose: false,
   ...speicher.ladeEinstellungen(),
 };
 if (!CONFIG.zeit.stundenDauerWahl.includes(einstellungen.stundenDauer)) einstellungen.stundenDauer = CONFIG.zeit.echtSekundenProSpielstunde / 60;
-if (!CONFIG.ausruestung.klassen[einstellungen.ausruestung]) einstellungen.ausruestung = CONFIG.ausruestung.start;
 const sichereEinstellungen = () => speicher.speichereEinstellungen(einstellungen);
 
 const ui = erzeugeOberflaeche(document.getElementById('ui'), aktion);
@@ -71,24 +80,87 @@ function baue() {
   // Umwelt
   const tageslauf = erzeugeTageslauf();
   const himmel = erzeugeHimmel(szene, tageslauf);
+  // Jahreszeiten, Wetter und ihre Wirkung auf die Bewegung
+  const jahr = erzeugeJahr(tageslauf);
+  const umweltton = erzeugeUmweltton(ton);
+  const wetter = erzeugeWetter(tageslauf, jahr, (name, d) => { if (name === 'donner') umweltton.donner(d.naehe); });
+  const wz = wetter.zustand;
+  const wirkung = erzeugeUmweltwirkung(wetter, tageslauf);
+  gelaende.setzeUeberzug((art) => wirkung.untergrund(art));
+  const niederschlag = erzeugeNiederschlag(szene);
 
-  // Figur
-  const figur = erzeugeFigur(CONFIG.figur.groesse);
-  szene.add(figur.wurzel, figur.beinGruppe);
-  const bewegung = erzeugeFigurbewegung(gelaende, physik);
-  const beine = erzeugeBeinanimation(figur, physik, gelaende);
-  const fackel = erzeugeFackel(figur);
-  const kam = erzeugeKamera(physik);
+  // Figur: Bewegung und Kamera; Modell, Beinanimation, Fackel und Reiten hängen von Aussehen und
+  // Ausrüstung ab und werden in baueFigur (weiter unten) erzeugt und bei Änderungen neu gebaut
+  const bewegung = erzeugeFigurbewegung(gelaende, physik, wirkung);
+  let figurEreignis = () => {};     // Schritte der Figur (Wasser, Spuren, Geräusche)
+  const kam = erzeugeKamera(physik, gelaende);
   const f = bewegung.zustand;
+  const inventar = erzeugeInventar();
+  let merkmale = { ...AUSSEHEN_STANDARD }, traglast = inventar.werte();
+  let figur = null, beine = null, fackel = null, reiten = null, rz = { zustand: 'frei', anteil: 0 };
 
   // Pferd: Modell, Bewegung, Animation, Töne, Spuren und Wasserspritzer
   const P = CONFIG.pferd;
-  const spuren = erzeugeSpuren();
+  const spuren = erzeugeSpuren(szene, gelaende);
   const spritzer = erzeugeSpritzer(szene);
+  const ringe = erzeugeWasserringe(szene);
+  const WE = CONFIG.wasserEffekte;
+  // Schritt im flachen Wasser: Ring und Spritzer an der Fußposition
+  figurEreignis = (name, d) => {
+    if (name !== 'tritt') return;
+    const tiefe = gelaende.wassertiefe(d.x, d.z);
+    // Tritt: Geräusch je Untergrund; auf weichem Boden bleibt ein Abdruck
+    const art = tiefe > 0.03 ? 'flachwasser' : d.y > gelaende.hoehe(d.x, d.z) + 0.06 ? 'hindernis' : gelaende.untergrund(d.x, d.z);
+    umweltton.schritt(art, f.schleicht ? 0.12 : d.staerke);
+    if (tiefe <= 0.03) spuren.melde({ art: 'fuss', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.seite, untergrund: art, gewicht: bewegung.last().kg, zeit: tageslauf.zustand.stunden });
+    if (tiefe <= WE.ringAb) return;
+    const pegel = gelaende.wasserpegel(d.x, d.z);
+    ringe.ring(d.x, pegel, d.z, 0.4 + 0.6 * d.staerke, 0.6 + 0.5 * d.staerke);
+    spritzer.spritze(d.x, pegel, d.z, Math.round(WE.tropfenJeTritt * (0.4 + 1.2 * d.staerke)), d.staerke);
+  };
+  // Schwimmen: Ringe um die Figur, Spritzer bei Armzug und Beinschlag; Landung im Wasser
+  const wasserUhr = { ring: 0, bein: 0, zug: 0, pferd: 0 };
+  function wasserFigur(dt) {
+    if (f.gelandet > 0 && (f.schwimmt || f.wattiefe > 0.25)) {
+      const pegel = gelaende.wasserpegel(f.pos.x, f.pos.z);
+      ringe.ring(f.pos.x, pegel, f.pos.z, 1, 1.6); ringe.ring(f.pos.x, pegel, f.pos.z, 0.7, 0.9);
+      spritzer.spritze(f.pos.x, pegel, f.pos.z, WE.tropfenLandung, 1);
+    }
+    if (!f.schwimmt) { wasserUhr.zug = Math.floor(beine.schwimmPhase * 2); return; }
+    const anteil = Math.min(1, f.tempo / CONFIG.wasser.schwimmTempo), sg = Math.sin(f.gier), cg = Math.cos(f.gier), pegel = f.wasserY;
+    wasserUhr.ring -= dt;
+    if (wasserUhr.ring <= 0) {
+      wasserUhr.ring = WE.ringSekRuhe + (WE.ringSekBewegt - WE.ringSekRuhe) * anteil;
+      ringe.ring(f.pos.x + sg * 0.25, pegel, f.pos.z + cg * 0.25, 0.45 + 0.4 * anteil, 1.1);
+    }
+    // Armzug: Die Hand taucht vor der Figur ein
+    const zug = Math.floor(beine.schwimmPhase * 2);
+    if (zug !== wasserUhr.zug) {
+      wasserUhr.zug = zug;
+      const seite = zug % 2 === 0 ? 1 : -1, hx = f.pos.x + sg * 0.65 + cg * seite * 0.2, hz = f.pos.z + cg * 0.65 - sg * seite * 0.2;
+      ringe.ring(hx, pegel, hz, 0.35 + 0.5 * anteil, 0.55);
+      spritzer.spritze(hx, pegel, hz, Math.round(WE.tropfenArmzug * (0.4 + anteil)), 0.2 + 0.5 * anteil);
+    }
+    // Beinschlag hinter der Figur
+    wasserUhr.bein -= dt * anteil;
+    if (wasserUhr.bein <= 0 && anteil > 0.25) {
+      wasserUhr.bein = WE.beinschlagSek;
+      spritzer.spritze(f.pos.x - sg * 0.85, pegel, f.pos.z - cg * 0.85, WE.tropfenBeinschlag, 0.25 * anteil);
+    }
+  }
+  function wasserPferd(dt) {
+    if (!pz.schwimmt) return;
+    wasserUhr.pferd -= dt * (0.3 + Math.min(1, pz.tempo / P.wasser.schwimmTempo));
+    if (wasserUhr.pferd > 0) return;
+    wasserUhr.pferd = WE.pferdRingSek;
+    const sg = Math.sin(pz.gier), cg = Math.cos(pz.gier);
+    ringe.ring(pz.pos.x + sg * 0.5, pz.wasserY, pz.pos.z + cg * 0.5, 0.8, 1.7);
+    spritzer.spritze(pz.pos.x + sg * 0.9, pz.wasserY, pz.pos.z + cg * 0.9, WE.pferdTropfen, 0.35);
+  }
   const pferdeton = erzeugePferdeton(ton);
   const pModell = erzeugePferdmodell();
   szene.add(pModell.wurzel, pModell.beinGruppe);
-  const pBewegung = erzeugePferdbewegung(gelaende, physik);
+  const pBewegung = erzeugePferdbewegung(gelaende, physik, wirkung);
   const pz = pBewegung.zustand;
   let hufZaehler = 0;
   // Lautstärke nach Abstand zur Kamera
@@ -100,9 +172,11 @@ function baue() {
       const art = tiefe > 0.03 ? 'flachwasser' : gelaende.untergrund(d.x, d.z);
       const nah = naehe();
       pferdeton.huf(art, d.staerke, nah);
-      spuren.melde({ art: 'huf', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.bein % 2 === 0 ? 1 : -1, untergrund: art, zeit: tageslauf.zustand.stunden });
+      if (tiefe <= 0.03) spuren.melde({ art: 'huf', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.bein % 2 === 0 ? 1 : -1, untergrund: art, zeit: tageslauf.zustand.stunden });
       if (tiefe > P.wasser.spritzerAb && tiefe < P.wasser.schwimmTiefe) {
-        spritzer.spritze(d.x, gelaende.wasserpegel(d.x, d.z), d.z, Math.round(P.wasser.spritzerJeHuf * (0.5 + d.staerke)), d.staerke);
+        const pegel = gelaende.wasserpegel(d.x, d.z);
+        spritzer.spritze(d.x, pegel, d.z, Math.round(P.wasser.spritzerJeHuf * (0.5 + d.staerke)), d.staerke);
+        ringe.ring(d.x, pegel, d.z, 0.5 + 0.5 * d.staerke, 0.8 + 0.6 * d.staerke);
       }
       // Zaumzeug, Sattel und Atem im Takt des Gangs
       hufZaehler++;
@@ -113,9 +187,32 @@ function baue() {
       if (pAnimation.galoppAnteil > 0.4 && hufZaehler % 4 === 3) pferdeton.atem(0.5 + 0.5 * pAnimation.galoppAnteil, nah);
     } else if (name === 'schnauben') pferdeton.schnauben(naehe());
   });
-  const pferd = { daten: WELT.pferde[0], modell: pModell, bewegung: pBewegung, animation: pAnimation, zustand: pz, farbe: { fell: WELT.pferde[0].fell, maehne: WELT.pferde[0].maehne } };
-  const reiten = erzeugeReiten({ figur, beine, figurbewegung: bewegung, pferd, gelaende, physik });
-  const rz = reiten.zustand;
+  const verhalten = erzeugePferdverhalten({ bewegung: pBewegung, gelaende, physik });
+  let mitteOffen = false;           // nach dem Abspringen: Areal festlegen, sobald das Pferd steht
+  const pferd = { daten: WELT.pferde[0], modell: pModell, bewegung: pBewegung, animation: pAnimation, verhalten, zustand: pz, farbe: { fell: WELT.pferde[0].fell, maehne: WELT.pferde[0].maehne } };
+  // Figur aus Aussehen, Kleidung und Ausrüstung (neu) bauen
+  function baueFigur() {
+    const fackelAn = fackel ? fackel.zustand.an : false, ego = kam.zustand.modus === 'ego';
+    if (figur) { szene.remove(figur.wurzel, figur.beinGruppe); figur.entsorge(); }
+    figur = erzeugeFigur(merkmale, inventar.zustand.kleidung, inventar.zustand.ausruestung);
+    szene.add(figur.wurzel, figur.beinGruppe);
+    CONFIG.figur.groesse = figur.masse.groesse;
+    beine = erzeugeBeinanimation(figur, physik, gelaende, (name, d) => figurEreignis(name, d));
+    fackel = erzeugeFackel(figur); fackel.setze(fackelAn);
+    reiten = erzeugeReiten({ figur, beine, figurbewegung: bewegung, pferd, gelaende, physik });
+    rz = reiten.zustand;
+    traglast = inventar.werte(); f.lastKg = traglast.kg;
+    figur.setzeEgo(ego);
+    beine.setzeZurueck(f);
+  }
+  // Aussehen prüfen (unbekannte oder fehlende Angaben erhalten Standardwerte)
+  function pruefeMerkmale(d = {}) {
+    const m = { ...AUSSEHEN_STANDARD }, F = CONFIG.figur, zahl = (v, a, b, ersatz) => (Number.isFinite(Number(v)) && v !== null && v !== undefined && v !== '' ? Math.max(a, Math.min(b, Number(v))) : ersatz);
+    m.groesse = zahl(d.groesse, F.groesseMin, F.groesseMax, m.groesse); m.statur = zahl(d.statur, 0, 1, m.statur);
+    for (const [k, t] of [['haut', HAUTTOENE], ['gesicht', GESICHTER], ['haarfarbe', HAARFARBEN], ['haarlaenge', HAARLAENGEN], ['haarstil', HAARSTILE], ['bart', BAERTE]]) if (t[d[k]]) m[k] = d[k];
+    return m;
+  }
+  baueFigur();
   const pferdEingabe = { x: 0, y: 0, trab: false, galopp: false, springen: false };
   function faerbePferd(fell, maehne) {
     if (FELLFARBEN[fell]) pferd.farbe.fell = fell;
@@ -123,18 +220,18 @@ function baue() {
     pModell.setzeFarben(pferd.farbe.fell, pferd.farbe.maehne);
   }
   ui.setzePferdFarbeQuelle(() => pferd.farbe);
+  ui.setzeWetterQuelle(() => wz.fest);
 
   const eingabe = erzeugeEingabe(leinwand, (name, wert) => {
     if (name === 'geraet') ui.setzeGeraet(wert);
     else if (name === 'stick') ui.setzeStick(wert);
-    else if (name === 'schalter') ui.setzeSchalter(eingabe.laufSchalter, eingabe.schleichSchalter, eingabe.sprintSchalter, eingabe.sprintSperre);
+    else if (name === 'schalter') ui.setzeSchalter(eingabe.schleichSchalter, eingabe.sprintSchalter, eingabe.sprintSperre);
     else if (name === 'sprintGesperrt') zeigeHinweis('sprintGesperrt');
     else if (name === 'zeigerFrei') { if (spiel.laeuft && !spiel.pausiert) aktion('menue'); }
     else aktion(name, wert);
   });
   ui.setzeGeraet(eingabe.zustand.geraet);
   eingabe.taste(ui.tasten.springen, () => eingabe.springe());
-  eingabe.taste(ui.tasten.laufen, () => eingabe.schalteLaufen());
   eingabe.taste(ui.tasten.sprint, () => eingabe.schalteSprint());
   eingabe.bindeStick(ui.stick);
   eingabe.taste(ui.tasten.schleichen, () => eingabe.schalteSchleichen());
@@ -147,6 +244,7 @@ function baue() {
     passeGroesseAn();
     kam.setzeSichtweite(q.sichtweite);
     himmel.setzeQualitaet(q);
+    niederschlag.setzeQualitaet(q);
     gras.setzeAnzahl(q.pflanzen);
   }, () => eingabe.zustand.geraet === 'touch');
 
@@ -172,7 +270,9 @@ function baue() {
     pos: f.pos, untergrund: rz.zustand === 'reitet' ? pz.untergrund : f.untergrund, tempo: f.tempo, gang: f.gang,
     pferd: { gang: pz.gang, tempo: pz.tempo, ausdauer: pz.ausdauer, reitet: rz.zustand === 'reitet', abstand: Math.hypot(f.pos.x - pz.pos.x, f.pos.z - pz.pos.z), spuren: spuren.anzahl },
     ausdauer: f.ausdauer, amBoden: f.amBoden, schwimmt: f.schwimmt, zeit: tageslauf.text(),
-    ausruestung: f.ausruestung, fackel: fackel.zustand.an, stundenDauer: einstellungen.stundenDauer,
+    umwelt: { jahreszeit: jahr.werte.name, wetter: wz.name, temperatur: wz.temperatur, wind: wz.windStaerke, nass: wz.bodenNass, matsch: wz.matsch, schnee: wz.schneedecke, eis: wz.eis,
+      figurNass: wirkung.zustand.nass, kaelte: wirkung.zustand.kaelte, hitze: wirkung.zustand.hitze, griff: rz.zustand === 'reitet' ? pz.griff : f.griff, spuren: spuren.sichtbar, sterne: himmel.sternzahl },
+    lastKg: f.lastKg, fackel: fackel.zustand.an, stundenDauer: einstellungen.stundenDauer,
     perspektive: kam.zustand.modus, geraet: eingabe.zustand.geraet,
     speicher: speicher.status, grafik,
   }));
@@ -192,7 +292,6 @@ function baue() {
     eingabe.zustand.empfindlichkeit = einstellungen.empfindlichkeit;
     CONFIG.zeit.echtSekundenProSpielstunde = 60 * einstellungen.stundenDauer;
     himmel.setzeNachthelligkeit(einstellungen.nachtHelligkeit);
-    f.ausruestung = einstellungen.ausruestung;
     diagnose.zeige(!!einstellungen.diagnose);
   }
   wendeEinstellungenAn();
@@ -202,12 +301,14 @@ function baue() {
     return {
       welt: WELT.id,
       spieler: { x: f.pos.x, z: f.pos.z, gier: f.gier, ausdauer: f.ausdauer, ausdauerMax: f.ausdauerMax, fackel: fackel.zustand.an },
+      figur: { ...merkmale }, inventar: inventar.lies(),
       pferd: {
-        vorhanden: true, x: pz.pos.x, z: pz.pos.z, gier: pz.gier, aufgesessen: rz.zustand === 'reitet' || rz.zustand === 'aufsitzen',
+        vorhanden: true, x: pz.pos.x, z: pz.pos.z, gier: pz.gier, aufgesessen: rz.zustand === 'reitet',
         ausdauer: pz.ausdauer, ausdauerMax: pz.ausdauerMax, fell: pferd.farbe.fell, maehne: pferd.farbe.maehne,
       },
       kamera: { modus: kam.zustand.modus, gier: kam.zustand.gier, neigung: kam.zustand.neigung },
       zeit: { stunden: tageslauf.zustand.stunden },
+      wetter: wetter.lies(), umwelt: wirkung.lies(), spuren: spuren.lies(),
       spielzeit: spiel.spielzeit,
     };
   }
@@ -222,6 +323,7 @@ function baue() {
     const g = WELT.begehbar - P.kreisAbstand;
     pBewegung.setze(Math.max(-g, Math.min(g, x)), Math.max(-g, Math.min(g, z)), gier);
     pAnimation.setzeZurueck(pz);
+    verhalten.setzeMitte(pz.pos.x, pz.pos.z);    // das Areal des Pferdes liegt um diese Stelle
     reiten.setze(aufgesessen);
     ui.setzeReiten(aufgesessen);
     if (aufgesessen) { eingabe.beendeSchleichen(); f.erschoepft = false; }
@@ -241,25 +343,39 @@ function baue() {
     kam.zustand.modus = s.kamera && s.kamera.modus === 'ego' ? 'ego' : 'schulter';
     kam.zustand.gier = (s.kamera && Number(s.kamera.gier)) || 0;
     kam.zustand.neigung = (s.kamera && Number(s.kamera.neigung)) || 0;
+    // Aussehen und Inventar (fehlen sie in älteren Ständen: der Knappe in seiner Grundausstattung)
+    if (rz.zustand !== 'frei') { reiten.setze(false); ui.setzeReiten(false); }
+    merkmale = pruefeMerkmale(s.figur || {}); inventar.wende(s.inventar || {});
+    baueFigur();
     const g = WELT.begehbar;
     setzeFigur(Math.max(-g, Math.min(g, Number(sp.x) || 0)), Math.max(-g, Math.min(g, Number(sp.z) || 0)), Number(sp.gier) || 0);
     f.ausdauerMax = Math.max(1, Number(sp.ausdauerMax) || CONFIG.ausdauer.max);
-    f.ausdauer = Math.max(0, Math.min(f.ausdauerMax, Number(sp.ausdauer) || f.ausdauerMax));
-    f.erschoepft = false;
+    // (ein Stand mit leerer Ausdauer bleibt leer; fehlt die Angabe, ist sie voll)
+    f.ausdauer = Math.max(0, Math.min(f.ausdauerMax, Number.isFinite(Number(sp.ausdauer)) && sp.ausdauer !== null && sp.ausdauer !== undefined ? Number(sp.ausdauer) : f.ausdauerMax));
+    f.erschoepft = f.ausdauer <= 0;
     ui.setzeFackel(fackel.setze(!!sp.fackel));
     wendePferdAn(s.pferd || {});
     tageslauf.setzeStunden((s.zeit && Number(s.zeit.stunden)) || CONFIG.zeit.startStunde);
+    // Wetter, Zustand der Figur und Spuren (fehlen sie in älteren Ständen, gelten Standardwerte)
+    jahr.aktualisiere(); wetter.wende(s.wetter || {}); wirkung.wende(s.umwelt || {}); spuren.wende(s.spuren);
+    setzeUmweltSofort();
     spiel.spielzeit = Number(s.spielzeit) || 0;
   }
-  function neuesSpiel() {
+  // d (optional): { merkmale, kleidung } aus dem Figurenbaukasten
+  function neuesSpiel(d = null) {
     kam.zustand.modus = 'schulter';
     kam.zustand.gier = WELT.start.blick; kam.zustand.neigung = -0.1;
+    if (rz.zustand !== 'frei') { reiten.setze(false); ui.setzeReiten(false); }
+    merkmale = pruefeMerkmale(d && d.merkmale ? d.merkmale : {}); inventar.wende(d && d.kleidung ? { kleidung: d.kleidung } : {});
+    baueFigur();
     setzeFigur(WELT.start.x, WELT.start.z, WELT.start.blick);
     f.ausdauerMax = CONFIG.ausdauer.max; f.ausdauer = f.ausdauerMax; f.erschoepft = false;
     ui.setzeFackel(fackel.setze(false));
     wendePferdAn({});
     spuren.leere();
     tageslauf.setzeStunden(CONFIG.zeit.startStunde);
+    jahr.aktualisiere(); wetter.wende({}); wirkung.wende({});
+    setzeUmweltSofort();
     spiel.spielzeit = 0;
   }
   function speichere(art) {
@@ -274,6 +390,68 @@ function baue() {
   const sichereBeimVerlassen = () => { if (spiel.laeuft) speicher.speichere('auto', standDaten()); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) sichereBeimVerlassen(); });
   addEventListener('pagehide', sichereBeimVerlassen);
+
+  // --- Umwelt: Jahreszeit, Wetter, Wirkung auf Boden und Figur ---
+  let stundenAlt = tageslauf.zustand.stunden, ueberzugAlt = -1, jahreszeitAlt = null, wasserNaehe = 0, wasserUhrTon = 0;
+  const UM = CONFIG.umwelt;
+  // Eis und Schnee auf den Untergrund anwenden; danach Untergrund und Gras neu bestimmen
+  function wendeBodenAn() {
+    const eisNeu = gelaende.setzeEis(wirkung.zustand.an ? wz.eis : 0, CONFIG.wetter.eisTraegtAb);
+    const stand = (wz.schneedecke >= UM.schneeAb ? 1 : 0) + (wz.matsch >= UM.matschAb ? 2 : 0);
+    if (eisNeu || stand !== ueberzugAlt) { ueberzugAlt = stand; bewegung.pruefeUntergrund(); pBewegung.pruefeUntergrund(); gras.erneuere(); }
+  }
+  function setzeUmweltSofort() { stundenAlt = tageslauf.zustand.stunden; jahreszeitAlt = jahr.werte.jahreszeit; ueberzugAlt = -1; wendeBodenAn(); }
+  function umweltSchritt(dt, raffer) {
+    const dStunden = Math.max(0, tageslauf.zustand.stunden - stundenAlt);
+    stundenAlt = tageslauf.zustand.stunden;
+    jahr.aktualisiere();
+    wetter.aktualisiere(dStunden, dt);
+    wendeBodenAn();
+    const reitet = rz.zustand === 'reitet';
+    wirkung.aktualisiere(dt, f, { lastKg: Math.max(0, f.lastKg - (traglast.kg - traglast.kgAusruestung)), kleidungWaerme: traglast.waerme, regenschutz: traglast.regenschutz, fackel: fackel.zustand.an, reitet, rastet: raffer });
+    spuren.aktualisiere(dt, wz);
+    // Regen löscht offene Flammen
+    if (fackel.zustand.an && wz.regenfall > UM.regenLoeschtAb && wirkung.zustand.an) { ui.setzeFackel(fackel.setze(false)); ui.meldung(MELDUNGEN.fackelRegen); }
+    if (jahr.werte.jahreszeit !== jahreszeitAlt) {
+      if (jahreszeitAlt !== null) ui.meldung(`Der ${jahr.werte.name} beginnt.`, '', 5000);
+      jahreszeitAlt = jahr.werte.jahreszeit;
+    }
+    if (!raffer) {
+      if (wirkung.zustand.kaelte > UM.kaelteMeldungAb) zeigeHinweis('kalt');
+      else if ((reitet ? pz.griff : f.griff) < 0.62 && (reitet ? pz.tempo : f.tempo) > 1) zeigeHinweis('rutschig');
+      else if (wirkung.zustand.hitze > 0.4 && f.sprintet) zeigeHinweis('hitze');
+    }
+  }
+  // Anzeige und Darstellung je Bild: Himmel, Pflanzen, Schnee, Niederschlag, Geräusche
+  const TON_FRUEH = new THREE.Color(1.02, 1.1, 0.88), TON_SOMMER = new THREE.Color(1, 1, 1), TON_FAHL = new THREE.Color(1.28, 1.0, 0.62), tonFarbe = new THREE.Color();
+  function umweltBild(dt) {
+    himmel.setzeWetter(wz);
+    const j = jahr.werte;
+    // Farbton der Wiesen: frisch im Frühling, satt im Sommer, fahl in Herbst und Winter
+    tonFarbe.copy(TON_FAHL).lerp(j.jahreszeit === 'fruehling' ? TON_FRUEH : TON_SOMMER, j.gruen);
+    if (j.jahreszeit === 'sommer') tonFarbe.lerp(TON_SOMMER, 1); else if (j.jahreszeit === 'fruehling') tonFarbe.lerp(TON_SOMMER, j.fortschritt * 0.7);
+    NATUR.uTon.value.copy(tonFarbe);
+    NATUR.uSchnee.value = wz.schneedecke; NATUR.uNass.value = Math.max(wz.bodenNass, wz.matsch);
+    NATUR.uHerbst.value = j.herbst; NATUR.uKahl.value = 1 - Math.min(1, j.laub * 1.4 + j.herbst * 0 + (j.jahreszeit === 'herbst' ? j.laub : 0));
+    NATUR.uWind.value.set(Math.sin(wz.windRichtung), wz.windStaerke, Math.cos(wz.windRichtung));
+    NATUR.uZeit.value += dt;
+    niederschlag.aktualisiere(dt, kam.kamera, wz.regenfall, wz.schneefall, wz.windStaerke, wz.windRichtung, himmel.werte.tag);
+    // Wasserrauschen: Nähe zum offenen Wasser (gelegentlich neu bestimmt)
+    wasserUhrTon -= dt;
+    if (wasserUhrTon <= 0) {
+      wasserUhrTon = 0.4;
+      let naechst = Infinity;
+      if (!gelaende.eisTraegt) {
+        const weite = CONFIG.umweltton.bachWeite;
+        for (let r = 0; r <= weite && naechst === Infinity; r += weite / 5) {
+          for (let i = 0; i < (r ? 8 : 1); i++) { const w = (i / 8) * Math.PI * 2; if (gelaende.wassertiefe(f.pos.x + Math.sin(w) * r, f.pos.z + Math.cos(w) * r) > 0.05) { naechst = r; break; } }
+        }
+        wasserNaehe = naechst === Infinity ? 0 : 1 - naechst / weite;
+      } else wasserNaehe = 0;
+    }
+    const voegel = himmel.werte.tag * (j.jahreszeit === 'fruehling' || j.jahreszeit === 'sommer' ? 1 : j.jahreszeit === 'herbst' ? 0.3 : 0.05) * (1 - wz.niederschlag) * (1 - 0.5 * wz.nebel);
+    umweltton.aktualisiere(dt, { wind: wz.windStaerke, regen: wz.regenfall, wasserNaehe, voegel: spiel.laeuft && !spiel.pausiert ? voegel : 0 });
+  }
 
   // --- Hinweise ---
   let hinweisSperre = 0;
@@ -305,7 +483,7 @@ function baue() {
   }
 
   // --- Hauptschleife ---
-  const leer = { x: 0, y: 0, laufen: false, sprint: false, schleichen: false, springen: false };
+  const leer = { x: 0, y: 0, laufen: false, sprint: false, schleichen: false, springen: false, tempoMax: 0 };
   let letzte = performance.now(), warRaffer = false;
 
   // Ein Simulationsschritt: Bewegung von Figur und Pferd, Animation, Zeit, Hinweise, Speichern
@@ -326,43 +504,51 @@ function baue() {
       pz.anhalten = rz.willAbsteigen;
       pBewegung.aktualisiere(dt, pe, kam.zustand.gier);
       e.springen = false;
-      if (pz.galoppLeer) { eingabe.sprintErschoepft(false); zeigeHinweis('pferdErschoepft'); }
+      if (pz.galoppLeer) { eingabe.sprintErschoepft(); zeigeHinweis('pferdErschoepft'); }
       // Die Figur verbraucht im Sattel keine eigene Ausdauer
       f.ausdauer = Math.min(f.ausdauerMax, f.ausdauer + CONFIG.ausdauer.erholungStehen * dt);
       if (f.erschoepft && f.ausdauer >= CONFIG.ausdauer.sprintAb) f.erschoepft = false;
       f.sprintLeer = false; f.gerettet = false;
     } else {
-      // Ohne Reiter bleibt das Pferd stehen
+      // Ohne Reiter verhält sich das Pferd von selbst (grasen, trinken, umsehen, wandern im Areal);
+      // beim Auf- und Absitzen und im Zeitraffer bleibt es stehen
       pz.anhalten = false;
-      pBewegung.aktualisiere(dt, null, 0);
+      if (mitteOffen && pz.tempo === 0) { mitteOffen = false; verhalten.setzeMitte(pz.pos.x, pz.pos.z); }
+      pBewegung.aktualisiere(dt, mitteOffen ? null : verhalten.aktualisiere(dt, f.pos, rz.zustand === 'frei' && !raffer), 0);
       if (rz.zustand === 'frei') {
         bewegung.aktualisiere(dt, ein, kam.zustand.gier, ego);
         reiten.stossAb();
-        if (f.sprintLeer) eingabe.sprintErschoepft(true);
+        if (f.sprintLeer) eingabe.sprintErschoepft();
         if (f.gerettet) {
           // Im tiefen Wasser untergegangen: zurück am letzten sicheren Uferpunkt
           beine.setzeZurueck(f);
-          ui.meldung(f.ausruestung === 'schwer' ? MELDUNGEN.untergegangenSchwer : MELDUNGEN.untergegangen, 'schlecht', 7000);
+          ui.meldung(f.lastKg >= CONFIG.last.schwerAb ? MELDUNGEN.untergegangenSchwer : MELDUNGEN.untergegangen, 'schlecht', 7000);
         }
         if (f.schwimmt && fackel.zustand.an) { ui.setzeFackel(fackel.setze(false)); ui.meldung(MELDUNGEN.fackelNass); }
       }
     }
-    pAnimation.aktualisiere(dt, pz, rz.zustand !== 'frei');
+    pAnimation.aktualisiere(dt, pz, rz.zustand !== 'frei', rz.zustand === 'frei' && verhalten.zustand.aktiv ? verhalten.zustand : null);
     // Auf- und Absitzen sowie der Sitz im Sattel
     const ereignis = reiten.aktualisiere(dt);
     if (ereignis === 'aufgesessen') { ui.setzeReiten(true); eingabe.beendeSchleichen(); eingabe.beendeSprint(); pferdeton.schnauben(naehe()); pAnimation.schlageSchweif(); }
-    else if (ereignis === 'abgestiegen') { ui.setzeReiten(false); eingabe.beendeSprint(); }
+    else if (ereignis === 'abgestiegen') { ui.setzeReiten(false); eingabe.beendeSprint(); verhalten.setzeMitte(pz.pos.x, pz.pos.z); }
+    // Abspringen: Das Pferd läuft aus und bleibt stehen; dort liegt danach sein Areal
+    else if (ereignis === 'absprung') { ui.setzeReiten(false); eingabe.beendeSprint(); mitteOffen = true; }
     else if (ereignis === 'absteigen-eng') ui.meldung(MELDUNGEN.absteigenEng, 'schlecht');
     else if (ereignis === 'absteigen-wasser') ui.meldung(MELDUNGEN.absteigenWasser, 'schlecht');
     if (rz.zustand === 'frei') beine.aktualisiere(dt, f);
     fackel.aktualisiere(dt, ego);
+    if (rz.zustand === 'frei') wasserFigur(dt);
+    wasserPferd(dt);
     spritzer.aktualisiere(dt);
+    ringe.aktualisiere(dt, 0.12 + 0.88 * himmel.werte.tag);
     // Bedienelement zum Auf- und Absitzen
     const auf = reiten.pruefeAufsitzen();
     ui.setzePferdTaste(rz.zustand === 'reitet' ? 'ab' : auf.nah && auf.ok ? 'auf' : null);
     if (auf.nah && !auf.ok && auf.grund) zeigeHinweis(auf.grund === 'wasser' ? 'aufsitzenWasser' : 'aufsitzenSteil');
 
     tageslauf.aktualisiere(dt);
+    umweltSchritt(dt, raffer);
     if (raffer) { f.ausdauer = Math.min(f.ausdauerMax, f.ausdauer + 40 * dt); pz.ausdauer = Math.min(pz.ausdauerMax, pz.ausdauer + 40 * dt); }
     if (raffer !== warRaffer) { ui.zeigeZeitraffer(raffer); warRaffer = raffer; }
 
@@ -371,7 +557,7 @@ function baue() {
 
     // Automatisch speichern und an den Code erinnern
     spiel.autoUhr += dt;
-    if (spiel.autoUhr >= CONFIG.speichern.autoIntervallSek && f.amBoden && !raffer && (rz.zustand === 'frei' || rz.zustand === 'reitet')) {
+    if (spiel.autoUhr >= CONFIG.speichern.autoIntervallSek && (f.amBoden || rz.zustand === 'reitet') && !raffer && (rz.zustand === 'frei' || rz.zustand === 'reitet')) {
       spiel.autoUhr = 0;
       speichere('auto');
     }
@@ -386,6 +572,9 @@ function baue() {
     eingabe.setzeSprintSperre(reitet ? pz.erschoepft : f.erschoepft);
     ui.setzeHud(tageslauf.text(), f.ausdauer / f.ausdauerMax, f.erschoepft || f.ausdauer < 15,
       reitet ? { anteil: pz.ausdauer / pz.ausdauerMax, knapp: pz.erschoepft || pz.ausdauer < 15 } : null);
+    const wu = wirkung.zustand;
+    ui.setzeUmwelt(jahr.werte.name, wz.art === 'schnee' || wz.schneefall > 0.2 ? 'Schneefall' : wz.name,
+      wu.nass > 0.6 ? 'durchnässt' : null, wu.kaelte > UM.kaelteMeldungAb ? 'friert' : null, wu.hitze > 0.3 ? 'Hitze' : null);
   }
 
   // Für Tests: die Simulation mit festem Zeitschritt und vorgegebener Eingabe vorspulen.
@@ -420,6 +609,7 @@ function baue() {
       augen: figur.masse.augen - figur.masse.huefte, wippen: pAnimation.wippen, galopp: pAnimation.galoppAnteil,
     } : null;
     kam.aktualisiere(dt, f, figur.masse.groesse, figur.masse.augen, reit);
+    umweltBild(echtDt);
     himmel.aktualisiere(kam.kamera, f.pos);
     gras.aktualisiere(dt, f.pos);
     wald.aktualisiere(kam.kamera.position, stufe.sichtweite);
@@ -433,14 +623,28 @@ function baue() {
   pAnimation.aktualisiere(0.016, pz, false);
   requestAnimationFrame(bild);
 
+  // Ausrüstung im Spiel ändern (Inventar): nur zu Fuß; die Figur wird neu gebaut
+  function aendereInventar(d) {
+    if (rz.zustand !== 'frei') return 'reitet';
+    if (d.art === 'kleidung') inventar.setzeKleidung(d.id, d.wert); else inventar.lege(d.id, !!d.wert);
+    baueFigur();
+    beine.aktualisiere(0.016, f);
+    return 'ok';
+  }
+  ui.setzeInventarQuelle(() => ({ kleidung: inventar.zustand.kleidung, ausruestung: inventar.zustand.ausruestung, werte: inventar.werte(), last: bewegung.last() }));
+
   return {
-    renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, fackel, figur, bewegung, beine,
-    pferd, reiten, pferdeton, spuren, spritzer, setzePferd, faerbePferd, zeigeHinweis,
+    renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, bewegung, inventar, aendereInventar,
+    get figur() { return figur; }, get beine() { return beine; }, get fackel() { return fackel; }, get reiten() { return reiten; }, get merkmale() { return merkmale; },
+    pferd, pferdeton, spuren, spritzer, ringe, jahr, wetter, wirkung, niederschlag, umweltton, natur: NATUR, setzeUmweltSofort, umweltBild, setzePferd, faerbePferd, zeigeHinweis,
+    absprung() { ui.setzeReiten(false); eingabe.beendeSprint(); mitteOffen = true; },
     kam, eingabe, qualitaet, f, standDaten, wendeStandAn, neuesSpiel, speichere, wendeEinstellungenAn, simuliere, setzeFigur,
   };
 }
 
 let S = null; // Spielsysteme nach dem Aufbau
+// Figurenbaukasten vor Spielbeginn
+const baukasten = erzeugeBaukasten(document.getElementById('ui'), (merkmale, kleidung) => aktion('neu', { merkmale, kleidung }), () => {});
 
 function starteSpiel() {
   spiel.laeuft = true; spiel.pausiert = false;
@@ -465,7 +669,15 @@ function aktion(name, wert) {
       catch (f) { ui.meldung(f.message, 'schlecht'); }
       break;
     }
-    case 'neu': S.neuesSpiel(); starteSpiel(); break;
+    case 'neu': S.neuesSpiel(wert || null); starteSpiel(); break;
+    case 'baukasten': baukasten.oeffne(); break;
+    case 'inventar': {
+      const e = S.aendereInventar(wert);
+      if (e === 'reitet') ui.meldung('Die Ausrüstung lässt sich nur zu Fuß ändern.', 'schlecht');
+      S.speichere('auto');
+      ui.zeigeMenue('inventar');
+      break;
+    }
     case 'menue':
       if (!spiel.laeuft) { if (ui.menueOffen) ui.schliesseMenue(); break; }
       if (S.tageslauf.imZeitraffer) break;
@@ -488,7 +700,7 @@ function aktion(name, wert) {
     case 'rasten':
     case 'warten':
       if (S.f.schwimmt || S.f.sinkt || (S.reiten.zustand.zustand === 'reitet' && S.pferd.zustand.schwimmt)) { ui.meldung('Im tiefen Wasser können Sie nicht rasten.', 'schlecht'); break; }
-      if (S.reiten.zustand.zustand === 'aufsitzen' || S.reiten.zustand.zustand === 'absitzen') break;
+      if (S.reiten.zustand.zustand !== 'frei' && S.reiten.zustand.zustand !== 'reitet') break;
       ui.schliesseMenue(); pausiere(false);
       if (name === 'rasten') S.tageslauf.vergehen(Number(wert) || 1); else S.tageslauf.warteBis(Number(wert) || 0);
       break;
@@ -499,18 +711,26 @@ function aktion(name, wert) {
       if (r.zustand.zustand === 'frei') {
         const p = r.pruefeAufsitzen();
         if (p.nah && !p.ok && p.grund) S.zeigeHinweis(p.grund === 'wasser' ? 'aufsitzenWasser' : 'aufsitzenSteil');
-        else r.sitzeAuf();
+        else if (r.sitzeAuf() === 'eng') ui.meldung(MELDUNGEN.aufsitzenEng, 'schlecht');
       } else if (r.zustand.zustand === 'reitet') {
         const e = r.steigeAb();
         if (e === 'wasser') ui.meldung(MELDUNGEN.absteigenWasser, 'schlecht');
         else if (e === 'eng') ui.meldung(MELDUNGEN.absteigenEng, 'schlecht');
+        else if (e === 'sprung') S.absprung();
       }
       break;
     }
     case 'fackel':
       if (!spiel.laeuft || spiel.pausiert) break;
       if (S.f.schwimmt || S.f.sinkt) { ui.meldung('Im Wasser lässt sich keine Fackel halten.'); break; }
+      if (!S.fackel.zustand.an && S.wetter.zustand.regenfall > CONFIG.umwelt.regenLoeschtAb && S.wirkung.zustand.an) { ui.meldung(MELDUNGEN.fackelRegen); break; }
       ui.setzeFackel(S.fackel.schalte());
+      break;
+    case 'jahreszeitWeiter':
+      // zum Testen: im Zeitraffer bis zum Beginn der nächsten Jahreszeit
+      if (S.f.schwimmt || S.f.sinkt || (S.reiten.zustand.zustand !== 'frei' && S.reiten.zustand.zustand !== 'reitet')) break;
+      ui.schliesseMenue(); pausiere(false);
+      S.tageslauf.vergehen(S.jahr.stundenBisWechsel() + 0.3);
       break;
     case 'zeitrafferAbbrechen': S.tageslauf.abbrechen(); break;
     case 'codeErzeugen': ui.codeFeld().value = speicher.exportiere(S.standDaten()); break;
@@ -541,7 +761,7 @@ function aktion(name, wert) {
       else if (n === 'empf') einstellungen.empfindlichkeit = Number(w);
       else if (n === 'tag') einstellungen.stundenDauer = Number(w);
       else if (n === 'nacht') einstellungen.nachtHelligkeit = Number(w);
-      else if (n === 'ausruestung') einstellungen.ausruestung = String(w);
+      else if (n === 'wetter') { S.wetter.halteFest(w === 'auto' ? null : String(w)); break; }
       else if (n === 'fell') { S.faerbePferd(String(w), S.pferd.farbe.maehne); S.speichere('auto'); break; }
       else if (n === 'maehne') { S.faerbePferd(S.pferd.farbe.fell, String(w)); S.speichere('auto'); break; }
       else if (n === 'hinweise') { einstellungen.hinweise = !!w; if (!w) ui.verbergeHinweis(); }
@@ -571,7 +791,8 @@ requestAnimationFrame(() => setTimeout(() => {
     S = baue();
     ui.zeigeStart(!!speicher.ladeNeuesten());
     // Zugriff für Tests und Fehlersuche
-    window.__spiel = { VERSION, CONFIG, WELT, spiel, einstellungen, speicher, ton, ui, aktion, diagnose, ...S };
+    // (die Figur wird bei Änderungen neu gebaut: Die Zugriffe darauf bleiben über Getter aktuell)
+    window.__spiel = Object.defineProperties({ VERSION, CONFIG, WELT, spiel, einstellungen, speicher, ton, ui, aktion, diagnose, baukasten }, Object.getOwnPropertyDescriptors(S));
   } catch (f) {
     console.error(f);
     ui.startFehler(`Das Spiel konnte nicht gestartet werden: ${f.message}`);

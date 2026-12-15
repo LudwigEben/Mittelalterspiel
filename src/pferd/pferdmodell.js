@@ -98,6 +98,12 @@ export function erzeugePferdmodell() {
   netz(new THREE.BoxGeometry(0.3 * k, 0.12 * k, 0.06 * k).translate(0, 0.43 * k, 0.2 * k), M.leder, sattel);     // Vorderzwiesel
   netz(new THREE.BoxGeometry(0.34 * k, 0.14 * k, 0.06 * k).translate(0, 0.44 * k, -0.28 * k), M.leder, sattel);  // Hinterzwiesel
   netz(new THREE.TorusGeometry(0.335 * k, 0.018 * k, 5, 16).scale(1, 1.08, 1).translate(0, 0, 0.12 * k), M.gurt, sattel, false);
+  // Steigbügel: Riemen und Bügel auf beiden Seiten
+  for (const s of [1, -1]) {
+    netz(new THREE.BoxGeometry(0.014 * k, 0.4 * k, 0.03 * k).translate(s * 0.345 * k, 0.03 * k, 0.1 * k), M.gurt, sattel, false);
+    netz(new THREE.TorusGeometry(0.06 * k, 0.011 * k, 4, 10).scale(1, 1.15, 1).translate(s * 0.37 * k, -0.15 * k, 0.1 * k), M.leder, sattel, false);
+    netz(new THREE.BoxGeometry(0.12 * k, 0.012 * k, 0.05 * k).translate(s * 0.37 * k, -0.215 * k, 0.1 * k), M.leder, sattel, false);
+  }
   for (const s of [1, -1]) {
     netz(new THREE.BoxGeometry(0.02 * k, 0.44 * k, 0.03 * k).translate(s * 0.33 * k, 0.02 * k, 0.1 * k), M.gurt, sattel, false);     // Bügelriemen
     netz(new THREE.BoxGeometry(0.1 * k, 0.02 * k, 0.12 * k).translate(s * 0.37 * k, -0.24 * k, 0.1 * k), M.gurt, sattel, false);     // Steigbügel

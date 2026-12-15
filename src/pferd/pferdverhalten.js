@@ -1,0 +1,166 @@
+// Verhalten des Pferdes ohne Reiter: Es steht nicht starr, sondern grast auf der Wiese, geht
+// gelegentlich zum Wasser und trinkt, schaut sich im Wald um und wandert im gemächlichen Schritt
+// (selten in kurzem ruhigem Trab) in einem eng begrenzten Areal um die Stelle, an der der Reiter
+// abgestiegen ist. Es verlässt das Areal nie und meidet unbegehbares Gelände und tiefes Wasser.
+// Tritt der Spieler zum Aufsitzen heran, bleibt es ruhig stehen.
+import { CONFIG } from '../config.js';
+import { zufallsgenerator, winkelDiff } from '../kern/rauschen.js';
+
+export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
+  const P = CONFIG.pferd, V = P.verhalten;
+  const pz = bewegung.zustand;
+  const rnd = zufallsgenerator(4711);
+  const zwischen = ([a, b]) => a + rnd() * (b - a);
+  const maxSteigung = Math.tan((P.maxNeigungGrad * Math.PI) / 180) * 0.8;
+  const grenze = gelaende.daten.begehbar - P.kreisAbstand - 1;
+
+  const z = {
+    art: 'stehen',            // 'stehen' | 'grasen' | 'umsehen' | 'wandern' | 'zurTraenke' | 'trinken'
+    mitte: { x: 0, z: 0 },    // Mittelpunkt des Areals
+    radius: V.radius,
+    angebunden: false,        // Schnittstelle für später (Anbinden); noch ohne Wirkung
+    an: true,                 // Verhalten eingeschaltet (für Tests abschaltbar)
+    aktiv: false,             // wird gerade berechnet (nur in der Nähe des Spielers)
+    kopfTief: 0, blick: 0, kauen: 0, wachsam: false,   // Vorgaben für die Animation
+    ziel: { x: 0, z: 0 }, trab: 0,
+    traenke: null,            // { x, z }: flache Stelle am Wasser innerhalb des Areals
+    wechsel: 0,               // Zahl der Verhaltenswechsel (Tests)
+  };
+  const eingabe = { x: 0, y: 0, trab: false, galopp: false, springen: false, tempoMax: 0, wendeEng: false };
+  const g = { x: 0, z: 0 };
+  let dauer = 4, blickUhr = 0, fest = 0, seitTrinken = 0;
+
+  // Darf das Pferd an dieser Stelle stehen? (im Areal, nicht zu steil, kein tiefes Wasser, kein Hindernis)
+  function begehbar(x, zz, wasserMax = V.wasserMax) {
+    if (Math.hypot(x - z.mitte.x, zz - z.mitte.z) > z.radius - V.rand) return false;
+    if (Math.abs(x) > grenze || Math.abs(zz) > grenze) return false;
+    if (gelaende.wassertiefe(x, zz) > wasserMax) return false;
+    gelaende.gefaelle(x, zz, g);
+    if (Math.hypot(g.x, g.z) > maxSteigung) return false;
+    return !physik.blockiert(x, zz, gelaende.hoehe(x, zz), P.radius + 0.3);
+  }
+  function wegFrei(x0, z0, x1, z1) {
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.7));
+    for (let i = 1; i <= n; i++) if (!begehbar(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n)) return false;
+    return true;
+  }
+  // Flache Stelle am Wasser im Areal suchen (einmal je Areal)
+  function sucheTraenke() {
+    z.traenke = null;
+    let beste = Infinity;
+    for (let r = 1; r <= z.radius - V.rand; r += 0.75) {
+      for (let i = 0; i < 20; i++) {
+        const w = (i / 20) * Math.PI * 2, x = z.mitte.x + Math.sin(w) * r, zz = z.mitte.z + Math.cos(w) * r;
+        const t = gelaende.wassertiefe(x, zz);
+        if (t < V.trinkTiefe[0] || t > V.trinkTiefe[1] || !begehbar(x, zz)) continue;
+        if (r < beste) { beste = r; z.traenke = { x, z: zz }; }
+      }
+      if (z.traenke) return;
+    }
+  }
+
+  function waehle(art, d) {
+    if (art !== z.art) z.wechsel++;
+    z.art = art; dauer = d; fest = 0; z.trab = 0;
+  }
+  function wandere() {
+    for (let i = 0; i < 10; i++) {
+      const w = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * z.radius * V.zielAnteil;
+      const x = z.mitte.x + Math.sin(w) * r, zz = z.mitte.z + Math.cos(w) * r;
+      if (Math.hypot(x - pz.pos.x, zz - pz.pos.z) < 2 || !begehbar(x, zz) || !wegFrei(pz.pos.x, pz.pos.z, x, zz)) continue;
+      z.ziel.x = x; z.ziel.z = zz;
+      waehle('wandern', V.wandernMax);
+      if (rnd() < V.trabAnteil) z.trab = zwischen(V.trabSek);
+      return true;
+    }
+    return false;
+  }
+  // Nächstes Verhalten nach der Umgebung: Wiese (grasen), Wald (umsehen), Wasser im Areal (trinken)
+  function naechstes() {
+    const art = gelaende.untergrund(pz.pos.x, pz.pos.z), r = rnd();
+    if (art === 'waldboden') {
+      if (r < V.wald.umsehen) return waehle('umsehen', zwischen(V.umsehen));
+      if (r < V.wald.umsehen + V.wald.wandern && wandere()) return null;
+      return waehle('stehen', zwischen(V.stehen));
+    }
+    const A = V.anteile;
+    // (liegt Wasser im Areal, trinkt es gelegentlich, spätestens nach einer Weile)
+    if (z.traenke && (r < A.trinken || seitTrinken > V.trinkenSpaetestens) && wegFrei(pz.pos.x, pz.pos.z, z.traenke.x, z.traenke.z)) {
+      z.ziel.x = z.traenke.x; z.ziel.z = z.traenke.z;
+      return waehle('zurTraenke', V.wandernMax);
+    }
+    if (r < A.trinken + A.grasen && art === 'gras') return waehle('grasen', zwischen(V.grasen));
+    if (r < A.trinken + A.grasen + A.wandern && wandere()) return null;
+    return waehle(rnd() < 0.3 ? 'umsehen' : 'stehen', zwischen(V.stehen));
+  }
+
+  function ruhe() { z.kopfTief = 0; z.blick = 0; z.kauen = 0; z.wachsam = false; }
+
+  // Mittelpunkt des Areals setzen (Ausgangsposition, Ort des Absteigens, geladener Spielstand)
+  function setzeMitte(x, zz) {
+    z.mitte.x = x; z.mitte.z = zz;
+    sucheTraenke();
+    ruhe();
+    waehle('stehen', zwischen(V.stehen));
+  }
+
+  // Aufruf je Bild. figurPos: Standort der Figur; zuFuss: Die Figur ist frei zu Fuß unterwegs.
+  // Liefert die Bewegungseingabe für das Pferd oder null (es bleibt stehen).
+  function aktualisiere(dt, figurPos, zuFuss) {
+    const abstand = Math.hypot(figurPos.x - pz.pos.x, figurPos.z - pz.pos.z);
+    z.aktiv = z.an && abstand < V.aktivRadius;
+    if (!z.aktiv || pz.schwimmt || pz.springt) { ruhe(); return null; }
+    // Der Spieler tritt zum Aufsitzen heran: Das Pferd bricht ab und bleibt ruhig stehen
+    if (!zuFuss || abstand < V.ruheAbstand) {
+      if (z.art !== 'stehen') waehle('stehen', zwischen(V.stehen));
+      dauer = Math.max(dauer, V.stehen[0]);
+      ruhe();
+      return null;
+    }
+    dauer -= dt;
+    seitTrinken = z.art === 'trinken' ? 0 : seitTrinken + dt;
+    if (z.art === 'wandern' || z.art === 'zurTraenke') {
+      ruhe();
+      const zurTraenke = z.art === 'zurTraenke';
+      const dx = z.ziel.x - pz.pos.x, dz = z.ziel.z - pz.pos.z, d = Math.hypot(dx, dz);
+      if (d < (zurTraenke ? V.traenkeAbstand : V.ankunft)) {
+        waehle(zurTraenke ? 'trinken' : 'stehen', zwischen(zurTraenke ? V.trinken : V.stehen));
+        return null;
+      }
+      const fx = Math.sin(pz.gier), fz = Math.cos(pz.gier);
+      const mx = pz.pos.x - z.mitte.x, mz = pz.pos.z - z.mitte.z, vomMittelpunkt = Math.hypot(mx, mz);
+      const nachAussen = mx * fx + mz * fz > 0;
+      // Voraus muss es begehbar sein; sonst bricht es ab (kein tiefes Wasser, kein Steilhang, kein Hindernis)
+      const vx = pz.pos.x + fx * V.voraus, vz = pz.pos.z + fz * V.voraus;
+      const frei = begehbar(vx, vz, zurTraenke ? V.trinkTiefe[1] + 0.1 : V.wasserMax) || (!nachAussen && vomMittelpunkt > z.radius - V.rand - V.voraus);
+      const abweichung = Math.abs(winkelDiff(pz.gier, Math.atan2(dx, dz)));
+      const wendet = abweichung > V.wendeAb;
+      if ((!frei && !wendet) || pz.blockiert) fest += dt; else fest = Math.max(0, fest - dt);
+      if (fest > 0.5 || dauer <= 0) { waehle('stehen', zwischen(V.stehen) * 0.5); return null; }
+      const e = eingabe;
+      e.x = (-dx / d) * V.auslenkung; e.y = (dz / d) * V.auslenkung;
+      if (z.trab > 0) z.trab -= dt;
+      e.trab = z.trab > 0 && !wendet && d > 2.5;
+      e.tempoMax = e.trab ? V.trabTempo : V.schrittTempo;
+      // Große Richtungsänderungen: gemächlich nahezu auf der Stelle wenden
+      e.wendeEng = wendet;
+      if (wendet) e.tempoMax = V.wendeTempo;
+      // Am Rand des Areals geht es nicht weiter nach außen
+      if (nachAussen && vomMittelpunkt > z.radius - 0.4) { e.tempoMax = 0.02; e.wendeEng = true; }
+      if (!frei) e.tempoMax = Math.min(e.tempoMax, V.wendeTempo);
+      return e;
+    }
+    // Ruhende Verhaltensweisen
+    z.wachsam = z.art === 'umsehen';
+    z.kopfTief = z.art === 'grasen' || z.art === 'trinken' ? 1 : 0;
+    z.kauen = z.art === 'grasen' ? 1 : z.art === 'trinken' ? 0.3 : 0;
+    if (z.art === 'umsehen') {
+      blickUhr -= dt;
+      if (blickUhr <= 0) { blickUhr = zwischen(V.blickWechsel); z.blick = (rnd() * 2 - 1) * (0.45 + 0.55 * rnd()); }
+    } else z.blick = 0;
+    if (dauer <= 0) naechstes();
+    return null;
+  }
+
+  return { zustand: z, aktualisiere, setzeMitte, begehbar };
+}

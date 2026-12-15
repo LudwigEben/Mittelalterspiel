@@ -1,36 +1,34 @@
 // Zentrale Konfiguration: alle Stellschrauben des Spiels an einer Stelle.
 // Spielinhalte (Orte, Hindernisse, Texte) stehen in src/daten/.
 
-export const VERSION = '0.2.0';
-export const STUFE = '1b';
-export const SPIELSTAND_VERSION = 2;
+export const VERSION = '0.3.0';
+export const STUFE = '2';
+export const SPIELSTAND_VERSION = 3;
 // Baustand: wird beim Build automatisch gesetzt (Datum, Uhrzeit, Kurzkennung des Commits)
 export const BAUSTAND = typeof __BAUSTAND__ === 'string' ? __BAUSTAND__ : 'Entwicklung';
 
 export const CONFIG = {
   figur: {
-    groesse: 1.78,          // m (ab Stufe 3 im Figurenbaukasten wählbar)
+    groesse: 1.78,          // m, Standard; im Figurenbaukasten wählbar (wird beim Bau der Figur gesetzt)
+    groesseMin: 1.6, groesseMax: 1.95,
     radius: 0.28,           // m, Kollisionsradius
     masse: 72,              // kg Körpermasse
   },
 
-  // Vorläufige Gewichtsklassen der Ausrüstung zum Testen (Einstellungen → „Ausrüstung“).
-  // Sie werden in Stufe 3 durch den Figurenbaukasten ersetzt.
-  // kg: Gewicht der Ausrüstung; schwimmKosten: Faktor auf den Ausdauerverbrauch beim Schwimmen;
-  // schwimmTempo: Faktor auf das Schwimmtempo. Vorerst wirkt die Ausrüstung nur beim Schwimmen.
-  ausruestung: {
-    start: 'ohne',
-    klassen: {
-      ohne:   { name: 'ohne',   kg: 0,  schwimmKosten: 1,   schwimmTempo: 1 },
-      leicht: { name: 'leicht', kg: 14, schwimmKosten: 2.4, schwimmTempo: 0.8 },
-      schwer: { name: 'schwer', kg: 32, schwimmKosten: 14,  schwimmTempo: 0.5 },
-    },
+  // Gewicht von Kleidung, Rüstung und Waffen (Inventar): wirkt vorerst nur beim Schwimmen der Figur zu Fuß.
+  // Stützwerte: kg Gesamtgewicht, kosten: Faktor auf den Ausdauerverbrauch beim Schwimmen,
+  // tempo: Faktor auf das Schwimmtempo; dazwischen wird gemischt.
+  last: {
+    kg:     [0, 6,    14,  22,  32],
+    kosten: [1, 1.15, 2.4, 6,   14],
+    tempo:  [1, 0.97, 0.8, 0.65, 0.5],
+    schwerAb: 18,           // kg, ab hier gilt die Ausrüstung als schwer (Meldung beim Untergehen)
   },
 
   bewegung: {
-    gehen: 1.9,             // m/s
-    laufen: 4.8,            // m/s, auf festem Boden unbegrenzt möglich
-    sprint: 6.8,            // m/s, kostet Ausdauer
+    gehen: 1.9,             // m/s, nur noch Stützwert der Animation (langsames Gehen ist nicht mehr wählbar)
+    laufen: 4.8,            // m/s, Standard bei jeder Stickbewegung; auf festem Boden unbegrenzt möglich
+    sprint: 7.7,            // m/s, kostet Ausdauer
     schleichen: 0.9,        // m/s, geduckt
     beschleunigung: 13,     // m/s² am Boden
     bremsen: 15,            // m/s² am Boden ohne Eingabe
@@ -42,7 +40,8 @@ export const CONFIG = {
     wendeWinkelMin: 0.5,    // rad, ab dieser Abweichung wird das Losgehen gebremst …
     wendeWinkelMax: 1.2,    // rad, … und ab dieser ganz zurückgehalten, bis die Figur gedreht ist
     schwerkraft: 9.81,      // m/s²
-    sprunghoehe: 0.6,       // m ohne Last
+    sprunghoehe: 0.68,      // m ohne Last
+    sprungHockeSek: 0.12,   // s, kurze Hocke (Schwung holen) zwischen Antippen und Absprung
     stufenhoehe: 0.45,      // m, bis hierhin steigt die Figur ohne Sprung (etwa Kniehöhe)
     abstiegshoehe: 0.5,     // m, bis hierhin steigt die Figur ab, ohne zu fallen
     kletterDauer: 0.42,     // s, Hochziehen auf eine Kante, die im Sprung in Stufenhöhe erreicht wird
@@ -54,8 +53,8 @@ export const CONFIG = {
     // Steigung und Gefälle (Neigung als Verhältnis Höhe/Strecke: 0,1 = 10 %)
     hang: {
       abNeigung: 0.03,        // erst ab dieser Neigung wirken Steigung und Gefälle
-      bremseBergauf: 0.9,     // Tempoverlust je 100 % Steigung
-      minAnteilBergauf: 0.35, // langsamer als dieser Anteil wird es bergauf nicht
+      bremseBergauf: 1.9,     // Tempoverlust je 100 % Steigung
+      minAnteilBergauf: 0.25, // langsamer als dieser Anteil wird es bergauf nicht
       schubBergab: 0.5,       // Tempogewinn je 100 % Gefälle
       schubMax: 0.1,          // höchstens so viel schneller (10 %)
       steilAb: 0.3,           // ab diesem Gefälle wird wieder gebremst
@@ -64,18 +63,17 @@ export const CONFIG = {
       kostenBergauf: 2.0,     // Mehrverbrauch im Sprint je 100 % Steigung (Gehen und Laufen kosten nichts)
     },
     sprintNachlaufSek: 10,  // s ohne Bewegungseingabe, nach denen der Sprint-Zustand endet
-    laufNachSprintSek: 0.4, // s, Tastatur: nach erschöpftem Sprint läuft die Figur weiter, bis sie so lange steht
     rutschTempo: 2.2,       // m/s, Abrutschen an zu steilen Hängen
     fussRand: 0.1,          // m, Toleranz beim Stehen auf Kanten
   },
 
-  // Ausdauer: Gehen und Laufen kosten auf festem Boden nichts. Es kosten nur
+  // Ausdauer: Laufen kostet auf festem Boden nichts. Es kosten nur
   // Sprint, Laufen auf schwierigem Untergrund, Schwimmen, Springen und Hochziehen.
   ausdauer: {
     max: 100,               // Startwert der maximalen Ausdauer (wächst später durch Training, Stufe 8)
     sprintProSek: 4.5,      // Verbrauch im Sprint (ohne Ausrüstung etwa 22 s)
     erholungStehen: 14,     // Erholung je Sekunde
-    erholungGehen: 9,
+    erholungGehen: 9,       // beim Schleichen
     erholungLaufen: 4,
     sprungKosten: 7,
     kletterKosten: 4,
@@ -136,7 +134,7 @@ export const CONFIG = {
       schleichen: { schritt: 0.24, stand: 0.60, hub: 0.03,  arm: 0.08, neigung: 0.0,  wippen: 0.006, versatz: 0.0 },
       gehen:      { schritt: 0.38, stand: 0.50, hub: 0.035, arm: 0.26, neigung: 0.03, wippen: 0.010, versatz: 0.04 },
       laufen:     { schritt: 0.76, stand: 0.24, hub: 0.13,  arm: 0.5,  neigung: 0.11, wippen: 0.018, versatz: 0.1 },
-      sprint:     { schritt: 0.96, stand: 0.20, hub: 0.19,  arm: 0.75, neigung: 0.17, wippen: 0.02,  versatz: 0.12 },
+      sprint:     { schritt: 1.08, stand: 0.24, hub: 0.21,  arm: 0.75, neigung: 0.19, wippen: 0.02,  versatz: 0.27 },
     },
     gangRate: 9,            // 1/s, wie schnell die Gangwerte dem Tempo folgen
     bewegtAb: 0.35,         // m/s, ab diesem Tempo beginnt der Schrittzyklus …
@@ -171,6 +169,10 @@ export const CONFIG = {
     duckTiefe: 0.14,        // Anteil der Körpergröße, um den das Becken sinkt
     duckNeigung: 0.42,      // rad, Rumpf nach vorn
     duckRate: 7,            // 1/s, Tempo des Duckens
+    // Sprung: kurze, tiefe Hocke vor dem Absprung
+    sprungHockeTiefe: 0.2,  // Anteil der Körpergröße, um den das Becken in der Hocke sinkt
+    sprungHockeNeigung: 0.4,// rad, Rumpf nach vorn
+    sprungHockeRate: 38,    // 1/s, Tempo des Beckens in die Hocke und beim Abdrücken
     // Schwimmen (Kraul mit erhobenem Kopf)
     schwimmNeigung: 1.27,   // rad, Rumpf nahezu waagerecht
     schwimmZugProSek: 0.8,  // Armzyklen je Sekunde bei vollem Schwimmtempo (ein Zyklus = beide Arme)
@@ -200,7 +202,9 @@ export const CONFIG = {
     schrittMinAnteil: 0.45, // Anteil des Schritt-Tempos bei kleinster Auslenkung
     beschleunigung: 4.2,    // m/s²
     bremsen: 6.5,           // m/s², wenn ein langsamerer Gang gewünscht ist
-    ausrollen: 2.6,         // m/s² ohne Bewegungseingabe (bremst ausrollend bis zum Stand)
+    // Auslaufen ohne Bewegungseingabe: zügig, aber ohne Ruck bis zum Stand. Dauer (s) aus vollem
+    // Tempo der Gangart; dazwischen wird nach dem Tempo gemischt.
+    auslauf: { schritt: 0.25, trab: 0.7, galopp: 1.2 },
     // Lenken: Das Pferd dreht sich nicht auf der Stelle, sondern läuft einen Bogen
     wendeRadiusMin: 1.3,    // m, engster Bogen im Schritt
     querBeschleunigung: 6.5,// m/s², begrenzt die Drehung bei hohem Tempo (Galopp: Bogen von gut 20 m)
@@ -214,7 +218,7 @@ export const CONFIG = {
     maxNeigungGrad: 33,     // steilere Hänge sind nicht begehbar
     // Steigung und Gefälle (wie bei der Figur, eigene Werte); kostenBergauf gilt nur für den Galopp
     hang: {
-      abNeigung: 0.03, bremseBergauf: 1.1, minAnteilBergauf: 0.3,
+      abNeigung: 0.03, bremseBergauf: 2.1, minAnteilBergauf: 0.22,
       schubBergab: 0.4, schubMax: 0.08, steilAb: 0.25, steilBremse: 1.6, minAnteilBergab: 0.4,
       kostenBergauf: 2.5,
     },
@@ -254,14 +258,37 @@ export const CONFIG = {
     },
     aufsitzen: {
       abstand: 2.3,         // m, bis zu diesem Abstand erscheint das Bedienelement
-      dauer: 0.8,           // s für den Schwung in den Sattel (davor tritt die Figur an das Pferd heran)
-      geheTempo: 1.7,       // m/s beim Herantreten
-      schrittweite: 0.45,   // m je Schritt beim Herantreten
-      absitzDauer: 0.95,    // s Absteigen
-      seitenAbstand: 1.0,   // m neben dem Pferd steht die Figur vor dem Aufsitzen und nach dem Absteigen
+      // Dauer der Abschnitte (s), zusammen etwa 2 s: zum Pferd drehen und Hände an den Sattel, Fuß in den
+      // Steigbügel, hochziehen, Bein über den Pferderücken schwingen, setzen. Absteigen läuft rückwärts ab.
+      dauer: { drehen: 0.32, fuss: 0.36, hoch: 0.46, schwung: 0.58, setzen: 0.28 },
+      geheTempo: 2.2,       // m/s beim Herantreten an die linke Pferdeseite
+      umgehung: 1.8,        // m vor bzw. hinter der Pferdemitte führt der Weg um das Pferd herum
+      heranMaxSek: 7,       // s, danach bricht das Herantreten ab
+      seitenAbstand: 0.85,  // m neben dem Pferd steht die Figur vor dem Aufsitzen und nach dem Absteigen
       neigungMax: 0.3,      // steilere Hänge: kein Aufsitzen
       wasserMax: 0.15,      // m, tieferes Wasser: kein Aufsitzen
-      tempoMax: 0.35,       // m/s, das Pferd muss stehen (beim Absteigen hält es zuerst an)
+      tempoMax: 0.35,       // m/s, das Pferd muss stehen
+    },
+    // Abspringen aus der Bewegung mit Sturzrolle (gesteuerter Ablauf, ohne Schaden)
+    abspringen: {
+      tempoAb: 0.6,         // m/s, ab diesem Tempo des Pferdes springt die Figur ab, statt abzusteigen
+      tempoMax: 7.5,        // m/s, höchstens so viel Tempo des Pferdes nimmt die Figur mit
+      tempoAnteil: 0.8,     // Anteil des Tempos, den sie mitnimmt
+      seitTempo: 2.2,       // m/s zur Seite
+      flugDauer: 0.48,      // s vom Sattel bis zum Boden
+      rollDauer: 0.55,      // s, Grunddauer der Rolle …
+      rollDauerProTempo: 0.09, // … zuzüglich je m/s Absprungtempo
+      rollStreckeMin: 1.3,  // m, kürzeste Rolle
+      streckeProUmdrehung: 2.3, // m, darüber hinaus rollt die Figur ein weiteres Mal
+      flugNeigung: 1.15,    // rad, so weit ist der Körper beim Aufkommen schon nach vorn gedreht
+      hockNeigung: 0.4,     // rad, Vorlage in der Hocke am Ende der Rolle
+      neigung: 1.2,         // rad, Neigung zur Seite: Die Figur rollt über Schulter und Rücken, nie über den Kopf
+      verdrehung: 0.3,      // rad, der Körper ist dabei leicht eingedreht
+      rumpfBeugung: 0.8,    // rad, runder Rücken
+      kinn: 0.55,           // rad, Kopf zur Brust gezogen
+      aufstehDauer: 0.6,    // s
+      radius: 0.35,         // m, Kollisionsradius während der Rolle
+      kameraSek: 0.7,       // s, in denen die Kamera vom Pferd zur Figur wechselt
     },
     // Gangarten des Pferdes (Animation). zyklus: Strecke eines Bewegungszyklus (m);
     // stand: Anteil des Zyklus, in dem ein Huf am Boden ist; aufsetzen: Zeitpunkt im Zyklus, zu dem
@@ -284,20 +311,86 @@ export const CONFIG = {
       kopfDauerSek: [3, 6],
       schnaubenAlleSek: [14, 40],
     },
+    // Verhalten ohne Reiter (Zeitangaben in s als Spanne von … bis)
+    verhalten: {
+      radius: 8,            // m, Areal um die Stelle des Absteigens bzw. die Ausgangsposition
+      aktivRadius: 60,      // m, nur in dieser Nähe zum Spieler wird das Verhalten berechnet
+      ruheAbstand: 3.6,     // m, nähert sich der Spieler so weit, bleibt das Pferd ruhig stehen
+      zielAnteil: 0.7,      // Anteil des Radius, in dem es seine Ziele wählt
+      rand: 1.0,            // m, so viel Abstand hält es zum Rand des Areals
+      ankunft: 0.9,         // m, so nah am Ziel bleibt es stehen
+      traenkeAbstand: 1.5,  // m, so nah an der Wasserstelle bleibt es stehen und trinkt
+      auslenkung: 0.5,      // gedachte Stickauslenkung beim Wandern
+      schrittTempo: 1.0,    // m/s, gemächlicher Schritt
+      trabTempo: 3.7,       // m/s, kurzer ruhiger Trab
+      trabAnteil: 0.14,     // Anteil der Wanderungen, die mit einem kurzen Trab beginnen
+      trabSek: [1.2, 2.2],
+      wendeAb: 0.9,         // rad Abweichung vom Ziel, ab der es nahezu auf der Stelle wendet
+      wendeTempo: 0.3,      // m/s dabei
+      voraus: 1.3,          // m, so weit voraus prüft es den Boden
+      wasserMax: 0.35,      // m, tieferes Wasser betritt es nicht
+      trinkTiefe: [0.04, 0.3], // m, Wassertiefe einer Stelle zum Trinken
+      stehen: [5, 12], grasen: [9, 20], umsehen: [6, 12], trinken: [5, 9],
+      wandernMax: 16,       // s, danach bricht es eine Wanderung ab
+      trinkenSpaetestens: 150, // s, nach dieser Zeit ohne Trinken geht es zur Wasserstelle (falls eine im Areal liegt)
+      blickWechsel: [1.4, 3.2],
+      anteile: { trinken: 0.12, grasen: 0.5, wandern: 0.2 },     // auf Wiese und Weide; Rest: stehen
+      wald: { umsehen: 0.5, wandern: 0.2 },                      // im Wald; Rest: stehen
+    },
+    // Kopf und Hals: Nicken im Takt des Gangs, Wendung in die Kurve, Ausgleich beim Anhalten
+    kopf: {
+      nickenSchritt: 0.085, // rad, Pendeln des Halses im Schritt (zweimal je Zyklus)
+      nickenTrab: 0.045,    // rad, mäßiges Nicken im Trab
+      nickenGalopp: 0.2,    // rad, deutliches Nicken im Galopp (einmal je Sprung)
+      kopfNach: 0.55,       // Anteil, mit dem der Kopf dem Hals leicht verzögert nachschwingt
+      kopfVerzug: 0.09,     // Anteil des Zyklus, um den der Kopf dem Hals nachläuft
+      lenken: 0.42,         // rad, größte Wendung von Hals und Kopf in die Kurve
+      lenkRate: 4.5,        // 1/s
+      bremsen: 0.022,       // rad je m/s² Verzögerung: Kopf und Hals gehen beim Anhalten hoch und zurück
+      bremsenMax: 0.3,      // rad
+      bremsRate: 7,         // 1/s
+    },
     ton: { lautstaerke: 0.9, zaumzeug: 0.25, sattel: 0.2, atem: 0.3 },
   },
 
-  // Spuren (Fuß- und Hufabdrücke): Daten und Schnittstelle sind vorbereitet,
-  // die Darstellung folgt mit Stufe 2. tiefe: Eindrücktiefe je Untergrundart (m).
+  // Spuren (Fuß- und Hufabdrücke). tiefe: Eindrücktiefe je Untergrundart (m); sie bestimmt, wie deutlich
+  // ein Abdruck zu sehen ist. Auf hartem Untergrund gibt es keinen Abdruck, sondern ein Geräusch.
   spuren: {
     max: 600,               // Ringpuffer: so viele Abdrücke bleiben höchstens erhalten
-    tiefe: { sand: 0.03, matsch: 0.05, schnee: 0.07, ufer: 0.02, flachwasser: 0 },
-    // Untergründe, auf denen statt eines Abdrucks ein harter Hufschlag zu hören ist
-    hart: ['weg', 'hof', 'fels', 'hindernis'],
+    tiefe: { sand: 0.03, matsch: 0.05, schnee: 0.07, ufer: 0.025, flachwasser: 0 },
+    tiefeFeucht: 0.018,     // feuchter Boden (Gras, Waldboden, Weg) bei voller Nässe
+    feuchtAb: 0.3,          // ab dieser Bodennässe entstehen dort Abdrücke
+    tiefeVoll: 0.06,        // ab dieser Tiefe ist ein Abdruck voll sichtbar
+    gewichtProKg: 0.012,    // Zuwachs der Tiefe je kg Ausrüstung (Anteil)
+    pferdFaktor: 1.5,       // Hufe drücken tiefer ein
+    // Untergründe, auf denen statt eines Abdrucks ein harter Tritt bzw. Hufschlag zu hören ist
+    hart: ['weg', 'hof', 'fels', 'hindernis', 'eis'],
+    // Verblassen je Echtsekunde (Anteil): im Lauf der Zeit, bei Regen, bei Neuschnee, bei Tauwetter
+    verblassen: { zeit: 0.0008, regen: 0.03, neuschnee: 0.05, tauen: 0.02 },
+    dunkel: 0.5,            // größte Abdunklung des Bodens im Abdruck
   },
 
-  // Wasserspritzer (Hufe im flachen Wasser)
-  spritzer: { max: 160, schwerkraft: 9, dauer: 0.7, groesse: 0.09 },
+  // Wasserspritzer (Tropfen) von Figur und Pferd
+  spritzer: { max: 260, schwerkraft: 9, dauer: 0.7, groesse: 0.09 },
+
+  // Das Wasser reagiert auf Figur und Pferd: Wellenringe und Spritzer (Zahl begrenzt)
+  wasserEffekte: {
+    ringeMax: 56,           // so viele Ringe gleichzeitig (Ringpuffer)
+    ringDauer: 1.8,         // s, bis ein Ring verblasst ist
+    ringStart: 0.14,        // m, Anfangsradius
+    ringWachstum: 1.5,      // m, Zuwachs des Radius über die Lebensdauer
+    ringStaerke: 0.42,      // Helligkeit der Ringe
+    ringAb: 0.03,           // m Wassertiefe, ab der Schritte Ringe und Spritzer auslösen
+    tropfenJeTritt: 6,      // Tropfen je Schritt im flachen Wasser (im Lauf mehr)
+    tropfenArmzug: 4,       // Tropfen je Armzug beim Schwimmen
+    tropfenBeinschlag: 2,   // Tropfen je Beinschlag
+    beinschlagSek: 0.2,     // s zwischen zwei Spritzern des Beinschlags bei vollem Schwimmtempo
+    ringSekRuhe: 1.3,       // s zwischen zwei Ringen um die Figur beim Treiben auf der Stelle
+    ringSekBewegt: 0.45,    // … und beim Schwimmen
+    tropfenLandung: 18,     // Tropfen beim Sprung ins Wasser
+    pferdRingSek: 0.34,     // s zwischen zwei Ringen um das schwimmende Pferd
+    pferdTropfen: 5,        // Tropfen dabei
+  },
 
   // Touch-Bedienung (Maße in Bildpunkten, Abstände zusätzlich zur Safe-Area des Geräts)
   touch: {
@@ -317,9 +410,20 @@ export const CONFIG = {
     schulterSeite: 0.5,
     schulterHoehe: 0.92,    // Anteil der Körpergröße
     schleichAbsenkung: 0.17,// Anteil der Körpergröße, um den die Kamera beim Schleichen sinkt
+    // Hindernisse hinter der Figur: Die Kamera rückt weich gedämpft heran, aber nie näher als der
+    // Mindestabstand. Steht dann noch etwas im Weg, blickt sie hindurch (Nahgrenze des Bildes).
+    minAbstand: 1.7,        // m, Mindestabstand zur Figur
+    heranZeit: 0.3,         // s, weiche Annäherung an ein Hindernis (ohne Ruck: Die Bewegung setzt sanft ein)
+    zurueckZeit: 0.7,       // s, zurück auf den vollen Abstand
+    durchblickRate: 12,     // 1/s, Nachführen der Nahgrenze
+    nahGrenze: 0.12,        // m, Nahgrenze des Bildes ohne Hindernis
+    figurFrei: 0.75,        // m vor der Figur bleiben immer sichtbar (die Nahgrenze schneidet nie in die Figur)
+    bodenAbstand: 0.3,      // m, so hoch bleibt die Kamera mindestens über dem Gelände
+    seitenRate: 6,          // 1/s, seitlicher Versatz weicht einer Wand weich aus
     // Reiten: Die Schulterkamera liegt höher und weiter hinten und schwankt dezent mit dem Gang
     reiten: {
       abstand: 5.6,         // m hinter dem Reiter
+      minAbstand: 3.4,      // m, Mindestabstand an Hindernissen
       hoehe: 2.75,          // m über dem Boden
       seite: 0.75,          // m seitlich
       schwanken: 0.3,       // Anteil der Körperbewegung des Pferdes, den die Kamera mitmacht
@@ -336,11 +440,115 @@ export const CONFIG = {
     echtSekundenProSpielstunde: 240, // 1 Spielstunde = 4 Echtminuten, 1 Spieltag = 96 Echtminuten
     stundenDauerWahl: [1, 2, 4, 6, 8], // Echtminuten je Spielstunde zur Auswahl in den Einstellungen
     startStunde: 8,
-    startTagImJahr: 150,    // Ende Mai (Jahreszeiten folgen in Stufe 2)
     breitengrad: 50.2,      // etwa Mittelrhein/Wetterau
     zeitrafferStundenProSek: 1.6,
     zeitrafferMaxSek: 6,    // längere Wartezeiten laufen entsprechend schneller
     mondzyklusTage: 29.53,
+  },
+
+  // Jahreslauf. Die Jahreszeiten sind gerafft: Eine Jahreszeit dauert jahreszeitStunden Spielstunden
+  // (vorläufiger Startwert, die endgültige Festlegung steht aus). Ein Jahr sind vier Jahreszeiten.
+  jahr: {
+    jahreszeitStunden: 8,   // Spielstunden je Jahreszeit (bei 4 Echtminuten je Spielstunde: 32 Echtminuten)
+    startAnteil: 0.33,      // Jahresanteil zu Spielbeginn (0 = 1. Januar; 0,33 = Anfang Mai)
+    // Jahreszeiten nach dem Jahresanteil: Frühling ab März, Sommer ab Juni, Herbst ab September, Winter ab Dezember
+    grenzen: { fruehling: 2 / 12, sommer: 5 / 12, herbst: 8 / 12, winter: 11 / 12 },
+    tempMittel: 9.5,        // °C, Jahresmittel der Tagesmitteltemperatur
+    tempHub: 11,            // °C, Abweichung im Hochsommer und im tiefen Winter
+    tempWaermster: 0.56,    // Jahresanteil des wärmsten Tags (Ende Juli)
+    tempTagesgang: 6,       // °C, Schwankung zwischen Nacht und Nachmittag im Sommer (im Winter die Hälfte)
+  },
+
+  // Wetter. Dauer je Wetterlage in Spielstunden (von, bis); Übergänge laufen weich über uebergangStunden.
+  // gewichte: Häufigkeit der Wetterlagen je Jahreszeit.
+  wetter: {
+    start: 'sonne',
+    uebergangStunden: 0.22, // so lange dauert ein Wetterwechsel (bei 4 Echtminuten je Stunde: knapp eine Minute)
+    lagen: {
+      sonne:    { name: 'heiter',   dauer: [1.5, 4],   bewoelkung: 0.12, regen: 0,   nebel: 0,   wind: 0.2,  gewitter: 0 },
+      wolken:   { name: 'bewölkt',  dauer: [1, 3],     bewoelkung: 0.7,  regen: 0,   nebel: 0,   wind: 0.4,  gewitter: 0 },
+      regen:    { name: 'Regen',    dauer: [0.7, 2.2], bewoelkung: 0.95, regen: 0.7, nebel: 0.1, wind: 0.5,  gewitter: 0 },
+      gewitter: { name: 'Gewitter', dauer: [0.4, 1],   bewoelkung: 1,    regen: 1,   nebel: 0.1, wind: 0.9,  gewitter: 1 },
+      nebel:    { name: 'Nebel',    dauer: [0.8, 2],   bewoelkung: 0.55, regen: 0,   nebel: 1,   wind: 0.05, gewitter: 0 },
+      schnee:   { name: 'Schnee',   dauer: [0.8, 2.5], bewoelkung: 0.95, regen: 0.6, nebel: 0.2, wind: 0.35, gewitter: 0 },
+    },
+    // mögliche Folgelagen (glaubhafte Übergänge): auf Sonne folgt kein Gewitter ohne Wolken
+    folge: {
+      sonne: ['wolken', 'nebel'], wolken: ['sonne', 'regen', 'schnee', 'nebel'], regen: ['wolken', 'gewitter', 'regen'],
+      gewitter: ['regen', 'wolken'], nebel: ['sonne', 'wolken'], schnee: ['wolken', 'schnee'],
+    },
+    gewichte: {
+      fruehling: { sonne: 4, wolken: 4, regen: 3, gewitter: 1, nebel: 1.5, schnee: 0 },
+      sommer:    { sonne: 6, wolken: 3, regen: 2, gewitter: 2, nebel: 0.5, schnee: 0 },
+      herbst:    { sonne: 3, wolken: 4, regen: 4, gewitter: 0.5, nebel: 3, schnee: 0 },
+      winter:    { sonne: 3, wolken: 4, regen: 0, gewitter: 0, nebel: 2, schnee: 5 },
+    },
+    schneeUnter: 1.0,       // °C, darunter fällt Niederschlag als Schnee
+    tempWolken: -2,         // °C bei voller Bewölkung am Tag (nachts wärmt die Wolkendecke etwas)
+    tempSonne: 4,           // °C zusätzlich bei klarem Himmel an einem Sommernachmittag
+    tempRegen: -2,          // °C bei Regen
+    // Boden: Nässe, Matsch, Schneedecke und Eis (alle 0 … 1), Änderung je Spielstunde
+    nassProStunde: 2.4,     // Zunahme der Bodennässe bei vollem Regen
+    trockenProStunde: 0.35, // Abtrocknen bei Sonne und Wind
+    matschAbNass: 0.55,     // ab dieser Nässe wird der Boden matschig
+    matschProStunde: 1.2,   // Zunahme des Matschs bei sehr nassem Boden und bei Tauwetter
+    matschTrockenProStunde: 0.25,
+    schneeProStunde: 1.1,   // Zunahme der Schneedecke bei vollem Schneefall
+    tauProStundeGrad: 0.12, // Abnahme der Schneedecke je Stunde und Grad über dem Gefrierpunkt
+    eisProStundeGrad: 0.2,  // Zunahme des Eises je Stunde und Grad unter eisAbGrad
+    eisAbGrad: -1,          // °C, darunter frieren die Gewässer zu
+    eisTauProStundeGrad: 0.15,
+    eisTraegtAb: 0.7,       // ab diesem Anteil trägt das Eis Figur und Pferd
+    // Gewitter: Blitze (Abstand in Echtsekunden) und Donner
+    blitzAlleSek: [4, 14], blitzDauerSek: 0.28, donnerNachSek: [0.4, 3.5],
+    windBoeen: 0.35,        // Anteil der Schwankung des Winds
+    windDrehProStunde: 0.8, // rad, so schnell dreht der Wind höchstens
+  },
+
+  // Rückwirkung von Wetter und Jahreszeit auf die Bewegung
+  umwelt: {
+    // Bodenhaftung (1 = voll): Auf nassem Boden, Matsch, Schnee und Eis rutschen Figur und Pferd
+    griffNass: 0.45,        // Verlust der Haftung auf ganz nassem Boden (Gras, Erde, Weg)
+    griffNassStein: 0.3,    // … auf nassem Fels und Pflaster
+    griffMatsch: 0.5, griffSchnee: 0.7, griffEis: 0.14,
+    griffMin: 0.1,
+    schneeAb: 0.2,          // ab dieser Schneedecke gilt der Boden als Schnee (schwieriger Untergrund)
+    matschAb: 0.45,         // ab diesem Wert gilt weicher Boden als Matsch
+    matschBoden: ['gras', 'waldboden', 'weg', 'ufer'],   // Untergründe, die matschig werden
+    // Hitze: verteuert den Sprint und verlangsamt die Erholung
+    hitzeAb: 24, hitzeVoll: 32,   // °C
+    hitzeSprint: 0.6,       // Mehrverbrauch im Sprint bei voller Hitze (Anteil)
+    hitzeErholung: 0.5,     // Minderung der Erholung bei voller Hitze (Anteil)
+    hitzeLastProKg: 0.02,   // je kg Ausrüstung verschärft sich die Hitze um diesen Anteil
+    // Auskühlen der Figur: Kälte, Nässe und Wind kühlen aus, Kleidung schützt
+    kaelteAb: 9,            // °C gefühlte Temperatur, unter der die Figur auskühlt
+    kaelteProGradSek: 0.0006, // Auskühlen je Sekunde und Grad darunter
+    aufwaermenProSek: 0.012,  // Erholung je Sekunde, wenn es warm genug ist
+    windKaelte: 5,          // °C gefühlte Abkühlung bei vollem Wind
+    nassKaelte: 9,          // °C gefühlte Abkühlung, wenn die Figur durchnässt ist
+    bewegungWaerme: 4,      // °C gefühlte Erwärmung im Sprint (Laufen die Hälfte)
+    fackelWaerme: 3,        // °C mit brennender Fackel
+    kleidungWaerme: 4,      // °C Schutz der einfachen Kleidung des Knappen (ab Stufe 3 je Kleidungsstück)
+    nassProSekRegen: 0.02,  // Durchnässen der Figur je Sekunde bei vollem Regen
+    trocknenProSek: 0.004,  // Trocknen je Sekunde (in Sonne und Wärme schneller)
+    kaelteErholung: 0.6,    // Minderung der Erholung der Ausdauer bei voller Auskühlung (Anteil)
+    kaelteTempo: 0.1,       // Tempoverlust bei voller Auskühlung (Anteil)
+    kaelteMeldungAb: 0.5,   // ab diesem Wert erscheint „Sie frieren“
+    regenLoeschtAb: 0.35,   // ab dieser Regenstärke erlischt die Fackel
+    nebelSicht: 0.16,       // Anteil der Sichtweite im dichten Nebel
+    regenSicht: 0.55,       // Anteil der Sichtweite im starken Regen
+  },
+
+  // Himmel: Wolken, Abendrot, Sterne, Sternschnuppen
+  himmel: {
+    wolkenTempo: 0.012,     // Zug der Wolken (mit dem Wind schneller)
+    abendrot: 1.6,          // Stärke der Farben bei Sonnenauf- und -untergang
+    sterne: { niedrig: 1400, mittel: 3200, hoch: 5200 },   // Zahl der Sterne je Qualitätsstufe
+    milchstrasse: 0.38,     // Anteil der Sterne im Band der Milchstraße
+    schnuppeAlleSek: [7, 26], // Abstand zwischen zwei Sternschnuppen in klarer Nacht (Echtsekunden)
+    schnuppeDauer: [0.45, 0.9],
+    wolkenOktaven: { niedrig: 2, mittel: 3, hoch: 4 },
+    niederschlag: { niedrig: 350, mittel: 800, hoch: 1500 }, // Zahl der Tropfen bzw. Flocken
   },
 
   // Nacht: Grundhelligkeit ohne Fackel. Die Werte werden mit dem Regler
@@ -396,6 +604,8 @@ export const CONFIG = {
   },
 
   ton: { lautstaerke: 0.7 },
+  // Geräusche der Umwelt (Pegel 0 … 1)
+  umweltton: { schritt: 0.5, donner: 0.9, wind: 0.5, regen: 0.35, bach: 0.22, vogel: 0.08, vogelAlleSek: [3, 12], bachWeite: 26 },
 
   graswelt: { kachel: 64 },   // m, Kantenlänge des mitwandernden Grasfelds
 };

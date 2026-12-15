@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { zufallsgenerator } from '../kern/rauschen.js';
 import { CONFIG } from '../config.js';
+import { mitNatur } from '../umwelt/natur.js';
 
 const KACHEL = 90; // m, Kantenlänge einer Waldkachel (für Sichtprüfung)
 
@@ -44,7 +45,8 @@ export function erzeugeWald(W, gelaende, physik) {
   const rnd = zufallsgenerator(W.seed + 7);
   const gruppe = new THREE.Group();
   gruppe.name = 'wald';
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+  // (je Baumart ein Material: Laubbäume färben sich im Herbst und sind im Winter kahl)
+  const mats = ['laub', 'nadel'].map((art) => mitNatur(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), art));
   const geos = [laubbaumGeometrie(), nadelbaumGeometrie()];
   const halb = W.groesse / 2 - 8;
   const kacheln = new Map();
@@ -77,7 +79,7 @@ export function erzeugeWald(W, gelaende, physik) {
   const hoch = new THREE.Vector3(0, 1, 0), farbe = new THREE.Color();
   const netze = [];
   for (const k of kacheln.values()) {
-    const netz = new THREE.InstancedMesh(geos[k.art], mat, k.baeume.length);
+    const netz = new THREE.InstancedMesh(geos[k.art], mats[k.art], k.baeume.length);
     k.baeume.forEach((b, i) => {
       q.setFromAxisAngle(hoch, b.dreh);
       s.set(b.groesse, b.groesse * (0.9 + (b.ton - 0.82) * 0.6), b.groesse);
@@ -142,6 +144,7 @@ export function erzeugeGras(W, gelaende) {
         transformed *= 1.0 - smoothstep(uRadius * 0.6, uRadius * 0.97, entfernung);`);
   };
 
+  mitNatur(mat, 'gras');
   const netz = new THREE.InstancedMesh(geo, mat, MAX);
   netz.frustumCulled = false;
   netz.receiveShadow = true;
@@ -180,5 +183,7 @@ export function erzeugeGras(W, gelaende) {
     }
     if (geaendert) netz.instanceMatrix.needsUpdate = true;
   }
-  return { netz, setzeAnzahl, aktualisiere };
+  // Nach einem Wechsel des Untergrunds (Schnee) alle Büschel neu setzen
+  function erneuere() { kx.fill(-9999); uhr = 0; }
+  return { netz, setzeAnzahl, aktualisiere, erneuere };
 }

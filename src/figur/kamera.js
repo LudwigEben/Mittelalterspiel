@@ -3,11 +3,16 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { klemme, mische } from '../kern/rauschen.js';
 
-export function erzeugeKamera(physik) {
+export function erzeugeKamera(physik, gelaende) {
   const K = CONFIG.kamera, Wa = CONFIG.wasser, R = K.reiten;
   let sichtfeld = K.sichtfeld;
-  const kamera = new THREE.PerspectiveCamera(K.sichtfeld, 1, 0.12, 600);
-  const z = { modus: 'schulter', gier: 0, neigung: -0.12, abstand: K.schulterAbstand };
+  const kamera = new THREE.PerspectiveCamera(K.sichtfeld, 1, K.nahGrenze, 600);
+  const z = { modus: 'schulter', gier: 0, neigung: -0.12, abstand: K.schulterAbstand, frei: K.schulterAbstand, seite: K.schulterSeite, hub: 0 };
+  let nah = K.nahGrenze, tempoAbstand = 0;
+  const setzeNah = (wert, dt) => {
+    nah += (wert - nah) * (dt > 0 ? 1 - Math.exp(-dt * K.durchblickRate) : 1);
+    if (Math.abs(kamera.near - nah) > 0.004) { kamera.near = nah; kamera.updateProjectionMatrix(); }
+  };
   const blick = new THREE.Vector3(), anker = new THREE.Vector3(), ziel = new THREE.Vector3();
 
   function drehe(dGier, dNeigung) {
@@ -37,6 +42,7 @@ export function erzeugeKamera(physik) {
       kamera.position.set(f.pos.x + Math.sin(z.gier) * vor, y, f.pos.z + Math.cos(z.gier) * vor);
       ziel.copy(kamera.position).add(blick);
       kamera.lookAt(ziel);
+      setzeNah(K.nahGrenze, 0); z.frei = z.abstand;
       return;
     }
     // Schulterperspektive: Anker über der rechten Schulter, Kamera dahinter
@@ -45,23 +51,42 @@ export function erzeugeKamera(physik) {
     let ankerY = mische(f.sichtY + groesse * K.schulterHoehe - duck, wasser + Wa.schulterUeberWasser, f.schwimmAnteil);
     if (ra > 0) ankerY = mische(ankerY, f.sichtY + R.hoehe, ra) + schwank;
     const seite = mische(K.schulterSeite, R.seite, ra), abstandSoll = mische(K.schulterAbstand, R.abstand, ra);
-    anker.set(f.pos.x + rx * seite, ankerY, f.pos.z + rz * seite);
-    // Seitlicher Anker darf nicht in einer Wand stecken
-    if (physik.punktVerdeckt(anker.x, anker.y, anker.z, 0.15)) anker.set(f.pos.x, anker.y, f.pos.z);
-    // Abstand verkürzen, wenn Gelände oder Hindernisse im Weg sind
+    // Seitlicher Anker darf nicht in einer Wand stecken: Er weicht weich zur Figur hin aus (kein Sprung)
+    const seiteZiel = physik.punktInHindernis(f.pos.x + rx * seite, ankerY, f.pos.z + rz * seite, 0.15) ? 0 : seite;
+    z.seite += (seiteZiel - z.seite) * (1 - Math.exp(-dt * K.seitenRate));
+    anker.set(f.pos.x + rx * z.seite, ankerY, f.pos.z + rz * z.seite);
+    // Hindernisse hinter der Figur: freie Strecke bis zum ersten Hindernis
     let frei = abstandSoll;
-    const schritte = 10;
+    const schritte = 18;
     for (let i = 1; i <= schritte; i++) {
       const d = (i / schritte) * abstandSoll;
-      if (physik.punktVerdeckt(anker.x - blick.x * d, anker.y - blick.y * d, anker.z - blick.z * d)) {
-        frei = Math.max(0.35, ((i - 1) / schritte) * abstandSoll);
+      if (physik.punktInHindernis(anker.x - blick.x * d, anker.y - blick.y * d, anker.z - blick.z * d, 0.25)) {
+        frei = ((i - 1) / schritte) * abstandSoll;
         break;
       }
     }
-    // schnell heran, langsam wieder zurück
-    z.abstand += (frei - z.abstand) * (1 - Math.exp(-dt * (frei < z.abstand ? 30 : 5)));
+    z.frei = frei;
+    // Die Kamera rückt weich gedämpft heran, aber nie näher als der Mindestabstand: Die Figur bleibt sichtbar.
+    const minAb = Math.min(abstandSoll, mische(K.minAbstand, R.minAbstand, ra));
+    const soll = Math.max(minAb, frei - 0.1);
+    // (gedämpfte Feder: Die Bewegung setzt sanft ein und klingt sanft aus)
+    if (dt > 0) {
+      const omega = 2 / (soll < z.abstand ? K.heranZeit : K.zurueckZeit), x = omega * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+      const diff = z.abstand - soll, temp = (tempoAbstand + omega * diff) * dt;
+      tempoAbstand = (tempoAbstand - omega * temp) * ex;
+      z.abstand = soll + (diff + temp) * ex;
+    }
     kamera.position.copy(anker).addScaledVector(blick, -z.abstand);
-    ziel.copy(anker).addScaledVector(blick, 10);
+    // Gelände: Die Kamera bleibt über dem Boden (nur die Lage ändert sich, nicht der Blickwinkel)
+    const bodenY = gelaende.hoehe(kamera.position.x, kamera.position.z) + K.bodenAbstand;
+    const hubZiel = Math.max(0, bodenY - kamera.position.y);
+    z.hub = hubZiel > z.hub ? hubZiel : z.hub + (hubZiel - z.hub) * (1 - Math.exp(-dt * 4));
+    kamera.position.y += z.hub;
+    // Steht ein Hindernis näher als die Kamera, blickt sie hindurch: Die Nahgrenze des Bildes rückt
+    // bis vor das Hindernis, aber nie in die Figur.
+    const durch = frei < z.abstand - 0.05 ? Math.min(z.abstand - frei + 0.3, z.abstand - K.figurFrei) : K.nahGrenze;
+    setzeNah(Math.max(K.nahGrenze, durch), durch > nah ? 0 : dt);
+    ziel.copy(kamera.position).add(blick);
     kamera.lookAt(ziel);
   }
 

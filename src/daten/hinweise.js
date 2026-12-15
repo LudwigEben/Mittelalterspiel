@@ -2,12 +2,12 @@
 // die Sperrhinweise (einmalig: false) erscheinen bei Bedarf erneut.
 export const HINWEISE = {
   bewegen: {
-    touch: 'Stick unten links: gehen. Übriges Bild wischen: umsehen.',
-    tastatur: 'W A S D: gehen. Ins Bild klicken, dann mit der Maus umsehen.',
+    touch: 'Stick unten links: laufen. Übriges Bild wischen: umsehen.',
+    tastatur: 'W A S D: laufen. Ins Bild klicken, dann mit der Maus umsehen.',
   },
   gangarten: {
-    touch: '„Laufen“: Laufschritt. „Sprint“: kurz noch schneller, kostet Ausdauer. „Schleichen“: geduckt und leise.',
-    tastatur: 'Umschalttaste halten: laufen. R: Sprint (kostet Ausdauer). C: schleichen.',
+    touch: '„Sprint“: kurz schneller, kostet Ausdauer. „Schleichen“: geduckt, langsam und leise.',
+    tastatur: 'R: Sprint (kostet Ausdauer). C: schleichen.',
   },
   hindernis: {
     touch: 'Niedriges übersteigt die Figur von selbst. Für Höheres: „Sprung“.',
@@ -29,7 +29,7 @@ export const HINWEISE = {
   },
   reiten: {
     touch: 'Stick leicht: Schritt, voll: Trab. „Galopp“ kostet die Ausdauer des Pferdes. Niedriges überspringt es im Trab und Galopp.',
-    tastatur: 'W: Schritt, mit Umschalt: Trab, R: Galopp (kostet die Ausdauer des Pferdes). Niedriges überspringt es im Trab und Galopp. E: absteigen.',
+    tastatur: 'W: Schritt, mit Umschalt: Trab, R: Galopp (kostet die Ausdauer des Pferdes). Niedriges überspringt es im Trab und Galopp. E: absteigen, in Bewegung abspringen.',
   },
   pferdErschoepft: { text: 'Das Pferd ist außer Atem und fällt in den Trab. Galopp ist erst wieder möglich, wenn es sich etwas erholt hat.', einmalig: false },
   aufsitzenWasser: { text: 'Im Wasser können Sie nicht aufsitzen.', einmalig: false },
@@ -40,6 +40,9 @@ export const HINWEISE = {
   },
   rand: { text: 'Hier endet das Übungsgelände.', einmalig: false },
   erschoepft: { text: 'Außer Atem: Der Sprint ist zu Ende. Die Ausdauer kehrt rasch zurück, am schnellsten im Stehen.', einmalig: false },
+  kalt: { text: 'Sie frieren: Kälte, Nässe und Wind kühlen aus. Die Ausdauer erholt sich langsamer. Wärmere Kleidung, Bewegung und eine Fackel helfen.' },
+  rutschig: { text: 'Der Boden ist rutschig: Anhalten und Wenden brauchen länger.' },
+  hitze: { text: 'Hitze: Der Sprint kostet mehr Ausdauer, die Erholung dauert länger.' },
   sprintGesperrt: { text: 'Noch außer Atem. Ein neuer Sprint ist erst möglich, wenn sich die Ausdauer etwas erholt hat.', einmalig: false },
 };
 
@@ -49,5 +52,7 @@ export const MELDUNGEN = {
   untergegangenSchwer: 'Die schwere Ausrüstung zieht Sie unter Wasser. Mit letzter Mühe retten Sie sich zurück ans Ufer.',
   fackelNass: 'Die Fackel erlischt im Wasser.',
   absteigenWasser: 'Im tiefen Wasser können Sie nicht absteigen.',
+  fackelRegen: 'Der Regen löscht die Fackel.',
   absteigenEng: 'Hier ist kein Platz zum Absteigen.',
+  aufsitzenEng: 'Neben dem Pferd ist kein Platz zum Aufsitzen.',
 };

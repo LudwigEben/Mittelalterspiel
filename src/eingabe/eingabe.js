@@ -17,8 +17,7 @@ export function erzeugeEingabe(flaeche, ereignis) {
   // Jeder Finger bleibt bei dem Bedienelement, auf dem er aufgesetzt wurde
   const stick = { id: null, mx: 0, my: 0, dx: 0, dy: 0 };   // dx, dy: Auslenkung −1 … 1
   const wisch = { id: null, x: 0, y: 0 };
-  let laufSchalter = false, schleichSchalter = false, sprintSchalter = false, mausGedrueckt = false;
-  let nachSprint = false;         // Tastatur: nach erschöpftem Sprint weiterlaufen, bis die Figur anhält
+  let schleichSchalter = false, sprintSchalter = false, mausGedrueckt = false;
   let sprintSperre = false;       // Ausdauer unter der Mindestschwelle: kein neuer Sprint
   let letzteBewegung = 0;
 
@@ -28,31 +27,25 @@ export function erzeugeEingabe(flaeche, ereignis) {
   const inEingabefeld = (e) => e.target instanceof HTMLElement && !!e.target.closest('textarea, input, select');
 
   // --- Schalter ---
-  function schalteLaufen() {
-    laufSchalter = !laufSchalter;
-    if (laufSchalter) schleichSchalter = false; else { sprintSchalter = false; nachSprint = false; }
-    ereignis('schalter');
-  }
   // Sprint (auf dem Pferd: Galopp) ist ein Umschalter. Er endet durch erneutes Antippen,
   // durch Schleichen, bei leerer Ausdauer und nach längerem Stillstand (Nachlauf).
   function schalteSprint() {
     if (!sprintSchalter && sprintSperre) { ereignis('sprintGesperrt'); return; }
-    sprintSchalter = !sprintSchalter; nachSprint = false;
+    sprintSchalter = !sprintSchalter;
     letzteBewegung = performance.now();
     if (sprintSchalter) schleichSchalter = false;
     ereignis('schalter');
   }
   function schalteSchleichen() {
     schleichSchalter = !schleichSchalter;
-    if (schleichSchalter) { laufSchalter = false; sprintSchalter = false; nachSprint = false; }
+    if (schleichSchalter) sprintSchalter = false;
     ereignis('schalter');
   }
   // Die Ausdauer ist im Sprint ausgegangen: Der Sprint-Zustand endet, die Figur läuft normal weiter
-  // (zuFuss: false beim Reiten; dort fällt das Pferd von selbst auf Trab zurück)
-  function sprintErschoepft(zuFuss = true) {
+  // (beim Reiten fällt das Pferd auf Trab zurück)
+  function sprintErschoepft() {
     if (!sprintSchalter) return;
     sprintSchalter = false;
-    if (zuFuss) { if (z.geraet === 'touch') laufSchalter = true; else nachSprint = true; }
     ereignis('schalter');
   }
   function setzeSprintSperre(an) {
@@ -187,9 +180,11 @@ export function erzeugeEingabe(flaeche, ereignis) {
     else {
       const still = (jetzt - letzteBewegung) / 1000;
       if (sprintSchalter && still > B.sprintNachlaufSek) { sprintSchalter = false; ereignis('schalter'); }
-      if (nachSprint && still > B.laufNachSprintSek) nachSprint = false;
     }
-    z.laufen = z.aktiv && (tasten.has('ShiftLeft') || tasten.has('ShiftRight') || laufSchalter || nachSprint);
+    // Umschalt: nur beim Reiten von Belang (Trab); zu Fuß ist Laufen der Standard
+    z.laufen = z.aktiv && (tasten.has('ShiftLeft') || tasten.has('ShiftRight'));
+    // Solange die Ausdauer unter der Mindestschwelle liegt, gibt es keinen Sprint
+    if (sprintSchalter && sprintSperre) { sprintSchalter = false; ereignis('schalter'); }
     z.sprint = z.aktiv && sprintSchalter;
     z.schleichen = z.aktiv && schleichSchalter;
     return z;
@@ -207,11 +202,10 @@ export function erzeugeEingabe(flaeche, ereignis) {
   return {
     zustand: z, lies, setzeAktiv, taste, bindeStick,
     springe() { if (z.aktiv) z.springen = true; },
-    schalteLaufen, schalteSprint, schalteSchleichen, sprintErschoepft, setzeSprintSperre,
+    schalteSprint, schalteSchleichen, sprintErschoepft, setzeSprintSperre,
     beendeSchleichen() { if (schleichSchalter) { schleichSchalter = false; ereignis('schalter'); } },
     // Beim Auf- und Absitzen beginnt der Sprint- bzw. Galopp-Zustand neu
-    beendeSprint() { if (sprintSchalter || nachSprint) { sprintSchalter = false; nachSprint = false; ereignis('schalter'); } },
-    get laufSchalter() { return laufSchalter; },
+    beendeSprint() { if (sprintSchalter) { sprintSchalter = false; ereignis('schalter'); } },
     get schleichSchalter() { return schleichSchalter; },
     get sprintSchalter() { return sprintSchalter; },
     get sprintSperre() { return sprintSperre; },

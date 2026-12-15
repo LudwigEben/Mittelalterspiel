@@ -6,9 +6,12 @@ import { CONFIG } from '../config.js';
 import { klemme, winkelDiff } from '../kern/rauschen.js';
 import { hangTempo, hangKosten } from './hang.js';
 
-export function erzeugeFigurbewegung(gelaende, physik) {
+// umwelt (optional): Wirkung von Wetter und Jahreszeit: griff(untergrund) sowie zustand.sprintKosten, .erholung, .tempo
+export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
+  const UW = umwelt ? umwelt.zustand : { sprintKosten: 1, erholung: 1, tempo: 1 };
+  const griffAuf = (art) => (umwelt ? umwelt.griff(art) : 1);
   const B = CONFIG.bewegung, A = CONFIG.ausdauer, F = CONFIG.figur;
-  const Wa = CONFIG.wasser, U = CONFIG.untergrund, AUS = CONFIG.ausruestung;
+  const Wa = CONFIG.wasser, U = CONFIG.untergrund, LAST = CONFIG.last;
   const maxSteigung = Math.tan((B.maxNeigungGrad * Math.PI) / 180);
   const grenze = gelaende.daten.begehbar;
 
@@ -21,13 +24,15 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     tempo: 0, rx: 0, rz: 1,         // tatsächliches Tempo und Richtung
     ausdauer: A.max, ausdauerMax: A.max,   // die maximale Ausdauer steht im Spielstand (Wachstum durch Training später)
     erschoepft: false,
-    gang: 'gehen',                  // 'gehen' | 'laufen' | 'sprint' | 'schleichen' | 'schwimmen'
+    gang: 'laufen',                 // 'laufen' | 'sprint' | 'schleichen' | 'schwimmen'
     laeuft: false, sprintet: false, schleicht: false, schwimmt: false, sinkt: false,
     duck: 0, schwimmAnteil: 0,      // geglättete Haltung (0 … 1) für Darstellung und Kamera
+    hocke: 0,                       // 0 … 1, Hocke vor dem Absprung
     wasserY: 0,                     // Höhe der Wasseroberfläche (beim Schwimmen)
     wattiefe: 0,
     untergrund: 'gras',             // Untergrundart am Standort (CONFIG.untergrund)
-    ausruestung: AUS.start,         // Gewichtsklasse (CONFIG.ausruestung)
+    griff: 1,                       // Bodenhaftung am Standort (1 = voll)
+    lastKg: 0,                      // Gesamtgewicht von Kleidung, Rüstung und Waffen (kg, aus dem Inventar)
     gesperrt: null,                 // 'steil' | 'rand' | null (für Hinweise)
     aufStufen: false,               // Stufe oder niedriges Hindernis direkt vor oder hinter der Figur
     stufenTiefe: 0,                 // m, Abstand der Stufenkanten in Laufrichtung (0 = keine Treppe)
@@ -43,19 +48,23 @@ export function erzeugeFigurbewegung(gelaende, physik) {
   const sicher = { x: 0, z: 0, gier: 0 };   // letzter sicherer Standpunkt am Ufer
   let klettern = null;              // laufendes Hochziehen auf eine Kante
   let sinken = null;                // laufendes Untergehen
-  let sprungPuffer = 0, bodenNachlauf = 0;
+  let sprungPuffer = 0, bodenNachlauf = 0, hocke = -1;   // hocke: Zeit seit Beginn der Hocke (−1: keine)
   let hoehenVersatz = 0;            // sichtY − pos.y, klingt nach Stufen und Kanten ab
   let artX = Infinity, artZ = Infinity, art = 'gras';
 
+  // Wirkung des Gewichts: vorerst nur beim Schwimmen (Stützwerte in CONFIG.last)
   function last() {
-    const k = AUS.klassen[z.ausruestung] || AUS.klassen[AUS.start];
-    const G = CONFIG.gewicht;
+    const kg = Math.max(0, z.lastKg || 0), G = CONFIG.gewicht, K = LAST.kg;
+    let i = 1;
+    while (i < K.length - 1 && kg > K[i]) i++;
+    const t = klemme((kg - K[i - 1]) / (K[i] - K[i - 1]), 0, 1.5);
     return {
-      kg: k.kg,
-      tempo: Math.max(0.4, 1 - k.kg * G.tempoVerlustProKg),
-      sprung: Math.max(0.3, 1 - k.kg * G.sprungVerlustProKg),
-      ausdauer: 1 + k.kg * G.ausdauerProKg,
-      schwimmKosten: k.schwimmKosten, schwimmTempo: k.schwimmTempo,
+      kg,
+      tempo: Math.max(0.4, 1 - kg * G.tempoVerlustProKg),
+      sprung: Math.max(0.3, 1 - kg * G.sprungVerlustProKg),
+      ausdauer: 1 + kg * G.ausdauerProKg,
+      schwimmKosten: LAST.kosten[i - 1] + (LAST.kosten[i] - LAST.kosten[i - 1]) * t,
+      schwimmTempo: Math.max(0.3, LAST.tempo[i - 1] + (LAST.tempo[i] - LAST.tempo[i - 1]) * t),
     };
   }
 
@@ -89,14 +98,17 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     return art;
   }
 
+  // Untergrund sofort neu bestimmen (nach einem Wetterwechsel)
+  function pruefeUntergrund() { artX = Infinity; }
+
   function setze(x, zz, gier = 0) {
     klettern = null; z.klettert = false;
     sinken = null; z.sinkt = false; z.schwimmt = false; z.schwimmAnteil = 0; z.duck = 0;
     z.pos.set(x, physik.bodenhoehe(x, zz), zz);
     z.geschw.set(0, 0, 0);
     z.gier = gier; z.sichtY = z.pos.y; z.amBoden = true; z.tempo = 0;
-    z.gang = 'gehen'; z.laeuft = false; z.sprintet = false; z.schleicht = false;
-    hoehenVersatz = 0; artX = Infinity;
+    z.gang = 'laufen'; z.laeuft = false; z.sprintet = false; z.schleicht = false;
+    hoehenVersatz = 0; artX = Infinity; hocke = -1; z.hocke = 0;
     sicher.x = x; sicher.z = zz; sicher.gier = gier;
   }
 
@@ -144,7 +156,8 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     // Wunschrichtung relativ zur Kamera
     const sg = Math.sin(kameraGier), cg = Math.cos(kameraGier);
     let wx = sg * e.y - cg * e.x, wz = cg * e.y + sg * e.x;
-    const staerke = Math.min(1, Math.hypot(e.x, e.y));
+    // Jede Eingabe oberhalb der Totzone gilt als volle Auslenkung (keine Abstufung nach Auslenkung)
+    const staerke = Math.hypot(e.x, e.y) > 0.01 ? 1 : 0;
     if (staerke > 0.01) { const l = Math.hypot(wx, wz); wx /= l; wz /= l; }
 
     // Wasser am Standort: ab der Schwimmtiefe geht die Figur von selbst ins Schwimmen über
@@ -170,20 +183,20 @@ export function erzeugeFigurbewegung(gelaende, physik) {
         werte = U.arten[z.untergrund] || U.fest;
         anteil = z.untergrund === 'flachwasser' ? Math.min(1, z.wattiefe / Wa.schwimmTiefe) : 1;
       } else z.untergrund = 'hindernis';
-      const schwierig = werte.ausdauerLaufen > 0;
 
-      // Gangart: Schleichen, Gehen, Laufen, Sprint
+      // Gangart: Laufen ist der Standard, dazu Schleichen und Sprint.
+      // Ohne Ausdauer ist kein Sprint möglich: Die Figur läuft dann im normalen Lauftempo.
       z.schleicht = !!e.schleichen;
-      const schnell = staerke > 0.5 && !z.schleicht;
-      z.sprintet = schnell && !!e.sprint && !z.erschoepft;
-      // Ohne Ausdauer fällt der Sprint auf Laufen zurück, auf schwierigem Untergrund auf Gehen
-      z.laeuft = schnell && !z.sprintet && (!!e.laufen || !!e.sprint) && !(schwierig && z.erschoepft);
-      z.gang = z.schleicht ? 'schleichen' : z.sprintet ? 'sprint' : z.laeuft ? 'laufen' : 'gehen';
+      z.sprintet = staerke > 0 && !z.schleicht && !!e.sprint && !z.erschoepft;
+      z.laeuft = staerke > 0 && !z.schleicht && !z.sprintet;
+      z.gang = z.schleicht ? 'schleichen' : z.sprintet ? 'sprint' : 'laufen';
       ziel = B[z.gang] * staerke * lf.tempo;
+      // (geführte Bewegung, etwa das Herantreten an das Pferd: begrenztes Tempo)
+      if (e.tempoMax > 0) ziel = Math.min(ziel, e.tempoMax);
 
       // Auf Stufen und beim Übersteigen geht es langsamer: Schritt für Schritt
       if (staerke > 0.01) erkenneStufen(wx, wz); else erkenneStufen(z.rx, z.rz);
-      if (z.aufStufen) ziel = Math.min(ziel, (z.laeuft || z.sprintet ? B.stufenTempoLaufen : B.stufenTempoGehen) * lf.tempo);
+      if (z.aufStufen) ziel = Math.min(ziel, (z.schleicht ? B.stufenTempoGehen : B.stufenTempoLaufen) * lf.tempo);
 
       // Hang und Untergrund wirken nur, wenn die Figur auf dem Gelände steht
       if (aufGelaende) {
@@ -193,6 +206,7 @@ export function erzeugeFigurbewegung(gelaende, physik) {
         ziel *= 1 - werte.widerstand * anteil;
         if (z.erschoepft) ziel *= 1 - werte.erschoepft * anteil;
       }
+      ziel *= UW.tempo;         // ausgekühlt geht es etwas langsamer
 
       // Aus dem Stand erst drehen, dann losgehen (kein Seitwärts- oder Rückwärtsschritt
       // in der Schulterperspektive; in der Ego-Perspektive blickt die Figur stets mit der Kamera)
@@ -205,8 +219,10 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     // Trägheit: Geschwindigkeit nähert sich dem Ziel mit begrenzter Beschleunigung
     const v = z.geschw;
     if (z.amBoden || z.schwimmt || staerke > 0.01) {
+      // (auf nassem Boden, Matsch, Schnee und Eis greifen die Füße schlechter: Die Figur rutscht)
+      z.griff = z.amBoden && !z.schwimmt ? griffAuf(z.untergrund) : 1;
       const rate = z.schwimmt ? (staerke > 0.01 ? Wa.schwimmBeschleunigung : Wa.schwimmBremsen)
-        : z.amBoden ? (staerke > 0.01 ? B.beschleunigung : B.bremsen) : B.beschleunigungLuft;
+        : z.amBoden ? (staerke > 0.01 ? B.beschleunigung : B.bremsen) * z.griff : B.beschleunigungLuft;
       const dvx = wx * ziel - v.x, dvz = wz * ziel - v.z;
       const dv = Math.hypot(dvx, dvz), maxDv = rate * dt;
       if (dv <= maxDv) { v.x += dvx; v.z += dvz; } else { v.x += (dvx / dv) * maxDv; v.z += (dvz / dv) * maxDv; }
@@ -215,12 +231,23 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     // Sprung (mit kurzer Toleranz vor dem Aufsetzen und nach dem Verlassen einer Kante)
     sprungPuffer = e.springen ? 0.15 : Math.max(0, sprungPuffer - dt);
     bodenNachlauf = z.amBoden ? 0.1 : Math.max(0, bodenNachlauf - dt);
-    if (!z.schwimmt && sprungPuffer > 0 && bodenNachlauf > 0 && z.ausdauer > 2 && v.y <= 0.01) {
-      v.y = Math.sqrt(2 * B.schwerkraft * B.sprunghoehe * lf.sprung);
-      z.amBoden = false; z.gesprungen = true;
-      sprungPuffer = 0; bodenNachlauf = 0;
+    // Nach dem Antippen geht die Figur kurz in die Hocke, holt Schwung und springt dann ab
+    if (hocke < 0 && !z.schwimmt && sprungPuffer > 0 && bodenNachlauf > 0 && z.ausdauer > 2 && v.y <= 0.01) {
+      hocke = 0; sprungPuffer = 0;
       z.ausdauer = Math.max(0, z.ausdauer - A.sprungKosten * lf.ausdauer);
     }
+    if (hocke >= 0) {
+      hocke += dt;
+      if (z.schwimmt) hocke = -1;
+      else if (hocke >= B.sprungHockeSek) {
+        hocke = -1;
+        if (bodenNachlauf > 0 && v.y <= 0.01) {
+          v.y = Math.sqrt(2 * B.schwerkraft * B.sprunghoehe * lf.sprung);
+          z.amBoden = false; z.gesprungen = true; bodenNachlauf = 0;
+        }
+      }
+    }
+    z.hocke = hocke >= 0 ? Math.min(1, hocke / B.sprungHockeSek) : 0;
 
     let nx = z.pos.x + v.x * dt, nz = z.pos.z + v.z * dt;
 
@@ -279,7 +306,7 @@ export function erzeugeFigurbewegung(gelaende, physik) {
         } else if (z.pos.y <= boden) {
           z.gelandet = Math.max(0.01, -v.y);
           z.pos.y = boden; v.y = 0; z.amBoden = true;
-        } else if (beruehrt && staerke > 0.3 && v.y > -3 && z.ausdauer > 1) {
+        } else if (beruehrt && staerke > 0 && v.y > -3 && z.ausdauer > 1) {
           // Im Sprung vor einer Kante, die in Stufenhöhe liegt: hochziehen
           const kx = z.pos.x + wx * (F.radius + 0.2), kz = z.pos.z + wz * (F.radius + 0.2);
           const oben = physik.bodenhoehe(kx, kz, z.pos.y + B.stufenhoehe, 0);
@@ -309,13 +336,14 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     if (z.schwimmt) {
       kosten = Wa.schwimmKostenProSek * lf.schwimmKosten * (staerke > 0.1 ? 1 : Wa.schwimmRuheAnteil);
     } else if (z.amBoden && z.tempo > 0.5) {
-      if (z.sprintet) kosten += A.sprintProSek * hangKosten(steigung, B.hang);
-      if (z.sprintet || z.laeuft) kosten += werte.ausdauerLaufen * anteil;
+      if (z.sprintet) kosten += A.sprintProSek * hangKosten(steigung, B.hang) * UW.sprintKosten;   // Hitze verteuert den Sprint
+      // (auf schwierigem Untergrund kostet auch das Laufen; ohne Ausdauer geht es dort nur langsamer voran)
+      if ((z.sprintet || z.laeuft) && !z.erschoepft) kosten += werte.ausdauerLaufen * anteil;
       kosten *= lf.ausdauer;
     }
     if (kosten > 0) z.ausdauer -= kosten * dt;
     else if (z.amBoden) {
-      z.ausdauer += (z.tempo < 0.2 ? A.erholungStehen : z.gang === 'laufen' ? A.erholungLaufen : A.erholungGehen) * dt;
+      z.ausdauer += (z.tempo < 0.2 ? A.erholungStehen : z.gang === 'schleichen' ? A.erholungGehen : A.erholungLaufen) * UW.erholung * dt;
     }
     z.ausdauer = Math.max(0, Math.min(z.ausdauerMax, z.ausdauer));
     if (z.ausdauer <= 0) {
@@ -364,5 +392,5 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     physik.schritt(dt, z.pos);
   }
 
-  return { zustand: z, setze, aktualisiere, last, sicher };
+  return { zustand: z, setze, aktualisiere, last, sicher, pruefeUntergrund };
 }
