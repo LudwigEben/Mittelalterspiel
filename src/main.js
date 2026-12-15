@@ -28,6 +28,7 @@ import { erzeugeReiten } from './pferd/reiten.js';
 import { erzeugePferdverhalten } from './pferd/pferdverhalten.js';
 import { erzeugeSpuren } from './umwelt/spuren.js';
 import { erzeugeSpritzer } from './umwelt/spritzer.js';
+import { erzeugeWasserringe } from './umwelt/wasserringe.js';
 import { FELLFARBEN, MAEHNENFARBEN } from './daten/pferde.js';
 
 const leinwand = document.getElementById('leinwand');
@@ -77,7 +78,8 @@ function baue() {
   const figur = erzeugeFigur(CONFIG.figur.groesse);
   szene.add(figur.wurzel, figur.beinGruppe);
   const bewegung = erzeugeFigurbewegung(gelaende, physik);
-  const beine = erzeugeBeinanimation(figur, physik, gelaende);
+  let figurEreignis = () => {};     // Schritte der Figur (Wasser; ab Stufe 2 auch Spuren und Geräusche)
+  const beine = erzeugeBeinanimation(figur, physik, gelaende, (name, d) => figurEreignis(name, d));
   const fackel = erzeugeFackel(figur);
   const kam = erzeugeKamera(physik, gelaende);
   const f = bewegung.zustand;
@@ -86,6 +88,56 @@ function baue() {
   const P = CONFIG.pferd;
   const spuren = erzeugeSpuren();
   const spritzer = erzeugeSpritzer(szene);
+  const ringe = erzeugeWasserringe(szene);
+  const WE = CONFIG.wasserEffekte;
+  // Schritt im flachen Wasser: Ring und Spritzer an der Fußposition
+  figurEreignis = (name, d) => {
+    if (name !== 'tritt') return;
+    const tiefe = gelaende.wassertiefe(d.x, d.z);
+    if (tiefe <= WE.ringAb) return;
+    const pegel = gelaende.wasserpegel(d.x, d.z);
+    ringe.ring(d.x, pegel, d.z, 0.4 + 0.6 * d.staerke, 0.6 + 0.5 * d.staerke);
+    spritzer.spritze(d.x, pegel, d.z, Math.round(WE.tropfenJeTritt * (0.4 + 1.2 * d.staerke)), d.staerke);
+  };
+  // Schwimmen: Ringe um die Figur, Spritzer bei Armzug und Beinschlag; Landung im Wasser
+  const wasserUhr = { ring: 0, bein: 0, zug: 0, pferd: 0 };
+  function wasserFigur(dt) {
+    if (f.gelandet > 0 && (f.schwimmt || f.wattiefe > 0.25)) {
+      const pegel = gelaende.wasserpegel(f.pos.x, f.pos.z);
+      ringe.ring(f.pos.x, pegel, f.pos.z, 1, 1.6); ringe.ring(f.pos.x, pegel, f.pos.z, 0.7, 0.9);
+      spritzer.spritze(f.pos.x, pegel, f.pos.z, WE.tropfenLandung, 1);
+    }
+    if (!f.schwimmt) { wasserUhr.zug = Math.floor(beine.schwimmPhase * 2); return; }
+    const anteil = Math.min(1, f.tempo / CONFIG.wasser.schwimmTempo), sg = Math.sin(f.gier), cg = Math.cos(f.gier), pegel = f.wasserY;
+    wasserUhr.ring -= dt;
+    if (wasserUhr.ring <= 0) {
+      wasserUhr.ring = WE.ringSekRuhe + (WE.ringSekBewegt - WE.ringSekRuhe) * anteil;
+      ringe.ring(f.pos.x + sg * 0.25, pegel, f.pos.z + cg * 0.25, 0.45 + 0.4 * anteil, 1.1);
+    }
+    // Armzug: Die Hand taucht vor der Figur ein
+    const zug = Math.floor(beine.schwimmPhase * 2);
+    if (zug !== wasserUhr.zug) {
+      wasserUhr.zug = zug;
+      const seite = zug % 2 === 0 ? 1 : -1, hx = f.pos.x + sg * 0.65 + cg * seite * 0.2, hz = f.pos.z + cg * 0.65 - sg * seite * 0.2;
+      ringe.ring(hx, pegel, hz, 0.35 + 0.5 * anteil, 0.55);
+      spritzer.spritze(hx, pegel, hz, Math.round(WE.tropfenArmzug * (0.4 + anteil)), 0.2 + 0.5 * anteil);
+    }
+    // Beinschlag hinter der Figur
+    wasserUhr.bein -= dt * anteil;
+    if (wasserUhr.bein <= 0 && anteil > 0.25) {
+      wasserUhr.bein = WE.beinschlagSek;
+      spritzer.spritze(f.pos.x - sg * 0.85, pegel, f.pos.z - cg * 0.85, WE.tropfenBeinschlag, 0.25 * anteil);
+    }
+  }
+  function wasserPferd(dt) {
+    if (!pz.schwimmt) return;
+    wasserUhr.pferd -= dt * (0.3 + Math.min(1, pz.tempo / P.wasser.schwimmTempo));
+    if (wasserUhr.pferd > 0) return;
+    wasserUhr.pferd = WE.pferdRingSek;
+    const sg = Math.sin(pz.gier), cg = Math.cos(pz.gier);
+    ringe.ring(pz.pos.x + sg * 0.5, pz.wasserY, pz.pos.z + cg * 0.5, 0.8, 1.7);
+    spritzer.spritze(pz.pos.x + sg * 0.9, pz.wasserY, pz.pos.z + cg * 0.9, WE.pferdTropfen, 0.35);
+  }
   const pferdeton = erzeugePferdeton(ton);
   const pModell = erzeugePferdmodell();
   szene.add(pModell.wurzel, pModell.beinGruppe);
@@ -103,7 +155,9 @@ function baue() {
       pferdeton.huf(art, d.staerke, nah);
       spuren.melde({ art: 'huf', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.bein % 2 === 0 ? 1 : -1, untergrund: art, zeit: tageslauf.zustand.stunden });
       if (tiefe > P.wasser.spritzerAb && tiefe < P.wasser.schwimmTiefe) {
-        spritzer.spritze(d.x, gelaende.wasserpegel(d.x, d.z), d.z, Math.round(P.wasser.spritzerJeHuf * (0.5 + d.staerke)), d.staerke);
+        const pegel = gelaende.wasserpegel(d.x, d.z);
+        spritzer.spritze(d.x, pegel, d.z, Math.round(P.wasser.spritzerJeHuf * (0.5 + d.staerke)), d.staerke);
+        ringe.ring(d.x, pegel, d.z, 0.5 + 0.5 * d.staerke, 0.8 + 0.6 * d.staerke);
       }
       // Zaumzeug, Sattel und Atem im Takt des Gangs
       hufZaehler++;
@@ -364,7 +418,10 @@ function baue() {
     else if (ereignis === 'absteigen-wasser') ui.meldung(MELDUNGEN.absteigenWasser, 'schlecht');
     if (rz.zustand === 'frei') beine.aktualisiere(dt, f);
     fackel.aktualisiere(dt, ego);
+    if (rz.zustand === 'frei') wasserFigur(dt);
+    wasserPferd(dt);
     spritzer.aktualisiere(dt);
+    ringe.aktualisiere(dt, 0.12 + 0.88 * himmel.werte.tag);
     // Bedienelement zum Auf- und Absitzen
     const auf = reiten.pruefeAufsitzen();
     ui.setzePferdTaste(rz.zustand === 'reitet' ? 'ab' : auf.nah && auf.ok ? 'auf' : null);
@@ -443,7 +500,7 @@ function baue() {
 
   return {
     renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, fackel, figur, bewegung, beine,
-    pferd, reiten, pferdeton, spuren, spritzer, setzePferd, faerbePferd, zeigeHinweis,
+    pferd, reiten, pferdeton, spuren, spritzer, ringe, setzePferd, faerbePferd, zeigeHinweis,
     absprung() { ui.setzeReiten(false); eingabe.beendeSprint(); mitteOffen = true; },
     kam, eingabe, qualitaet, f, standDaten, wendeStandAn, neuesSpiel, speichere, wendeEinstellungenAn, simuliere, setzeFigur,
   };

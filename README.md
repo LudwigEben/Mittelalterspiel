@@ -5,8 +5,9 @@ Das Spiel entsteht in Ausbaustufen; die vollständige Vorgabe steht in [CLAUDE.m
 
 **Stand: Stufe 1b (Grundlage und Pferd).** Ein technisches Übungsgelände, noch kein realer Ort:
 Gelände mit Hügeln, Wald, Wegen, Bach mit Furten und Teich; Figur mit Ego- und Schulterperspektive;
-Gehen, Laufen, Sprint, Schleichen, Springen, Schwimmen, Übersteigen von Hindernissen und Stufen;
-ein Pferd zum Reiten (Schritt, Trab, Galopp, Springen, Schwimmen) mit Teststrecken;
+Laufen, Sprint, Schleichen, Springen, Schwimmen, Übersteigen von Hindernissen und Stufen;
+ein Pferd zum Reiten (Schritt, Trab, Galopp, Springen, Schwimmen, Aufsitzen, Absteigen, Abspringen mit Sturzrolle),
+das sich ohne Reiter von selbst verhält (grasen, trinken, umsehen), mit Teststrecken; Wasser reagiert auf Figur und Pferd;
 Tageslauf mit Zeitraffer, dunkle Nacht mit Fackel; Qualitätsstufen; Speichern im Browser und als Text-Code;
 Diagnoseanzeige mit Baustand.
 
@@ -36,15 +37,14 @@ Safari kann Browserdaten löschen. Sichern Sie deshalb gelegentlich den Spielsta
 
 | Aktion | iPad / Touch | Tastatur und Maus |
 | --- | --- | --- |
-| Gehen | Stick unten links (fest verankert) | W A S D oder Pfeiltasten |
+| Laufen (Standard, kostet auf festem Boden keine Ausdauer) | Stick unten links (fest verankert), jede Auslenkung | W A S D oder Pfeiltasten |
 | Umsehen | übriges Bild wischen | Maus (vorher ins Bild klicken) |
-| Laufen (kostet auf festem Boden keine Ausdauer) | Taste „Laufen“ (ein/aus) | Umschalt halten |
-| Sprint (kostet Ausdauer) | Taste „Sprint“ über „Laufen“ (ein/aus) | R (ein/aus) |
+| Sprint (kostet Ausdauer) | Taste „Sprint“ links neben „Sprung“ (ein/aus) | R (ein/aus) |
 | Schleichen (geduckt) | Taste „Schleichen“ (ein/aus) | C (ein/aus) |
 | Springen, Hochziehen | Taste „Sprung“ | Leertaste |
 | Schwimmen | von selbst in tiefem Wasser | von selbst in tiefem Wasser |
 | Fackel | Taste „Fackel“ oben rechts | F |
-| Aufsitzen, Absteigen | Taste rechts über den Bewegungstasten (erscheint am Pferd) | E |
+| Aufsitzen, Absteigen (in Bewegung: Abspringen) | Taste rechts über den Bewegungstasten (erscheint am Pferd) | E |
 | Reiten: Schritt, Trab | Stick leicht, Stick voll | W, W mit Umschalt |
 | Reiten: Galopp (kostet Ausdauer des Pferdes) | Taste „Galopp“ (die Sprint-Taste) | R |
 | Reiten: Springen | Taste „Sprung“; niedrige Hindernisse von selbst | Leertaste |

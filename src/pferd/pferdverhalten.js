@@ -28,7 +28,7 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
   };
   const eingabe = { x: 0, y: 0, trab: false, galopp: false, springen: false, tempoMax: 0, wendeEng: false };
   const g = { x: 0, z: 0 };
-  let dauer = 4, blickUhr = 0, fest = 0;
+  let dauer = 4, blickUhr = 0, fest = 0, seitTrinken = 0;
 
   // Darf das Pferd an dieser Stelle stehen? (im Areal, nicht zu steil, kein tiefes Wasser, kein Hindernis)
   function begehbar(x, zz, wasserMax = V.wasserMax) {
@@ -84,7 +84,8 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
       return waehle('stehen', zwischen(V.stehen));
     }
     const A = V.anteile;
-    if (z.traenke && r < A.trinken && wegFrei(pz.pos.x, pz.pos.z, z.traenke.x, z.traenke.z)) {
+    // (liegt Wasser im Areal, trinkt es gelegentlich, spätestens nach einer Weile)
+    if (z.traenke && (r < A.trinken || seitTrinken > V.trinkenSpaetestens) && wegFrei(pz.pos.x, pz.pos.z, z.traenke.x, z.traenke.z)) {
       z.ziel.x = z.traenke.x; z.ziel.z = z.traenke.z;
       return waehle('zurTraenke', V.wandernMax);
     }
@@ -117,6 +118,7 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
       return null;
     }
     dauer -= dt;
+    seitTrinken = z.art === 'trinken' ? 0 : seitTrinken + dt;
     if (z.art === 'wandern' || z.art === 'zurTraenke') {
       ruhe();
       const zurTraenke = z.art === 'zurTraenke';

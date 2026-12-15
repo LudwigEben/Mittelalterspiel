@@ -1,7 +1,7 @@
 // Zentrale Konfiguration: alle Stellschrauben des Spiels an einer Stelle.
 // Spielinhalte (Orte, Hindernisse, Texte) stehen in src/daten/.
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 export const STUFE = '1b';
 export const SPIELSTAND_VERSION = 2;
 // Baustand: wird beim Build automatisch gesetzt (Datum, Uhrzeit, Kurzkennung des Commits)
@@ -334,6 +334,7 @@ export const CONFIG = {
       trinkTiefe: [0.04, 0.3], // m, Wassertiefe einer Stelle zum Trinken
       stehen: [5, 12], grasen: [9, 20], umsehen: [6, 12], trinken: [5, 9],
       wandernMax: 16,       // s, danach bricht es eine Wanderung ab
+      trinkenSpaetestens: 150, // s, nach dieser Zeit ohne Trinken geht es zur Wasserstelle (falls eine im Areal liegt)
       blickWechsel: [1.4, 3.2],
       anteile: { trinken: 0.12, grasen: 0.5, wandern: 0.2 },     // auf Wiese und Weide; Rest: stehen
       wald: { umsehen: 0.5, wandern: 0.2 },                      // im Wald; Rest: stehen
@@ -363,8 +364,27 @@ export const CONFIG = {
     hart: ['weg', 'hof', 'fels', 'hindernis'],
   },
 
-  // Wasserspritzer (Hufe im flachen Wasser)
-  spritzer: { max: 160, schwerkraft: 9, dauer: 0.7, groesse: 0.09 },
+  // Wasserspritzer (Tropfen) von Figur und Pferd
+  spritzer: { max: 260, schwerkraft: 9, dauer: 0.7, groesse: 0.09 },
+
+  // Das Wasser reagiert auf Figur und Pferd: Wellenringe und Spritzer (Zahl begrenzt)
+  wasserEffekte: {
+    ringeMax: 56,           // so viele Ringe gleichzeitig (Ringpuffer)
+    ringDauer: 1.8,         // s, bis ein Ring verblasst ist
+    ringStart: 0.14,        // m, Anfangsradius
+    ringWachstum: 1.5,      // m, Zuwachs des Radius über die Lebensdauer
+    ringStaerke: 0.42,      // Helligkeit der Ringe
+    ringAb: 0.03,           // m Wassertiefe, ab der Schritte Ringe und Spritzer auslösen
+    tropfenJeTritt: 6,      // Tropfen je Schritt im flachen Wasser (im Lauf mehr)
+    tropfenArmzug: 4,       // Tropfen je Armzug beim Schwimmen
+    tropfenBeinschlag: 2,   // Tropfen je Beinschlag
+    beinschlagSek: 0.2,     // s zwischen zwei Spritzern des Beinschlags bei vollem Schwimmtempo
+    ringSekRuhe: 1.3,       // s zwischen zwei Ringen um die Figur beim Treiben auf der Stelle
+    ringSekBewegt: 0.45,    // … und beim Schwimmen
+    tropfenLandung: 18,     // Tropfen beim Sprung ins Wasser
+    pferdRingSek: 0.34,     // s zwischen zwei Ringen um das schwimmende Pferd
+    pferdTropfen: 5,        // Tropfen dabei
+  },
 
   // Touch-Bedienung (Maße in Bildpunkten, Abstände zusätzlich zur Safe-Area des Geräts)
   touch: {
@@ -387,8 +407,8 @@ export const CONFIG = {
     // Hindernisse hinter der Figur: Die Kamera rückt weich gedämpft heran, aber nie näher als der
     // Mindestabstand. Steht dann noch etwas im Weg, blickt sie hindurch (Nahgrenze des Bildes).
     minAbstand: 1.7,        // m, Mindestabstand zur Figur
-    heranRate: 7,           // 1/s, Annäherung an ein Hindernis
-    zurueckRate: 3,         // 1/s, zurück auf den vollen Abstand
+    heranZeit: 0.3,         // s, weiche Annäherung an ein Hindernis (ohne Ruck: Die Bewegung setzt sanft ein)
+    zurueckZeit: 0.7,       // s, zurück auf den vollen Abstand
     durchblickRate: 12,     // 1/s, Nachführen der Nahgrenze
     nahGrenze: 0.12,        // m, Nahgrenze des Bildes ohne Hindernis
     figurFrei: 0.75,        // m vor der Figur bleiben immer sichtbar (die Nahgrenze schneidet nie in die Figur)

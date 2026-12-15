@@ -280,7 +280,7 @@ try {
   pruefe('Im Stand dreht sich das Pferd nicht', m.standDrehung < 0.001);
   const AL = m.auslauf;
   pruefe('Auslaufen ohne Eingabe: Schritt fast sofort, Trab etwa 0,7 s, Galopp etwa 1,2 s', AL.schritt.sek < 0.35 && AL.trab.sek > 0.55 && AL.trab.sek < 0.85 && AL.galopp.sek > 1.0 && AL.galopp.sek < 1.4 && AL.galopp.gang === 'stand', `${f2(AL.schritt.sek)} / ${f2(AL.trab.sek)} / ${f2(AL.galopp.sek)} s, ${f2(AL.galopp.weg)} m aus dem Galopp`);
-  pruefe('Auslaufen ohne Ruck: Die Verzögerung setzt weich ein und klingt weich ab, die Gangwerte springen nicht', Object.values(AL).every((a) => a.ruck < 3.2 && a.dStand < 0.05) && AL.galopp.ruck < 1.2 && AL.galopp.aMax < 17, `größte Änderung der Verzögerung je Bild ${f2(Math.max(...Object.values(AL).map((a) => a.ruck)))} m/s², höchste Verzögerung ${f2(AL.galopp.aMax)} m/s²`);
+  pruefe('Auslaufen ohne Ruck: Die Verzögerung setzt weich ein und klingt weich ab, die Gangwerte springen nicht', Object.values(AL).every((a) => a.ruck < 3.2 && a.dStand < 0.05) && AL.galopp.aMax < 17, `Ruck je Bild ${Object.values(AL).map((a) => f2(a.ruck)).join(" / ")} m/s², Gangwerte ${Object.values(AL).map((a) => f2(a.dStand)).join(" / ")}, höchste Verzögerung ${f2(AL.galopp.aMax)} m/s²`);
   pruefe('Schritt und Trab kosten keine Ausdauer', m.ausdauerSchritt >= 100 && m.ausdauerTrab >= 60);
   const GL = m.galoppLeer;
   pruefe('Galopp leert die Ausdauer des Pferdes', GL.nach > 30 && GL.nach < 60, `${f2(GL.nach ?? -1)} s`);

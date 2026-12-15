@@ -8,7 +8,7 @@ export function erzeugeKamera(physik, gelaende) {
   let sichtfeld = K.sichtfeld;
   const kamera = new THREE.PerspectiveCamera(K.sichtfeld, 1, K.nahGrenze, 600);
   const z = { modus: 'schulter', gier: 0, neigung: -0.12, abstand: K.schulterAbstand, frei: K.schulterAbstand, seite: K.schulterSeite, hub: 0 };
-  let nah = K.nahGrenze;
+  let nah = K.nahGrenze, tempoAbstand = 0;
   const setzeNah = (wert, dt) => {
     nah += (wert - nah) * (dt > 0 ? 1 - Math.exp(-dt * K.durchblickRate) : 1);
     if (Math.abs(kamera.near - nah) > 0.004) { kamera.near = nah; kamera.updateProjectionMatrix(); }
@@ -69,7 +69,13 @@ export function erzeugeKamera(physik, gelaende) {
     // Die Kamera rückt weich gedämpft heran, aber nie näher als der Mindestabstand: Die Figur bleibt sichtbar.
     const minAb = Math.min(abstandSoll, mische(K.minAbstand, R.minAbstand, ra));
     const soll = Math.max(minAb, frei - 0.1);
-    z.abstand += (soll - z.abstand) * (1 - Math.exp(-dt * (soll < z.abstand ? K.heranRate : K.zurueckRate)));
+    // (gedämpfte Feder: Die Bewegung setzt sanft ein und klingt sanft aus)
+    if (dt > 0) {
+      const omega = 2 / (soll < z.abstand ? K.heranZeit : K.zurueckZeit), x = omega * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+      const diff = z.abstand - soll, temp = (tempoAbstand + omega * diff) * dt;
+      tempoAbstand = (tempoAbstand - omega * temp) * ex;
+      z.abstand = soll + (diff + temp) * ex;
+    }
     kamera.position.copy(anker).addScaledVector(blick, -z.abstand);
     // Gelände: Die Kamera bleibt über dem Boden (nur die Lage ändert sich, nicht der Blickwinkel)
     const bodenY = gelaende.hoehe(kamera.position.x, kamera.position.z) + K.bodenAbstand;

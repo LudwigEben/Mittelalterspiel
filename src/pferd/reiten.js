@@ -122,6 +122,8 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     const a = pferd.animation;
     a.punkt(MP.sattel, sattel);
     a.punkt(MP.buegel[0], buegel[0]); a.punkt(MP.buegel[1], buegel[1]);
+    // (die Hände greifen den Sattel an der Kante, die der Figur zugewandt ist)
+    ZWIESEL[0].x = ZWIESEL[1].x = z.seite * 0.1 * k;
     a.punkt(ZWIESEL[0], zwiesel[0]); a.punkt(ZWIESEL[1], zwiesel[1]); a.punkt(KRUPPE, kruppe);
   }
   function sitzImSattel(dt) {
