@@ -4,6 +4,9 @@
 export const VERSION = '0.4.0';
 export const STUFE = '4a';
 export const SPIELSTAND_VERSION = 5;
+// Experiment (getrennte Fassung neben dem Hauptspiel): eigene Kennung, eigenes Format der Spielstand-Codes
+export const FASSUNG = 'Experiment';
+export const EXPERIMENT_FORMAT = 1;
 // Baustand: wird beim Build automatisch gesetzt (Datum, Uhrzeit, Kurzkennung des Commits)
 export const BAUSTAND = typeof __BAUSTAND__ === 'string' ? __BAUSTAND__ : 'Entwicklung';
 
@@ -673,8 +676,10 @@ export const CONFIG = {
   },
 
   speichern: {
-    schluessel: 'mittelalterspiel.stand',
-    einstellungenSchluessel: 'mittelalterspiel.einstellungen',
+    // eigene Schlüssel: Experiment und Hauptspiel teilen sich im Browser dieselbe Herkunft und dürfen sich
+    // keine Spielstände überschreiben
+    schluessel: 'mittelalterspiel-experiment.stand',
+    einstellungenSchluessel: 'mittelalterspiel-experiment.einstellungen',
     autoIntervallSek: 60,
     erinnerungMinuten: 30,
   },

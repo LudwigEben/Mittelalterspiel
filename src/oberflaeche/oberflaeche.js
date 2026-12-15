@@ -2,7 +2,7 @@
 // Die Oberfläche kennt keine Spiellogik; sie meldet Aktionen über aktion(name, wert).
 import { SACHEN, KLEIDUNG, RUESTUNG, WAFFEN } from '../daten/gegenstaende.js';
 import './stil.css';
-import { VERSION, STUFE, CONFIG, BAUSTAND } from '../config.js';
+import { VERSION, STUFE, CONFIG, BAUSTAND, FASSUNG } from '../config.js';
 import { FELLFARBEN, MAEHNENFARBEN } from '../daten/pferde.js';
 
 const STANDARD_STUNDE = CONFIG.zeit.echtSekundenProSpielstunde; // Sekunden, Auslieferungswert
@@ -38,7 +38,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   </div>`);
   const diagnose = h('<div id="diagnose" class="versteckt"></div>');
   const start = h(`<div id="start" class="schleier"><div class="tafel">
-    <h1>Mittelalterspiel</h1>
+    <h1>Mittelalterspiel <small class="fassung">${FASSUNG}</small></h1>
     <p class="klein">Version ${VERSION} · Stufe ${STUFE}: Dorf und Interaktion (Übungsgelände)<br>Stand: ${BAUSTAND}</p>
     <p id="start-text">Das Gelände wird aufgebaut …</p>
     <div class="liste versteckt" id="start-knoepfe">

@@ -9,10 +9,12 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const AUFNAHMEN = path.join(WURZEL, 'tests', 'aufnahmen');
-export const ADRESSE = 'http://localhost:4173/Mittelalterspiel/';
+// (TEST_PORT erlaubt parallele Testläufe in mehreren Arbeitsverzeichnissen)
+export const PORT = process.env.TEST_PORT || '4173';
+export const ADRESSE = `http://localhost:${PORT}/Mittelalterspiel/experiment/`;
 
 export async function starteServer() {
-  const prozess = spawn(process.execPath, [path.join(WURZEL, 'node_modules/vite/bin/vite.js'), 'preview', '--port', '4173', '--strictPort'], { cwd: WURZEL, stdio: 'ignore' });
+  const prozess = spawn(process.execPath, [path.join(WURZEL, 'node_modules/vite/bin/vite.js'), 'preview', '--port', PORT, '--strictPort'], { cwd: WURZEL, stdio: 'ignore' });
   for (let i = 0; i < 60; i++) {
     try { const a = await fetch(ADRESSE); if (a.ok) return prozess; } catch { /* noch nicht bereit */ }
     await new Promise((r) => setTimeout(r, 250));

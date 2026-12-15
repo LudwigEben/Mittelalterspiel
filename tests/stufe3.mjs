@@ -151,7 +151,7 @@ try {
     s.wendeStandAn(s.speicher.importiere(code));
     return { code: code.slice(0, 5), vor, dazwischen, nach: { m: { ...s.merkmale }, inv: s.inventar.lies(), kg: s.f.lastKg, groesse: s.figur.masse.groesse, teile: s.figur.teile() } };
   });
-  pruefe('Spielstand behält Aussehen, Kleidung und Ausrüstung', ss.code === 'MAS5.' && Math.abs(ss.dazwischen - 1.78) < 0.001 && JSON.stringify(ss.vor.m) === JSON.stringify(ss.nach.m) && JSON.stringify(ss.vor.inv) === JSON.stringify(ss.nach.inv) && Math.abs(ss.nach.groesse - 1.66) < 0.001 && ss.nach.teile.includes('schild') && ss.nach.teile.includes('kapuze') && Math.abs(ss.vor.kg - ss.nach.kg) < 0.001, `${ss.nach.kg.toFixed(1)} kg`);
+  pruefe('Spielstand behält Aussehen, Kleidung und Ausrüstung', ss.code === 'MAX1.' && Math.abs(ss.dazwischen - 1.78) < 0.001 && JSON.stringify(ss.vor.m) === JSON.stringify(ss.nach.m) && JSON.stringify(ss.vor.inv) === JSON.stringify(ss.nach.inv) && Math.abs(ss.nach.groesse - 1.66) < 0.001 && ss.nach.teile.includes('schild') && ss.nach.teile.includes('kapuze') && Math.abs(ss.vor.kg - ss.nach.kg) < 0.001, `${ss.nach.kg.toFixed(1)} kg`);
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="code"]');
   await seite.fill('#code-feld', VORVERSION); await seite.click('button[data-a="codeEinlesen"]');
   const alt = await z(seite, () => { const s = window.__spiel; return { laeuft: s.spiel.laeuft, x: s.f.pos.x, groesse: s.figur.masse.groesse, m: s.merkmale, inv: s.inventar.lies(), kg: s.f.lastKg }; });

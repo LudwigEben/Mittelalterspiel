@@ -1,9 +1,11 @@
 // Speichern: Spielstand im Browser (automatisch und manuell) und als Text-Code
 // zum Kopieren und Einfügen. Alle Zugriffe sind gegen Fehler abgesichert
 // (z. B. privater Modus, voller oder gelöschter Speicher).
-import { CONFIG, SPIELSTAND_VERSION, VERSION } from '../config.js';
+import { CONFIG, SPIELSTAND_VERSION, EXPERIMENT_FORMAT, VERSION } from '../config.js';
 
-const PRAEFIX = 'MAS';
+// Codes des Experiments beginnen mit MAX, Codes des Hauptspiels mit MAS. Das Experiment liest beide;
+// das Hauptspiel weist Codes des Experiments ab.
+const PRAEFIX = 'MAX', PRAEFIX_HAUPTSPIEL = 'MAS';
 
 function pruefsumme(text) {
   let h = 0x811c9dc5;
@@ -26,7 +28,10 @@ function vonBase64(code) {
 // Ältere Spielstände auf die aktuelle Version heben (ab Stufe 2 mit Inhalt)
 function migriere(stand) {
   if (typeof stand.v !== 'number') throw new Error('Spielstand ohne Versionsnummer.');
-  if (stand.v > SPIELSTAND_VERSION) throw new Error(`Der Spielstand stammt aus einer neueren Spielversion (Format ${stand.v}).`);
+  // Stände des Experiments tragen zusätzlich die Formatnummer x. Ein Stand des Hauptspiels (ohne x) wird nach
+  // Möglichkeit übernommen, auch aus einem neueren Format: Unbekannte Angaben entfallen, fehlende erhalten Standardwerte.
+  if (typeof stand.x === 'number' && stand.x > EXPERIMENT_FORMAT) throw new Error(`Der Spielstand stammt aus einer neueren Fassung des Experiments (Format ${stand.x}).`);
+  if (typeof stand.x !== 'number') stand.hauptspiel = true;
   return stand;
 }
 
@@ -44,7 +49,7 @@ export function erzeugeSpeicher() {
   }
 
   function huelle(daten) {
-    return { v: SPIELSTAND_VERSION, spiel: VERSION, zeitpunkt: Date.now(), ...daten };
+    return { v: SPIELSTAND_VERSION, x: EXPERIMENT_FORMAT, spiel: VERSION, zeitpunkt: Date.now(), ...daten };
   }
 
   // art: 'auto' | 'manuell'
@@ -72,13 +77,13 @@ export function erzeugeSpeicher() {
   function exportiere(daten) {
     const nutzlast = zuBase64(JSON.stringify(huelle(daten)));
     status.letzterExport = Date.now();
-    return `${PRAEFIX}${SPIELSTAND_VERSION}.${nutzlast}.${pruefsumme(nutzlast)}`;
+    return `${PRAEFIX}${EXPERIMENT_FORMAT}.${nutzlast}.${pruefsumme(nutzlast)}`;
   }
 
   function importiere(code) {
     const sauber = String(code).replace(/\s+/g, '');
     const teile = sauber.split('.');
-    if (teile.length !== 3 || !teile[0].startsWith(PRAEFIX)) throw new Error('Das ist kein Spielstand-Code dieses Spiels.');
+    if (teile.length !== 3 || !(teile[0].startsWith(PRAEFIX) || teile[0].startsWith(PRAEFIX_HAUPTSPIEL))) throw new Error('Das ist kein Spielstand-Code dieses Spiels.');
     if (pruefsumme(teile[1]) !== teile[2]) throw new Error('Der Code ist unvollständig oder beschädigt.');
     let stand;
     try { stand = JSON.parse(vonBase64(teile[1])); }

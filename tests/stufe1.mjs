@@ -116,7 +116,7 @@ try {
 
   // Speichern und Laden (eigener Spielstand)
   await seite.click('button[data-a="speichern"]');
-  pruefe('Manuelles Speichern im Browser', await z(seite, () => !!localStorage.getItem('mittelalterspiel.stand.manuell')));
+  pruefe('Manuelles Speichern im Browser', await z(seite, () => !!localStorage.getItem('mittelalterspiel-experiment.stand.manuell')));
   await z(seite, () => { const s = window.__spiel; s.setzeFigur(40, 40, 0); });
   await seite.click('button[data-a="laden"]');
   const pl = await z(seite, () => window.__spiel.f.pos.toArray());
@@ -127,7 +127,7 @@ try {
   await seite.click('button[data-s="code"]');
   await seite.click('button[data-a="codeErzeugen"]');
   const code = await seite.inputValue('#code-feld');
-  pruefe('Spielstand-Code wird erzeugt (mit Versionsnummer)', /^MAS5\.[\w-]+\.[a-z0-9]+$/.test(code), `${code.length} Zeichen`);
+  pruefe('Spielstand-Code wird erzeugt (mit Versionsnummer)', /^MAX1\.[\w-]+\.[a-z0-9]+$/.test(code), `${code.length} Zeichen`);
   await seite.click('button[data-a="codeKopieren"]');
   await warte(300);
   pruefe('Code landet in der Zwischenablage', (await z(seite, () => navigator.clipboard.readText())) === code);
@@ -165,7 +165,7 @@ try {
   await seite.fill('#e-nacht', '1'); await seite.dispatchEvent('#e-nacht', 'change');
   await seite.uncheck('#e-hinweise');
   pruefe('Hinweise abschaltbar', await z(seite, () => window.__spiel.einstellungen.hinweise === false) && !(await seite.isVisible('#hinweis')));
-  pruefe('Einstellungen werden gespeichert', await z(seite, () => JSON.parse(localStorage.getItem('mittelalterspiel.einstellungen')).lautstaerke === 0.3));
+  pruefe('Einstellungen werden gespeichert', await z(seite, () => JSON.parse(localStorage.getItem('mittelalterspiel-experiment.einstellungen')).lautstaerke === 0.3));
   await seite.click('button[data-s="haupt"]');
 
   // Diagnose
@@ -548,8 +548,8 @@ try {
   pruefe('Rasten (eine Stunde) läuft im Zeitraffer ab', await bis(seite, () => window.__spiel.tageslauf.imZeitraffer, null, 3000) && await bis(seite, () => !window.__spiel.tageslauf.imZeitraffer, null, 15000));
 
   // Automatisches Speichern, Erinnerung, Speicherfehler
-  await z(seite, () => { const s = window.__spiel; localStorage.removeItem('mittelalterspiel.stand.auto'); s.spiel.pausiert = true; s.setzeFigur(25, 30, 0.5); s.simuliere(61, {}); s.spiel.pausiert = false; });
-  const auto = await z(seite, () => JSON.parse(localStorage.getItem('mittelalterspiel.stand.auto') || 'null'));
+  await z(seite, () => { const s = window.__spiel; localStorage.removeItem('mittelalterspiel-experiment.stand.auto'); s.spiel.pausiert = true; s.setzeFigur(25, 30, 0.5); s.simuliere(61, {}); s.spiel.pausiert = false; });
+  const auto = await z(seite, () => JSON.parse(localStorage.getItem('mittelalterspiel-experiment.stand.auto') || 'null'));
   pruefe('Automatisches Speichern nach einer Minute', auto && auto.v === 5 && Math.abs(auto.spieler.x - 25) < 0.01 && auto.pferd && auto.spieler.ausdauerMax === 100);
   await z(seite, () => { const s = window.__spiel; s.speicher.status.letzterExport = null; s.spiel.pausiert = true; s.simuliere(s.CONFIG.speichern.erinnerungMinuten * 60 + 1, {}); s.spiel.pausiert = false; });
   pruefe('Erinnerung an den Spielstand-Code', await bis(seite, () => [...document.querySelectorAll('.meldung')].some((e) => /Spielstand-Code/.test(e.textContent)), null, 3000));
