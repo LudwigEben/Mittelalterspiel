@@ -1,9 +1,9 @@
 // Zentrale Konfiguration: alle Stellschrauben des Spiels an einer Stelle.
 // Spielinhalte (Orte, Hindernisse, Texte) stehen in src/daten/.
 
-export const VERSION = '0.2.1';
-export const STUFE = '1b';
-export const SPIELSTAND_VERSION = 2;
+export const VERSION = '0.3.0';
+export const STUFE = '2';
+export const SPIELSTAND_VERSION = 3;
 // Baustand: wird beim Build automatisch gesetzt (Datum, Uhrzeit, Kurzkennung des Commits)
 export const BAUSTAND = typeof __BAUSTAND__ === 'string' ? __BAUSTAND__ : 'Entwicklung';
 
@@ -355,13 +355,21 @@ export const CONFIG = {
     ton: { lautstaerke: 0.9, zaumzeug: 0.25, sattel: 0.2, atem: 0.3 },
   },
 
-  // Spuren (Fuß- und Hufabdrücke): Daten und Schnittstelle sind vorbereitet,
-  // die Darstellung folgt mit Stufe 2. tiefe: Eindrücktiefe je Untergrundart (m).
+  // Spuren (Fuß- und Hufabdrücke). tiefe: Eindrücktiefe je Untergrundart (m); sie bestimmt, wie deutlich
+  // ein Abdruck zu sehen ist. Auf hartem Untergrund gibt es keinen Abdruck, sondern ein Geräusch.
   spuren: {
     max: 600,               // Ringpuffer: so viele Abdrücke bleiben höchstens erhalten
-    tiefe: { sand: 0.03, matsch: 0.05, schnee: 0.07, ufer: 0.02, flachwasser: 0 },
-    // Untergründe, auf denen statt eines Abdrucks ein harter Hufschlag zu hören ist
-    hart: ['weg', 'hof', 'fels', 'hindernis'],
+    tiefe: { sand: 0.03, matsch: 0.05, schnee: 0.07, ufer: 0.025, flachwasser: 0 },
+    tiefeFeucht: 0.018,     // feuchter Boden (Gras, Waldboden, Weg) bei voller Nässe
+    feuchtAb: 0.3,          // ab dieser Bodennässe entstehen dort Abdrücke
+    tiefeVoll: 0.06,        // ab dieser Tiefe ist ein Abdruck voll sichtbar
+    gewichtProKg: 0.012,    // Zuwachs der Tiefe je kg Ausrüstung (Anteil)
+    pferdFaktor: 1.5,       // Hufe drücken tiefer ein
+    // Untergründe, auf denen statt eines Abdrucks ein harter Tritt bzw. Hufschlag zu hören ist
+    hart: ['weg', 'hof', 'fels', 'hindernis', 'eis'],
+    // Verblassen je Echtsekunde (Anteil): im Lauf der Zeit, bei Regen, bei Neuschnee, bei Tauwetter
+    verblassen: { zeit: 0.0008, regen: 0.03, neuschnee: 0.05, tauen: 0.02 },
+    dunkel: 0.5,            // größte Abdunklung des Bodens im Abdruck
   },
 
   // Wasserspritzer (Tropfen) von Figur und Pferd
@@ -434,11 +442,115 @@ export const CONFIG = {
     echtSekundenProSpielstunde: 240, // 1 Spielstunde = 4 Echtminuten, 1 Spieltag = 96 Echtminuten
     stundenDauerWahl: [1, 2, 4, 6, 8], // Echtminuten je Spielstunde zur Auswahl in den Einstellungen
     startStunde: 8,
-    startTagImJahr: 150,    // Ende Mai (Jahreszeiten folgen in Stufe 2)
     breitengrad: 50.2,      // etwa Mittelrhein/Wetterau
     zeitrafferStundenProSek: 1.6,
     zeitrafferMaxSek: 6,    // längere Wartezeiten laufen entsprechend schneller
     mondzyklusTage: 29.53,
+  },
+
+  // Jahreslauf. Die Jahreszeiten sind gerafft: Eine Jahreszeit dauert jahreszeitStunden Spielstunden
+  // (vorläufiger Startwert, die endgültige Festlegung steht aus). Ein Jahr sind vier Jahreszeiten.
+  jahr: {
+    jahreszeitStunden: 8,   // Spielstunden je Jahreszeit (bei 4 Echtminuten je Spielstunde: 32 Echtminuten)
+    startAnteil: 0.33,      // Jahresanteil zu Spielbeginn (0 = 1. Januar; 0,33 = Anfang Mai)
+    // Jahreszeiten nach dem Jahresanteil: Frühling ab März, Sommer ab Juni, Herbst ab September, Winter ab Dezember
+    grenzen: { fruehling: 2 / 12, sommer: 5 / 12, herbst: 8 / 12, winter: 11 / 12 },
+    tempMittel: 9.5,        // °C, Jahresmittel der Tagesmitteltemperatur
+    tempHub: 11,            // °C, Abweichung im Hochsommer und im tiefen Winter
+    tempWaermster: 0.56,    // Jahresanteil des wärmsten Tags (Ende Juli)
+    tempTagesgang: 6,       // °C, Schwankung zwischen Nacht und Nachmittag im Sommer (im Winter die Hälfte)
+  },
+
+  // Wetter. Dauer je Wetterlage in Spielstunden (von, bis); Übergänge laufen weich über uebergangStunden.
+  // gewichte: Häufigkeit der Wetterlagen je Jahreszeit.
+  wetter: {
+    start: 'sonne',
+    uebergangStunden: 0.22, // so lange dauert ein Wetterwechsel (bei 4 Echtminuten je Stunde: knapp eine Minute)
+    lagen: {
+      sonne:    { name: 'heiter',   dauer: [1.5, 4],   bewoelkung: 0.12, regen: 0,   nebel: 0,   wind: 0.2,  gewitter: 0 },
+      wolken:   { name: 'bewölkt',  dauer: [1, 3],     bewoelkung: 0.7,  regen: 0,   nebel: 0,   wind: 0.4,  gewitter: 0 },
+      regen:    { name: 'Regen',    dauer: [0.7, 2.2], bewoelkung: 0.95, regen: 0.7, nebel: 0.1, wind: 0.5,  gewitter: 0 },
+      gewitter: { name: 'Gewitter', dauer: [0.4, 1],   bewoelkung: 1,    regen: 1,   nebel: 0.1, wind: 0.9,  gewitter: 1 },
+      nebel:    { name: 'Nebel',    dauer: [0.8, 2],   bewoelkung: 0.55, regen: 0,   nebel: 1,   wind: 0.05, gewitter: 0 },
+      schnee:   { name: 'Schnee',   dauer: [0.8, 2.5], bewoelkung: 0.95, regen: 0.6, nebel: 0.2, wind: 0.35, gewitter: 0 },
+    },
+    // mögliche Folgelagen (glaubhafte Übergänge): auf Sonne folgt kein Gewitter ohne Wolken
+    folge: {
+      sonne: ['wolken', 'nebel'], wolken: ['sonne', 'regen', 'schnee', 'nebel'], regen: ['wolken', 'gewitter', 'regen'],
+      gewitter: ['regen', 'wolken'], nebel: ['sonne', 'wolken'], schnee: ['wolken', 'schnee'],
+    },
+    gewichte: {
+      fruehling: { sonne: 4, wolken: 4, regen: 3, gewitter: 1, nebel: 1.5, schnee: 0 },
+      sommer:    { sonne: 6, wolken: 3, regen: 2, gewitter: 2, nebel: 0.5, schnee: 0 },
+      herbst:    { sonne: 3, wolken: 4, regen: 4, gewitter: 0.5, nebel: 3, schnee: 0 },
+      winter:    { sonne: 3, wolken: 4, regen: 0, gewitter: 0, nebel: 2, schnee: 5 },
+    },
+    schneeUnter: 1.0,       // °C, darunter fällt Niederschlag als Schnee
+    tempWolken: -2,         // °C bei voller Bewölkung am Tag (nachts wärmt die Wolkendecke etwas)
+    tempSonne: 4,           // °C zusätzlich bei klarem Himmel an einem Sommernachmittag
+    tempRegen: -2,          // °C bei Regen
+    // Boden: Nässe, Matsch, Schneedecke und Eis (alle 0 … 1), Änderung je Spielstunde
+    nassProStunde: 2.4,     // Zunahme der Bodennässe bei vollem Regen
+    trockenProStunde: 0.35, // Abtrocknen bei Sonne und Wind
+    matschAbNass: 0.55,     // ab dieser Nässe wird der Boden matschig
+    matschProStunde: 1.2,   // Zunahme des Matschs bei sehr nassem Boden und bei Tauwetter
+    matschTrockenProStunde: 0.25,
+    schneeProStunde: 1.1,   // Zunahme der Schneedecke bei vollem Schneefall
+    tauProStundeGrad: 0.12, // Abnahme der Schneedecke je Stunde und Grad über dem Gefrierpunkt
+    eisProStundeGrad: 0.2,  // Zunahme des Eises je Stunde und Grad unter eisAbGrad
+    eisAbGrad: -1,          // °C, darunter frieren die Gewässer zu
+    eisTauProStundeGrad: 0.15,
+    eisTraegtAb: 0.7,       // ab diesem Anteil trägt das Eis Figur und Pferd
+    // Gewitter: Blitze (Abstand in Echtsekunden) und Donner
+    blitzAlleSek: [4, 14], blitzDauerSek: 0.28, donnerNachSek: [0.4, 3.5],
+    windBoeen: 0.35,        // Anteil der Schwankung des Winds
+    windDrehProStunde: 0.8, // rad, so schnell dreht der Wind höchstens
+  },
+
+  // Rückwirkung von Wetter und Jahreszeit auf die Bewegung
+  umwelt: {
+    // Bodenhaftung (1 = voll): Auf nassem Boden, Matsch, Schnee und Eis rutschen Figur und Pferd
+    griffNass: 0.45,        // Verlust der Haftung auf ganz nassem Boden (Gras, Erde, Weg)
+    griffNassStein: 0.3,    // … auf nassem Fels und Pflaster
+    griffMatsch: 0.5, griffSchnee: 0.7, griffEis: 0.14,
+    griffMin: 0.1,
+    schneeAb: 0.2,          // ab dieser Schneedecke gilt der Boden als Schnee (schwieriger Untergrund)
+    matschAb: 0.45,         // ab diesem Wert gilt weicher Boden als Matsch
+    matschBoden: ['gras', 'waldboden', 'weg', 'ufer'],   // Untergründe, die matschig werden
+    // Hitze: verteuert den Sprint und verlangsamt die Erholung
+    hitzeAb: 24, hitzeVoll: 32,   // °C
+    hitzeSprint: 0.6,       // Mehrverbrauch im Sprint bei voller Hitze (Anteil)
+    hitzeErholung: 0.5,     // Minderung der Erholung bei voller Hitze (Anteil)
+    hitzeLastProKg: 0.02,   // je kg Ausrüstung verschärft sich die Hitze um diesen Anteil
+    // Auskühlen der Figur: Kälte, Nässe und Wind kühlen aus, Kleidung schützt
+    kaelteAb: 9,            // °C gefühlte Temperatur, unter der die Figur auskühlt
+    kaelteProGradSek: 0.0016, // Auskühlen je Sekunde und Grad darunter
+    aufwaermenProSek: 0.012,  // Erholung je Sekunde, wenn es warm genug ist
+    windKaelte: 5,          // °C gefühlte Abkühlung bei vollem Wind
+    nassKaelte: 9,          // °C gefühlte Abkühlung, wenn die Figur durchnässt ist
+    bewegungWaerme: 4,      // °C gefühlte Erwärmung im Sprint (Laufen die Hälfte)
+    fackelWaerme: 3,        // °C mit brennender Fackel
+    kleidungWaerme: 4,      // °C Schutz der einfachen Kleidung des Knappen (ab Stufe 3 je Kleidungsstück)
+    nassProSekRegen: 0.02,  // Durchnässen der Figur je Sekunde bei vollem Regen
+    trocknenProSek: 0.004,  // Trocknen je Sekunde (in Sonne und Wärme schneller)
+    kaelteErholung: 0.6,    // Minderung der Erholung der Ausdauer bei voller Auskühlung (Anteil)
+    kaelteTempo: 0.1,       // Tempoverlust bei voller Auskühlung (Anteil)
+    kaelteMeldungAb: 0.5,   // ab diesem Wert erscheint „Sie frieren“
+    regenLoeschtAb: 0.35,   // ab dieser Regenstärke erlischt die Fackel
+    nebelSicht: 0.16,       // Anteil der Sichtweite im dichten Nebel
+    regenSicht: 0.55,       // Anteil der Sichtweite im starken Regen
+  },
+
+  // Himmel: Wolken, Abendrot, Sterne, Sternschnuppen
+  himmel: {
+    wolkenTempo: 0.012,     // Zug der Wolken (mit dem Wind schneller)
+    abendrot: 1.6,          // Stärke der Farben bei Sonnenauf- und -untergang
+    sterne: { niedrig: 1400, mittel: 3200, hoch: 5200 },   // Zahl der Sterne je Qualitätsstufe
+    milchstrasse: 0.38,     // Anteil der Sterne im Band der Milchstraße
+    schnuppeAlleSek: [7, 26], // Abstand zwischen zwei Sternschnuppen in klarer Nacht (Echtsekunden)
+    schnuppeDauer: [0.45, 0.9],
+    wolkenOktaven: { niedrig: 2, mittel: 3, hoch: 4 },
+    niederschlag: { niedrig: 350, mittel: 800, hoch: 1500 }, // Zahl der Tropfen bzw. Flocken
   },
 
   // Nacht: Grundhelligkeit ohne Fackel. Die Werte werden mit dem Regler
@@ -494,6 +606,8 @@ export const CONFIG = {
   },
 
   ton: { lautstaerke: 0.7 },
+  // Geräusche der Umwelt (Pegel 0 … 1)
+  umweltton: { schritt: 0.5, donner: 0.9, wind: 0.5, regen: 0.35, bach: 0.22, vogel: 0.08, vogelAlleSek: [3, 12], bachWeite: 26 },
 
   graswelt: { kachel: 64 },   // m, Kantenlänge des mitwandernden Grasfelds
 };

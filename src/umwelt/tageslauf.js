@@ -22,8 +22,15 @@ export function erzeugeTageslauf() {
     return aus.set(ost, hoch, -nord).normalize();
   }
 
+  // Jahresanteil 0 … 1 (0 = 1. Januar)
+  function jahresanteil() {
+    const J = CONFIG.jahr;
+    const f = J.startAnteil + (zustand.stunden - Z.startStunde) / (4 * J.jahreszeitStunden);
+    return ((f % 1) + 1) % 1;
+  }
   function berechne() {
-    const tagImJahr = (Z.startTagImJahr + zustand.stunden / 24) % 365;
+    // Die Jahreszeiten sind gerafft: Der Jahresanteil läuft mit der Spielzeit (siehe CONFIG.jahr)
+    const tagImJahr = jahresanteil() * 365;
     const uhr = ((zustand.stunden % 24) + 24) % 24;
     const dekl = -23.44 * GRAD * Math.cos((2 * Math.PI * (tagImJahr + 10)) / 365);
     const hw = (uhr - 12) * 15 * GRAD;
@@ -72,7 +79,7 @@ export function erzeugeTageslauf() {
   }
 
   return {
-    zustand, sonne, mond,
+    zustand, sonne, mond, jahresanteil,
     get werte() { return werte; },
     get imZeitraffer() { return !!zustand.raffer; },
     aktualisiere, vergehen, warteBis, abbrechen, text,

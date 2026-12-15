@@ -41,6 +41,8 @@ button.an { background: var(--akzent); color: #1c1712; font-weight: 600; }
 
 /* --- HUD --- */
 #hud-links { position: absolute; left: calc(12px + var(--sl)); top: calc(10px + var(--so)); min-width: 150px; }
+#umwelt { font-size: 12.5px; margin-top: 2px; opacity: 0.92; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+#umwelt.warn { color: #ffd9a0; }
 #uhr { font-size: 15px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
 .balken { position: relative; margin-top: 6px; width: 150px; height: 9px; background: rgba(0, 0, 0, 0.55); border: 1px solid var(--rand); border-radius: 5px; overflow: hidden; }
 .balken > div { height: 100%; width: 100%; background: var(--gruen); transform-origin: left; }

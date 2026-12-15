@@ -6,7 +6,9 @@ import { CONFIG } from '../config.js';
 import { klemme, glattstufe, winkelDiff } from '../kern/rauschen.js';
 import { hangTempo, hangKosten } from '../physik/hang.js';
 
-export function erzeugePferdbewegung(gelaende, physik) {
+export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
+  const UW = umwelt ? umwelt.zustand : { pferdGaloppKosten: 1, pferdErholung: 1 };
+  const griffAuf = (art) => (umwelt ? umwelt.griff(art) : 1);
   const P = CONFIG.pferd, A = P.ausdauer, Wa = P.wasser, SP = P.sprung, U = CONFIG.untergrund;
   const maxSteigung = Math.tan((P.maxNeigungGrad * Math.PI) / 180);
   const grenze = gelaende.daten.begehbar;
@@ -28,6 +30,7 @@ export function erzeugePferdbewegung(gelaende, physik) {
     blockiert: false,               // steht vor einem Hindernis
     anhalten: false,                // der Reiter will absteigen: zügig bis zum Stand bremsen
     bremsung: 0,                    // m/s², geglättete Verzögerung (Animation)
+    griff: 1,                       // Bodenhaftung am Standort (1 = voll)
     steigung: 0,
     galoppLeer: false,              // Galopp endete in diesem Bild, weil die Ausdauer leer ist
     abgesprungen: false, gelandet: false,   // je ein Bild lang
@@ -105,7 +108,7 @@ export function erzeugePferdbewegung(gelaende, physik) {
     gelaende.gefaelle(z.pos.x, z.pos.z, g);
     z.steigung = g.x * fx + g.z * fz;
     if (z.schwimmt) {
-      z.untergrund = 'wasser';
+      z.untergrund = 'wasser'; z.griff = 1;
       if (lenkt) ziel = z.erschoepft ? Wa.erschoepftTempo : Wa.schwimmTempo;
     } else {
       if (z.wunsch === 'galopp') ziel = P.galopp;
@@ -117,6 +120,7 @@ export function erzeugePferdbewegung(gelaende, physik) {
       z.untergrund = tiefeHier > 0.03 ? 'flachwasser' : untergrundHier();
       werte = U.arten[z.untergrund] || U.fest;
       anteil = z.untergrund === 'flachwasser' ? Math.min(1, tiefeHier / Wa.schwimmTiefe) : 1;
+      z.griff = griffAuf(z.untergrund);
       ziel *= hangTempo(z.steigung, P.hang);
       ziel *= 1 - werte.widerstand * anteil * P.untergrund.widerstand;
     }
@@ -133,7 +137,8 @@ export function erzeugePferdbewegung(gelaende, physik) {
       } else wendeSeite = 0;
       // (vor einem Hindernis und beim gemächlichen Wenden ohne Reiter dreht es auf engem Raum)
       const fahrt = Math.max(z.tempo, z.blockiert || e.wendeEng ? P.wendeTempoBlockiert : 0);
-      const wMax = Math.min(P.drehMax, fahrt / P.wendeRadiusMin, P.querBeschleunigung / Math.max(fahrt, 0.1));
+      // (auf rutschigem Boden werden die Bögen weiter)
+      const wMax = Math.min(P.drehMax, fahrt / P.wendeRadiusMin, P.querBeschleunigung * z.griff / Math.max(fahrt, 0.1));
       z.drehrate = klemme(abweichung * P.drehZug, -wMax, wMax);
       // In der engen Wende wird es langsamer (aus dem Galopp heraus bremst es zum Wenden)
       const ab = Math.abs(abweichung);
@@ -146,14 +151,14 @@ export function erzeugePferdbewegung(gelaende, physik) {
     const vorher = z.tempo;
     if (!sprung) {
       if (ziel === 0 && !z.schwimmt && z.tempo > 0) {
-        if (!auslauf) auslauf = { v0: z.tempo, t: 0, dauer: auslaufDauer(z.tempo) };
+        if (!auslauf) auslauf = { v0: z.tempo, t: 0, dauer: auslaufDauer(z.tempo) / Math.max(0.35, z.griff) };
         auslauf.t += dt;
         const u = Math.min(1, auslauf.t / auslauf.dauer);
         z.tempo = Math.min(z.tempo, auslauf.v0 * (1 - u * u * (3 - 2 * u)));
         if (u >= 1 || z.tempo < 0.02) { z.tempo = 0; auslauf = null; }
       } else {
         auslauf = null;
-        const rate = z.schwimmt ? 1.6 : ziel > z.tempo ? P.beschleunigung : P.bremsen;
+        const rate = z.schwimmt ? 1.6 : (ziel > z.tempo ? P.beschleunigung : P.bremsen) * z.griff;
         const dv = ziel - z.tempo;
         z.tempo += klemme(dv, -rate * dt, rate * dt);
         if (z.tempo < 0.02 && ziel === 0) z.tempo = 0;
@@ -245,11 +250,11 @@ export function erzeugePferdbewegung(gelaende, physik) {
     let kosten = 0;
     if (z.schwimmt) kosten = z.erschoepft ? 0 : A.schwimmProSek;
     else if (v > 0.5) {
-      if (z.wunsch === 'galopp' && v > P.trab) kosten += A.galoppProSek * hangKosten(z.steigung, P.hang) + werte.ausdauerLaufen * anteil * P.untergrund.galoppKosten;
+      if (z.wunsch === 'galopp' && v > P.trab) kosten += A.galoppProSek * hangKosten(z.steigung, P.hang) * UW.pferdGaloppKosten + werte.ausdauerLaufen * anteil * P.untergrund.galoppKosten;
       else if (v > (P.schritt + P.trab) / 2) kosten += werte.ausdauerLaufen * anteil * P.untergrund.trabKosten;
     }
     if (kosten > 0) z.ausdauer -= kosten * dt;
-    else if (!z.schwimmt) z.ausdauer += (v < 0.2 ? A.erholungStand : z.gang === 'schritt' ? A.erholungSchritt : A.erholungTrab) * dt;
+    else if (!z.schwimmt) z.ausdauer += (v < 0.2 ? A.erholungStand : z.gang === 'schritt' ? A.erholungSchritt : A.erholungTrab) * UW.pferdErholung * dt;
     z.ausdauer = klemme(z.ausdauer, 0, z.ausdauerMax);
     if (z.ausdauer <= 0) {
       if (!z.erschoepft && z.wunsch === 'galopp') z.galoppLeer = true;
@@ -272,5 +277,5 @@ export function erzeugePferdbewegung(gelaende, physik) {
   // Für später (Stufe 8 und danach): das Pferd herbeirufen. Noch ohne Umsetzung.
   function rufe(/* zielX, zielZ */) { return false; }
 
-  return { zustand: z, setze, aktualisiere, rufe };
+  return { zustand: z, setze, aktualisiere, rufe, pruefeUntergrund() { artX = Infinity; } };
 }

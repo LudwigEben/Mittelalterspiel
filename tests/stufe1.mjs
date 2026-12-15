@@ -127,7 +127,7 @@ try {
   await seite.click('button[data-s="code"]');
   await seite.click('button[data-a="codeErzeugen"]');
   const code = await seite.inputValue('#code-feld');
-  pruefe('Spielstand-Code wird erzeugt (mit Versionsnummer)', /^MAS2\.[\w-]+\.[a-z0-9]+$/.test(code), `${code.length} Zeichen`);
+  pruefe('Spielstand-Code wird erzeugt (mit Versionsnummer)', /^MAS3\.[\w-]+\.[a-z0-9]+$/.test(code), `${code.length} Zeichen`);
   await seite.click('button[data-a="codeKopieren"]');
   await warte(300);
   pruefe('Code landet in der Zwischenablage', (await z(seite, () => navigator.clipboard.readText())) === code);
@@ -399,8 +399,11 @@ try {
     s.tageslauf.setzeStunden(6); aus.morgen = s.tageslauf.sonne.toArray();
     // Licht im Tageslauf: Dämmerung als sanfter Übergang, dunkle Nacht
     const licht = (h) => { s.tageslauf.setzeStunden(h); s.himmel.aktualisiere(s.kam.kamera, f.pos); return s.himmel.umgebung.intensity + s.himmel.sonnenlicht.intensity; };
+    // (für diese Messung ein Tag Ende Mai ohne geraffte Jahreszeiten; die Jahreszeiten prüft tests/stufe2.mjs)
+    const jahrAlt = { ...C.jahr }; C.jahr.jahreszeitStunden = 2190; C.jahr.startAnteil = 150 / 365;
     aus.licht = [12, 19, 20, 20.5, 21, 21.5, 22, 23, 24].map((h) => [h, licht(h)]);
     s.himmel.setzeNachthelligkeit(2); aus.lichtHeller = licht(24); s.himmel.setzeNachthelligkeit(1);
+    Object.assign(C.jahr, jahrAlt);
     // Sternenhimmel dreht sich mit der Spielzeit
     const sterne = s.szene.children.find((k) => k.isPoints);
     s.tageslauf.setzeStunden(24); s.himmel.aktualisiere(s.kam.kamera, f.pos); const q0 = sterne.quaternion.clone();
@@ -550,7 +553,7 @@ try {
   // Automatisches Speichern, Erinnerung, Speicherfehler
   await z(seite, () => { const s = window.__spiel; localStorage.removeItem('mittelalterspiel.stand.auto'); s.spiel.pausiert = true; s.setzeFigur(25, 30, 0.5); s.simuliere(61, {}); s.spiel.pausiert = false; });
   const auto = await z(seite, () => JSON.parse(localStorage.getItem('mittelalterspiel.stand.auto') || 'null'));
-  pruefe('Automatisches Speichern nach einer Minute', auto && auto.v === 2 && Math.abs(auto.spieler.x - 25) < 0.01 && auto.pferd && auto.spieler.ausdauerMax === 100);
+  pruefe('Automatisches Speichern nach einer Minute', auto && auto.v === 3 && Math.abs(auto.spieler.x - 25) < 0.01 && auto.pferd && auto.spieler.ausdauerMax === 100);
   await z(seite, () => { const s = window.__spiel; s.speicher.status.letzterExport = null; s.spiel.pausiert = true; s.simuliere(s.CONFIG.speichern.erinnerungMinuten * 60 + 1, {}); s.spiel.pausiert = false; });
   pruefe('Erinnerung an den Spielstand-Code', await bis(seite, () => [...document.querySelectorAll('.meldung')].some((e) => /Spielstand-Code/.test(e.textContent)), null, 3000));
   await z(seite, () => { Storage.prototype._echt = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('QuotaExceededError (Test)'); }; });

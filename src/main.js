@@ -29,6 +29,12 @@ import { erzeugePferdverhalten } from './pferd/pferdverhalten.js';
 import { erzeugeSpuren } from './umwelt/spuren.js';
 import { erzeugeSpritzer } from './umwelt/spritzer.js';
 import { erzeugeWasserringe } from './umwelt/wasserringe.js';
+import { erzeugeJahr } from './umwelt/jahr.js';
+import { erzeugeWetter } from './umwelt/wetter.js';
+import { erzeugeUmweltwirkung } from './umwelt/wirkung.js';
+import { erzeugeNiederschlag } from './umwelt/niederschlag.js';
+import { erzeugeUmweltton } from './ton/umweltton.js';
+import { NATUR } from './umwelt/natur.js';
 import { FELLFARBEN, MAEHNENFARBEN } from './daten/pferde.js';
 
 const leinwand = document.getElementById('leinwand');
@@ -73,11 +79,19 @@ function baue() {
   // Umwelt
   const tageslauf = erzeugeTageslauf();
   const himmel = erzeugeHimmel(szene, tageslauf);
+  // Jahreszeiten, Wetter und ihre Wirkung auf die Bewegung
+  const jahr = erzeugeJahr(tageslauf);
+  const umweltton = erzeugeUmweltton(ton);
+  const wetter = erzeugeWetter(tageslauf, jahr, (name, d) => { if (name === 'donner') umweltton.donner(d.naehe); });
+  const wz = wetter.zustand;
+  const wirkung = erzeugeUmweltwirkung(wetter, tageslauf);
+  gelaende.setzeUeberzug((art) => wirkung.untergrund(art));
+  const niederschlag = erzeugeNiederschlag(szene);
 
   // Figur
   const figur = erzeugeFigur(CONFIG.figur.groesse);
   szene.add(figur.wurzel, figur.beinGruppe);
-  const bewegung = erzeugeFigurbewegung(gelaende, physik);
+  const bewegung = erzeugeFigurbewegung(gelaende, physik, wirkung);
   let figurEreignis = () => {};     // Schritte der Figur (Wasser; ab Stufe 2 auch Spuren und Geräusche)
   const beine = erzeugeBeinanimation(figur, physik, gelaende, (name, d) => figurEreignis(name, d));
   const fackel = erzeugeFackel(figur);
@@ -86,7 +100,7 @@ function baue() {
 
   // Pferd: Modell, Bewegung, Animation, Töne, Spuren und Wasserspritzer
   const P = CONFIG.pferd;
-  const spuren = erzeugeSpuren();
+  const spuren = erzeugeSpuren(szene, gelaende);
   const spritzer = erzeugeSpritzer(szene);
   const ringe = erzeugeWasserringe(szene);
   const WE = CONFIG.wasserEffekte;
@@ -94,6 +108,10 @@ function baue() {
   figurEreignis = (name, d) => {
     if (name !== 'tritt') return;
     const tiefe = gelaende.wassertiefe(d.x, d.z);
+    // Tritt: Geräusch je Untergrund; auf weichem Boden bleibt ein Abdruck
+    const art = tiefe > 0.03 ? 'flachwasser' : d.y > gelaende.hoehe(d.x, d.z) + 0.06 ? 'hindernis' : gelaende.untergrund(d.x, d.z);
+    umweltton.schritt(art, f.schleicht ? 0.12 : d.staerke);
+    if (tiefe <= 0.03) spuren.melde({ art: 'fuss', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.seite, untergrund: art, gewicht: bewegung.last().kg, zeit: tageslauf.zustand.stunden });
     if (tiefe <= WE.ringAb) return;
     const pegel = gelaende.wasserpegel(d.x, d.z);
     ringe.ring(d.x, pegel, d.z, 0.4 + 0.6 * d.staerke, 0.6 + 0.5 * d.staerke);
@@ -141,7 +159,7 @@ function baue() {
   const pferdeton = erzeugePferdeton(ton);
   const pModell = erzeugePferdmodell();
   szene.add(pModell.wurzel, pModell.beinGruppe);
-  const pBewegung = erzeugePferdbewegung(gelaende, physik);
+  const pBewegung = erzeugePferdbewegung(gelaende, physik, wirkung);
   const pz = pBewegung.zustand;
   let hufZaehler = 0;
   // Lautstärke nach Abstand zur Kamera
@@ -153,7 +171,7 @@ function baue() {
       const art = tiefe > 0.03 ? 'flachwasser' : gelaende.untergrund(d.x, d.z);
       const nah = naehe();
       pferdeton.huf(art, d.staerke, nah);
-      spuren.melde({ art: 'huf', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.bein % 2 === 0 ? 1 : -1, untergrund: art, zeit: tageslauf.zustand.stunden });
+      if (tiefe <= 0.03) spuren.melde({ art: 'huf', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.bein % 2 === 0 ? 1 : -1, untergrund: art, zeit: tageslauf.zustand.stunden });
       if (tiefe > P.wasser.spritzerAb && tiefe < P.wasser.schwimmTiefe) {
         const pegel = gelaende.wasserpegel(d.x, d.z);
         spritzer.spritze(d.x, pegel, d.z, Math.round(P.wasser.spritzerJeHuf * (0.5 + d.staerke)), d.staerke);
@@ -180,6 +198,7 @@ function baue() {
     pModell.setzeFarben(pferd.farbe.fell, pferd.farbe.maehne);
   }
   ui.setzePferdFarbeQuelle(() => pferd.farbe);
+  ui.setzeWetterQuelle(() => wz.fest);
 
   const eingabe = erzeugeEingabe(leinwand, (name, wert) => {
     if (name === 'geraet') ui.setzeGeraet(wert);
@@ -203,6 +222,7 @@ function baue() {
     passeGroesseAn();
     kam.setzeSichtweite(q.sichtweite);
     himmel.setzeQualitaet(q);
+    niederschlag.setzeQualitaet(q);
     gras.setzeAnzahl(q.pflanzen);
   }, () => eingabe.zustand.geraet === 'touch');
 
@@ -228,6 +248,8 @@ function baue() {
     pos: f.pos, untergrund: rz.zustand === 'reitet' ? pz.untergrund : f.untergrund, tempo: f.tempo, gang: f.gang,
     pferd: { gang: pz.gang, tempo: pz.tempo, ausdauer: pz.ausdauer, reitet: rz.zustand === 'reitet', abstand: Math.hypot(f.pos.x - pz.pos.x, f.pos.z - pz.pos.z), spuren: spuren.anzahl },
     ausdauer: f.ausdauer, amBoden: f.amBoden, schwimmt: f.schwimmt, zeit: tageslauf.text(),
+    umwelt: { jahreszeit: jahr.werte.name, wetter: wz.name, temperatur: wz.temperatur, wind: wz.windStaerke, nass: wz.bodenNass, matsch: wz.matsch, schnee: wz.schneedecke, eis: wz.eis,
+      figurNass: wirkung.zustand.nass, kaelte: wirkung.zustand.kaelte, hitze: wirkung.zustand.hitze, griff: rz.zustand === 'reitet' ? pz.griff : f.griff, spuren: spuren.sichtbar, sterne: himmel.sternzahl },
     ausruestung: f.ausruestung, fackel: fackel.zustand.an, stundenDauer: einstellungen.stundenDauer,
     perspektive: kam.zustand.modus, geraet: eingabe.zustand.geraet,
     speicher: speicher.status, grafik,
@@ -264,6 +286,7 @@ function baue() {
       },
       kamera: { modus: kam.zustand.modus, gier: kam.zustand.gier, neigung: kam.zustand.neigung },
       zeit: { stunden: tageslauf.zustand.stunden },
+      wetter: wetter.lies(), umwelt: wirkung.lies(), spuren: spuren.lies(),
       spielzeit: spiel.spielzeit,
     };
   }
@@ -307,6 +330,9 @@ function baue() {
     ui.setzeFackel(fackel.setze(!!sp.fackel));
     wendePferdAn(s.pferd || {});
     tageslauf.setzeStunden((s.zeit && Number(s.zeit.stunden)) || CONFIG.zeit.startStunde);
+    // Wetter, Zustand der Figur und Spuren (fehlen sie in älteren Ständen, gelten Standardwerte)
+    jahr.aktualisiere(); wetter.wende(s.wetter || {}); wirkung.wende(s.umwelt || {}); spuren.wende(s.spuren);
+    setzeUmweltSofort();
     spiel.spielzeit = Number(s.spielzeit) || 0;
   }
   function neuesSpiel() {
@@ -318,6 +344,8 @@ function baue() {
     wendePferdAn({});
     spuren.leere();
     tageslauf.setzeStunden(CONFIG.zeit.startStunde);
+    jahr.aktualisiere(); wetter.wende({}); wirkung.wende({});
+    setzeUmweltSofort();
     spiel.spielzeit = 0;
   }
   function speichere(art) {
@@ -332,6 +360,68 @@ function baue() {
   const sichereBeimVerlassen = () => { if (spiel.laeuft) speicher.speichere('auto', standDaten()); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) sichereBeimVerlassen(); });
   addEventListener('pagehide', sichereBeimVerlassen);
+
+  // --- Umwelt: Jahreszeit, Wetter, Wirkung auf Boden und Figur ---
+  let stundenAlt = tageslauf.zustand.stunden, ueberzugAlt = -1, jahreszeitAlt = null, wasserNaehe = 0, wasserUhrTon = 0;
+  const UM = CONFIG.umwelt;
+  // Eis und Schnee auf den Untergrund anwenden; danach Untergrund und Gras neu bestimmen
+  function wendeBodenAn() {
+    const eisNeu = gelaende.setzeEis(wirkung.zustand.an ? wz.eis : 0, CONFIG.wetter.eisTraegtAb);
+    const stand = (wz.schneedecke >= UM.schneeAb ? 1 : 0) + (wz.matsch >= UM.matschAb ? 2 : 0);
+    if (eisNeu || stand !== ueberzugAlt) { ueberzugAlt = stand; bewegung.pruefeUntergrund(); pBewegung.pruefeUntergrund(); gras.erneuere(); }
+  }
+  function setzeUmweltSofort() { stundenAlt = tageslauf.zustand.stunden; jahreszeitAlt = jahr.werte.jahreszeit; ueberzugAlt = -1; wendeBodenAn(); }
+  function umweltSchritt(dt, raffer) {
+    const dStunden = Math.max(0, tageslauf.zustand.stunden - stundenAlt);
+    stundenAlt = tageslauf.zustand.stunden;
+    jahr.aktualisiere();
+    wetter.aktualisiere(dStunden, dt);
+    wendeBodenAn();
+    const reitet = rz.zustand === 'reitet';
+    wirkung.aktualisiere(dt, f, { lastKg: bewegung.last().kg, fackel: fackel.zustand.an, reitet, rastet: raffer });
+    spuren.aktualisiere(dt, wz);
+    // Regen löscht offene Flammen
+    if (fackel.zustand.an && wz.regenfall > UM.regenLoeschtAb && wirkung.zustand.an) { ui.setzeFackel(fackel.setze(false)); ui.meldung(MELDUNGEN.fackelRegen); }
+    if (jahr.werte.jahreszeit !== jahreszeitAlt) {
+      if (jahreszeitAlt !== null) ui.meldung(`Der ${jahr.werte.name} beginnt.`, '', 5000);
+      jahreszeitAlt = jahr.werte.jahreszeit;
+    }
+    if (!raffer) {
+      if (wirkung.zustand.kaelte > UM.kaelteMeldungAb) zeigeHinweis('kalt');
+      else if ((reitet ? pz.griff : f.griff) < 0.62 && (reitet ? pz.tempo : f.tempo) > 1) zeigeHinweis('rutschig');
+      else if (wirkung.zustand.hitze > 0.4 && f.sprintet) zeigeHinweis('hitze');
+    }
+  }
+  // Anzeige und Darstellung je Bild: Himmel, Pflanzen, Schnee, Niederschlag, Geräusche
+  const TON_FRUEH = new THREE.Color(1.02, 1.1, 0.88), TON_SOMMER = new THREE.Color(1, 1, 1), TON_FAHL = new THREE.Color(1.28, 1.0, 0.62), tonFarbe = new THREE.Color();
+  function umweltBild(dt) {
+    himmel.setzeWetter(wz);
+    const j = jahr.werte;
+    // Farbton der Wiesen: frisch im Frühling, satt im Sommer, fahl in Herbst und Winter
+    tonFarbe.copy(TON_FAHL).lerp(j.jahreszeit === 'fruehling' ? TON_FRUEH : TON_SOMMER, j.gruen);
+    if (j.jahreszeit === 'sommer') tonFarbe.lerp(TON_SOMMER, 1); else if (j.jahreszeit === 'fruehling') tonFarbe.lerp(TON_SOMMER, j.fortschritt * 0.7);
+    NATUR.uTon.value.copy(tonFarbe);
+    NATUR.uSchnee.value = wz.schneedecke; NATUR.uNass.value = Math.max(wz.bodenNass, wz.matsch);
+    NATUR.uHerbst.value = j.herbst; NATUR.uKahl.value = 1 - Math.min(1, j.laub * 1.4 + j.herbst * 0 + (j.jahreszeit === 'herbst' ? j.laub : 0));
+    NATUR.uWind.value.set(Math.sin(wz.windRichtung), wz.windStaerke, Math.cos(wz.windRichtung));
+    NATUR.uZeit.value += dt;
+    niederschlag.aktualisiere(dt, kam.kamera, wz.regenfall, wz.schneefall, wz.windStaerke, wz.windRichtung, himmel.werte.tag);
+    // Wasserrauschen: Nähe zum offenen Wasser (gelegentlich neu bestimmt)
+    wasserUhrTon -= dt;
+    if (wasserUhrTon <= 0) {
+      wasserUhrTon = 0.4;
+      let naechst = Infinity;
+      if (!gelaende.eisTraegt) {
+        const weite = CONFIG.umweltton.bachWeite;
+        for (let r = 0; r <= weite && naechst === Infinity; r += weite / 5) {
+          for (let i = 0; i < (r ? 8 : 1); i++) { const w = (i / 8) * Math.PI * 2; if (gelaende.wassertiefe(f.pos.x + Math.sin(w) * r, f.pos.z + Math.cos(w) * r) > 0.05) { naechst = r; break; } }
+        }
+        wasserNaehe = naechst === Infinity ? 0 : 1 - naechst / weite;
+      } else wasserNaehe = 0;
+    }
+    const voegel = himmel.werte.tag * (j.jahreszeit === 'fruehling' || j.jahreszeit === 'sommer' ? 1 : j.jahreszeit === 'herbst' ? 0.3 : 0.05) * (1 - wz.niederschlag) * (1 - 0.5 * wz.nebel);
+    umweltton.aktualisiere(dt, { wind: wz.windStaerke, regen: wz.regenfall, wasserNaehe, voegel: spiel.laeuft && !spiel.pausiert ? voegel : 0 });
+  }
 
   // --- Hinweise ---
   let hinweisSperre = 0;
@@ -428,6 +518,7 @@ function baue() {
     if (auf.nah && !auf.ok && auf.grund) zeigeHinweis(auf.grund === 'wasser' ? 'aufsitzenWasser' : 'aufsitzenSteil');
 
     tageslauf.aktualisiere(dt);
+    umweltSchritt(dt, raffer);
     if (raffer) { f.ausdauer = Math.min(f.ausdauerMax, f.ausdauer + 40 * dt); pz.ausdauer = Math.min(pz.ausdauerMax, pz.ausdauer + 40 * dt); }
     if (raffer !== warRaffer) { ui.zeigeZeitraffer(raffer); warRaffer = raffer; }
 
@@ -451,6 +542,9 @@ function baue() {
     eingabe.setzeSprintSperre(reitet ? pz.erschoepft : f.erschoepft);
     ui.setzeHud(tageslauf.text(), f.ausdauer / f.ausdauerMax, f.erschoepft || f.ausdauer < 15,
       reitet ? { anteil: pz.ausdauer / pz.ausdauerMax, knapp: pz.erschoepft || pz.ausdauer < 15 } : null);
+    const wu = wirkung.zustand;
+    ui.setzeUmwelt(jahr.werte.name, wz.art === 'schnee' || wz.schneefall > 0.2 ? 'Schneefall' : wz.name,
+      wu.nass > 0.6 ? 'durchnässt' : null, wu.kaelte > UM.kaelteMeldungAb ? 'friert' : null, wu.hitze > 0.3 ? 'Hitze' : null);
   }
 
   // Für Tests: die Simulation mit festem Zeitschritt und vorgegebener Eingabe vorspulen.
@@ -485,6 +579,7 @@ function baue() {
       augen: figur.masse.augen - figur.masse.huefte, wippen: pAnimation.wippen, galopp: pAnimation.galoppAnteil,
     } : null;
     kam.aktualisiere(dt, f, figur.masse.groesse, figur.masse.augen, reit);
+    umweltBild(echtDt);
     himmel.aktualisiere(kam.kamera, f.pos);
     gras.aktualisiere(dt, f.pos);
     wald.aktualisiere(kam.kamera.position, stufe.sichtweite);
@@ -500,7 +595,7 @@ function baue() {
 
   return {
     renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, fackel, figur, bewegung, beine,
-    pferd, reiten, pferdeton, spuren, spritzer, ringe, setzePferd, faerbePferd, zeigeHinweis,
+    pferd, reiten, pferdeton, spuren, spritzer, ringe, jahr, wetter, wirkung, niederschlag, umweltton, natur: NATUR, setzeUmweltSofort, setzePferd, faerbePferd, zeigeHinweis,
     absprung() { ui.setzeReiten(false); eingabe.beendeSprint(); mitteOffen = true; },
     kam, eingabe, qualitaet, f, standDaten, wendeStandAn, neuesSpiel, speichere, wendeEinstellungenAn, simuliere, setzeFigur,
   };
@@ -577,7 +672,14 @@ function aktion(name, wert) {
     case 'fackel':
       if (!spiel.laeuft || spiel.pausiert) break;
       if (S.f.schwimmt || S.f.sinkt) { ui.meldung('Im Wasser lässt sich keine Fackel halten.'); break; }
+      if (!S.fackel.zustand.an && S.wetter.zustand.regenfall > CONFIG.umwelt.regenLoeschtAb && S.wirkung.zustand.an) { ui.meldung(MELDUNGEN.fackelRegen); break; }
       ui.setzeFackel(S.fackel.schalte());
+      break;
+    case 'jahreszeitWeiter':
+      // zum Testen: im Zeitraffer bis zum Beginn der nächsten Jahreszeit
+      if (S.f.schwimmt || S.f.sinkt || (S.reiten.zustand.zustand !== 'frei' && S.reiten.zustand.zustand !== 'reitet')) break;
+      ui.schliesseMenue(); pausiere(false);
+      S.tageslauf.vergehen(S.jahr.stundenBisWechsel() + 0.3);
       break;
     case 'zeitrafferAbbrechen': S.tageslauf.abbrechen(); break;
     case 'codeErzeugen': ui.codeFeld().value = speicher.exportiere(S.standDaten()); break;
@@ -609,6 +711,7 @@ function aktion(name, wert) {
       else if (n === 'tag') einstellungen.stundenDauer = Number(w);
       else if (n === 'nacht') einstellungen.nachtHelligkeit = Number(w);
       else if (n === 'ausruestung') einstellungen.ausruestung = String(w);
+      else if (n === 'wetter') { S.wetter.halteFest(w === 'auto' ? null : String(w)); break; }
       else if (n === 'fell') { S.faerbePferd(String(w), S.pferd.farbe.maehne); S.speichere('auto'); break; }
       else if (n === 'maehne') { S.faerbePferd(S.pferd.farbe.fell, String(w)); S.speichere('auto'); break; }
       else if (n === 'hinweise') { einstellungen.hinweise = !!w; if (!w) ui.verbergeHinweis(); }

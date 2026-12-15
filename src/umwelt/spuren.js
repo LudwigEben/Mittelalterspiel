@@ -1,33 +1,131 @@
-// Spuren: Fuß- und Hufabdrücke als Daten (Ringpuffer). In dieser Stufe werden die Abdrücke nur
-// erfasst; Darstellung, Verwischen durch Regen und Zudecken durch Schnee folgen mit Stufe 2.
+// Spuren: Fuß- und Hufabdrücke von Figur und Pferd. Auf Schnee, Matsch, feuchtem Boden, Sand und am Ufer
+// entsteht je Schritt ein Abdruck (Schuhform links und rechts bzw. Hufform), dessen Deutlichkeit von
+// Untergrund und Gewicht abhängt. Die Zahl ist begrenzt (Ringpuffer). Neuschnee deckt die Spuren zu,
+// Regen verwischt sie, Tauwetter weicht sie auf. Auf hartem Untergrund gibt es keinen Abdruck (dort
+// ist stattdessen der Tritt zu hören). Dargestellt werden alle Abdrücke mit zwei Zeichenaufrufen.
+import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 
-export function erzeugeSpuren() {
-  const S = CONFIG.spuren;
-  const puffer = new Array(S.max).fill(null);
-  let naechster = 0, anzahl = 0, gesamt = 0;
+// Abdunklung des Bodens je Untergrund (Farbe, mit der der Boden im Abdruck multipliziert wird)
+const TON = { schnee: [0.62, 0.68, 0.8], matsch: [0.55, 0.47, 0.4], sand: [0.72, 0.66, 0.55], ufer: [0.6, 0.55, 0.48], feucht: [0.62, 0.58, 0.5] };
+
+export function erzeugeSpuren(szene = null, gelaende = null) {
+  const S = CONFIG.spuren, N = S.max;
+  const puffer = new Array(N).fill(null);
+  let naechster = 0, anzahl = 0, gesamt = 0, geaendert = true, uhr = 0;
+  const wetter = { bodenNass: 0 };
 
   // Hinterlässt dieser Untergrund einen Abdruck? Liefert die Eindrücktiefe (m) oder 0.
-  function tiefe(untergrund) { return S.tiefe[untergrund] || 0; }
+  // Feuchter Boden (Gras, Waldboden, Weg) nimmt erst ab einer gewissen Nässe Abdrücke an.
+  function tiefe(untergrund) {
+    if (S.tiefe[untergrund]) return S.tiefe[untergrund];
+    if (istHart(untergrund) && untergrund !== 'weg') return 0;
+    if ((untergrund === 'gras' || untergrund === 'waldboden' || untergrund === 'weg') && wetter.bodenNass >= S.feuchtAb) {
+      return S.tiefeFeucht * (wetter.bodenNass - S.feuchtAb) / (1 - S.feuchtAb) * (untergrund === 'weg' ? 0.6 : 1);
+    }
+    return 0;
+  }
   const istHart = (untergrund) => S.hart.includes(untergrund);
 
-  // art: 'huf' | 'fuss'; seite: +1 links, −1 rechts; gewicht: kg (für die Tiefe, ab Stufe 2)
+  // art: 'huf' | 'fuss'; seite: +1 links, −1 rechts; gewicht: kg Ausrüstung (drückt tiefer ein)
   function melde({ art, x, y, z, gier = 0, seite = 1, untergrund, gewicht = 0, zeit = 0 }) {
-    const t = tiefe(untergrund);
+    let t = tiefe(untergrund);
     if (t <= 0) return null;
-    const eintrag = { art, x, y, z, gier, seite, untergrund, tiefe: t, gewicht, zeit };
+    t *= (1 + gewicht * S.gewichtProKg) * (art === 'huf' ? S.pferdFaktor : 1);
+    const eintrag = { art, x, y, z, gier, seite, untergrund, tiefe: t, gewicht, zeit, staerke: Math.min(1, t / S.tiefeVoll), nx: 0, nz: 0 };
+    if (gelaende) { const g = { x: 0, z: 0 }; gelaende.gefaelle(x, z, g); eintrag.nx = -g.x; eintrag.nz = -g.z; }
     puffer[naechster] = eintrag;
-    naechster = (naechster + 1) % S.max;
-    anzahl = Math.min(S.max, anzahl + 1); gesamt++;
+    naechster = (naechster + 1) % N;
+    anzahl = Math.min(N, anzahl + 1); gesamt++; geaendert = true;
     return eintrag;
   }
   // Abdrücke in der Reihenfolge ihres Entstehens (älteste zuerst)
   function liste() {
     const aus = [];
-    for (let i = 0; i < anzahl; i++) aus.push(puffer[(naechster - anzahl + i + S.max) % S.max]);
+    for (let i = 0; i < anzahl; i++) { const e = puffer[(naechster - anzahl + i + N) % N]; if (e) aus.push(e); }
     return aus;
   }
-  function leere() { puffer.fill(null); naechster = 0; anzahl = 0; }
+  function leere() { puffer.fill(null); naechster = 0; anzahl = 0; geaendert = true; }
 
-  return { melde, liste, leere, tiefe, istHart, get anzahl() { return anzahl; }, get gesamt() { return gesamt; } };
+  // --- Darstellung ---
+  let fuss = null, huf = null;
+  if (szene) {
+    // Schuhsohle (Wendeschuh, leicht spitz) und Huf (offener Bogen), flach auf dem Boden
+    const sohle = new THREE.Shape();
+    sohle.moveTo(-0.04, -0.12); sohle.quadraticCurveTo(-0.055, -0.02, -0.05, 0.05); sohle.quadraticCurveTo(-0.04, 0.13, 0.005, 0.155);
+    sohle.quadraticCurveTo(0.05, 0.12, 0.05, 0.04); sohle.quadraticCurveTo(0.04, -0.04, 0.04, -0.12); sohle.quadraticCurveTo(0, -0.145, -0.04, -0.12);
+    const sohlenGeo = new THREE.ShapeGeometry(sohle, 5).rotateX(Math.PI / 2).rotateY(Math.PI);   // Spitze nach +Z, Fläche nach oben
+    const hufGeo = new THREE.RingGeometry(0.03, 0.07, 14, 1, Math.PI * 0.65, Math.PI * 1.7).rotateX(-Math.PI / 2);
+    const mat = () => new THREE.MeshBasicMaterial({
+      color: 0xffffff, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendEquation: THREE.AddEquation,
+      depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+    });
+    fuss = new THREE.InstancedMesh(sohlenGeo, mat(), N); huf = new THREE.InstancedMesh(hufGeo, mat(), N);
+    for (const m of [fuss, huf]) { m.count = 0; m.frustumCulled = false; m.renderOrder = 3; m.name = 'spuren'; szene.add(m); }
+  }
+  const mm = new THREE.Matrix4(), q = new THREE.Quaternion(), qy = new THREE.Quaternion(), p = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1);
+  const hoch = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), farbe = new THREE.Color();
+  function zeichne() {
+    if (!fuss) return;
+    let nf = 0, nh = 0;
+    for (let i = 0; i < N; i++) {
+      const e = puffer[i];
+      if (!e || e.staerke <= 0.02) continue;
+      // auf dem Boden, mit dem Gelände geneigt, in Laufrichtung gedreht (linker und rechter Fuß gespiegelt)
+      nrm.set(e.nx, 1, e.nz).normalize();
+      q.setFromUnitVectors(hoch, nrm).multiply(qy.setFromAxisAngle(hoch, e.gier));
+      p.set(e.x, e.y + 0.015, e.z);
+      s1.set(e.art === 'fuss' ? e.seite : 1, 1, 1);
+      mm.compose(p, q, s1);
+      const t = TON[e.untergrund] || TON.feucht, k = e.staerke * S.dunkel / 0.5;
+      farbe.setRGB(1 - (1 - t[0]) * k, 1 - (1 - t[1]) * k, 1 - (1 - t[2]) * k);
+      if (e.art === 'huf') { huf.setMatrixAt(nh, mm); huf.setColorAt(nh, farbe); nh++; } else { fuss.setMatrixAt(nf, mm); fuss.setColorAt(nf, farbe); nf++; }
+    }
+    fuss.count = nf; huf.count = nh;
+    for (const m of [fuss, huf]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  }
+
+  // Altern der Spuren: Neuschnee deckt zu, Regen verwischt, Tauwetter weicht auf.
+  // w: Zustand des Wetters (bodenNass, regenfall, schneefall, tauwetter)
+  function aktualisiere(dt, w) {
+    if (w) wetter.bodenNass = w.bodenNass;
+    uhr += dt;
+    if (uhr >= 0.5) {
+      const V = S.verblassen, d = uhr; uhr = 0;
+      const rate = V.zeit + (w ? w.regenfall * V.regen + w.schneefall * V.neuschnee : 0), tau = w && w.tauwetter ? V.tauen : 0;
+      if (anzahl) {
+        for (let i = 0; i < N; i++) {
+          const e = puffer[i];
+          if (!e) continue;
+          const r = rate + (e.untergrund === 'schnee' ? tau : 0);
+          if (r <= V.zeit && e.staerke > 0.5) { e.staerke -= r * d; continue; }
+          e.staerke -= r * d; geaendert = true;
+          if (e.staerke <= 0) { puffer[i] = null; }
+        }
+      }
+    }
+    if (geaendert) { geaendert = false; zeichne(); }
+  }
+
+  // Spielstand: die jüngsten Abdrücke (gerundet)
+  function lies(max = 120) {
+    return liste().slice(-max).map((e) => [e.art === 'huf' ? 1 : 0, Math.round(e.x * 100) / 100, Math.round(e.y * 100) / 100, Math.round(e.z * 100) / 100, Math.round(e.gier * 100) / 100, e.seite, e.untergrund, Math.round(e.staerke * 100) / 100]);
+  }
+  function wende(daten) {
+    leere();
+    if (!Array.isArray(daten)) return;
+    for (const d of daten) {
+      if (!Array.isArray(d) || d.length < 8 || !Number.isFinite(d[1] + d[2] + d[3])) continue;
+      const e = { art: d[0] ? 'huf' : 'fuss', x: d[1], y: d[2], z: d[3], gier: Number(d[4]) || 0, seite: d[5] < 0 ? -1 : 1, untergrund: String(d[6]), tiefe: 0, gewicht: 0, zeit: 0, staerke: Math.max(0, Math.min(1, Number(d[7]) || 0)), nx: 0, nz: 0 };
+      if (gelaende) { const g = { x: 0, z: 0 }; gelaende.gefaelle(e.x, e.z, g); e.nx = -g.x; e.nz = -g.z; }
+      puffer[naechster] = e; naechster = (naechster + 1) % N; anzahl = Math.min(N, anzahl + 1);
+    }
+    geaendert = true;
+  }
+
+  return {
+    melde, liste, leere, tiefe, istHart, aktualisiere, lies, wende, fuss, huf,
+    get anzahl() { return anzahl; }, get gesamt() { return gesamt; },
+    get sichtbar() { return (fuss ? fuss.count : 0) + (huf ? huf.count : 0); },
+  };
 }

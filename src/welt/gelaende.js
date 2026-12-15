@@ -1,6 +1,7 @@
 // Gelände: Höhenfeld aus Parametern (Relief, Hügel, Ebenen, Wege, Bäche, Teiche),
 // dazu Abfragen für Höhe, Gefälle, Wassertiefe und Untergrund.
 import * as THREE from 'three';
+import { mitNatur } from '../umwelt/natur.js';
 import { erzeugeRauschen, glattstufe, mische, klemme } from '../kern/rauschen.js';
 
 const UFER_BREITE = 5;     // m, Böschung neben dem Bachbett
@@ -128,8 +129,16 @@ export function erzeugeGelaende(W) {
     }
   }
 
-  // Höhe exakt wie das gezeichnete Dreiecksnetz
+  // Höhe, auf der Figur und Pferd stehen: das Gelände, über zugefrorenen Gewässern das tragende Eis
+  let eisTraegt = false, eisAnteil = 0, ueberzug = null;
   function hoehe(x, z) {
+    const h = grundhoehe(x, z);
+    if (!eisTraegt) return h;
+    const p = wasserpegel(x, z);
+    return p > h ? p : h;
+  }
+  // Höhe exakt wie das gezeichnete Dreiecksnetz
+  function grundhoehe(x, z) {
     const gx = (x + halb) / zelle, gz = (z + halb) / zelle;
     if (gx < 0 || gz < 0 || gx >= n || gz >= n) return rel.grundhoehe;
     const ix = Math.floor(gx), iz = Math.floor(gz);
@@ -159,9 +168,11 @@ export function erzeugeGelaende(W) {
     }
     return pegel;
   }
+  // (trägt das Eis, gibt es dort kein offenes Wasser)
   function wassertiefe(x, z) {
+    if (eisTraegt) return 0;
     const p = wasserpegel(x, z);
-    return p === -Infinity ? 0 : Math.max(0, p - hoehe(x, z));
+    return p === -Infinity ? 0 : Math.max(0, p - grundhoehe(x, z));
   }
 
   // Liegt der Punkt im baumfreien Streifen eines Weges?
@@ -200,7 +211,13 @@ export function erzeugeGelaende(W) {
 
   const g = { x: 0, z: 0 };
   // Untergrund für Bewegung, Diagnose und (ab Stufe 2) Fußspuren
+  // Untergrundart; Wetter und Jahreszeit legen sich darüber (Schnee, Matsch: siehe setzeUeberzug)
   function untergrund(x, z) {
+    const art = grunduntergrund(x, z);
+    return ueberzug ? ueberzug(art, x, z) : art;
+  }
+  function grunduntergrund(x, z) {
+    if (eisTraegt && wasserpegel(x, z) > grundhoehe(x, z) + 0.03) return 'eis';
     if (wassertiefe(x, z) > 0.03) return 'wasser';
     const fl = flaeche(x, z);
     if (fl) return fl;
@@ -266,7 +283,7 @@ export function erzeugeGelaende(W) {
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
-  const netz = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const netz = new THREE.Mesh(geo, mitNatur(new THREE.MeshLambertMaterial({ vertexColors: true })));
   netz.receiveShadow = true;
   netz.name = 'gelaende';
 
@@ -277,16 +294,16 @@ export function erzeugeGelaende(W) {
   // Weite Fläche außerhalb des Netzes bis zum Horizont (verschwindet im Dunst)
   const umland = new THREE.Mesh(
     new THREE.RingGeometry(halb - 10, 4000, 48, 1).rotateX(-Math.PI / 2),
-    new THREE.MeshLambertMaterial({ color: FARBEN.waldboden.clone().lerp(FARBEN.gras, 0.4) }),
+    mitNatur(new THREE.MeshLambertMaterial({ color: FARBEN.waldboden.clone().lerp(FARBEN.gras, 0.4) })),
   );
   umland.position.y = rel.grundhoehe - 0.25;
   gruppe.add(umland);
 
   // Wege als aufliegende Bänder mit weichem Rand
-  const wegMat = new THREE.MeshLambertMaterial({
+  const wegMat = mitNatur(new THREE.MeshLambertMaterial({
     vertexColors: true, transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-  });
+  }));
   const pl = { x: 0, z: 0, rx: 0, rz: 0 };
   for (const w of wege) {
     const schritte = Math.ceil(w.linie.laenge / 1.5);
@@ -350,8 +367,25 @@ export function erzeugeGelaende(W) {
     gruppe.add(m);
   }
 
+  // Eis auf den Gewässern (0 … 1): Aussehen der Wasserflächen; ab traegtAb trägt es Figur und Pferd.
+  // Liefert true, wenn sich das Tragen geändert hat.
+  const WASSER = new THREE.Color(0x41707a), EIS = new THREE.Color(0xd6e6ee);
+  function setzeEis(anteil, traegtAb) {
+    eisAnteil = Math.max(0, Math.min(1, anteil));
+    const sicht = glattstufe(0.15, 0.75, eisAnteil);
+    wasserMat.color.copy(WASSER).lerp(EIS, sicht);
+    wasserMat.opacity = 0.8 + 0.17 * sicht;
+    wasserMat.shininess = 90 - 50 * sicht;
+    const traegt = eisAnteil >= traegtAb;
+    if (traegt === eisTraegt) return false;
+    eisTraegt = traegt;
+    return true;
+  }
+
   return {
-    daten: W, gruppe, netz, ebenen, teiche,
+    daten: W, gruppe, netz, ebenen, teiche, grundhoehe, setzeEis,
+    setzeUeberzug(fn) { ueberzug = fn; },
+    get eisTraegt() { return eisTraegt; }, get eis() { return eisAnteil; },
     hoehe, gefaelle, wasserpegel, wassertiefe, wegAbstand, wegBaumfrei, inEbene, waldwert, untergrund,
   };
 }

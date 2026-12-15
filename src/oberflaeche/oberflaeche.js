@@ -10,7 +10,7 @@ const h = (html) => { const t = document.createElement('template'); t.innerHTML 
 export function erzeugeOberflaeche(wurzel, aktion) {
   wurzel.innerHTML = '';
   const hud = h(`<div id="hud" class="versteckt">
-    <div id="hud-links"><div id="uhr"></div><div id="ausdauer" class="balken" title="Ausdauer"><div id="ausdauer-balken"></div></div>
+    <div id="hud-links"><div id="uhr"></div><div id="umwelt"></div><div id="ausdauer" class="balken" title="Ausdauer"><div id="ausdauer-balken"></div></div>
       <div id="pferd-ausdauer" class="balken versteckt" title="Ausdauer des Pferdes"><div id="pferd-balken"></div><span>Pferd</span></div></div>
     <div id="hud-rechts"><button id="k-fackel" type="button">Fackel</button><button id="k-sicht" type="button">Sicht</button><button id="k-menue" type="button">Menü</button></div>
     <div id="touch" class="versteckt">
@@ -105,6 +105,12 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     }
     if (pferd) $('#pferd-ausdauer').classList.toggle('knapp', pferd.knapp);
   }
+  // Jahreszeit, Wetter und Zustand der Figur (durchnässt, friert, Hitze)
+  let letzteUmwelt = '';
+  function setzeUmwelt(jahreszeit, wetter, ...zustaende) {
+    const text = [jahreszeit, wetter, ...zustaende.filter(Boolean)].join(' · ');
+    if (text !== letzteUmwelt) { $('#umwelt').textContent = text; $('#umwelt').classList.toggle('warn', zustaende.some(Boolean)); letzteUmwelt = text; }
+  }
   function zeigeZeitraffer(an) { $('#zeitraffer').classList.toggle('versteckt', !an); }
 
   function meldung(text, art = '', dauer = 4500) {
@@ -183,6 +189,9 @@ export function erzeugeOberflaeche(wurzel, aktion) {
         ${CONFIG.zeit.stundenDauerWahl.map((m) => `<option value="${m}">${m} ${m === 1 ? 'Minute' : 'Minuten'}${m * 60 === STANDARD_STUNDE ? ' (Standard)' : ''}</option>`).join('')}</select></div>
       <div class="zeile"><label for="e-ausruestung">Ausrüstung (zum Testen)</label><select id="e-ausruestung">
         ${Object.entries(CONFIG.ausruestung.klassen).map(([id, k]) => `<option value="${id}">${k.name} (${k.kg} kg)</option>`).join('')}</select></div>
+      <div class="zeile"><label for="e-wetter">Wetter (zum Testen)</label><select id="e-wetter">
+        <option value="auto">von selbst</option>${Object.entries(CONFIG.wetter.lagen).map(([id, l]) => `<option value="${id}">${l.name}</option>`).join('')}</select></div>
+      <div class="zeile"><label>Jahreszeit (zum Testen)</label><button data-a="jahreszeitWeiter" type="button">Zur nächsten Jahreszeit</button></div>
       <div class="zeile"><label for="e-fell">Pferd: Fell</label><select id="e-fell">
         ${Object.entries(FELLFARBEN).map(([id, f]) => `<option value="${id}">${f.name}</option>`).join('')}</select></div>
       <div class="zeile"><label for="e-maehne">Pferd: Mähne und Schweif</label><select id="e-maehne">
@@ -246,6 +255,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     $('#e-nacht').value = e.nachtHelligkeit;
     $('#e-tag').value = String(e.stundenDauer);
     $('#e-ausruestung').value = e.ausruestung;
+    $('#e-wetter').value = wetterFest() || 'auto';
     const pf = pferdFarbe();
     $('#e-fell').value = pf.fell; $('#e-maehne').value = pf.maehne;
     $('#e-hinweise').checked = e.hinweise;
@@ -257,10 +267,11 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     aktion('einstellung', { name: t.id.slice(2), wert });
   });
 
-  let pferdFarbe = () => ({ fell: 'brauner', maehne: 'schwarz' });
+  let pferdFarbe = () => ({ fell: 'brauner', maehne: 'schwarz' }), wetterFest = () => null;
   return {
-    setzeGeraet, setzeStick, setzeSchalter, setzeFackel, setzeHud, zeigeZeitraffer, setzeReiten, setzePferdTaste,
+    setzeGeraet, setzeStick, setzeSchalter, setzeFackel, setzeHud, setzeUmwelt, zeigeZeitraffer, setzeReiten, setzePferdTaste,
     setzePferdFarbeQuelle(fn) { pferdFarbe = fn; },
+    setzeWetterQuelle(fn) { wetterFest = fn; },
     stick: $('#stick'),
     meldung, hinweis, verbergeHinweis,
     zeigeStart, zeigeSpiel, startFehler, zeigeMenue, schliesseMenue,

@@ -341,7 +341,7 @@ try {
   await z(seite, () => { const s = window.__spiel; s.faerbePferd('rappe', 'weiss'); s.setzePferd(70, 40, 0.7, true); s.pferd.zustand.ausdauer = 37; s.pferd.zustand.ausdauerMax = 120; s.f.ausdauerMax = 130; s.f.ausdauer = 111; });
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="code"]'); await seite.click('button[data-a="codeErzeugen"]');
   const code = await seite.inputValue('#code-feld');
-  pruefe('Neuer Code trägt die Formatnummer 2', /^MAS2\.[\w-]+\.[a-z0-9]+$/.test(code));
+  pruefe('Neuer Code trägt die aktuelle Formatnummer', /^MAS3\.[\w-]+\.[a-z0-9]+$/.test(code));
   await z(seite, () => { const s = window.__spiel; s.faerbePferd('brauner', 'schwarz'); s.setzePferd(0, 0, 0, false); s.setzeFigur(5, 5, 0); s.f.ausdauerMax = 100; });
   await seite.click('button[data-a="codeEinlesen"]');
   const neu = await z(seite, () => { const s = window.__spiel, f = s.f, p = s.pferd.zustand; return { reitet: s.reiten.zustand.zustand, x: p.pos.x, z: p.pos.z, gier: p.gier, ausdauer: p.ausdauer, max: p.ausdauerMax, fell: s.pferd.farbe.fell, maehne: s.pferd.farbe.maehne, figurMax: f.ausdauerMax, figurAusdauer: f.ausdauer, figurBeimPferd: Math.hypot(f.pos.x - p.pos.x, f.pos.z - p.pos.z), reitTasten: document.querySelector('#k-sprint').textContent }; });
@@ -352,7 +352,7 @@ try {
   await seite.reload();
   await seite.waitForFunction(() => window.__spiel, null, { timeout: 60000 });
   await seite.click('#s-fortsetzen');
-  pruefe('Nach dem Neuladen sitzt die Figur wieder im Sattel', await z(seite, () => { const s = window.__spiel, p = s.pferd.zustand; return s.reiten.zustand.zustand === 'reitet' && Math.abs(p.pos.x - 70) < 0.5 && s.pferd.farbe.fell === 'rappe' && JSON.parse(localStorage.getItem('mittelalterspiel.stand.auto')).v === 2; }));
+  pruefe('Nach dem Neuladen sitzt die Figur wieder im Sattel', await z(seite, () => { const s = window.__spiel, p = s.pferd.zustand; return s.reiten.zustand.zustand === 'reitet' && Math.abs(p.pos.x - 70) < 0.5 && s.pferd.farbe.fell === 'rappe' && JSON.parse(localStorage.getItem('mittelalterspiel.stand.auto')).v === 3; }));
   pruefe('Computer: keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();
 

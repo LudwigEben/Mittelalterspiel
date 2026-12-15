@@ -6,7 +6,10 @@ import { CONFIG } from '../config.js';
 import { klemme, winkelDiff } from '../kern/rauschen.js';
 import { hangTempo, hangKosten } from './hang.js';
 
-export function erzeugeFigurbewegung(gelaende, physik) {
+// umwelt (optional): Wirkung von Wetter und Jahreszeit: griff(untergrund) sowie zustand.sprintKosten, .erholung, .tempo
+export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
+  const UW = umwelt ? umwelt.zustand : { sprintKosten: 1, erholung: 1, tempo: 1 };
+  const griffAuf = (art) => (umwelt ? umwelt.griff(art) : 1);
   const B = CONFIG.bewegung, A = CONFIG.ausdauer, F = CONFIG.figur;
   const Wa = CONFIG.wasser, U = CONFIG.untergrund, AUS = CONFIG.ausruestung;
   const maxSteigung = Math.tan((B.maxNeigungGrad * Math.PI) / 180);
@@ -28,6 +31,7 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     wasserY: 0,                     // Höhe der Wasseroberfläche (beim Schwimmen)
     wattiefe: 0,
     untergrund: 'gras',             // Untergrundart am Standort (CONFIG.untergrund)
+    griff: 1,                       // Bodenhaftung am Standort (1 = voll)
     ausruestung: AUS.start,         // Gewichtsklasse (CONFIG.ausruestung)
     gesperrt: null,                 // 'steil' | 'rand' | null (für Hinweise)
     aufStufen: false,               // Stufe oder niedriges Hindernis direkt vor oder hinter der Figur
@@ -89,6 +93,9 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     }
     return art;
   }
+
+  // Untergrund sofort neu bestimmen (nach einem Wetterwechsel)
+  function pruefeUntergrund() { artX = Infinity; }
 
   function setze(x, zz, gier = 0) {
     klettern = null; z.klettert = false;
@@ -195,6 +202,7 @@ export function erzeugeFigurbewegung(gelaende, physik) {
         ziel *= 1 - werte.widerstand * anteil;
         if (z.erschoepft) ziel *= 1 - werte.erschoepft * anteil;
       }
+      ziel *= UW.tempo;         // ausgekühlt geht es etwas langsamer
 
       // Aus dem Stand erst drehen, dann losgehen (kein Seitwärts- oder Rückwärtsschritt
       // in der Schulterperspektive; in der Ego-Perspektive blickt die Figur stets mit der Kamera)
@@ -207,8 +215,10 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     // Trägheit: Geschwindigkeit nähert sich dem Ziel mit begrenzter Beschleunigung
     const v = z.geschw;
     if (z.amBoden || z.schwimmt || staerke > 0.01) {
+      // (auf nassem Boden, Matsch, Schnee und Eis greifen die Füße schlechter: Die Figur rutscht)
+      z.griff = z.amBoden && !z.schwimmt ? griffAuf(z.untergrund) : 1;
       const rate = z.schwimmt ? (staerke > 0.01 ? Wa.schwimmBeschleunigung : Wa.schwimmBremsen)
-        : z.amBoden ? (staerke > 0.01 ? B.beschleunigung : B.bremsen) : B.beschleunigungLuft;
+        : z.amBoden ? (staerke > 0.01 ? B.beschleunigung : B.bremsen) * z.griff : B.beschleunigungLuft;
       const dvx = wx * ziel - v.x, dvz = wz * ziel - v.z;
       const dv = Math.hypot(dvx, dvz), maxDv = rate * dt;
       if (dv <= maxDv) { v.x += dvx; v.z += dvz; } else { v.x += (dvx / dv) * maxDv; v.z += (dvz / dv) * maxDv; }
@@ -322,14 +332,14 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     if (z.schwimmt) {
       kosten = Wa.schwimmKostenProSek * lf.schwimmKosten * (staerke > 0.1 ? 1 : Wa.schwimmRuheAnteil);
     } else if (z.amBoden && z.tempo > 0.5) {
-      if (z.sprintet) kosten += A.sprintProSek * hangKosten(steigung, B.hang);
+      if (z.sprintet) kosten += A.sprintProSek * hangKosten(steigung, B.hang) * UW.sprintKosten;   // Hitze verteuert den Sprint
       // (auf schwierigem Untergrund kostet auch das Laufen; ohne Ausdauer geht es dort nur langsamer voran)
       if ((z.sprintet || z.laeuft) && !z.erschoepft) kosten += werte.ausdauerLaufen * anteil;
       kosten *= lf.ausdauer;
     }
     if (kosten > 0) z.ausdauer -= kosten * dt;
     else if (z.amBoden) {
-      z.ausdauer += (z.tempo < 0.2 ? A.erholungStehen : z.gang === 'schleichen' ? A.erholungGehen : A.erholungLaufen) * dt;
+      z.ausdauer += (z.tempo < 0.2 ? A.erholungStehen : z.gang === 'schleichen' ? A.erholungGehen : A.erholungLaufen) * UW.erholung * dt;
     }
     z.ausdauer = Math.max(0, Math.min(z.ausdauerMax, z.ausdauer));
     if (z.ausdauer <= 0) {
@@ -378,5 +388,5 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     physik.schritt(dt, z.pos);
   }
 
-  return { zustand: z, setze, aktualisiere, last, sicher };
+  return { zustand: z, setze, aktualisiere, last, sicher, pruefeUntergrund };
 }

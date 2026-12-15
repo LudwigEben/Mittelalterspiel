@@ -40,6 +40,8 @@ export function erzeugeDiagnose(el, quelle) {
       `Tempo: ${d.tempo.toFixed(1)} m/s · ${d.gang} · Ausdauer ${d.ausdauer.toFixed(0)} · ${d.schwimmt ? 'im Wasser' : d.amBoden ? 'am Boden' : 'in der Luft'}`,
       `Ausrüstung: ${d.ausruestung} · Fackel ${d.fackel ? 'an' : 'aus'} · Spielstunde ${d.stundenDauer} min`,
       `Pferd: ${d.pferd.reitet ? 'aufgesessen' : `${d.pferd.abstand.toFixed(0)} m entfernt`} · ${d.pferd.gang} ${d.pferd.tempo.toFixed(1)} m/s · Ausdauer ${d.pferd.ausdauer.toFixed(0)} · Hufabdrücke ${d.pferd.spuren}`,
+      `Umwelt: ${d.umwelt.jahreszeit} · ${d.umwelt.wetter} · ${d.umwelt.temperatur.toFixed(0)} °C · Wind ${d.umwelt.wind.toFixed(1)} · Boden nass ${d.umwelt.nass.toFixed(1)}, Matsch ${d.umwelt.matsch.toFixed(1)}, Schnee ${d.umwelt.schnee.toFixed(1)}, Eis ${d.umwelt.eis.toFixed(1)}`,
+      `Figur: nass ${d.umwelt.figurNass.toFixed(1)} · Kälte ${d.umwelt.kaelte.toFixed(1)} · Hitze ${d.umwelt.hitze.toFixed(1)} · Bodenhaftung ${d.umwelt.griff.toFixed(2)} · Spuren ${d.umwelt.spuren} · Sterne ${d.umwelt.sterne}`,
       `Spielzeit: ${d.zeit} · Sicht: ${d.perspektive} · Eingabe: ${d.geraet}`,
       `Speicherstand: ${alter}${sp.verfuegbar ? '' : ' · Browser-Speicher nicht verfügbar'}`,
       sp.fehler ? `Speicherfehler: ${sp.fehler}` : null,
