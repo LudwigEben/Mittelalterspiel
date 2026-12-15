@@ -58,7 +58,7 @@ export function erzeugeWald(W, gelaende, physik) {
       // Im Wald dicht, außerhalb vereinzelte Bäume
       const chance = wert > W.wald.schwelle ? 0.55 + Math.min(0.4, (wert - W.wald.schwelle) * 1.5) : 0.025;
       if (r1 > chance) continue;
-      if (gelaende.wegAbstand(px, pz) < W.wald.wegAbstand) continue;
+      if (gelaende.wegBaumfrei(px, pz)) continue;
       if (gelaende.wasserpegel(px, pz) !== -Infinity && gelaende.hoehe(px, pz) < gelaende.wasserpegel(px, pz) + 0.6) continue;
       if (gelaende.inEbene(px, pz)) continue;
       const art = r2 < W.wald.nadelAnteil ? 1 : 0;

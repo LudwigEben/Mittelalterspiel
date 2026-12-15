@@ -130,6 +130,47 @@ export function erzeugePhysikwelt(gelaende) {
 
   const koerperNahe = (x, z) => !!kandidaten(x, z);
 
+  // Nächstes Hindernis auf einem Strahl von (x, z) in Richtung (rx, rz) bis zur Entfernung weite,
+  // das höher als stufe über fussY aufragt. Liefert { abstand, tiefe, hoehe, rund } oder null.
+  // tiefe: Strecke durch das Hindernis; rund: Stamm eines Baums (nicht überspringbar).
+  function hindernisVoraus(x, z, rx, rz, weite, fussY, stufe) {
+    let naechstes = null;
+    const gesehen = new Set();
+    for (let s = 0; s <= weite + ZELLE; s += ZELLE * 0.5) {
+      const liste = kandidaten(x + rx * Math.min(s, weite), z + rz * Math.min(s, weite));
+      if (!liste) continue;
+      for (const k of liste) {
+        if (gesehen.has(k)) continue;
+        gesehen.add(k);
+        if (k.y1 <= fussY + stufe || k.y0 >= fussY + 2) continue;
+        let t0, t1;
+        const dx = k.x - x, dz = k.z - z;
+        if (k.typ === 'zylinder') {
+          const l = dx * rx + dz * rz, q2 = dx * dx + dz * dz - l * l;
+          if (q2 >= k.r * k.r) continue;
+          const h = Math.sqrt(k.r * k.r - q2);
+          t0 = l - h; t1 = l + h;
+        } else {
+          // Strahl im Koordinatensystem des Quaders gegen die beiden Seitenpaare schneiden
+          const ox = -(dx * k.cos - dz * k.sin), oz = -(dx * k.sin + dz * k.cos);
+          const vx = rx * k.cos - rz * k.sin, vz = rx * k.sin + rz * k.cos;
+          t0 = -Infinity; t1 = Infinity;
+          for (const [o, v, hh] of [[ox, vx, k.hx], [oz, vz, k.hz]]) {
+            if (Math.abs(v) < 1e-6) { if (Math.abs(o) > hh) { t0 = Infinity; break; } continue; }
+            const a = (-hh - o) / v, b = (hh - o) / v;
+            t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+          }
+          if (t0 > t1) continue;
+        }
+        if (t1 < 0 || t0 > weite) continue;
+        if (!naechstes || t0 < naechstes.abstand) {
+          naechstes = { abstand: Math.max(0, t0), tiefe: t1 - Math.max(0, t0), hoehe: k.y1 - fussY, rund: k.typ === 'zylinder' };
+        }
+      }
+    }
+    return naechstes;
+  }
+
   // Gibt es in der Nähe überhaupt Quader (Stufen, Balken, Mauern)?
   function quaderNahe(x, z) {
     const liste = kandidaten(x, z);
@@ -175,5 +216,5 @@ export function erzeugePhysikwelt(gelaende) {
     cannon.step(1 / 60, dt, 2);
   }
 
-  return { cannon, koerper, quader, zylinder, bodenhoehe, blockiert, koerperNahe, quaderNahe, loeseSeitlich, punktVerdeckt, hindernisNahe, schritt };
+  return { cannon, koerper, quader, zylinder, bodenhoehe, blockiert, koerperNahe, hindernisVoraus, quaderNahe, loeseSeitlich, punktVerdeckt, hindernisNahe, schritt };
 }

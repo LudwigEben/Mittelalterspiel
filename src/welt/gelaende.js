@@ -164,6 +164,13 @@ export function erzeugeGelaende(W) {
     return p === -Infinity ? 0 : Math.max(0, p - hoehe(x, z));
   }
 
+  // Liegt der Punkt im baumfreien Streifen eines Weges?
+  function wegBaumfrei(x, z) {
+    for (const w of wege) {
+      if (abstandZuLinie(w.linie, x, z).d - w.breite / 2 < (w.baumAbstand ?? W.wald.wegAbstand)) return true;
+    }
+    return false;
+  }
   function wegAbstand(x, z) {
     let d = Infinity;
     for (const w of wege) d = Math.min(d, abstandZuLinie(w.linie, x, z).d - w.breite / 2);
@@ -184,7 +191,7 @@ export function erzeugeGelaende(W) {
     let v = R.fbm(x / W.wald.wellenlaenge + 31.7, z / W.wald.wellenlaenge - 12.4, 3);
     for (const hg of W.huegel) {
       const d2 = ((x - hg.x) ** 2 + (z - hg.z) ** 2) / (hg.radius * hg.radius);
-      if (hg.radius > 40) v += 0.3 * Math.exp(-d2 * 2);
+      if (hg.radius > 40 && hg.hoehe > 0) v += 0.3 * Math.exp(-d2 * 2);
     }
     v += glattstufe(W.begehbar - 25, W.begehbar + 10, Math.max(Math.abs(x), Math.abs(z)));
     for (const e of ebenen) v -= 1 - glattstufe(e.radius + 8, e.radius + 45, Math.hypot(x - e.x, z - e.z));
@@ -345,6 +352,6 @@ export function erzeugeGelaende(W) {
 
   return {
     daten: W, gruppe, netz, ebenen, teiche,
-    hoehe, gefaelle, wasserpegel, wassertiefe, wegAbstand, inEbene, waldwert, untergrund,
+    hoehe, gefaelle, wasserpegel, wassertiefe, wegAbstand, wegBaumfrei, inEbene, waldwert, untergrund,
   };
 }
