@@ -1,20 +1,22 @@
 // Oberfläche: HUD, Bildschirmtasten, Startbildschirm, Menü, Hinweise und Meldungen.
 // Die Oberfläche kennt keine Spiellogik; sie meldet Aktionen über aktion(name, wert).
 import './stil.css';
-import { VERSION, STUFE } from '../config.js';
+import { VERSION, STUFE, CONFIG } from '../config.js';
 
+const STANDARD_STUNDE = CONFIG.zeit.echtSekundenProSpielstunde; // Sekunden, Auslieferungswert
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
 export function erzeugeOberflaeche(wurzel, aktion) {
   wurzel.innerHTML = '';
   const hud = h(`<div id="hud" class="versteckt">
     <div id="hud-links"><div id="uhr"></div><div id="ausdauer" title="Ausdauer"><div id="ausdauer-balken"></div></div></div>
-    <div id="hud-rechts"><button id="k-sicht" type="button">Sicht</button><button id="k-menue" type="button">Menü</button></div>
+    <div id="hud-rechts"><button id="k-fackel" type="button">Fackel</button><button id="k-sicht" type="button">Sicht</button><button id="k-menue" type="button">Menü</button></div>
     <div id="touch" class="versteckt">
       <div id="stick-ruhe"></div>
       <div id="stick" class="versteckt"><div id="stick-knopf"></div></div>
       <button id="k-schleichen" type="button">Schleichen</button>
       <button id="k-laufen" type="button">Laufen</button>
+      <button id="k-sprint" type="button">Sprint</button>
       <button id="k-springen" type="button">Sprung</button>
     </div>
     <div id="meldungen"></div>
@@ -43,6 +45,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   // --- HUD ---
   $('#k-menue').addEventListener('click', () => aktion('menue'));
   $('#k-sicht').addEventListener('click', () => aktion('perspektive'));
+  $('#k-fackel').addEventListener('click', () => aktion('fackel'));
   $('#zr-abbrechen').addEventListener('click', () => aktion('zeitrafferAbbrechen'));
   $('#hinweis').addEventListener('click', () => verbergeHinweis());
 
@@ -59,10 +62,12 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       $('#stick-knopf').style.transform = `translate(${s.dx}px, ${s.dy}px)`;
     }
   }
-  function setzeSchalter(laufen, schleichen) {
+  function setzeSchalter(laufen, schleichen, sprint) {
     $('#k-laufen').classList.toggle('an', laufen);
     $('#k-schleichen').classList.toggle('an', schleichen);
+    $('#k-sprint').classList.toggle('an', sprint);
   }
+  function setzeFackel(an) { $('#k-fackel').classList.toggle('an', an); }
   let letzteUhr = '', letzteAusdauer = -1;
   function setzeHud(uhr, ausdauer, knapp) {
     if (uhr !== letzteUhr) { $('#uhr').textContent = uhr; $('#zr-uhr').textContent = uhr; letzteUhr = uhr; }
@@ -143,8 +148,11 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       <div class="zeile"><label for="e-laut">Lautstärke</label><input id="e-laut" type="range" min="0" max="1" step="0.05"></div>
       <div class="zeile"><label for="e-stumm">Ton aus</label><input id="e-stumm" type="checkbox"></div>
       <div class="zeile"><label for="e-empf">Kamera-Empfindlichkeit</label><input id="e-empf" type="range" min="0.4" max="2" step="0.1"></div>
+      <div class="zeile"><label for="e-nacht">Nachthelligkeit</label><input id="e-nacht" type="range" min="${CONFIG.nacht.helligkeitMin}" max="${CONFIG.nacht.helligkeitMax}" step="0.1"></div>
       <div class="zeile"><label for="e-tag">Dauer einer Spielstunde</label><select id="e-tag">
-        <option value="0.5">30 Sekunden</option><option value="1">1 Minute (Standard)</option><option value="2">2 Minuten</option><option value="4">4 Minuten</option></select></div>
+        ${CONFIG.zeit.stundenDauerWahl.map((m) => `<option value="${m}">${m} ${m === 1 ? 'Minute' : 'Minuten'}${m * 60 === STANDARD_STUNDE ? ' (Standard)' : ''}</option>`).join('')}</select></div>
+      <div class="zeile"><label for="e-ausruestung">Ausrüstung (zum Testen)</label><select id="e-ausruestung">
+        ${Object.entries(CONFIG.ausruestung.klassen).map(([id, k]) => `<option value="${id}">${k.name} (${k.kg} kg)</option>`).join('')}</select></div>
       <div class="zeile"><label for="e-hinweise">Hinweise anzeigen</label><input id="e-hinweise" type="checkbox"></div>
       <div class="knoepfe"><button data-s="haupt" type="button">Zurück</button></div>`,
     steuerung: () => `<h2>Steuerung</h2>
@@ -153,15 +161,18 @@ export function erzeugeOberflaeche(wurzel, aktion) {
         <dt>Linke Bildhälfte</dt><dd>ziehen: gehen</dd>
         <dt>Rechte Bildhälfte</dt><dd>wischen: umsehen</dd>
         <dt>Sprung · Laufen · Schleichen</dt><dd>Tasten unten rechts</dd>
-        <dt>Sicht · Menü</dt><dd>Tasten oben rechts</dd>
+        <dt>Sprint</dt><dd>Taste über „Laufen“: antippen schaltet ein, erneut antippen oder Anhalten schaltet aus</dd>
+        <dt>Fackel · Sicht · Menü</dt><dd>Tasten oben rechts</dd>
       </dl>
       <p class="klein">Tastatur und Maus</p>
       <dl class="steuerung">
         <dt>W A S D / Pfeile</dt><dd>gehen</dd>
         <dt>Maus</dt><dd>umsehen (vorher ins Bild klicken)</dd>
-        <dt>Umschalt</dt><dd>laufen</dd>
+        <dt>Umschalt</dt><dd>laufen (halten)</dd>
+        <dt>R</dt><dd>Sprint ein/aus</dd>
         <dt>C</dt><dd>schleichen ein/aus</dd>
         <dt>Leertaste</dt><dd>springen</dd>
+        <dt>F</dt><dd>Fackel ein/aus</dd>
         <dt>V</dt><dd>Ego-/Schulterperspektive</dd>
         <dt>M / Esc</dt><dd>Menü</dd>
         <dt>I</dt><dd>Diagnoseanzeige</dd>
@@ -194,7 +205,9 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     $('#e-laut').value = e.lautstaerke;
     $('#e-stumm').checked = e.stumm;
     $('#e-empf').value = e.empfindlichkeit;
-    $('#e-tag').value = String(e.minutenProStunde);
+    $('#e-nacht').value = e.nachtHelligkeit;
+    $('#e-tag').value = String(e.stundenDauer);
+    $('#e-ausruestung').value = e.ausruestung;
     $('#e-hinweise').checked = e.hinweise;
   }
   tafel.addEventListener('change', (e) => {
@@ -205,7 +218,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   });
 
   return {
-    setzeGeraet, setzeStick, setzeSchalter, setzeHud, zeigeZeitraffer,
+    setzeGeraet, setzeStick, setzeSchalter, setzeFackel, setzeHud, zeigeZeitraffer,
     meldung, hinweis, verbergeHinweis,
     zeigeStart, zeigeSpiel, startFehler, zeigeMenue, schliesseMenue,
     setzeEinstellungen(e) { einstellungen = e; },
@@ -214,6 +227,6 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     get geraet() { return geraet; },
     codeFeld: () => $('#code-feld'),
     diagnoseElement: diagnose,
-    tasten: { springen: $('#k-springen'), laufen: $('#k-laufen'), schleichen: $('#k-schleichen') },
+    tasten: { springen: $('#k-springen'), laufen: $('#k-laufen'), sprint: $('#k-sprint'), schleichen: $('#k-schleichen') },
   };
 }

@@ -24,6 +24,9 @@ export const WELT = {
   // Eingeebnete Flächen
   ebenen: [{ id: 'uebungsplatz', x: 0, z: 0, radius: 27, rand: 16 }],
 
+  // Flächen mit eigener Untergrundart (Widerstandswerte: CONFIG.untergrund)
+  flaechen: [{ id: 'sandbahn', art: 'sand', x: -10, z: 20, radius: 5 }],
+
   wege: [
     { breite: 3.0, punkte: [[-22, 4], [30, 6], [80, 14], [124, 20], [170, 10], [230, -30], [296, -62]] },
     { breite: 2.4, punkte: [[2, -24], [-10, -70], [-50, -120], [-110, -150], [-168, -150]] },

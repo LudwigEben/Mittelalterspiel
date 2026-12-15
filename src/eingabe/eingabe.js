@@ -5,7 +5,7 @@ import { CONFIG } from '../config.js';
 export function erzeugeEingabe(flaeche, ereignis) {
   const z = {
     x: 0, y: 0,               // Bewegung: x rechts, y vorwärts (−1 … 1)
-    laufen: false, schleichen: false, springen: false,
+    laufen: false, sprint: false, schleichen: false, springen: false,
     blickX: 0, blickY: 0,     // aufgelaufene Kameradrehung (Bogenmaß)
     geraet: matchMedia('(pointer: coarse)').matches ? 'touch' : 'tastatur',
     aktiv: false,             // Spiel nimmt Eingaben an (kein Menü offen)
@@ -14,7 +14,10 @@ export function erzeugeEingabe(flaeche, ereignis) {
   const tasten = new Set();
   const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
   const wisch = { id: null, x: 0, y: 0 };
-  let laufSchalter = false, schleichSchalter = false, mausGedrueckt = false;
+  let laufSchalter = false, schleichSchalter = false, sprintSchalter = false, mausGedrueckt = false;
+  let nachSprint = false;         // Tastatur: nach erschöpftem Sprint weiterlaufen, bis die Figur anhält
+  let letzteBewegung = 0, sprintGenutzt = false;
+  const SPRINT_AUS_NACH_MS = 400; // der Sprint-Schalter fällt ab, wenn die Figur nach einem Sprint so lange nicht gesteuert wird
   const STICK_RADIUS = 58;
 
   function setzeGeraet(g) {
@@ -33,7 +36,9 @@ export function erzeugeEingabe(flaeche, ereignis) {
     if (e.code === 'Escape' || e.code === 'KeyM') ereignis('menue');
     if (!z.aktiv) return;
     if (e.code === 'Space') z.springen = true;
-    if (e.code === 'KeyC') { schleichSchalter = !schleichSchalter; ereignis('schalter'); }
+    if (e.code === 'KeyC') schalteSchleichen();
+    if (e.code === 'KeyR') schalteSprint();
+    if (e.code === 'KeyF') ereignis('fackel');
     if (e.code === 'KeyV') ereignis('perspektive');
     if (e.code === 'KeyI') ereignis('diagnose');
   });
@@ -130,9 +135,41 @@ export function erzeugeEingabe(flaeche, ereignis) {
       if (tasten.has('KeyA') || tasten.has('ArrowLeft')) x -= 1;
     }
     z.x = z.aktiv ? x : 0; z.y = z.aktiv ? y : 0;
-    z.laufen = z.aktiv && (tasten.has('ShiftLeft') || tasten.has('ShiftRight') || laufSchalter);
+    // Sprint ist ein Umschalter; er fällt ab, sobald die Figur nach dem Sprint anhält.
+    // Im Stand eingeschaltet bleibt er bereit, bis die Figur losgelaufen ist.
+    const jetzt = performance.now();
+    if (x !== 0 || y !== 0) { letzteBewegung = jetzt; if (sprintSchalter || nachSprint) sprintGenutzt = true; }
+    else if (!z.aktiv) letzteBewegung = jetzt;
+    else if (sprintGenutzt && jetzt - letzteBewegung > SPRINT_AUS_NACH_MS) {
+      sprintSchalter = false; nachSprint = false; sprintGenutzt = false; ereignis('schalter');
+    }
+    z.laufen = z.aktiv && (tasten.has('ShiftLeft') || tasten.has('ShiftRight') || laufSchalter || nachSprint);
+    z.sprint = z.aktiv && sprintSchalter;
     z.schleichen = z.aktiv && schleichSchalter;
     return z;
+  }
+
+  function schalteLaufen() {
+    laufSchalter = !laufSchalter;
+    if (laufSchalter) schleichSchalter = false; else { sprintSchalter = false; nachSprint = false; }
+    ereignis('schalter');
+  }
+  function schalteSprint() {
+    sprintSchalter = !sprintSchalter; nachSprint = false; sprintGenutzt = false;
+    if (sprintSchalter) schleichSchalter = false;
+    ereignis('schalter');
+  }
+  function schalteSchleichen() {
+    schleichSchalter = !schleichSchalter;
+    if (schleichSchalter) { laufSchalter = false; sprintSchalter = false; nachSprint = false; }
+    ereignis('schalter');
+  }
+  // Die Ausdauer ist im Sprint ausgegangen: Sprint aus, die Figur läuft normal weiter
+  function sprintErschoepft() {
+    if (!sprintSchalter) return;
+    sprintSchalter = false;
+    if (z.geraet === 'touch') laufSchalter = true; else nachSprint = true;
+    ereignis('schalter');
   }
 
   function setzeAktiv(an) {
@@ -147,9 +184,9 @@ export function erzeugeEingabe(flaeche, ereignis) {
   return {
     zustand: z, lies, setzeAktiv, taste,
     springe() { if (z.aktiv) z.springen = true; },
-    schalteLaufen() { laufSchalter = !laufSchalter; if (laufSchalter) schleichSchalter = false; ereignis('schalter'); },
-    schalteSchleichen() { schleichSchalter = !schleichSchalter; if (schleichSchalter) laufSchalter = false; ereignis('schalter'); },
+    schalteLaufen, schalteSprint, schalteSchleichen, sprintErschoepft,
     get laufSchalter() { return laufSchalter; },
     get schleichSchalter() { return schleichSchalter; },
+    get sprintSchalter() { return sprintSchalter; },
   };
 }
