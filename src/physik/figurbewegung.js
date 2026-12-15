@@ -1,11 +1,13 @@
-// Bewegung der Figur: Trägheit, Schwerkraft, Hangneigung, Stufenregel, Wasser, Ausdauer.
+// Bewegung der Figur: Trägheit, Schwerkraft, Gangarten, Hangneigung, Stufenregel,
+// Untergrund, Waten und Schwimmen, Ausdauer.
 // Kinematischer Ansatz (kein Starrkörper), damit Stufen und Kanten zuverlässig begehbar sind.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { winkelDiff } from '../kern/rauschen.js';
+import { klemme, winkelDiff } from '../kern/rauschen.js';
 
 export function erzeugeFigurbewegung(gelaende, physik) {
   const B = CONFIG.bewegung, A = CONFIG.ausdauer, F = CONFIG.figur;
+  const Wa = CONFIG.wasser, U = CONFIG.untergrund, AUS = CONFIG.ausruestung;
   const maxSteigung = Math.tan((B.maxNeigungGrad * Math.PI) / 180);
   const grenze = gelaende.daten.begehbar;
 
@@ -17,27 +19,41 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     amBoden: true,
     tempo: 0, rx: 0, rz: 1,         // tatsächliches Tempo und Richtung
     ausdauer: A.max, erschoepft: false,
-    laeuft: false, schleicht: false,
+    gang: 'gehen',                  // 'gehen' | 'laufen' | 'sprint' | 'schleichen' | 'schwimmen'
+    laeuft: false, sprintet: false, schleicht: false, schwimmt: false, sinkt: false,
+    duck: 0, schwimmAnteil: 0,      // geglättete Haltung (0 … 1) für Darstellung und Kamera
+    wasserY: 0,                     // Höhe der Wasseroberfläche (beim Schwimmen)
     wattiefe: 0,
-    gesperrt: null,                 // 'steil' | 'wasser' | 'rand' | null (für Hinweise)
+    untergrund: 'gras',             // Untergrundart am Standort (CONFIG.untergrund)
+    ausruestung: AUS.start,         // Gewichtsklasse (CONFIG.ausruestung)
+    gesperrt: null,                 // 'steil' | 'rand' | null (für Hinweise)
     aufStufen: false,               // Stufe oder niedriges Hindernis direkt vor oder hinter der Figur
     stufenTiefe: 0,                 // m, Abstand der Stufenkanten in Laufrichtung (0 = keine Treppe)
     gelandet: 0,                    // Fallgeschwindigkeit beim Aufsetzen (ein Bild lang)
     gesprungen: false,
     klettert: false,
+    sprintLeer: false,              // Sprint endete in diesem Bild, weil die Ausdauer leer ist
+    gerettet: false,                // Figur wurde in diesem Bild ans Ufer zurückgesetzt
     strecke: 0,
   };
   const g = { x: 0, z: 0 }, p = { x: 0, z: 0 };
   const p2 = { x: 0, z: 0 };
+  const sicher = { x: 0, z: 0, gier: 0 };   // letzter sicherer Standpunkt am Ufer
   let klettern = null;              // laufendes Hochziehen auf eine Kante
+  let sinken = null;                // laufendes Untergehen
   let sprungPuffer = 0, bodenNachlauf = 0;
+  let hoehenVersatz = 0;            // sichtY − pos.y, klingt nach Stufen und Kanten ab
+  let artX = Infinity, artZ = Infinity, art = 'gras';
 
   function last() {
-    const kg = F.traglast, G = CONFIG.gewicht;
+    const k = AUS.klassen[z.ausruestung] || AUS.klassen[AUS.start];
+    const G = CONFIG.gewicht;
     return {
-      tempo: Math.max(0.4, 1 - kg * G.tempoVerlustProKg),
-      sprung: Math.max(0.3, 1 - kg * G.sprungVerlustProKg),
-      ausdauer: 1 + kg * G.ausdauerProKg,
+      kg: k.kg,
+      tempo: Math.max(0.4, 1 - k.kg * G.tempoVerlustProKg),
+      sprung: Math.max(0.3, 1 - k.kg * G.sprungVerlustProKg),
+      ausdauer: 1 + k.kg * G.ausdauerProKg,
+      schwimmKosten: k.schwimmKosten, schwimmTempo: k.schwimmTempo,
     };
   }
 
@@ -48,29 +64,65 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     const maxY = z.pos.y + B.stufenhoehe;
     let vorher = physik.bodenhoehe(z.pos.x - rx * 0.45, z.pos.z - rz * 0.45, maxY, 0);
     let letzte = null, kleinste = Infinity;
-    for (let s = -0.42; s <= 0.9; s += 0.03) {
+    // Im schnellen Lauf früher abbremsen (Bremsweg), damit kein Schritt über das Hindernis hinausgreift
+    const voraus = 0.45 + Math.min(B.stufenVorausMax, z.tempo * B.stufenVorausProTempo);
+    for (let s = -0.42; s <= Math.max(0.9, voraus); s += 0.03) {
       const h = physik.bodenhoehe(z.pos.x + rx * s, z.pos.z + rz * s, maxY, 0);
       if (Math.abs(h - vorher) > 0.06) {
         if (letzte !== null) kleinste = Math.min(kleinste, s - letzte);
         letzte = s;
-        if (Math.abs(s) < 0.45) z.aufStufen = true;
+        if (s > -0.45 && s < voraus) z.aufStufen = true;
       }
       vorher = h;
     }
     if (z.aufStufen && kleinste < 0.8) z.stufenTiefe = kleinste;
   }
 
+  // Untergrundart am Standort (wird nur nach einer kurzen Strecke neu bestimmt)
+  function untergrundHier() {
+    if (Math.hypot(z.pos.x - artX, z.pos.z - artZ) > U.pruefAbstand) {
+      art = gelaende.untergrund(z.pos.x, z.pos.z);
+      artX = z.pos.x; artZ = z.pos.z;
+    }
+    return art;
+  }
+
   function setze(x, zz, gier = 0) {
     klettern = null; z.klettert = false;
+    sinken = null; z.sinkt = false; z.schwimmt = false; z.schwimmAnteil = 0; z.duck = 0;
     z.pos.set(x, physik.bodenhoehe(x, zz), zz);
     z.geschw.set(0, 0, 0);
     z.gier = gier; z.sichtY = z.pos.y; z.amBoden = true; z.tempo = 0;
+    z.gang = 'gehen'; z.laeuft = false; z.sprintet = false; z.schleicht = false;
+    hoehenVersatz = 0; artX = Infinity;
+    sicher.x = x; sicher.z = zz; sicher.gier = gier;
+  }
+
+  function beginneSchwimmen(pegel) {
+    z.schwimmt = true; z.amBoden = false; z.wasserY = pegel;
+    z.geschw.y = 0;
+    const y = Math.max(z.pos.y, pegel - Wa.schwimmTiefe);
+    hoehenVersatz += z.pos.y - y;
+    z.pos.y = y;
   }
 
   function schritt(dt, e, kameraGier, ego) {
     const lf = last();
-    z.gesperrt = null; z.gelandet = 0; z.gesprungen = false;
-    const altX = z.pos.x, altZ = z.pos.z;
+    z.gesperrt = null; z.gelandet = 0; z.gesprungen = false; z.sprintLeer = false; z.gerettet = false;
+    const altX = z.pos.x, altZ = z.pos.z, altY = z.pos.y;
+
+    // Untergehen: kurzer, fester Ablauf, danach zurück an den letzten sicheren Uferpunkt
+    if (sinken) {
+      sinken.t += dt;
+      z.pos.y -= Wa.sinkTempo * dt;
+      z.sichtY = z.pos.y; hoehenVersatz = 0;
+      z.geschw.set(0, 0, 0); z.tempo = 0;
+      if (sinken.t >= Wa.sinkDauer) {
+        setze(sicher.x, sicher.z, sicher.gier);
+        z.ausdauer = Wa.rettungAusdauer; z.erschoepft = false; z.gerettet = true;
+      }
+      return;
+    }
 
     // Hochziehen auf eine Kante: kurzer, fester Bewegungsablauf
     if (klettern) {
@@ -79,7 +131,7 @@ export function erzeugeFigurbewegung(gelaende, physik) {
       const hoch = Math.min(1, k.t * 1.7), vor = Math.max(0, (k.t - 0.3) / 0.7);
       const sv = vor * vor * (3 - 2 * vor);
       z.pos.set(k.x0 + (k.x1 - k.x0) * sv, k.y0 + (k.y1 - k.y0) * hoch, k.z0 + (k.z1 - k.z0) * sv);
-      z.sichtY = z.pos.y;
+      z.sichtY = z.pos.y; hoehenVersatz = 0;
       z.geschw.set(0, 0, 0);
       z.tempo = Math.hypot(z.pos.x - altX, z.pos.z - altZ) / dt;
       if (k.t >= 1) { klettern = null; z.klettert = false; z.amBoden = true; z.gelandet = 0.01; }
@@ -93,31 +145,67 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     const staerke = Math.min(1, Math.hypot(e.x, e.y));
     if (staerke > 0.01) { const l = Math.hypot(wx, wz); wx /= l; wz /= l; }
 
-    z.schleicht = !!e.schleichen;
-    z.laeuft = !!e.laufen && !z.schleicht && staerke > 0.5 && !z.erschoepft;
-    let ziel = (z.schleicht ? B.schleichen : z.laeuft ? B.laufen : B.gehen) * staerke * lf.tempo;
+    // Wasser am Standort: ab der Schwimmtiefe geht die Figur von selbst ins Schwimmen über
+    const tiefeHier = gelaende.wassertiefe(z.pos.x, z.pos.z);
+    if (!z.schwimmt && tiefeHier >= Wa.schwimmTiefe) {
+      const pegel = gelaende.wasserpegel(z.pos.x, z.pos.z);
+      if (z.pos.y <= pegel - Wa.schwimmTiefe + 0.02) beginneSchwimmen(pegel);
+    }
 
-    // Auf Stufen und beim Übersteigen geht es langsamer: Schritt für Schritt
-    if (staerke > 0.01) erkenneStufen(wx, wz); else erkenneStufen(z.rx, z.rz);
-    if (z.aufStufen) ziel = Math.min(ziel, (z.laeuft ? B.stufenTempoLaufen : B.stufenTempoGehen) * lf.tempo);
-
-    // Hang und Wasser wirken nur, wenn die Figur auf dem Gelände steht
     const aufGelaende = z.amBoden && Math.abs(z.pos.y - gelaende.hoehe(z.pos.x, z.pos.z)) < 0.05;
-    let steigung = 0;
-    z.wattiefe = 0;
-    if (aufGelaende) {
-      gelaende.gefaelle(z.pos.x, z.pos.z, g);
-      steigung = g.x * wx + g.z * wz;
-      if (steigung > 0) ziel *= Math.max(0.35, 1 - steigung * B.hangBremse);
-      else ziel *= 1 + Math.min(0.3, -steigung) * B.hangSchub;
-      z.wattiefe = gelaende.wassertiefe(z.pos.x, z.pos.z);
-      ziel *= 1 - Math.min(1, z.wattiefe / CONFIG.wasser.watTiefeMax) * CONFIG.wasser.bremse;
+    let ziel = 0, steigung = 0, werte = U.fest, anteil = 0;
+
+    if (z.schwimmt) {
+      z.schleicht = false; z.laeuft = false; z.sprintet = false; z.gang = 'schwimmen';
+      z.aufStufen = false; z.stufenTiefe = 0;
+      z.wattiefe = tiefeHier; z.untergrund = 'wasser';
+      ziel = Wa.schwimmTempo * lf.schwimmTempo * staerke;
+    } else {
+      // Untergrund: Widerstand und Ausdauerverbrauch
+      z.wattiefe = aufGelaende ? tiefeHier : 0;
+      if (aufGelaende) {
+        z.untergrund = z.wattiefe > 0.03 ? 'flachwasser' : untergrundHier();
+        werte = U.arten[z.untergrund] || U.fest;
+        anteil = z.untergrund === 'flachwasser' ? Math.min(1, z.wattiefe / Wa.schwimmTiefe) : 1;
+      } else z.untergrund = 'hindernis';
+      const schwierig = werte.ausdauerLaufen > 0;
+
+      // Gangart: Schleichen, Gehen, Laufen, Sprint
+      z.schleicht = !!e.schleichen;
+      const schnell = staerke > 0.5 && !z.schleicht;
+      z.sprintet = schnell && !!e.sprint && !z.erschoepft;
+      // Ohne Ausdauer fällt der Sprint auf Laufen zurück, auf schwierigem Untergrund auf Gehen
+      z.laeuft = schnell && !z.sprintet && (!!e.laufen || !!e.sprint) && !(schwierig && z.erschoepft);
+      z.gang = z.schleicht ? 'schleichen' : z.sprintet ? 'sprint' : z.laeuft ? 'laufen' : 'gehen';
+      ziel = B[z.gang] * staerke * lf.tempo;
+
+      // Auf Stufen und beim Übersteigen geht es langsamer: Schritt für Schritt
+      if (staerke > 0.01) erkenneStufen(wx, wz); else erkenneStufen(z.rx, z.rz);
+      if (z.aufStufen) ziel = Math.min(ziel, (z.laeuft || z.sprintet ? B.stufenTempoLaufen : B.stufenTempoGehen) * lf.tempo);
+
+      // Hang und Untergrund wirken nur, wenn die Figur auf dem Gelände steht
+      if (aufGelaende) {
+        gelaende.gefaelle(z.pos.x, z.pos.z, g);
+        steigung = g.x * wx + g.z * wz;
+        if (steigung > 0) ziel *= Math.max(0.35, 1 - steigung * B.hangBremse);
+        else ziel *= 1 + Math.min(0.3, -steigung) * B.hangSchub;
+        ziel *= 1 - werte.widerstand * anteil;
+        if (z.erschoepft) ziel *= 1 - werte.erschoepft * anteil;
+      }
+
+      // Aus dem Stand erst drehen, dann losgehen (kein Seitwärts- oder Rückwärtsschritt
+      // in der Schulterperspektive; in der Ego-Perspektive blickt die Figur stets mit der Kamera)
+      if (!ego && staerke > 0.01 && z.amBoden && Math.hypot(z.geschw.x, z.geschw.z) < B.wendeTempo) {
+        const ab = Math.abs(winkelDiff(z.gier, Math.atan2(wx, wz)));
+        if (ab > B.wendeWinkelMin) ziel *= klemme(1 - (ab - B.wendeWinkelMin) / (B.wendeWinkelMax - B.wendeWinkelMin), 0, 1);
+      }
     }
 
     // Trägheit: Geschwindigkeit nähert sich dem Ziel mit begrenzter Beschleunigung
     const v = z.geschw;
-    if (z.amBoden || staerke > 0.01) {
-      const rate = z.amBoden ? (staerke > 0.01 ? B.beschleunigung : B.bremsen) : B.beschleunigungLuft;
+    if (z.amBoden || z.schwimmt || staerke > 0.01) {
+      const rate = z.schwimmt ? (staerke > 0.01 ? Wa.schwimmBeschleunigung : Wa.schwimmBremsen)
+        : z.amBoden ? (staerke > 0.01 ? B.beschleunigung : B.bremsen) : B.beschleunigungLuft;
       const dvx = wx * ziel - v.x, dvz = wz * ziel - v.z;
       const dv = Math.hypot(dvx, dvz), maxDv = rate * dt;
       if (dv <= maxDv) { v.x += dvx; v.z += dvz; } else { v.x += (dvx / dv) * maxDv; v.z += (dvz / dv) * maxDv; }
@@ -126,7 +214,7 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     // Sprung (mit kurzer Toleranz vor dem Aufsetzen und nach dem Verlassen einer Kante)
     sprungPuffer = e.springen ? 0.15 : Math.max(0, sprungPuffer - dt);
     bodenNachlauf = z.amBoden ? 0.1 : Math.max(0, bodenNachlauf - dt);
-    if (sprungPuffer > 0 && bodenNachlauf > 0 && z.ausdauer > 2 && v.y <= 0.01) {
+    if (!z.schwimmt && sprungPuffer > 0 && bodenNachlauf > 0 && z.ausdauer > 2 && v.y <= 0.01) {
       v.y = Math.sqrt(2 * B.schwerkraft * B.sprunghoehe * lf.sprung);
       z.amBoden = false; z.gesprungen = true;
       sprungPuffer = 0; bodenNachlauf = 0;
@@ -147,15 +235,6 @@ export function erzeugeFigurbewegung(gelaende, physik) {
       }
     }
 
-    // Tiefes Wasser ist gesperrt
-    const tiefNeu = gelaende.wassertiefe(nx, nz);
-    if (tiefNeu > CONFIG.wasser.watTiefeMax && tiefNeu > gelaende.wassertiefe(z.pos.x, z.pos.z)) {
-      z.gesperrt = 'wasser';
-      if (gelaende.wassertiefe(nx, z.pos.z) <= CONFIG.wasser.watTiefeMax) { nz = z.pos.z; v.z = 0; }
-      else if (gelaende.wassertiefe(z.pos.x, nz) <= CONFIG.wasser.watTiefeMax) { nx = z.pos.x; v.x = 0; }
-      else { nx = z.pos.x; nz = z.pos.z; v.x = 0; v.z = 0; }
-    }
-
     // Rand des Geländes
     if (Math.abs(nx) > grenze) { nx = Math.sign(nx) * grenze; v.x = 0; z.gesperrt = 'rand'; }
     if (Math.abs(nz) > grenze) { nz = Math.sign(nz) * grenze; v.z = 0; z.gesperrt = 'rand'; }
@@ -165,35 +244,58 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     const beruehrt = physik.loeseSeitlich(p, F.radius, z.pos.y, z.pos.y + F.groesse, B.stufenhoehe, v);
     z.pos.x = p.x; z.pos.z = p.z;
 
-    // Boden: Stufen hinauf und hinab, Fallen, Landen
-    const boden = physik.bodenhoehe(p.x, p.z, z.pos.y + B.stufenhoehe);
-    if (z.amBoden) {
-      if (boden >= z.pos.y - B.abstiegshoehe) z.pos.y = boden;
-      else { z.amBoden = false; v.y = 0; }
+    let stufe = false;                // Höhensprung an einer Stufe oder Kante (wird geglättet)
+    if (z.schwimmt) {
+      // Schwimmen: Die Figur treibt in fester Tiefe unter der Wasseroberfläche
+      const tiefeNeu = gelaende.wassertiefe(p.x, p.z);
+      if (tiefeNeu < Wa.schwimmTiefe - Wa.schwimmHysterese) {
+        z.schwimmt = false; z.amBoden = true; v.y = 0; stufe = true;
+        z.pos.y = physik.bodenhoehe(p.x, p.z, z.pos.y + B.stufenhoehe);
+      } else {
+        z.wasserY = gelaende.wasserpegel(p.x, p.z);
+        z.pos.y = Math.max(gelaende.hoehe(p.x, p.z), z.wasserY - Wa.schwimmTiefe);
+      }
     } else {
-      v.y -= B.schwerkraft * dt;
-      z.pos.y += v.y * dt;
-      if (z.pos.y <= boden) {
-        z.gelandet = Math.max(0.01, -v.y);
-        z.pos.y = boden; v.y = 0; z.amBoden = true;
-      } else if (beruehrt && staerke > 0.3 && v.y > -3 && z.ausdauer > 1) {
-        // Im Sprung vor einer Kante, die in Stufenhöhe liegt: hochziehen
-        const kx = z.pos.x + wx * (F.radius + 0.2), kz = z.pos.z + wz * (F.radius + 0.2);
-        const oben = physik.bodenhoehe(kx, kz, z.pos.y + B.stufenhoehe, 0);
-        p2.x = kx; p2.z = kz;
-        if (oben > z.pos.y + 0.08 && !physik.loeseSeitlich(p2, F.radius * 0.6, oben, oben + F.groesse, B.stufenhoehe, null)) {
-          klettern = { t: 0, x0: z.pos.x, y0: z.pos.y, z0: z.pos.z, x1: kx, y1: oben, z1: kz };
-          z.klettert = true;
-          z.ausdauer = Math.max(0, z.ausdauer - A.kletterKosten * lf.ausdauer);
+      // Boden: Stufen hinauf und hinab, Fallen, Landen
+      const boden = physik.bodenhoehe(p.x, p.z, z.pos.y + B.stufenhoehe);
+      if (z.amBoden) {
+        if (boden >= z.pos.y - B.abstiegshoehe) {
+          // Nur Sprünge an Stufen und Kanten glätten; das Gelände selbst verläuft stetig
+          stufe = !(aufGelaende && Math.abs(boden - gelaende.hoehe(p.x, p.z)) < 0.001);
+          z.pos.y = boden;
+        } else { z.amBoden = false; v.y = 0; }
+      } else {
+        v.y -= B.schwerkraft * dt;
+        z.pos.y += v.y * dt;
+        const tiefeNeu = gelaende.wassertiefe(p.x, p.z);
+        const pegel = tiefeNeu >= Wa.schwimmTiefe ? gelaende.wasserpegel(p.x, p.z) : 0;
+        if (tiefeNeu >= Wa.schwimmTiefe && z.pos.y <= pegel - Wa.schwimmTiefe) {
+          // Sprung ins tiefe Wasser
+          z.gelandet = Math.max(0.01, -v.y);
+          v.x *= 0.5; v.z *= 0.5;
+          beginneSchwimmen(pegel);
+          hoehenVersatz = 0;
+        } else if (z.pos.y <= boden) {
+          z.gelandet = Math.max(0.01, -v.y);
+          z.pos.y = boden; v.y = 0; z.amBoden = true;
+        } else if (beruehrt && staerke > 0.3 && v.y > -3 && z.ausdauer > 1) {
+          // Im Sprung vor einer Kante, die in Stufenhöhe liegt: hochziehen
+          const kx = z.pos.x + wx * (F.radius + 0.2), kz = z.pos.z + wz * (F.radius + 0.2);
+          const oben = physik.bodenhoehe(kx, kz, z.pos.y + B.stufenhoehe, 0);
+          p2.x = kx; p2.z = kz;
+          if (oben > z.pos.y + 0.08 && !physik.loeseSeitlich(p2, F.radius * 0.6, oben, oben + F.groesse, B.stufenhoehe, null)) {
+            klettern = { t: 0, x0: z.pos.x, y0: z.pos.y, z0: z.pos.z, x1: kx, y1: oben, z1: kz };
+            z.klettert = true;
+            z.ausdauer = Math.max(0, z.ausdauer - A.kletterKosten * lf.ausdauer);
+          }
         }
       }
     }
 
-    // Geglättete Höhe für Darstellung und Kamera
-    const lage = z.amBoden ? 13 : 30;
-    z.sichtY += (z.pos.y - z.sichtY) * (1 - Math.exp(-dt * lage));
-    if (z.pos.y - z.sichtY > 0.55) z.sichtY = z.pos.y - 0.55;
-    if (z.sichtY - z.pos.y > 0.55) z.sichtY = z.pos.y + 0.55;
+    // Geglättete Höhe für Darstellung und Kamera: Stufen werden weich überblendet
+    if (stufe) hoehenVersatz -= z.pos.y - altY;
+    hoehenVersatz = klemme(hoehenVersatz * Math.exp(-dt * (z.amBoden ? 13 : 30)), -0.55, 0.55);
+    z.sichtY = z.pos.y + hoehenVersatz;
 
     // Tatsächliche Bewegung
     const dx = z.pos.x - altX, dz = z.pos.z - altZ, weg = Math.hypot(dx, dz);
@@ -201,37 +303,65 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     z.strecke += weg;
     if (weg > 1e-5) { z.rx = dx / weg; z.rz = dz / weg; }
 
-    // Ausdauer
-    if (z.laeuft && z.tempo > B.gehen * 1.1) {
-      z.ausdauer -= A.laufenProSek * lf.ausdauer * (1 + Math.max(0, steigung) * A.hangFaktor) * dt;
-    } else {
-      z.ausdauer += (z.tempo < 0.2 ? A.erholungStehen : A.erholungGehen) * dt;
+    // Ausdauer: Gehen und Laufen kosten auf festem Boden nichts
+    let kosten = 0;
+    if (z.schwimmt) {
+      kosten = Wa.schwimmKostenProSek * lf.schwimmKosten * (staerke > 0.1 ? 1 : Wa.schwimmRuheAnteil);
+    } else if (z.amBoden && z.tempo > 0.5) {
+      if (z.sprintet) kosten += A.sprintProSek * (1 + Math.max(0, steigung) * A.hangFaktor);
+      if (z.sprintet || z.laeuft) kosten += werte.ausdauerLaufen * anteil;
+      kosten *= lf.ausdauer;
+    }
+    if (kosten > 0) z.ausdauer -= kosten * dt;
+    else if (z.amBoden) {
+      z.ausdauer += (z.tempo < 0.2 ? A.erholungStehen : z.gang === 'laufen' ? A.erholungLaufen : A.erholungGehen) * dt;
     }
     z.ausdauer = Math.max(0, Math.min(A.max, z.ausdauer));
-    if (z.ausdauer <= 0) z.erschoepft = true;
-    else if (z.erschoepft && z.ausdauer >= A.erschoepftBis) z.erschoepft = false;
+    if (z.ausdauer <= 0) {
+      if (!z.erschoepft && z.sprintet) z.sprintLeer = true;
+      z.erschoepft = true;
+      // Im tiefen Wasser ohne Kraft: untergehen
+      if (z.schwimmt) { sinken = { t: 0 }; z.sinkt = true; }
+    } else if (z.erschoepft && z.ausdauer >= A.erschoepftBis) z.erschoepft = false;
 
-    // Blickrichtung der Figur
+    // Blickrichtung der Figur: Ego mit der Kamera, sonst in die gewünschte Richtung
     if (ego) z.gier = kameraGier;
-    else if (z.tempo > 0.3 && staerke > 0.05) {
-      z.gier += winkelDiff(z.gier, Math.atan2(v.x, v.z)) * Math.min(1, B.drehrate * dt);
+    else if (staerke > 0.05) {
+      // Bei einer Kehrtwende aus der Bewegung bremst die Figur erst ab und dreht sich dann
+      const fahrt = Math.hypot(v.x, v.z);
+      const bremst = z.amBoden && fahrt > B.wendeTempo && v.x * wx + v.z * wz < 0;
+      const d = winkelDiff(z.gier, bremst ? Math.atan2(v.x, v.z) : Math.atan2(wx, wz));
+      const w = klemme(Math.abs(d) * B.drehrate, B.drehMin, B.drehMax) * dt;
+      z.gier += Math.sign(d) * Math.min(Math.abs(d), w);
+    }
+
+    // Haltung (für Darstellung und Kamera)
+    z.duck += ((z.schleicht ? 1 : 0) - z.duck) * (1 - Math.exp(-dt * CONFIG.beine.duckRate));
+    z.schwimmAnteil += ((z.schwimmt ? 1 : 0) - z.schwimmAnteil) * (1 - Math.exp(-dt * 5));
+
+    // Letzter sicherer Standpunkt am Ufer (für das Zurücksetzen nach dem Untergehen)
+    if (aufGelaende && z.amBoden && tiefeHier <= Wa.uferTiefeMax) {
+      sicher.x = altX; sicher.z = altZ; sicher.gier = z.gier;
     }
   }
 
   // Lange Bilder in kurze Teilschritte zerlegen (stabile Kollision)
   function aktualisiere(dt, e, kameraGier, ego) {
     const teile = Math.max(1, Math.ceil(dt / (1 / 45)));
-    let gelandet = 0, gesprungen = false, gesperrt = null;
+    let gelandet = 0, gesprungen = false, gesperrt = null, sprintLeer = false, gerettet = false;
     for (let i = 0; i < teile; i++) {
       schritt(dt / teile, e, kameraGier, ego);
       e.springen = false;
       gelandet = Math.max(gelandet, z.gelandet);
       gesprungen = gesprungen || z.gesprungen;
       gesperrt = gesperrt || z.gesperrt;
+      sprintLeer = sprintLeer || z.sprintLeer;
+      gerettet = gerettet || z.gerettet;
     }
     z.gelandet = gelandet; z.gesprungen = gesprungen; z.gesperrt = gesperrt;
+    z.sprintLeer = sprintLeer; z.gerettet = gerettet;
     physik.schritt(dt, z.pos);
   }
 
-  return { zustand: z, setze, aktualisiere, last };
+  return { zustand: z, setze, aktualisiere, last, sicher };
 }

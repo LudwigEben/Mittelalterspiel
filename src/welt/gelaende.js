@@ -169,6 +169,11 @@ export function erzeugeGelaende(W) {
     for (const w of wege) d = Math.min(d, abstandZuLinie(w.linie, x, z).d - w.breite / 2);
     return d;
   }
+  const flaechen = W.flaechen || [];
+  function flaeche(x, z) {
+    for (const fl of flaechen) if (Math.hypot(x - fl.x, z - fl.z) < fl.radius) return fl.art;
+    return null;
+  }
   function inEbene(x, z) {
     for (const e of ebenen) if (Math.hypot(x - e.x, z - e.z) < e.radius) return true;
     return false;
@@ -190,6 +195,8 @@ export function erzeugeGelaende(W) {
   // Untergrund für Bewegung, Diagnose und (ab Stufe 2) Fußspuren
   function untergrund(x, z) {
     if (wassertiefe(x, z) > 0.03) return 'wasser';
+    const fl = flaeche(x, z);
+    if (fl) return fl;
     if (inEbene(x, z)) return 'hof';
     if (wegAbstand(x, z) < 0) return 'weg';
     const p = wasserpegel(x, z);
@@ -206,6 +213,7 @@ export function erzeugeGelaende(W) {
     waldboden: new THREE.Color(0x4c5a2f), fels: new THREE.Color(0x85827a),
     weg: new THREE.Color(0x86704e), hof: new THREE.Color(0x978460),
     ufer: new THREE.Color(0x857a5c), grund: new THREE.Color(0x4a5340),
+    sand: new THREE.Color(0xcdb67c), matsch: new THREE.Color(0x5b4a36), schnee: new THREE.Color(0xe9edf0),
   };
   const pos = new Float32Array(n1 * n1 * 3);
   const col = new Float32Array(n1 * n1 * 3);
@@ -225,6 +233,9 @@ export function erzeugeGelaende(W) {
         c.lerp(FARBEN.hof, 1 - glattstufe(e.radius - 3, e.radius + 4, Math.hypot(x - e.x, z - e.z)));
       }
       c.lerp(FARBEN.weg, (1 - glattstufe(-0.4, 1.6, wegAbstand(x, z))) * 0.8);
+      for (const fl of flaechen) {
+        if (FARBEN[fl.art]) c.lerp(FARBEN[fl.art], 1 - glattstufe(fl.radius - 1.5, fl.radius + 1, Math.hypot(x - fl.x, z - fl.z)));
+      }
       const p = wasserpegel(x, z);
       if (p !== -Infinity) {
         c.lerp(FARBEN.ufer, 1 - glattstufe(p + 0.1, p + 0.5, h));

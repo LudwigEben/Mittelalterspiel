@@ -108,6 +108,8 @@ export function erzeugeHimmel(szene, tageslauf) {
 
   const zenit = new THREE.Color(), horizont = new THREE.Color(), lichtfarbe = new THREE.Color();
   let schattenRadius = 0;
+  const N = CONFIG.nacht;
+  let nachtHelligkeit = N.helligkeit;   // Regler in den Einstellungen
 
   function setzeQualitaet(q) {
     sternGeo.setDrawRange(0, q.partikel);
@@ -164,7 +166,7 @@ export function erzeugeHimmel(szene, tageslauf) {
     } else {
       lichtRichtung.copy(m);
       lichtfarbe.copy(NACHT.licht);
-      sonnenlicht.intensity = 0.32 * mondStark;
+      sonnenlicht.intensity = N.mondlicht * nachtHelligkeit * mondStark;
     }
     sonnenlicht.color.copy(lichtfarbe);
     if (lichtRichtung.y < 0.06) { lichtRichtung.y = 0.06; lichtRichtung.normalize(); }
@@ -172,11 +174,20 @@ export function erzeugeHimmel(szene, tageslauf) {
     sonnenlicht.position.copy(mitte).addScaledVector(lichtRichtung, 150);
     sonnenlicht.target.updateMatrixWorld();
 
-    umgebung.intensity = mische(0.16, 1.25, tag) + mondStark * 0.1;
+    // Nacht: sehr wenig Umgebungslicht, etwas mehr bei Mond; die Dämmerung hellt sanft auf
+    const daemmerlicht = glattstufe(N.daemmerungAb, -0.02, s.y) * N.daemmerung;
+    const nachtlicht = (N.umgebung + mondStark * N.umgebungMond) * nachtHelligkeit + daemmerlicht;
+    umgebung.intensity = mische(nachtlicht, 1.25, tag);
     umgebung.color.copy(NACHT.licht).lerp(UMGEBUNG_TAG, tag);
     umgebung.groundColor.copy(BODEN_NACHT).lerp(BODEN_TAG, tag);
-    return { tag, nacht };
+    letzte.tag = tag; letzte.nacht = nacht; letzte.mond = mondStark;
+    return letzte;
   }
+  const letzte = { tag: 1, nacht: 0, mond: 0 };
 
-  return { aktualisiere, setzeQualitaet, sonnenlicht, get schattenRadius() { return schattenRadius; } };
+  return {
+    aktualisiere, setzeQualitaet, sonnenlicht, umgebung, werte: letzte,
+    setzeNachthelligkeit(f) { nachtHelligkeit = Math.max(N.helligkeitMin, Math.min(N.helligkeitMax, Number(f) || N.helligkeit)); },
+    get schattenRadius() { return schattenRadius; },
+  };
 }

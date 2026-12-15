@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG, VERSION } from './config.js';
 import { WELT } from './daten/welt.js';
-import { HINWEISE } from './daten/hinweise.js';
+import { HINWEISE, MELDUNGEN } from './daten/hinweise.js';
 import { erzeugeGelaende } from './welt/gelaende.js';
 import { erzeugeHindernisse } from './welt/hindernisse.js';
 import { erzeugeWald, erzeugeGras } from './welt/vegetation.js';
@@ -13,6 +13,7 @@ import { erzeugeBeinanimation } from './figur/beine.js';
 import { erzeugeKamera } from './figur/kamera.js';
 import { erzeugeTageslauf } from './umwelt/tageslauf.js';
 import { erzeugeHimmel } from './umwelt/himmel.js';
+import { erzeugeFackel } from './umwelt/fackel.js';
 import { erzeugeEingabe } from './eingabe/eingabe.js';
 import { erzeugeOberflaeche } from './oberflaeche/oberflaeche.js';
 import { erzeugeSpeicher } from './speichern/speicher.js';
@@ -27,9 +28,14 @@ const ton = erzeugeTon();
 // Einstellungen (bleiben unabhängig vom Spielstand erhalten)
 const einstellungen = {
   qualitaet: 'auto', lautstaerke: CONFIG.ton.lautstaerke, stumm: false, empfindlichkeit: 1,
-  minutenProStunde: 1, hinweise: true, gesehen: {}, diagnose: false,
+  stundenDauer: CONFIG.zeit.echtSekundenProSpielstunde / 60,   // Echtminuten je Spielstunde
+  nachtHelligkeit: CONFIG.nacht.helligkeit,
+  ausruestung: CONFIG.ausruestung.start,                       // vorläufige Gewichtsklasse zum Testen
+  hinweise: true, gesehen: {}, diagnose: false,
   ...speicher.ladeEinstellungen(),
 };
+if (!CONFIG.zeit.stundenDauerWahl.includes(einstellungen.stundenDauer)) einstellungen.stundenDauer = CONFIG.zeit.echtSekundenProSpielstunde / 60;
+if (!CONFIG.ausruestung.klassen[einstellungen.ausruestung]) einstellungen.ausruestung = CONFIG.ausruestung.start;
 const sichereEinstellungen = () => speicher.speichereEinstellungen(einstellungen);
 
 const ui = erzeugeOberflaeche(document.getElementById('ui'), aktion);
@@ -62,20 +68,22 @@ function baue() {
   const figur = erzeugeFigur(CONFIG.figur.groesse);
   szene.add(figur.wurzel, figur.beinGruppe);
   const bewegung = erzeugeFigurbewegung(gelaende, physik);
-  const beine = erzeugeBeinanimation(figur, physik);
+  const beine = erzeugeBeinanimation(figur, physik, gelaende);
+  const fackel = erzeugeFackel(figur);
   const kam = erzeugeKamera(physik);
   const f = bewegung.zustand;
 
   const eingabe = erzeugeEingabe(leinwand, (name, wert) => {
     if (name === 'geraet') ui.setzeGeraet(wert);
     else if (name === 'stick') ui.setzeStick(wert);
-    else if (name === 'schalter') ui.setzeSchalter(eingabe.laufSchalter, eingabe.schleichSchalter);
+    else if (name === 'schalter') ui.setzeSchalter(eingabe.laufSchalter, eingabe.schleichSchalter, eingabe.sprintSchalter);
     else if (name === 'zeigerFrei') { if (spiel.laeuft && !spiel.pausiert) aktion('menue'); }
     else aktion(name, wert);
   });
   ui.setzeGeraet(eingabe.zustand.geraet);
   eingabe.taste(ui.tasten.springen, () => eingabe.springe());
   eingabe.taste(ui.tasten.laufen, () => eingabe.schalteLaufen());
+  eingabe.taste(ui.tasten.sprint, () => eingabe.schalteSprint());
   eingabe.taste(ui.tasten.schleichen, () => eingabe.schalteSchleichen());
 
   // Qualität
@@ -108,8 +116,9 @@ function baue() {
     fps: qualitaet.zustand.fps, frameMs: qualitaet.zustand.frameMs, ziel: qualitaet.zustand.ziel,
     stufe: qualitaet.zustand.stufe, modus: qualitaet.zustand.modus,
     aufrufe: renderer.info.render.calls, dreiecke: renderer.info.render.triangles,
-    pos: f.pos, untergrund: gelaende.untergrund(f.pos.x, f.pos.z), tempo: f.tempo,
-    ausdauer: f.ausdauer, amBoden: f.amBoden, zeit: tageslauf.text(),
+    pos: f.pos, untergrund: f.untergrund, tempo: f.tempo, gang: f.gang,
+    ausdauer: f.ausdauer, amBoden: f.amBoden, schwimmt: f.schwimmt, zeit: tageslauf.text(),
+    ausruestung: f.ausruestung, fackel: fackel.zustand.an, stundenDauer: einstellungen.stundenDauer,
     perspektive: kam.zustand.modus, geraet: eingabe.zustand.geraet,
     speicher: speicher.status, grafik,
   }));
@@ -127,7 +136,9 @@ function baue() {
     ton.setzeLautstaerke(einstellungen.lautstaerke);
     ton.setzeStumm(einstellungen.stumm);
     eingabe.zustand.empfindlichkeit = einstellungen.empfindlichkeit;
-    CONFIG.zeit.echtSekundenProSpielstunde = 60 * einstellungen.minutenProStunde;
+    CONFIG.zeit.echtSekundenProSpielstunde = 60 * einstellungen.stundenDauer;
+    himmel.setzeNachthelligkeit(einstellungen.nachtHelligkeit);
+    f.ausruestung = einstellungen.ausruestung;
     diagnose.zeige(!!einstellungen.diagnose);
   }
   wendeEinstellungenAn();
@@ -136,7 +147,7 @@ function baue() {
   function standDaten() {
     return {
       welt: WELT.id,
-      spieler: { x: f.pos.x, z: f.pos.z, gier: f.gier, ausdauer: f.ausdauer },
+      spieler: { x: f.pos.x, z: f.pos.z, gier: f.gier, ausdauer: f.ausdauer, fackel: fackel.zustand.an },
       kamera: { modus: kam.zustand.modus, gier: kam.zustand.gier, neigung: kam.zustand.neigung },
       zeit: { stunden: tageslauf.zustand.stunden },
       spielzeit: spiel.spielzeit,
@@ -157,6 +168,7 @@ function baue() {
     setzeFigur(Math.max(-g, Math.min(g, Number(sp.x) || 0)), Math.max(-g, Math.min(g, Number(sp.z) || 0)), Number(sp.gier) || 0);
     f.ausdauer = Math.max(0, Math.min(CONFIG.ausdauer.max, Number(sp.ausdauer) || CONFIG.ausdauer.max));
     f.erschoepft = false;
+    ui.setzeFackel(fackel.setze(!!sp.fackel));
     tageslauf.setzeStunden((s.zeit && Number(s.zeit.stunden)) || CONFIG.zeit.startStunde);
     spiel.spielzeit = Number(s.spielzeit) || 0;
   }
@@ -165,6 +177,7 @@ function baue() {
     kam.zustand.gier = WELT.start.blick; kam.zustand.neigung = -0.1;
     setzeFigur(WELT.start.x, WELT.start.z, WELT.start.blick);
     f.ausdauer = CONFIG.ausdauer.max; f.erschoepft = false;
+    ui.setzeFackel(fackel.setze(false));
     tageslauf.setzeStunden(CONFIG.zeit.startStunde);
     spiel.spielzeit = 0;
   }
@@ -196,10 +209,12 @@ function baue() {
   function pruefeHinweise(dt) {
     hinweisSperre = Math.max(0, hinweisSperre - dt);
     if (f.gesperrt) zeigeHinweis(f.gesperrt);
-    else if (f.erschoepft && eingabe.zustand.laufen) zeigeHinweis('erschoepft');
+    else if (f.sprintLeer) zeigeHinweis('erschoepft');
     if (hinweisSperre > 0) return;
+    if (f.schwimmt && !einstellungen.gesehen.schwimmen) { zeigeHinweis('schwimmen'); return; }
+    if (!einstellungen.gesehen.nacht && !fackel.zustand.an && himmel.werte.tag < CONFIG.nacht.dunkelAb && !tageslauf.imZeitraffer) { zeigeHinweis('nacht'); return; }
     if (spiel.spielzeit > 1.5 && !einstellungen.gesehen.bewegen) zeigeHinweis('bewegen');
-    else if (f.strecke > 8 && !einstellungen.gesehen.laufen) zeigeHinweis('laufen');
+    else if (f.strecke > 8 && !einstellungen.gesehen.gangarten) zeigeHinweis('gangarten');
     else if (!einstellungen.gesehen.hindernis && f.tempo > 0.3
       && physik.hindernisNahe(f.pos.x + f.rx * 1.2, f.pos.z + f.rz * 1.2, 0.6) > 0.2) zeigeHinweis('hindernis');
     else if (spiel.spielzeit > 45 && !einstellungen.gesehen.sicht) zeigeHinweis('sicht');
@@ -207,7 +222,7 @@ function baue() {
   }
 
   // --- Hauptschleife ---
-  const leer = { x: 0, y: 0, laufen: false, schleichen: false, springen: false };
+  const leer = { x: 0, y: 0, laufen: false, sprint: false, schleichen: false, springen: false };
   let letzte = performance.now(), warRaffer = false;
 
   // Ein Simulationsschritt: Bewegung, Beine, Zeit, Hinweise, Speichern
@@ -216,7 +231,15 @@ function baue() {
     const ego = kam.zustand.modus === 'ego';
     if (raffer) { e.springen = false; bewegung.aktualisiere(dt, leer, kam.zustand.gier, ego); }
     else bewegung.aktualisiere(dt, e, kam.zustand.gier, ego);
+    if (f.sprintLeer) eingabe.sprintErschoepft();
+    if (f.gerettet) {
+      // Im tiefen Wasser untergegangen: zurück am letzten sicheren Uferpunkt
+      beine.setzeZurueck(f);
+      ui.meldung(f.ausruestung === 'schwer' ? MELDUNGEN.untergegangenSchwer : MELDUNGEN.untergegangen, 'schlecht', 7000);
+    }
+    if (f.schwimmt && fackel.zustand.an) { ui.setzeFackel(fackel.setze(false)); ui.meldung(MELDUNGEN.fackelNass); }
     beine.aktualisiere(dt, f);
+    fackel.aktualisiere(dt, ego);
     tageslauf.aktualisiere(dt);
     if (raffer) f.ausdauer = Math.min(CONFIG.ausdauer.max, f.ausdauer + 40 * dt);
     if (raffer !== warRaffer) { ui.zeigeZeitraffer(raffer); warRaffer = raffer; }
@@ -280,7 +303,7 @@ function baue() {
   requestAnimationFrame(bild);
 
   return {
-    renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, figur, bewegung, beine,
+    renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, fackel, figur, bewegung, beine,
     kam, eingabe, qualitaet, f, standDaten, wendeStandAn, neuesSpiel, speichere, wendeEinstellungenAn, simuliere, setzeFigur,
   };
 }
@@ -330,8 +353,17 @@ function aktion(name, wert) {
       catch (f) { ui.meldung(f.message, 'schlecht'); }
       break;
     }
-    case 'rasten': ui.schliesseMenue(); pausiere(false); S.tageslauf.vergehen(Number(wert) || 1); break;
-    case 'warten': ui.schliesseMenue(); pausiere(false); S.tageslauf.warteBis(Number(wert) || 0); break;
+    case 'rasten':
+    case 'warten':
+      if (S.f.schwimmt || S.f.sinkt) { ui.meldung('Im tiefen Wasser können Sie nicht rasten.', 'schlecht'); break; }
+      ui.schliesseMenue(); pausiere(false);
+      if (name === 'rasten') S.tageslauf.vergehen(Number(wert) || 1); else S.tageslauf.warteBis(Number(wert) || 0);
+      break;
+    case 'fackel':
+      if (!spiel.laeuft || spiel.pausiert) break;
+      if (S.f.schwimmt || S.f.sinkt) { ui.meldung('Im Wasser lässt sich keine Fackel halten.'); break; }
+      ui.setzeFackel(S.fackel.schalte());
+      break;
     case 'zeitrafferAbbrechen': S.tageslauf.abbrechen(); break;
     case 'codeErzeugen': ui.codeFeld().value = speicher.exportiere(S.standDaten()); break;
     case 'codeKopieren': {
@@ -359,7 +391,9 @@ function aktion(name, wert) {
       else if (n === 'laut') { einstellungen.lautstaerke = Number(w); }
       else if (n === 'stumm') einstellungen.stumm = !!w;
       else if (n === 'empf') einstellungen.empfindlichkeit = Number(w);
-      else if (n === 'tag') einstellungen.minutenProStunde = Number(w);
+      else if (n === 'tag') einstellungen.stundenDauer = Number(w);
+      else if (n === 'nacht') einstellungen.nachtHelligkeit = Number(w);
+      else if (n === 'ausruestung') einstellungen.ausruestung = String(w);
       else if (n === 'hinweise') { einstellungen.hinweise = !!w; if (!w) ui.verbergeHinweis(); }
       S.wendeEinstellungenAn();
       if (n === 'laut' || n === 'stumm') ton.pruefton();

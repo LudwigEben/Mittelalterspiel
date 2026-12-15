@@ -1,4 +1,4 @@
-// Browsertest der Stufe 1 (Headless-Chromium über Playwright).
+// Browsertest der Stufe 1 samt Korrekturauftrag (Headless-Chromium über Playwright).
 // Aufruf: npm run build && npm test
 // Prüft Start ohne Konsolenfehler, Steuerung (Tastatur, Maus, Touch) und jede Funktion der Stufe.
 // Bildraten im Headless-Browser sagen nichts über die Leistung auf dem iPad aus.
@@ -43,9 +43,24 @@ try {
   await seite.keyboard.down('ShiftLeft');
   pruefe('Laufen mit Umschalt', await bis(seite, () => window.__spiel.f.laeuft && window.__spiel.f.tempo > 3.5));
   await seite.keyboard.up('ShiftLeft');
+  // Sprint mit R (Umschalter), fällt beim Anhalten wieder ab
+  await z(seite, () => { const s = window.__spiel; s.kam.zustand.gier = Math.PI / 2; s.setzeFigur(-25, -2, Math.PI / 2); });
+  await seite.keyboard.press('KeyR');
+  pruefe('Sprint mit R ist schneller als Laufen', await bis(seite, () => window.__spiel.f.sprintet && window.__spiel.f.tempo > 5.6), `Tempo ${f2(await z(seite, () => window.__spiel.f.tempo))} m/s`);
+  await z(seite, () => { window.__spiel.f.ausdauer = 0.5; });
+  pruefe('Leere Ausdauer: Sprint fällt auf Laufen zurück', await bis(seite, () => { const s = window.__spiel; return s.f.gang === 'laufen' && !s.eingabe.sprintSchalter && s.f.tempo > 4 && s.f.tempo < 5; }), `Gang ${await z(seite, () => window.__spiel.f.gang)}`);
+  await seite.keyboard.up('KeyW');
+  pruefe('Nach dem Anhalten ist der Laufschritt wieder aus', await bis(seite, () => window.__spiel.f.tempo < 0.05 && !window.__spiel.eingabe.zustand.laufen));
+  await z(seite, () => { window.__spiel.f.ausdauer = 100; window.__spiel.f.erschoepft = false; });
+  // Im Stand eingeschaltet bleibt der Sprint bereit, bis die Figur losläuft
+  await seite.keyboard.press('KeyR'); await warte(900);
+  pruefe('Sprint im Stand eingeschaltet bleibt bereit', await z(seite, () => window.__spiel.eingabe.sprintSchalter));
+  await seite.keyboard.down('KeyW');
+  pruefe('… und wirkt beim Loslaufen', await bis(seite, () => window.__spiel.f.sprintet && window.__spiel.f.tempo > 5.6));
+  await seite.keyboard.press('KeyR');
   // Schleichen mit C
   await seite.keyboard.press('KeyC');
-  pruefe('Schleichen mit C', await bis(seite, () => window.__spiel.f.schleicht && window.__spiel.f.tempo < 1.0 && window.__spiel.f.tempo > 0.5));
+  pruefe('Schleichen mit C (geduckt)', await bis(seite, () => window.__spiel.f.schleicht && window.__spiel.f.tempo < 1.0 && window.__spiel.f.tempo > 0.5 && window.__spiel.f.duck > 0.9));
   await seite.keyboard.press('KeyC');
   // Springen
   await seite.keyboard.press('Space');
@@ -62,6 +77,12 @@ try {
   await warte(300);
   const g1 = await z(seite, () => window.__spiel.kam.zustand.gier);
   pruefe('Umsehen mit der Maus (Ziehen)', Math.abs(g1 - g0 + 0.24) < 0.03, `Drehung ${f2(g1 - g0)} rad`);
+
+  // Fackel
+  await seite.keyboard.press('KeyF');
+  pruefe('Fackel mit F ein', await bis(seite, () => window.__spiel.fackel.zustand.an && window.__spiel.fackel.licht.intensity > 4) && await z(seite, () => document.querySelector('#k-fackel').classList.contains('an')));
+  await seite.click('#k-fackel');
+  pruefe('Fackel mit der Schaltfläche aus', await bis(seite, () => !window.__spiel.fackel.zustand.an && window.__spiel.fackel.licht.intensity < 0.2));
 
   // Perspektive
   await seite.keyboard.press('KeyV');
@@ -123,7 +144,14 @@ try {
   await seite.uncheck('#e-stumm');
   await seite.selectOption('#e-tag', '2');
   pruefe('Dauer der Spielstunde einstellbar', await z(seite, () => window.__spiel.CONFIG.zeit.echtSekundenProSpielstunde === 120));
-  await seite.selectOption('#e-tag', '1');
+  await seite.selectOption('#e-tag', '4');
+  pruefe('Standard: 1 Spielstunde = 4 Echtminuten', await z(seite, () => window.__spiel.CONFIG.zeit.echtSekundenProSpielstunde === 240 && /Standard/.test(document.querySelector('#e-tag option[value="4"]').textContent)));
+  await seite.selectOption('#e-ausruestung', 'schwer');
+  pruefe('Ausrüstung zum Testen umschaltbar', await z(seite, () => window.__spiel.f.ausruestung === 'schwer'));
+  await seite.selectOption('#e-ausruestung', 'ohne');
+  await seite.fill('#e-nacht', '2'); await seite.dispatchEvent('#e-nacht', 'change');
+  pruefe('Regler für die Nachthelligkeit', await z(seite, () => window.__spiel.einstellungen.nachtHelligkeit === 2));
+  await seite.fill('#e-nacht', '1'); await seite.dispatchEvent('#e-nacht', 'change');
   await seite.uncheck('#e-hinweise');
   pruefe('Hinweise abschaltbar', await z(seite, () => window.__spiel.einstellungen.hinweise === false) && !(await seite.isVisible('#hinweis')));
   pruefe('Einstellungen werden gespeichert', await z(seite, () => JSON.parse(localStorage.getItem('mittelalterspiel.einstellungen')).lautstaerke === 0.3));
@@ -155,26 +183,96 @@ try {
   // ----- Bewegungsphysik mit festem Zeitschritt (unabhängig von der Bildrate) -----
   console.log('\n— Bewegung und Gelände (Simulation mit festem Zeitschritt) —');
   const m = await z(seite, () => {
-    const s = window.__spiel, f = s.f, aus = {};
+    const s = window.__spiel, f = s.f, C = s.CONFIG, aus = {};
     s.spiel.pausiert = true;
-    const L = s.gelaende.hoehe(0, 0), K = s.figur.masse.knoechel;
+    const L = s.gelaende.hoehe(0, 0), M = s.figur.masse, K = M.knoechel;
     const OST = Math.PI / 2, NORD = Math.PI, WEST = -Math.PI / 2;
-    const start = (x, zz, gier) => { s.kam.zustand.modus = 'schulter'; s.figur.setzeEgo(false); s.kam.zustand.gier = gier; s.setzeFigur(x, zz, gier); f.ausdauer = 100; f.erschoepft = false; };
+    const start = (x, zz, gier, ego = false) => { s.kam.zustand.modus = ego ? 'ego' : 'schulter'; s.figur.setzeEgo(ego); s.kam.zustand.gier = gier; s.setzeFigur(x, zz, gier); f.ausdauer = 100; f.erschoepft = false; f.ausruestung = 'ohne'; };
     start(-10, 14, OST); s.simuliere(0.1, { y: 1 }); aus.tempoNach01 = f.tempo;
     s.simuliere(2, { y: 1 }); aus.gehen = f.tempo;
-    s.simuliere(2, { y: 1, laufen: true }); aus.laufen = f.tempo; aus.ausdauerNachLauf = f.ausdauer;
+    s.simuliere(2, { y: 1, laufen: true }); aus.laufen = f.tempo;
     s.simuliere(2, { y: 1, schleichen: true }); aus.schleichen = f.tempo;
     s.simuliere(0.2, {}); aus.tempoNachStopp = f.tempo;
-    start(-10, 14, OST); s.simuliere(30, { y: 0.001, laufen: true }); // stehen
-    start(-200, 200, OST); let erschoepft = false; s.simuliere(25, { y: 1, laufen: true }, (f) => { erschoepft = erschoepft || f.erschoepft; }); aus.erschoepft = erschoepft; aus.tempoErschoepft = f.tempo;
-    s.simuliere(6, {}); aus.erholt = f.ausdauer;
+    start(-24, -2, OST); s.simuliere(3, { y: 1, sprint: true }); aus.sprint = f.tempo;
+
+    // Ausdauer: Gehen und Laufen kosten auf festem Boden nichts, nur der Sprint
+    start(-200, 200, OST); f.ausdauer = 60; s.simuliere(20, { y: 1, laufen: true }); aus.ausdauerLaufen = f.ausdauer;
+    start(-200, 200, OST); f.ausdauer = 60; s.simuliere(5, { y: 1 }); aus.ausdauerGehen = f.ausdauer;
+    start(-200, 200, OST); let leerNach = null, gangDanach = null, tempoDanach = 0;
+    s.simuliere(32, { y: 1, sprint: true }, (f, b, t) => { if (leerNach === null && f.erschoepft) leerNach = t; if (leerNach !== null && gangDanach === null && t > leerNach + 1) { gangDanach = f.gang; tempoDanach = f.tempo; } });
+    aus.sprintLeer = { nach: leerNach, gangDanach, tempoDanach };
+    start(-200, 200, OST); f.ausruestung = 'schwer'; leerNach = null;
+    s.simuliere(32, { y: 1, sprint: true }, (f, b, t) => { if (leerNach === null && f.erschoepft) leerNach = t; }); aus.sprintLeerSchwer = leerNach;
+    const erholung = (e) => { start(-200, 200, OST); f.ausdauer = 0; f.erschoepft = true; let t1 = null; s.simuliere(40, e, (f, b, t) => { if (t1 === null && f.ausdauer >= 99.9) t1 = t; }); return t1; };
+    aus.erholung = { stehen: erholung({}), gehen: erholung({ y: 1 }), laufen: erholung({ y: 1, laufen: true }) };
+
+    // Sprung und Gewicht der Ausrüstung
     start(-10, 14, OST); let maxY = 0;
     s.simuliere(1.2, { springen: true }, (f) => { maxY = Math.max(maxY, f.pos.y - L); }); aus.sprungHoehe = maxY;
-    // Traglast wirkt auf Tempo und Sprung
-    const last0 = s.CONFIG.figur.traglast; s.CONFIG.figur.traglast = 30;
-    start(-10, 14, OST); s.simuliere(2, { y: 1 }); aus.gehenSchwer = f.tempo; maxY = 0;
-    start(-10, 14, OST); s.simuliere(1.2, { springen: true }, (f) => { maxY = Math.max(maxY, f.pos.y - L); }); aus.sprungSchwer = maxY;
-    s.CONFIG.figur.traglast = last0;
+    start(-10, 14, OST); f.ausruestung = 'schwer'; s.simuliere(2, { y: 1 }); aus.gehenSchwer = f.tempo; maxY = 0;
+    start(-10, 14, OST); f.ausruestung = 'schwer'; s.simuliere(1.2, { springen: true }, (f) => { maxY = Math.max(maxY, f.pos.y - L); }); aus.sprungSchwer = maxY;
+
+    // Schwierige Untergründe: Sand (Sandbahn) und Flachwasser (Furt)
+    const sb = s.WELT.flaechen[0];
+    start(sb.x - 3, sb.z, OST); s.simuliere(1.5, { y: 1 }); aus.sandGehen = { tempo: f.tempo, art: f.untergrund, ausdauer: f.ausdauer };
+    start(sb.x - 4, sb.z, OST); f.ausdauer = 50; s.simuliere(1.4, { y: 1, laufen: true }); aus.sandLaufen = { tempo: f.tempo, ausdauer: f.ausdauer };
+    start(sb.x - 4, sb.z, OST); f.ausdauer = 0; f.erschoepft = true; s.simuliere(1.2, { y: 1, laufen: true }); aus.sandErschoepft = { tempo: f.tempo, gang: f.gang };
+    aus.untergrundArten = { ...C.untergrund.arten };
+
+    // Schleichen: Becken und Kamera liegen tiefer
+    const haltung = (e, ego) => { start(-24, -2, OST, ego); s.simuliere(2, e); s.kam.aktualisiere(0.016, f, M.groesse, M.augen); return { huefte: s.beine.hueftY - f.sichtY, kamera: s.kam.kamera.position.y - f.sichtY, neigung: s.figur.rumpf.rotation.x }; };
+    aus.haltung = { gehen: haltung({ y: 1 }, false), schleichen: haltung({ y: 1, schleichen: true }, false), gehenEgo: haltung({ y: 1 }, true), schleichenEgo: haltung({ y: 1, schleichen: true }, true) };
+
+    // Messung der Körperhaltung: Eintauchen in den Boden, Absacken des Beckens, Spreizung
+    const boden = (x, zz, y) => s.physik.bodenhoehe(x, zz, y + 0.3, 0.02);
+    function messe(ab = 0.3) {
+      const w = { knie: 9, sohle: 9, spitze: 9, sack: 0, schweb: 0, spreiz: 0, schritt: 0, neigung: 0, rock: 9 };
+      const mess = (t) => {
+        if (t < ab) return;
+        s.figur.beine.forEach((b, i) => {
+          const Kn = b.unter.position, A = b.fuss.position, fu = s.beine.fuesse[i];
+          w.knie = Math.min(w.knie, Kn.y - boden(Kn.x, Kn.z, Kn.y));
+          w.sohle = Math.min(w.sohle, A.y - K - boden(A.x, A.z, A.y));
+          const g = b.fuss.rotation.y, n = b.fuss.rotation.x;
+          const sx = A.x + Math.sin(g) * Math.cos(n) * M.zehe, sz = A.z + Math.cos(g) * Math.cos(n) * M.zehe, sy = A.y - Math.sin(n) * M.zehe - 0.038 * M.groesse;
+          const senkrecht = sy - boden(sx, sz, sy);
+          if (senkrecht < 0) { let quer = 0.2; for (let d = 0.01; d <= 0.2; d += 0.01) { if (boden(sx - Math.sin(g) * d, sz - Math.cos(g) * d, sy) <= sy + 0.004) { quer = d; break; } } w.spitze = Math.min(w.spitze, -Math.min(-senkrecht, quer)); }
+          else w.spitze = Math.min(w.spitze, senkrecht);
+          if (!fu.schwingt && f.amBoden) { w.schweb = Math.max(w.schweb, A.y - fu.pos.y); w.spreiz = Math.max(w.spreiz, Math.hypot(fu.pos.x - f.pos.x, fu.pos.z - f.pos.z)); }
+          if (fu.schwingt && fu.ruhe) w.schritt = Math.max(w.schritt, Math.hypot(fu.ziel.x - fu.start.x, fu.ziel.z - fu.start.z));
+        });
+        w.sack = Math.max(w.sack, f.sichtY + M.huefte - s.beine.hueftY);
+        w.neigung = Math.max(w.neigung, Math.abs(s.figur.rumpf.rotation.x));
+        const ry = s.beine.hueftY - 0.16 * M.groesse;
+        for (let q = 0; q < 6; q++) w.rock = Math.min(w.rock, ry - boden(f.pos.x + Math.cos(q) * 0.2, f.pos.z + Math.sin(q) * 0.2, ry));
+      };
+      return { w, mess };
+    }
+    const lauf = (x, zz, gier, sek, e, ab) => { start(x, zz, gier); const mm = messe(ab); s.simuliere(sek, e, (f, b, t) => mm.mess(t)); return { ...mm.w, schrittlaenge: s.beine.schrittlaenge, tempo: f.tempo }; };
+    aus.gang = {
+      schleichen: lauf(-24, -2, OST, 4, { y: 1, schleichen: true }), gehen: lauf(-24, -2, OST, 4, { y: 1 }),
+      laufen: lauf(-24, -2, OST, 4, { y: 1, laufen: true }), sprint: lauf(-24, -2, OST, 4, { y: 1, sprint: true }),
+      bergauf: lauf(-120, -150, WEST, 6, { y: 1, laufen: true }), bergab: lauf(-170, -150, OST, 6, { y: 1, sprint: true }),
+      balken: lauf(1, -8, OST, 10, { y: 1 }), balkenLaufen: lauf(1, -8, OST, 6, { y: 1, laufen: true }), treppe: lauf(-9, -8.5, NORD, 18, { y: 1 }),
+    };
+    aus.koerpergroesse = M.groesse;
+    // Stand an Kanten: Podest, Block, Balken (die Figur darf nicht einsinken)
+    const kante = (x, zz, gier) => { s.kam.zustand.modus = 'schulter'; s.setzeFigur(x, zz, gier); const mm = messe(0.4); s.simuliere(1.5, {}, (f, b, t) => mm.mess(t)); return { ...mm.w, hoehe: f.pos.y - L }; };
+    start(-9, -8.5, NORD); s.simuliere(9, { y: 1 });
+    aus.kante = { podest: kante(-7.75, -14.4, NORD), block: kante(17.38, -8, 0), balken: kante(8.24, -8, 0) };
+
+    // Drehen im Stand
+    const dreh = (ego, ablauf) => { start(-24, -2, OST, ego); const mm = messe(0); const p0 = f.pos.clone(); ablauf((t) => mm.mess(t)); return { ...mm.w, versatz: f.pos.distanceTo(p0), gier: f.gier - OST, fussGier: Math.max(...s.beine.fuesse.map((q) => Math.abs(Math.atan2(Math.sin(q.gier - f.gier), Math.cos(q.gier - f.gier))))) }; };
+    aus.drehen = {
+      ego: dreh(true, (cb) => s.simuliere(2.5, {}, (f, b, t) => { if (t < 0.5) s.kam.zustand.gier = OST + Math.PI * Math.min(1, (t + 1 / 60) / 0.5); cb(t); })),
+      stossZurueck: dreh(false, (cb) => { s.simuliere(0.25, { y: -1 }, (f, b, t) => cb(t)); s.simuliere(1.5, {}, (f, b, t) => cb(t)); }),
+      stossSeite: dreh(false, (cb) => { s.simuliere(0.15, { x: 1 }, (f, b, t) => cb(t)); s.simuliere(1.5, {}, (f, b, t) => cb(t)); }),
+    };
+    // Kehrtwende und Losgehen: die Figur dreht erst und geht dann in die neue Richtung
+    { start(-24, -2, OST); let rueckwaerts = 0, tLos = null; const mm = messe(0);
+      s.simuliere(2.5, { y: -1 }, (f, b, t) => { mm.mess(t); if (f.tempo > 0.3) { rueckwaerts = Math.max(rueckwaerts, -(f.rx * Math.sin(f.gier) + f.rz * Math.cos(f.gier))); if (tLos === null) tLos = t; } });
+      aus.kehrt = { ...mm.w, rueckwaerts, tLos, x: f.pos.x, gier: Math.abs(Math.atan2(Math.sin(f.gier - WEST), Math.cos(f.gier - WEST))) }; }
+
     // Hindernisreihe ohne Sprung
     start(1, -8, OST); let fussMax = 0, langsam = 9;
     s.simuliere(12, { y: 1 }, (f, b) => { for (const fu of b.fuesse) fussMax = Math.max(fussMax, fu.pos.y - L - K); if (f.aufStufen) langsam = Math.min(langsam, f.tempo); });
@@ -193,13 +291,30 @@ try {
     s.simuliere(12, { y: 1, laufen: true }, (f) => { gesperrt = gesperrt || f.gesperrt; });
     aus.steil = { y: f.pos.y, gesperrt, gipfel: s.gelaende.hoehe(58, -74) };
     start(-120, -150, WEST); s.simuliere(3, { y: 1 }); aus.bergauf = f.tempo;
-    // Furt und tiefes Wasser
+
+    // Furt (Flachwasser): bremst, Laufen kostet dort Ausdauer
     start(104, 17, OST); let tief = 0, tempoMin = 9;
     s.simuliere(22, { y: 1 }, (f, b, t) => { tief = Math.max(tief, f.wattiefe); if (t > 1 && f.wattiefe > 0.2) tempoMin = Math.min(tempoMin, f.tempo); });
-    aus.furt = { x: f.pos.x, tief, tempoMin };
-    start(95, 60, OST); gesperrt = null; tief = 0;
-    s.simuliere(15, { y: 1 }, (f) => { gesperrt = gesperrt || f.gesperrt; tief = Math.max(tief, f.wattiefe); });
-    aus.bach = { x: f.pos.x, gesperrt, tief };
+    aus.furt = { x: f.pos.x, tief, tempoMin, ausdauer: f.ausdauer };
+    start(110, 18, OST); f.ausdauer = 50; let verbrauch = 0, vorher = 50, geschwommen = false;
+    s.simuliere(6, { y: 1, laufen: true }, (f) => { if (f.wattiefe > 0.1 && f.ausdauer < vorher) verbrauch += vorher - f.ausdauer; vorher = f.ausdauer; geschwommen = geschwommen || f.schwimmt; }); aus.furtLaufen = { verbrauch, geschwommen, x: f.pos.x };
+
+    // Schwimmen: ab der Schwimmtiefe von selbst; Ausdauer je nach Ausrüstung
+    const schwimme = (klasse, x, zz, sek) => { start(x, zz, OST); f.ausruestung = klasse; const p0 = f.pos.clone();
+      const w = { zeit: 0, strecke: 0, tempo: 0, tiefBeimStart: null, gerettet: false, gesunken: false, minAusdauer: 100, neigung: 0, kopfUeberWasser: -9, meldung: false, sicher: null, nachRettung: null };
+      let s0 = null;
+      s.simuliere(sek, { y: 1 }, (f) => {
+        if (f.schwimmt) { w.zeit += 1 / 60; if (!s0) { s0 = f.pos.clone(); w.tiefBeimStart = s.gelaende.wassertiefe(f.pos.x, f.pos.z); } w.strecke = Math.max(w.strecke, f.pos.distanceTo(s0)); w.tempo = Math.max(w.tempo, f.tempo); w.neigung = Math.max(w.neigung, s.figur.rumpf.rotation.x);
+          if (w.zeit > 1.5) { s.figur.wurzel.updateMatrixWorld(true); const kp = f.pos.clone(); s.figur.kopf.getWorldPosition(kp); w.kopfUeberWasser = Math.max(w.kopfUeberWasser, kp.y - f.wasserY); } }
+        w.gesunken = w.gesunken || f.sinkt; w.minAusdauer = Math.min(w.minAusdauer, f.ausdauer);
+        if (f.gerettet && !w.gerettet) { w.gerettet = true; w.nachRettung = { tiefe: s.gelaende.wassertiefe(f.pos.x, f.pos.z), ausdauer: f.ausdauer, weg: f.pos.distanceTo(p0) }; }
+      });
+      w.x = f.pos.x; f.ausruestung = 'ohne'; return w; };
+    aus.schwimmen = { bachOhne: schwimme('ohne', 95, 60, 40), bachLeicht: schwimme('leicht', 95, 60, 40), bachSchwer: schwimme('schwer', 95, 60, 24), teichOhne: schwimme('ohne', -165, 98, 110), teichLeicht: schwimme('leicht', -165, 98, 70) };
+    aus.schwimmTiefe = C.wasser.schwimmTiefe;
+    // Sprung ins tiefe Wasser führt ins Schwimmen
+    start(-125, 98, OST); s.simuliere(0.5, {}); aus.imTeich = { schwimmt: f.schwimmt, amBoden: f.amBoden };
+
     // Baum und Rand
     const baum = s.physik.koerper.find((k) => k.typ === 'zylinder' && Math.abs(k.x) < 200 && Math.abs(k.z) < 200 && s.gelaende.wassertiefe(k.x - 3, k.z) === 0);
     start(baum.x - 3, baum.z, OST); s.simuliere(4, { y: 1 });
@@ -208,22 +323,62 @@ try {
     // Füße stehen im Stand auf dem Boden (kein Schweben), auch am Hang
     start(-150, -120, OST); s.simuliere(3, { y: 1 }); s.simuliere(1.5, {});
     aus.standfuss = Math.max(...s.beine.fuesse.map((fu) => Math.abs(fu.pos.y - K - s.gelaende.hoehe(fu.pos.x, fu.pos.z))));
-    // Tageslauf: 60 s Echtzeit = 1 Spielstunde
-    const h0 = s.tageslauf.zustand.stunden; start(-10, 14, OST); s.simuliere(60, {}); aus.stundeProMinute = s.tageslauf.zustand.stunden - h0;
+
+    // Tageslauf: 240 s Echtzeit = 1 Spielstunde, ein Spieltag = 96 Minuten
+    const h0 = s.tageslauf.zustand.stunden; start(-10, 14, OST); s.simuliere(240, {}); aus.stundeIn240s = s.tageslauf.zustand.stunden - h0;
+    aus.minutenProTag = C.zeit.echtSekundenProSpielstunde * 24 / 60;
     s.tageslauf.setzeStunden(12); aus.mittag = s.tageslauf.sonne.toArray();
     s.tageslauf.setzeStunden(0); aus.mitternacht = s.tageslauf.sonne.toArray();
     s.tageslauf.setzeStunden(6); aus.morgen = s.tageslauf.sonne.toArray();
+    // Licht im Tageslauf: Dämmerung als sanfter Übergang, dunkle Nacht
+    const licht = (h) => { s.tageslauf.setzeStunden(h); s.himmel.aktualisiere(s.kam.kamera, f.pos); return s.himmel.umgebung.intensity + s.himmel.sonnenlicht.intensity; };
+    aus.licht = [12, 19, 20, 20.5, 21, 21.5, 22, 23, 24].map((h) => [h, licht(h)]);
+    s.himmel.setzeNachthelligkeit(2); aus.lichtHeller = licht(24); s.himmel.setzeNachthelligkeit(1);
+    // Sternenhimmel dreht sich mit der Spielzeit
+    const sterne = s.szene.children.find((k) => k.isPoints);
+    s.tageslauf.setzeStunden(24); s.himmel.aktualisiere(s.kam.kamera, f.pos); const q0 = sterne.quaternion.clone();
+    s.tageslauf.setzeStunden(25); s.himmel.aktualisiere(s.kam.kamera, f.pos); aus.sternGradProStunde = q0.angleTo(sterne.quaternion) * 180 / Math.PI;
     s.tageslauf.setzeStunden(9);
-    aus.untergrund = { hof: s.gelaende.untergrund(0, 0), weg: s.gelaende.untergrund(80, 14), wasser: s.gelaende.untergrund(-125, 98) };
+    aus.untergrund = { hof: s.gelaende.untergrund(0, 0), weg: s.gelaende.untergrund(80, 14), wasser: s.gelaende.untergrund(-125, 98), sand: s.gelaende.untergrund(sb.x, sb.z) };
     aus.welt = { baeume: s.wald.anzahl, koerper: s.physik.koerper.length, cannon: s.physik.cannon.bodies.length };
+    start(-8, 6, 1.9);
     s.spiel.pausiert = false;
     return aus;
   });
+  const G = m.gang, H = m.koerpergroesse;
   pruefe('Trägheit beim Anlaufen und Anhalten', m.tempoNach01 > 0.5 && m.tempoNach01 < m.gehen && m.tempoNachStopp < 0.05, `0,1 s: ${f2(m.tempoNach01)} m/s`);
-  pruefe('Tempo: Schleichen < Gehen < Laufen', m.schleichen > 0.7 && m.schleichen < 1 && m.gehen > 1.7 && m.gehen < 2 && m.laufen > 4.4 && m.laufen < 5, `${f2(m.schleichen)} / ${f2(m.gehen)} / ${f2(m.laufen)} m/s`);
-  pruefe('Laufen kostet Ausdauer, Erschöpfung bremst, Erholung im Stand', m.ausdauerNachLauf < 95 && m.erschoepft && m.tempoErschoepft < 2.2 && m.erholt > 40, `nach Erschöpfung ${f2(m.tempoErschoepft)} m/s`);
-  pruefe('Sprunghöhe', m.sprungHoehe > 0.45 && m.sprungHoehe < 0.65, `${f2(m.sprungHoehe)} m`);
-  pruefe('Traglast mindert Tempo und Sprunghöhe', m.gehenSchwer < m.gehen - 0.15 && m.sprungSchwer < m.sprungHoehe - 0.08, `30 kg: ${f2(m.gehenSchwer)} m/s, ${f2(m.sprungSchwer)} m`);
+  pruefe('Tempo: Schleichen < Gehen < Laufen < Sprint', m.schleichen > 0.7 && m.schleichen < 1 && m.gehen > 1.7 && m.gehen < 2 && m.laufen > 4.4 && m.laufen < 5 && m.sprint > 6.4 && m.sprint < 7.2, `${f2(m.schleichen)} / ${f2(m.gehen)} / ${f2(m.laufen)} / ${f2(m.sprint)} m/s`);
+  pruefe('Gehen und Laufen kosten auf festem Boden keine Ausdauer', m.ausdauerLaufen >= 60 && m.ausdauerGehen >= 60, `nach 20 s Laufen ${f2(m.ausdauerLaufen)}`);
+  pruefe('Sprint leert die Ausdauer in etwa einer halben Minute', m.sprintLeer.nach > 12 && m.sprintLeer.nach < 32, `${f2(m.sprintLeer.nach)} s, mit schwerer Ausrüstung ${f2(m.sprintLeerSchwer)} s`);
+  pruefe('Leere Ausdauer: Rückfall auf normales Laufen', m.sprintLeer.gangDanach === 'laufen' && m.sprintLeer.tempoDanach > 4.2 && m.sprintLeer.tempoDanach < 5.6, `${m.sprintLeer.gangDanach}, ${f2(m.sprintLeer.tempoDanach)} m/s`);
+  pruefe('Schwere Ausrüstung verkürzt den Sprint', m.sprintLeerSchwer < m.sprintLeer.nach - 3);
+  pruefe('Erholung zügig (Stehen < Gehen < Laufen)', m.erholung.stehen < 10 && m.erholung.gehen < 15 && m.erholung.laufen < 32 && m.erholung.stehen < m.erholung.gehen && m.erholung.gehen < m.erholung.laufen, `${f2(m.erholung.stehen)} / ${f2(m.erholung.gehen)} / ${f2(m.erholung.laufen)} s`);
+  pruefe('Sprunghöhe', m.sprungHoehe > 0.5 && m.sprungHoehe < 0.65, `${f2(m.sprungHoehe)} m`);
+  pruefe('Schwere Ausrüstung mindert Tempo und Sprunghöhe', m.gehenSchwer < m.gehen - 0.15 && m.sprungSchwer < m.sprungHoehe - 0.08, `${f2(m.gehenSchwer)} m/s, ${f2(m.sprungSchwer)} m`);
+  pruefe('Sand: Gehen langsamer, aber ohne Ausdauerverbrauch', m.sandGehen.art === 'sand' && m.sandGehen.tempo < m.gehen - 0.25 && m.sandGehen.ausdauer >= 100, `${f2(m.sandGehen.tempo)} m/s`);
+  pruefe('Sand: Laufen kostet mäßig Ausdauer', m.sandLaufen.tempo < m.laufen - 0.6 && m.sandLaufen.ausdauer < 49.5 && m.sandLaufen.ausdauer > 44, `${f2(m.sandLaufen.tempo)} m/s, Ausdauer ${f2(m.sandLaufen.ausdauer)}`);
+  pruefe('Sand: bei leerer Ausdauer stärker verlangsamt', m.sandErschoepft.gang === 'gehen' && m.sandErschoepft.tempo < m.sandGehen.tempo - 0.25, `${f2(m.sandErschoepft.tempo)} m/s`);
+  pruefe('Untergrundarten mit Widerstandswerten (Schnee und Matsch vorbereitet)', ['sand', 'matsch', 'schnee', 'flachwasser'].every((a) => m.untergrundArten[a] && m.untergrundArten[a].widerstand > 0 && m.untergrundArten[a].ausdauerLaufen > 0));
+  pruefe('Schleichen: Becken deutlich tiefer, Rumpf geneigt', m.haltung.gehen.huefte - m.haltung.schleichen.huefte > 0.18 && m.haltung.schleichen.neigung > 0.3, `Becken ${f2(m.haltung.gehen.huefte - m.haltung.schleichen.huefte)} m tiefer`);
+  pruefe('Schleichen: Kamera liegt tiefer (Schulter und Ego)', m.haltung.gehen.kamera - m.haltung.schleichen.kamera > 0.2 && m.haltung.gehenEgo.kamera - m.haltung.schleichenEgo.kamera > 0.2, `${f2(m.haltung.gehen.kamera - m.haltung.schleichen.kamera)} / ${f2(m.haltung.gehenEgo.kamera - m.haltung.schleichenEgo.kamera)} m`);
+
+  console.log('\n— Animation —');
+  pruefe('Schrittlänge steigt mit der Gangart und passt zur Körpergröße', G.schleichen.schrittlaenge < G.gehen.schrittlaenge && G.gehen.schrittlaenge < G.laufen.schrittlaenge && G.laufen.schrittlaenge < G.sprint.schrittlaenge && G.gehen.schrittlaenge < 0.42 * H && G.sprint.schrittlaenge < 1.0 * H, `${f2(G.schleichen.schrittlaenge)} / ${f2(G.gehen.schrittlaenge)} / ${f2(G.laufen.schrittlaenge)} / ${f2(G.sprint.schrittlaenge)} m`);
+  const eben = [G.schleichen, G.gehen, G.laufen, G.sprint];
+  pruefe('Keine Ausfallschritte: Standfüße bleiben nah am Körper', eben.every((g) => g.spreiz < 0.52), eben.map((g) => f2(g.spreiz)).join(' / ') + ' m');
+  pruefe('Becken sackt beim Gehen, Laufen und Sprint nicht ab', G.gehen.sack < 0.14 && G.laufen.sack < 0.19 && G.sprint.sack < 0.19, `${f2(G.gehen.sack)} / ${f2(G.laufen.sack)} / ${f2(G.sprint.sack)} m`);
+  const alle = Object.values(G);
+  pruefe('Füße und Knie tauchen nicht in Boden, Balken oder Stufen ein', alle.every((g) => g.sohle > -0.02 && g.spitze > -0.035 && g.knie > 0.03), `Sohle ${f2(Math.min(...alle.map((g) => g.sohle)))}, Spitze ${f2(Math.min(...alle.map((g) => g.spitze)))}, Knie ${f2(Math.min(...alle.map((g) => g.knie)))} m`);
+  pruefe('Standfüße bleiben am Boden (kein Schweben)', alle.every((g) => g.schweb < 0.12), `höchstens ${f2(Math.max(...alle.map((g) => g.schweb)))} m`);
+  pruefe('Rocksaum bleibt über dem Boden (auch am Hang und an Hindernissen)', alle.every((g) => g.rock > 0.1), `mindestens ${f2(Math.min(...alle.map((g) => g.rock)))} m`);
+  const kanten = Object.values(m.kante);
+  pruefe('An Kanten von Podest, Block und Balken sinkt die Figur nicht ein', kanten.every((k) => k.sack < 0.05 && k.schweb < 0.03 && k.rock > 0.5) && m.kante.block.hoehe > 0.85, kanten.map((k) => f2(k.sack)).join(' / ') + ' m');
+  const D = m.drehen;
+  pruefe('Drehen im Stand (Ego): kleine Schritte, kein Kippen, kein Absacken', D.ego.schritt > 0.02 && D.ego.schritt < 0.16 && D.ego.neigung < 0.02 && D.ego.sack < 0.03 && D.ego.fussGier < 0.12 && D.ego.versatz < 0.01, `größter Schritt ${f2(D.ego.schritt)} m`);
+  pruefe('Kurzer Richtungsstoß (Schulter): Drehung ohne Ausfallschritt', [D.stossZurueck, D.stossSeite].every((d) => d.neigung < 0.04 && d.sack < 0.05 && d.spreiz < 0.3 && d.versatz < 0.2) && Math.abs(D.stossZurueck.gier) > 1.5, `Drehung ${f2(D.stossZurueck.gier)} rad, Versatz ${f2(D.stossZurueck.versatz)} m`);
+  pruefe('Kehrtwende: erst drehen, dann in Zielrichtung losgehen', m.kehrt.rueckwaerts < 0.75 && m.kehrt.tLos < 0.45 && m.kehrt.x < -26 && m.kehrt.gier < 0.05 && m.kehrt.sack < 0.14 && m.kehrt.spreiz < 0.5, `los nach ${f2(m.kehrt.tLos)} s`);
+
+  console.log('\n— Hindernisse, Gelände, Wasser —');
   pruefe('Balken bis 0,45 m werden ohne Sprung überstiegen, 0,75 m blockiert', m.ohneSprung.x > 9 && m.ohneSprung.x < 11.6, `x = ${f2(m.ohneSprung.x)}`);
   pruefe('Füße werden über Hindernisse gehoben', m.ohneSprung.fussMax > 0.45, `höchster Fußpunkt ${f2(m.ohneSprung.fussMax)} m`);
   pruefe('Übersteigen verlangsamt (Schritt für Schritt)', m.ohneSprung.langsam < 1.0, `${f2(m.ohneSprung.langsam)} m/s`);
@@ -233,14 +388,29 @@ try {
   pruefe('Treppe hinab bis auf den Boden', m.treppeHinab.amBoden && Math.abs(m.treppeHinab.y) < 0.02 && m.treppeHinab.z < -18);
   pruefe('Zu steiler Hang ist nicht begehbar', m.steil.gesperrt === 'steil' && m.steil.y < m.steil.gipfel - 4, `Höhe ${f2(m.steil.y)} von ${f2(m.steil.gipfel)} m`);
   pruefe('Bergauf langsamer', m.bergauf < m.gehen - 0.15, `${f2(m.bergauf)} m/s`);
-  pruefe('Furt ist begehbar und bremst', m.furt.x > 135 && m.furt.tief > 0.2 && m.furt.tempoMin < m.gehen - 0.2, `Tiefe ${f2(m.furt.tief)} m, ${f2(m.furt.tempoMin)} m/s`);
-  pruefe('Tiefes Wasser ist gesperrt', m.bach.gesperrt === 'wasser' && m.bach.tief <= 1.1 && m.bach.x < 116);
+  pruefe('Furt ist begehbar und bremst, Gehen kostet dort nichts', m.furt.x > 135 && m.furt.tief > 0.2 && m.furt.tempoMin < m.gehen - 0.2 && m.furt.ausdauer >= 100, `Tiefe ${f2(m.furt.tief)} m, ${f2(m.furt.tempoMin)} m/s`);
+  pruefe('Flachwasser: Laufen kostet Ausdauer, kein Schwimmen in der Furt', m.furtLaufen.verbrauch > 0.5 && m.furtLaufen.verbrauch < 15 && !m.furtLaufen.geschwommen, `Verbrauch ${f2(m.furtLaufen.verbrauch)}`);
+  const W = m.schwimmen;
+  pruefe('Tiefes Wasser: Übergang ins Schwimmen von selbst ab der Schwimmtiefe', W.bachOhne.zeit > 3 && Math.abs(W.bachOhne.tiefBeimStart - m.schwimmTiefe) < 0.12 && m.imTeich.schwimmt, `ab ${f2(W.bachOhne.tiefBeimStart)} m`);
+  pruefe('Schwimmhaltung: Rumpf liegt im Wasser, Kopf bleibt oben', W.bachOhne.neigung > 0.9 && W.teichOhne.kopfUeberWasser > 0.02 && W.teichOhne.kopfUeberWasser < 0.35, `Kopf ${f2(W.teichOhne.kopfUeberWasser)} m über dem Wasser`);
+  pruefe('Ohne Ausrüstung: Bach durchschwommen', W.bachOhne.x > 125 && !W.bachOhne.gerettet && W.bachOhne.minAusdauer > 70, `${f2(W.bachOhne.strecke)} m in ${f2(W.bachOhne.zeit)} s, Ausdauer mindestens ${f2(W.bachOhne.minAusdauer)}`);
+  pruefe('Ohne Ausrüstung: Teich durchschwommen', W.teichOhne.x > -100 && !W.teichOhne.gerettet && W.teichOhne.strecke > 40, `${f2(W.teichOhne.strecke)} m in ${f2(W.teichOhne.zeit)} s, Ausdauer mindestens ${f2(W.teichOhne.minAusdauer)}`);
+  pruefe('Leichte Ausrüstung: Bach ja, Teich nein', !W.bachLeicht.gerettet && W.bachLeicht.x > 125 && W.bachLeicht.minAusdauer < W.bachOhne.minAusdauer && W.teichLeicht.gerettet, `Teich: untergegangen nach ${f2(W.teichLeicht.strecke)} m`);
+  pruefe('Schwere Ausrüstung: nach kurzer Strecke untergegangen', W.bachSchwer.gesunken && W.bachSchwer.gerettet && W.bachSchwer.strecke < 4.5 && W.bachSchwer.tempo < W.bachOhne.tempo, `nach ${f2(W.bachSchwer.strecke)} m`);
+  pruefe('Nach dem Untergehen zurück am sicheren Ufer', W.bachSchwer.nachRettung && W.bachSchwer.nachRettung.tiefe <= 0.05 && W.bachSchwer.nachRettung.ausdauer > 20 && W.teichLeicht.nachRettung.tiefe <= 0.05, `Wassertiefe dort ${f2(W.bachSchwer.nachRettung ? W.bachSchwer.nachRettung.tiefe : -1)} m`);
   pruefe('Bäume sind Hindernisse', Math.abs(m.baum - 0.28) < 0.02);
   pruefe('Geländerand begrenzt', m.rand.gesperrt === 'rand' && m.rand.x <= 300);
   pruefe('Füße stehen auf dem Boden (auch am Hang)', m.standfuss < 0.02, `${(m.standfuss * 100).toFixed(1)} cm`);
-  pruefe('Tageslauf: 1 Spielstunde je Echtminute', Math.abs(m.stundeProMinute - 1) < 0.01);
+
+  console.log('\n— Tageslauf und Nacht —');
+  pruefe('Tageslauf: 1 Spielstunde je 4 Echtminuten, 1 Spieltag = 96 Minuten', Math.abs(m.stundeIn240s - 1) < 0.01 && m.minutenProTag === 96);
   pruefe('Sonnenstand: mittags im Süden, nachts unter dem Horizont, morgens im Osten', m.mittag[1] > 0.8 && m.mittag[2] > 0 && m.mitternacht[1] < -0.2 && m.morgen[0] > 0.8);
-  pruefe('Untergrundarten werden erkannt', m.untergrund.hof === 'hof' && m.untergrund.weg === 'weg' && m.untergrund.wasser === 'wasser');
+  const lichtBei = (h) => m.licht.find((e) => e[0] === h)[1];
+  pruefe('Nacht ist deutlich dunkler (23 Uhr unter 5 % des Tageslichts)', lichtBei(23) < lichtBei(12) * 0.05 && lichtBei(24) < lichtBei(12) * 0.045, `23 Uhr: ${(lichtBei(23) / lichtBei(12) * 100).toFixed(1)} % des Mittagslichts`);
+  pruefe('Dämmerung: Helligkeit fällt stetig, ohne Sprung', m.licht.slice(1).every((e, i) => e[1] <= m.licht[i][1] + 1e-6) && lichtBei(20.5) > lichtBei(23) * 2 && lichtBei(21.5) > lichtBei(23) * 1.3, m.licht.map((e) => `${e[0]}h ${e[1].toFixed(2)}`).join(', '));
+  pruefe('Regler hellt die Nacht auf', m.lichtHeller > lichtBei(24) * 1.6);
+  pruefe('Sternenhimmel dreht sich mit der Spielzeit', Math.abs(m.sternGradProStunde - 15.04) < 0.2, `${f2(m.sternGradProStunde)}° je Spielstunde, also ${f2(m.sternGradProStunde / 4)}° je Echtminute`);
+  pruefe('Untergrundarten werden erkannt', m.untergrund.hof === 'hof' && m.untergrund.weg === 'weg' && m.untergrund.wasser === 'wasser' && m.untergrund.sand === 'sand');
   pruefe('Wald vorhanden, Körper auch in cannon-es', m.welt.baeume > 1000 && m.welt.cannon > 15, `${m.welt.baeume} Bäume`);
 
   // Bildfolge: Beinheben am Balken (Seitenansicht)
@@ -248,7 +418,13 @@ try {
   await warte(900); await seite.screenshot({ path: `${AUFNAHMEN}/06-beinheben.png` });
   await z(seite, () => { const s = window.__spiel; s.kam.zustand.gier = Math.PI / 2; s.setzeFigur(-9, -9.3, Math.PI); s.simuliere(2.2, { x: -1 }); });
   await warte(900); await seite.screenshot({ path: `${AUFNAHMEN}/07-treppe.png` });
-  await z(seite, () => { const s = window.__spiel; s.qualitaet.setzeModus('niedrig'); s.setzeFigur(-8, 6, 1.9); s.kam.zustand.gier = 1.9; s.spiel.pausiert = false; });
+  await z(seite, () => { const s = window.__spiel; s.kam.zustand.gier = Math.PI; s.kam.zustand.neigung = -0.08; s.setzeFigur(-24, -2, Math.PI / 2); s.simuliere(2.2, { x: 1, sprint: true }); });
+  await warte(900); await seite.screenshot({ path: `${AUFNAHMEN}/11-sprint.png` });
+  await z(seite, () => { const s = window.__spiel; s.setzeFigur(-24, -2, Math.PI / 2); s.simuliere(2.2, { x: 1, schleichen: true }); });
+  await warte(900); await seite.screenshot({ path: `${AUFNAHMEN}/12-schleichen.png` });
+  await z(seite, () => { const s = window.__spiel; s.kam.zustand.neigung = -0.2; s.setzeFigur(-150, 98, Math.PI / 2); s.simuliere(7, { x: 1 }); });
+  await warte(900); await seite.screenshot({ path: `${AUFNAHMEN}/13-schwimmen.png` });
+  await z(seite, () => { const s = window.__spiel; s.qualitaet.setzeModus('niedrig'); s.setzeFigur(-8, 6, 1.9); s.kam.zustand.gier = 1.9; s.kam.zustand.neigung = -0.1; s.spiel.pausiert = false; });
 
   // Zeitraffer
   console.log('\n— Zeit, Speichern, Neustart —');
@@ -260,11 +436,25 @@ try {
   pruefe('Warten bis Mitternacht endet zur richtigen Zeit', fertig && (uhr < 0.1 || uhr > 23.9), `Uhr ${f2(uhr)}`);
   await z(seite, () => { window.__spiel.kam.zustand.neigung = 0.5; });
   await warte(700); await seite.screenshot({ path: `${AUFNAHMEN}/08-nacht.png` });
-  pruefe('Nachts ist es dunkel, Sterne sichtbar', await z(seite, () => { const s = window.__spiel; return s.himmel.sonnenlicht.intensity < 0.5 && s.szene.children.some((k) => k.isPoints && k.visible); }));
-  await seite.keyboard.press('KeyM'); await seite.click('button[data-s="zeit"]'); await seite.click('button[data-a="rasten"]');
+  pruefe('Nachts ist es dunkel, Sterne sichtbar', await z(seite, () => { const s = window.__spiel; return s.himmel.sonnenlicht.intensity < 0.2 && s.himmel.umgebung.intensity < 0.1 && s.szene.children.some((k) => k.isPoints && k.visible); }));
+  // Helligkeit des Bildes ohne und mit Fackel (untere Bildhälfte = Boden vor der Figur)
+  const helligkeit = async () => { await warte(900); return z(seite, () => new Promise((fertig) => requestAnimationFrame(() => { const l = document.querySelector('#leinwand'); const c = document.createElement('canvas'); c.width = 64; c.height = 40; const k = c.getContext('2d'); k.drawImage(l, 0, 0, 64, 40); const d = k.getImageData(0, 22, 64, 18).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += (d[i] + d[i + 1] + d[i + 2]) / 3; fertig(sum / (d.length / 4)); }))); };
+  await z(seite, () => { window.__spiel.kam.zustand.neigung = -0.25; });
+  const dunkel = await helligkeit();
+  await seite.keyboard.press('KeyF');
+  await bis(seite, () => window.__spiel.fackel.licht.intensity > 5);
+  const hell = await helligkeit();
+  pruefe('Nacht ohne Licht fast schwarz, Fackel erhellt den Umkreis', dunkel < 26 && hell > dunkel * 1.8 && hell > 18, `Bildhelligkeit ${dunkel.toFixed(1)} → ${hell.toFixed(1)} von 255`);
+  pruefe('Fackel flackert', await z(seite, async () => { const l = window.__spiel.fackel.licht; const werte = []; for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 60)); werte.push(l.intensity); } return Math.max(...werte) - Math.min(...werte) > 0.3; }));
+  await seite.screenshot({ path: `${AUFNAHMEN}/14-nacht-fackel.png` });
+  await seite.keyboard.press('KeyF');
+  await z(seite, () => { window.__spiel.kam.zustand.neigung = 0.5; });
+  await seite.keyboard.press('KeyM'); await seite.click('button[data-s="zeit"]'); await seite.click('button[data-a="warten"][data-w="6"]');
   await bis(seite, () => window.__spiel.tageslauf.imZeitraffer);
   await seite.click('#zr-abbrechen');
-  pruefe('Zeitraffer lässt sich abbrechen', await bis(seite, () => !window.__spiel.tageslauf.imZeitraffer, null, 3000) && await z(seite, () => window.__spiel.tageslauf.zustand.stunden % 24 < 0.9));
+  pruefe('Zeitraffer lässt sich abbrechen', await bis(seite, () => !window.__spiel.tageslauf.imZeitraffer, null, 3000) && await z(seite, () => window.__spiel.tageslauf.zustand.stunden % 24 < 5), `Uhr ${f2(await z(seite, () => window.__spiel.tageslauf.zustand.stunden % 24))}`);
+  await seite.keyboard.press('KeyM'); await seite.click('button[data-s="zeit"]'); await seite.click('button[data-a="rasten"]');
+  pruefe('Rasten (eine Stunde) läuft im Zeitraffer ab', await bis(seite, () => window.__spiel.tageslauf.imZeitraffer, null, 3000) && await bis(seite, () => !window.__spiel.tageslauf.imZeitraffer, null, 15000));
 
   // Automatisches Speichern, Erinnerung, Speicherfehler
   await z(seite, () => { const s = window.__spiel; localStorage.removeItem('mittelalterspiel.stand.auto'); s.spiel.pausiert = true; s.setzeFigur(25, 30, 0.5); s.simuliere(61, {}); s.spiel.pausiert = false; });
@@ -338,6 +528,12 @@ try {
   await mitStick('#k-laufen');
   pruefe('Taste „Laufen“ schaltet den Laufschritt', await bis(seite, () => window.__spiel.f.laeuft && window.__spiel.f.tempo > 3.5) && await z(seite, () => document.querySelector('#k-laufen').classList.contains('an')));
   await touch('touchEnd', []);
+  await mitStick('#k-sprint');
+  pruefe('Taste „Sprint“ (Umschalter) bei gehaltenem Stick', await bis(seite, () => window.__spiel.f.sprintet && window.__spiel.f.tempo > 5.6) && await z(seite, () => document.querySelector('#k-sprint').classList.contains('an')));
+  await touch('touchEnd', []);
+  pruefe('Sprint schaltet sich beim Anhalten ab', await bis(seite, () => !window.__spiel.eingabe.sprintSchalter && !document.querySelector('#k-sprint').classList.contains('an'), null, 4000));
+  const lage = await z(seite, () => { const r = (id) => document.querySelector(id).getBoundingClientRect(); const a = r('#k-sprint'), b = r('#k-laufen'), c = r('#k-springen'), d = r('#k-schleichen'); const frei = (p, q) => p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top; return { frei: frei(a, b) && frei(a, c) && frei(a, d), ueberLaufen: a.bottom <= b.top + 1 && Math.abs(a.left - b.left) < 20 }; });
+  pruefe('Sprint-Taste liegt über „Laufen“ und überdeckt keine andere Taste', lage.frei && lage.ueberLaufen);
   await mitStick('#k-springen');
   pruefe('Taste „Sprung“ bei gehaltenem Stick', await bis(seite, () => !window.__spiel.f.amBoden, null, 4000));
   await touch('touchEnd', []);
@@ -349,6 +545,9 @@ try {
   await seite.tap('#k-sicht');
   pruefe('Taste „Sicht“ wechselt die Perspektive', await z(seite, () => window.__spiel.kam.zustand.modus === 'ego'));
   await seite.tap('#k-sicht');
+  await seite.tap('#k-fackel');
+  pruefe('Taste „Fackel“ schaltet das Licht', await bis(seite, () => window.__spiel.fackel.zustand.an && window.__spiel.fackel.licht.intensity > 4));
+  await seite.tap('#k-fackel');
   await seite.tap('#k-menue');
   pruefe('Taste „Menü“ öffnet das Menü', await seite.isVisible('#menue'));
   await seite.tap('button[data-s="steuerung"]');

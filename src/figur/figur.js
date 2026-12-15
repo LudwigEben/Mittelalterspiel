@@ -21,6 +21,9 @@ export function erzeugeFigur(groesse) {
     unterschenkel: 0.245 * H,
     hueftBreite: 0.05 * H,
     augen: 0.935 * H,
+    zehe: 0.105 * H,        // Fußspitze vor dem Knöchel
+    ferse: 0.035 * H,       // Ferse hinter dem Knöchel
+    fussMitte: 0.035 * H,   // Mitte des Fußes vor dem Knöchel
   };
   masse.bein = masse.oberschenkel + masse.unterschenkel;
   masse.huefte = masse.knoechel + masse.bein * 0.985; // Hüfthöhe im Stand
@@ -89,5 +92,11 @@ export function erzeugeFigur(groesse) {
 
   function setzeEgo(ego) { kopf.visible = !ego; }
 
-  return { wurzel, rumpf, kopf, arme, beinGruppe, beine, masse, setzeEgo };
+  // Hand des rechten Arms (trägt die Fackel)
+  const rechts = arme.find((a) => a.seite === -1);
+  const hand = new THREE.Group();
+  hand.position.y = -0.165 * H;
+  rechts.ellbogen.add(hand);
+
+  return { wurzel, rumpf, kopf, arme, beinGruppe, beine, masse, setzeEgo, hand, armRechts: rechts };
 }

@@ -117,6 +117,19 @@ export function erzeugePhysikwelt(gelaende) {
     return beruehrt;
   }
 
+  // Steht an dieser Stelle etwas, das höher als die Stufenhöhe über fussY aufragt (Mauer, Stamm)?
+  function blockiert(x, z, fussY, rand = 0.04) {
+    const liste = kandidaten(x, z);
+    if (!liste) return false;
+    for (const k of liste) {
+      if (k.y1 <= fussY + CONFIG.bewegung.stufenhoehe || k.y0 >= fussY + CONFIG.figur.groesse) continue;
+      if (ueberGrundflaeche(k, x, z, rand)) return true;
+    }
+    return false;
+  }
+
+  const koerperNahe = (x, z) => !!kandidaten(x, z);
+
   // Gibt es in der Nähe überhaupt Quader (Stufen, Balken, Mauern)?
   function quaderNahe(x, z) {
     const liste = kandidaten(x, z);
@@ -162,5 +175,5 @@ export function erzeugePhysikwelt(gelaende) {
     cannon.step(1 / 60, dt, 2);
   }
 
-  return { cannon, koerper, quader, zylinder, bodenhoehe, quaderNahe, loeseSeitlich, punktVerdeckt, hindernisNahe, schritt };
+  return { cannon, koerper, quader, zylinder, bodenhoehe, blockiert, koerperNahe, quaderNahe, loeseSeitlich, punktVerdeckt, hindernisNahe, schritt };
 }

@@ -1,10 +1,10 @@
 // Kamera: Ego- und Schulterperspektive, jederzeit umschaltbar.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { klemme } from '../kern/rauschen.js';
+import { klemme, mische } from '../kern/rauschen.js';
 
 export function erzeugeKamera(physik) {
-  const K = CONFIG.kamera;
+  const K = CONFIG.kamera, Wa = CONFIG.wasser;
   const kamera = new THREE.PerspectiveCamera(K.sichtfeld, 1, 0.12, 600);
   const z = { modus: 'schulter', gier: 0, neigung: -0.12, abstand: K.schulterAbstand };
   const blick = new THREE.Vector3(), anker = new THREE.Vector3(), ziel = new THREE.Vector3();
@@ -18,18 +18,21 @@ export function erzeugeKamera(physik) {
   function aktualisiere(dt, f, groesse, augenhoehe) {
     const cn = Math.cos(z.neigung);
     blick.set(Math.sin(z.gier) * cn, Math.sin(z.neigung), Math.cos(z.gier) * cn);
+    // Beim Schleichen liegt die Kamera tiefer, beim Schwimmen knapp über dem Wasser
+    const duck = f.duck * K.schleichAbsenkung * groesse;
+    const wasser = f.pos.y + Wa.schwimmTiefe;
     if (z.modus === 'ego') {
-      const duck = f.schleicht ? 0.1 * groesse : 0;
-      kamera.position.set(
-        f.pos.x + Math.sin(z.gier) * 0.1, f.sichtY + augenhoehe - duck, f.pos.z + Math.cos(z.gier) * 0.1,
-      );
+      const y = mische(f.sichtY + augenhoehe - duck, wasser + Wa.augenUeberWasser, f.schwimmAnteil);
+      const vor = mische(0.1, Wa.augenVor, f.schwimmAnteil);
+      kamera.position.set(f.pos.x + Math.sin(z.gier) * vor, y, f.pos.z + Math.cos(z.gier) * vor);
       ziel.copy(kamera.position).add(blick);
       kamera.lookAt(ziel);
       return;
     }
     // Schulterperspektive: Anker über der rechten Schulter, Kamera dahinter
     const rx = -Math.cos(z.gier), rz = Math.sin(z.gier);
-    anker.set(f.pos.x + rx * K.schulterSeite, f.sichtY + groesse * K.schulterHoehe, f.pos.z + rz * K.schulterSeite);
+    const ankerY = mische(f.sichtY + groesse * K.schulterHoehe - duck, wasser + Wa.schulterUeberWasser, f.schwimmAnteil);
+    anker.set(f.pos.x + rx * K.schulterSeite, ankerY, f.pos.z + rz * K.schulterSeite);
     // Seitlicher Anker darf nicht in einer Wand stecken
     if (physik.punktVerdeckt(anker.x, anker.y, anker.z, 0.15)) anker.set(f.pos.x, anker.y, f.pos.z);
     // Abstand verkürzen, wenn Gelände oder Hindernisse im Weg sind
