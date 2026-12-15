@@ -35,7 +35,7 @@ export function erzeugeUmweltwirkung(wetter, tageslauf) {
     return Math.max(U.griffMin, g);
   }
 
-  // f: Zustand der Figur; o: { kleidungWaerme, regenschutz (0 … 1), fackel, reitet, rastet }
+  // f: Zustand der Figur; o: { kleidungWaerme, regenschutz (0 … 1), fackel, reitet, rastet, innen (im Haus), feuer (Nähe 0 … 1) }
   function aktualisiere(dt, f, o) {
     if (!z.an) { z.erholung = 1; z.tempo = 1; z.kaelte = 0; z.nass = 0; return; }
     // Durchnässen: Regen, Schwimmen, tiefes Waten; Trocknen in Sonne und Wärme schneller
@@ -44,16 +44,18 @@ export function erzeugeUmweltwirkung(wetter, tageslauf) {
     else {
       if (!o.reitet && f.wattiefe > 0.5) z.nass = Math.max(z.nass, 0.5);
       if (o.rastet) z.nass = Math.max(0, z.nass - 0.5 * dt);
-      else if (w.regenfall > 0.05) z.nass = Math.min(1, z.nass + w.regenfall * U.nassProSekRegen * (1 - (o.regenschutz || 0)) * dt);
-      else z.nass = Math.max(0, z.nass - U.trocknenProSek * (1 + 2 * sonne + klemme(w.temperatur / 20, 0, 1.5) + (o.fackel ? 0.5 : 0)) * dt);
-      if (w.schneefall > 0.05 && !o.rastet) z.nass = Math.min(0.6, z.nass + w.schneefall * U.nassProSekRegen * 0.3 * (1 - (o.regenschutz || 0)) * dt);
+      else if (w.regenfall > 0.05 && !o.innen) z.nass = Math.min(1, z.nass + w.regenfall * U.nassProSekRegen * (1 - (o.regenschutz || 0)) * dt);
+      else z.nass = Math.max(0, z.nass - U.trocknenProSek * (1 + (o.innen ? 0 : 2 * sonne) + klemme(w.temperatur / 20, 0, 1.5) + (o.fackel ? 0.5 : 0)) * dt - U.feuerTrocknen * (o.feuer || 0) * dt);
+      if (w.schneefall > 0.05 && !o.rastet && !o.innen) z.nass = Math.min(0.6, z.nass + w.schneefall * U.nassProSekRegen * 0.3 * (1 - (o.regenschutz || 0)) * dt);
     }
     // Auskühlen: Kälte, Nässe und Wind kühlen aus; Kleidung, Bewegung und die Fackel wärmen
     const bewegung = o.reitet ? 0 : f.sprintet ? U.bewegungWaerme : f.tempo > 2 ? U.bewegungWaerme * 0.5 : 0;
-    z.gefuehlt = w.temperatur - U.windKaelte * w.windStaerke - U.nassKaelte * z.nass + (o.kleidungWaerme ?? U.kleidungWaerme) + bewegung + (o.fackel ? U.fackelWaerme : 0);
+    // (im Haus kein Wind; ein Feuer in der Nähe wärmt deutlich stärker als die Fackel)
+    z.gefuehlt = w.temperatur - (o.innen ? 0 : U.windKaelte * w.windStaerke) - U.nassKaelte * z.nass + U.feuerWaerme * (o.feuer || 0) + (o.kleidungWaerme ?? U.kleidungWaerme) + bewegung + (o.fackel ? U.fackelWaerme : 0);
     if (o.rastet) z.kaelte = Math.max(0, z.kaelte - 0.5 * dt);
     else if (z.gefuehlt < U.kaelteAb) z.kaelte = Math.min(1, z.kaelte + U.kaelteProGradSek * (U.kaelteAb - z.gefuehlt) * dt);
     else z.kaelte = Math.max(0, z.kaelte - U.aufwaermenProSek * dt);
+    if (o.feuer > 0) z.kaelte = Math.max(0, z.kaelte - U.feuerAufwaermen * o.feuer * dt);
     z.erholung = 1 - U.kaelteErholung * z.kaelte;
     z.tempo = 1 - U.kaelteTempo * z.kaelte;
   }

@@ -62,6 +62,18 @@ export const WAFFEN = {
   armbrust: { name: 'Armbrust mit Bolzen',    kg: 3.2, tempo: 2, reichweite: 70, hand: 2, ab: 1150, status: 'ungeprüft' },
 };
 
+// Gegenstände zum Aufheben und Mitführen (Stufe 4a). Das Gewicht ist vorerst nur eine Angabe ohne Wirkung
+// (nicht auf Tempo, Ausdauer oder Schwimmen). reichbar: lässt sich einem Dorfbewohner reichen.
+export const SACHEN = {
+  brot:       { name: 'Brot',       kg: 0.5,  reichbar: true },
+  krug:       { name: 'Krug',       kg: 0.9,  reichbar: true },
+  apfel:      { name: 'Apfel',      kg: 0.15, reichbar: true },
+  holzscheit: { name: 'Holzscheit', kg: 1.2,  reichbar: true },
+  messer:     { name: 'Messer',     kg: 0.2 },
+  seil:       { name: 'Seil',       kg: 1.1 },
+  beutel:     { name: 'Beutel',     kg: 0.3 },
+};
+
 // Ausstattung des Knappen zu Spielbeginn: einfache Kleidung und Übungswaffe
 export const AUSSTATTUNG_KNAPPE = {
   kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: null, kapuze: null, mantel: null },

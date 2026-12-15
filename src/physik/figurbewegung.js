@@ -101,10 +101,11 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
   // Untergrund sofort neu bestimmen (nach einem Wetterwechsel)
   function pruefeUntergrund() { artX = Infinity; }
 
-  function setze(x, zz, gier = 0) {
+  // y (optional): Höhe, auf der die Figur steht (Obergeschoss); ohne Angabe die höchste Fläche unter freiem Himmel
+  function setze(x, zz, gier = 0, y = null) {
     klettern = null; z.klettert = false;
     sinken = null; z.sinkt = false; z.schwimmt = false; z.schwimmAnteil = 0; z.duck = 0;
-    z.pos.set(x, physik.bodenhoehe(x, zz), zz);
+    z.pos.set(x, y === null ? physik.bodenhoehe(x, zz, physik.deckeUeber(x, zz, gelaende.hoehe(x, zz)) - 0.01) : physik.bodenhoehe(x, zz, y + 0.3), zz);
     z.geschw.set(0, 0, 0);
     z.gier = gier; z.sichtY = z.pos.y; z.amBoden = true; z.tempo = 0;
     z.gang = 'laufen'; z.laeuft = false; z.sprintet = false; z.schleicht = false;
@@ -295,6 +296,8 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
       } else {
         v.y -= B.schwerkraft * dt;
         z.pos.y += v.y * dt;
+        // Unter einer Decke endet der Sprung am Kopf
+        if (v.y > 0) { const d = physik.deckeUeber(p.x, p.z, z.pos.y + F.groesse * 0.5); if (z.pos.y + F.groesse > d - 0.03) { z.pos.y = d - 0.03 - F.groesse; v.y = 0; } }
         const tiefeNeu = gelaende.wassertiefe(p.x, p.z);
         const pegel = tiefeNeu >= Wa.schwimmTiefe ? gelaende.wasserpegel(p.x, p.z) : 0;
         if (tiefeNeu >= Wa.schwimmTiefe && z.pos.y <= pegel - Wa.schwimmTiefe) {

@@ -3,6 +3,8 @@
 // im selben Format.
 // Koordinaten: x nach Osten, z nach Süden, Angaben in Metern.
 
+import { DORF } from './dorf.js';
+
 export const WELT = {
   id: 'uebungsgelaende',
   name: 'Übungsgelände',
@@ -24,7 +26,7 @@ export const WELT = {
   ],
 
   // Eingeebnete Flächen
-  ebenen: [{ id: 'uebungsplatz', x: 0, z: 0, radius: 27, rand: 16 }],
+  ebenen: [{ id: 'uebungsplatz', x: 0, z: 0, radius: 27, rand: 16 }, { id: 'dorf', x: DORF.mitte.x, z: DORF.mitte.z, radius: DORF.radius, rand: DORF.rand }],
 
   // Flächen mit eigener Untergrundart (Widerstandswerte: CONFIG.untergrund)
   flaechen: [{ id: 'sandbahn', art: 'sand', x: -10, z: 20, radius: 5 }],
@@ -44,6 +46,8 @@ export const WELT = {
     // enger, gewundener Waldpfad zum Lenken
     { id: 'waldpfad', breite: 1.4, baumAbstand: 1.2, punkte: [[-12, -74], [-38, -78], [-58, -92], [-44, -104], [-66, -112], [-52, -122]] },
     // Rundweg (gut 800 m) zum Leerreiten der Ausdauer im Galopp
+    // Weg zum Dorf und Gasse im Dorf (erfundener Weiler, siehe daten/dorf.js)
+    ...DORF.wege,
     { id: 'rundweg', breite: 3.0, punkte: [[4, 26], [52, 100], [42, 204], [-50, 245], [-150, 232], [-216, 160], [-228, 60], [-185, -8], [-105, -22], [-40, -2], [-24, 2]] },
   ],
 

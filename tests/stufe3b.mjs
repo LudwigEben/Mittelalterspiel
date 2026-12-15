@@ -1,6 +1,6 @@
 // Browsertest der Korrekturen nach dem vierten Test: Fackel im Regen, Auf- und Absteigen im Wasser, Trinken des
 // Pferdes, Abspringen bei gehaltenem Stick, Zügel, Inventarmenü, Waffenrock mit Kreuz, Sprint-Animation,
-// Aufsitzen ohne Durchdringen, Pferd auf Treppen, „Kamera folgt der Blickrichtung“, Spielstand im Format 4.
+// Aufsitzen ohne Durchdringen, Pferd auf Treppen, „Kamera folgt der Blickrichtung“, alter Spielstand-Code.
 // Aufruf: npm run build && npm test
 import { starteServer, oeffne, warte, AUFNAHMEN } from './hilfe.mjs';
 import fs from 'node:fs';
@@ -194,12 +194,12 @@ try {
   await z(seite, () => { const s = window.__spiel; s.einstellungen.kameraFolgt = false; s.setzePferd(60, 60, 0, false); });
 
   // ----- Spielstand -----
-  console.log('\n— Spielstand (Format 4) —');
+  console.log('\n— Spielstand (alter Code) —');
   const code = await z(seite, () => { const s = window.__spiel; return s.speicher.exportiere(s.standDaten()).slice(0, 5); });
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="code"]');
   await seite.fill('#code-feld', VORVERSION); await seite.click('button[data-a="codeEinlesen"]');
   const alt = await z(seite, () => { const s = window.__spiel; return { laeuft: s.spiel.laeuft, x: s.f.pos.x, z: s.f.pos.z, inv: s.inventar.lies(), teile: s.figur.teile() }; });
-  pruefe('Neue Codes tragen die Formatnummer 4; ein Code der Vorversion 0.3.0 (Format 3) lädt mit Aussehen und Ausrüstung', code === 'MAS4.' && alt.laeuft && Math.abs(alt.x + 33) < 0.01 && Math.abs(alt.z - 44) < 0.01 && alt.inv.ausruestung.includes('kettenhemd') && alt.inv.ausruestung.includes('helm') && alt.inv.kleidung.mantel === 'krapprot' && !alt.inv.kleidung.waffenrock && alt.teile.includes('helm'));
+  pruefe('Neue Codes tragen die aktuelle Formatnummer; ein Code der Vorversion 0.3.0 (Format 3) lädt mit Aussehen und Ausrüstung', code === 'MAS5.' && alt.laeuft && Math.abs(alt.x + 33) < 0.01 && Math.abs(alt.z - 44) < 0.01 && alt.inv.ausruestung.includes('kettenhemd') && alt.inv.ausruestung.includes('helm') && alt.inv.kleidung.mantel === 'krapprot' && !alt.inv.kleidung.waffenrock && alt.teile.includes('helm'));
   pruefe('Computer: keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();
 

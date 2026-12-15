@@ -1,6 +1,10 @@
 // Kurzhinweise im Spiel, je nach Eingabegerät. Jeder Hinweis erscheint einmal;
 // die Sperrhinweise (einmalig: false) erscheinen bei Bedarf erneut.
 export const HINWEISE = {
+  interaktion: {
+    touch: 'Die Taste über den Bewegungstasten erscheint an Dingen, Türen, Sitzen und Leuten: antippen.',
+    tastatur: 'E: aufheben, setzen, Türen öffnen, Leute ansprechen.',
+  },
   bewegen: {
     touch: 'Stick unten links: laufen. Übriges Bild wischen: umsehen.',
     tastatur: 'W A S D: laufen. Ins Bild klicken, dann mit der Maus umsehen.',

@@ -1,9 +1,9 @@
 // Zentrale Konfiguration: alle Stellschrauben des Spiels an einer Stelle.
 // Spielinhalte (Orte, Hindernisse, Texte) stehen in src/daten/.
 
-export const VERSION = '0.3.1';
-export const STUFE = '2';
-export const SPIELSTAND_VERSION = 4;
+export const VERSION = '0.4.0';
+export const STUFE = '4a';
+export const SPIELSTAND_VERSION = 5;
 // Baustand: wird beim Build automatisch gesetzt (Datum, Uhrzeit, Kurzkennung des Commits)
 export const BAUSTAND = typeof __BAUSTAND__ === 'string' ? __BAUSTAND__ : 'Entwicklung';
 
@@ -547,6 +547,9 @@ export const CONFIG = {
     nassKaelte: 9,          // °C gefühlte Abkühlung, wenn die Figur durchnässt ist
     bewegungWaerme: 4,      // °C gefühlte Erwärmung im Sprint (Laufen die Hälfte)
     fackelWaerme: 3,        // °C mit brennender Fackel
+    feuerWaerme: 16,        // °C dicht an einer Feuerstelle (nimmt mit dem Abstand ab)
+    feuerTrocknen: 0.03,    // Trocknen je Sekunde dicht am Feuer
+    feuerAufwaermen: 0.05,  // Erholung von der Kälte je Sekunde dicht am Feuer
     kleidungWaerme: 4,      // °C Schutz der einfachen Kleidung des Knappen (ab Stufe 3 je Kleidungsstück)
     nassProSekRegen: 0.02,  // Durchnässen der Figur je Sekunde bei vollem Regen
     trocknenProSek: 0.004,  // Trocknen je Sekunde (in Sonne und Wärme schneller)
@@ -597,6 +600,61 @@ export const CONFIG = {
     armEgo: { schulter: -0.95, ellbogen: -0.55, aussen: 0.5 },
   },
 
+  // Dorf (Stufe 4a): Gebäude, Feuerstellen, Türen, Läden, Truhen. Obergrenzen mit Blick auf das Tablet.
+  dorf: {
+    aktivRadius: 110,       // m um die Dorfmitte: nur hier werden Feuer, Rauch und Innenräume berechnet
+    innenSicht: 30,         // m, bis hierhin ist ein Innenraum sichtbar
+    lichterMax: 3,          // Punktlichter der Feuer im Vorrat (die nächsten Feuer leuchten)
+    rauchJeFeuerMax: 8,
+    // je Qualitätsstufe: Lichter der Feuer, Rauchwolken je Feuer, Zahl der Dorfbewohner, ihre Sichtweite (m)
+    stufen: {
+      niedrig: { lichter: 1, rauch: 3, bewohner: 6, bewohnerSicht: 60 },
+      mittel:  { lichter: 2, rauch: 5, bewohner: 8, bewohnerSicht: 90 },
+      hoch:    { lichter: 3, rauch: 8, bewohner: 8, bewohnerSicht: 130 },
+    },
+    abgelegtMax: 24,        // so viele abgelegte Gegenstände bleiben liegen (der älteste verschwindet)
+    tuer: { breite: 0.9, hoehe: 2.05, winkel: 1.62, dauer: 0.6 },   // m, m, rad, s
+    ladenWinkel: 1.9, ladenDauer: 0.5, truheWinkel: 1.25, truheDauer: 0.5,
+    feuer: {
+      staerke: 15, reichweite: 13, abfall: 1.5, farbe: 0xff9a45, flackern: 0.2, flackerTempo: 9,
+      waermeRadius: 3.6,    // m, bis hierhin wärmt und trocknet ein Feuer (volle Wirkung bis 1 m)
+      knisternWeite: 14,    // m, bis hierhin ist das Knistern zu hören
+    },
+    rauchHoehe: 5.5, rauchTempo: 0.16, rauchWind: 7,   // m, Umläufe je Sekunde, m Abdrift bei vollem Wind
+    innenTon: 0.3,          // Anteil von Regen- und Windgeräusch im Haus
+  },
+
+  // Interaktion (Stufe 4a): Bedienelement an Dingen und Figuren, Abläufe mit festen Ankerpunkten
+  interaktion: {
+    reichweite: 1.25,       // m, Grundwert (einzelne Ziele haben eigene Werte)
+    stockwerk: 1.2,         // m, größter Höhenunterschied zwischen Figur und Ziel
+    hinTempo: 1.9,          // m/s, Tempo auf dem Weg zum Ankerpunkt
+    hinMaxSek: 2.6,         // s, danach gilt der Ankerpunkt als nicht erreichbar
+    ankerNah: 0.1,          // m, so nah gilt der Ankerpunkt als erreicht
+    ankerWeit: 0.6,         // m, aus dieser Nähe wird die Figur notfalls weich an den Punkt geführt
+    drehSek: 0.22,
+    dauer: {                // s, Abschnitte der Abläufe
+      buecken: 0.42, aufrichten: 0.36, setzen: 0.62, aufstehen: 0.55, greifen: 0.28, loslassen: 0.25,
+      hinlegen: 1.1, aufwachen: 1.0, herantreten: 0.35, ziehen: 2.4, trinken: 1.3, anzuenden: 0.6, reichen: 0.9, obenSteigen: 0.6,
+    },
+    leiterTempo: 0.85,      // m/s entlang der Leiter
+    sprosse: 0.3,           // m, Abstand der Sprossen
+    freiSuche: 2.5,         // m, so weit wird nach einem freien Platz gesucht, wenn die Figur festsitzt
+  },
+
+  // Dorfbewohner (Stufe 4a): einfache Platzhalterfiguren mit festen Abläufen
+  bewohner: {
+    tempo: 1.15,            // m/s
+    radius: 0.3,            // m
+    blickAb: 4.5,           // m, ab hier wendet ein Bewohner den Kopf zur Figur
+    ausweichAb: 0.95,       // m, ab hier tritt er zur Seite
+    ausweichWeg: 0.7,       // m
+    sprechSek: 4.5,         // s, Dauer der Sprechblase
+    ansprechWeite: 2.0,     // m
+    pauseSek: [3, 8],       // s, Pause an den Wegpunkten
+    hammerSek: 0.95,        // s je Hammerschlag
+  },
+
   qualitaet: {
     stufen: {
       niedrig: { name: 'niedrig', sichtweite: 190, schatten: 0,    schattenRadius: 0,  pixel: 1.0,  pflanzen: 1200, partikel: 500 },
@@ -624,6 +682,7 @@ export const CONFIG = {
   ton: { lautstaerke: 0.7 },
   // Geräusche der Umwelt (Pegel 0 … 1)
   umweltton: { schritt: 0.5, donner: 0.9, wind: 0.5, regen: 0.35, bach: 0.22, vogel: 0.08, vogelAlleSek: [3, 12], bachWeite: 26 },
+  dorfton: { tuer: 0.5, truhe: 0.4, laden: 0.35, feuer: 0.3, hammer: 0.5, brunnen: 0.4 },
 
   graswelt: { kachel: 64 },   // m, Kantenlänge des mitwandernden Grasfelds
 };
