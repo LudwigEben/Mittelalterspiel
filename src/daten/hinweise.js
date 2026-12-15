@@ -2,7 +2,7 @@
 // die Sperrhinweise (einmalig: false) erscheinen bei Bedarf erneut.
 export const HINWEISE = {
   bewegen: {
-    touch: 'Links ziehen: gehen. Rechts wischen: umsehen.',
+    touch: 'Stick unten links: gehen. Übriges Bild wischen: umsehen.',
     tastatur: 'W A S D: gehen. Ins Bild klicken, dann mit der Maus umsehen.',
   },
   gangarten: {
@@ -23,12 +23,24 @@ export const HINWEISE = {
   },
   steil: { text: 'Zu steil. Hier geht es nicht hinauf.', einmalig: false },
   schwimmen: { text: 'Tiefes Wasser: Die Figur schwimmt von selbst. Das kostet Ausdauer, mit schwerer Ausrüstung sehr viel.' },
+  pferd: {
+    touch: 'Am Pferd erscheint rechts „Aufsitzen“.',
+    tastatur: 'Am Pferd: E zum Aufsitzen.',
+  },
+  reiten: {
+    touch: 'Stick leicht: Schritt, voll: Trab. „Galopp“ kostet die Ausdauer des Pferdes. Niedriges überspringt es im Trab und Galopp.',
+    tastatur: 'W: Schritt, mit Umschalt: Trab, R: Galopp (kostet die Ausdauer des Pferdes). Niedriges überspringt es im Trab und Galopp. E: absteigen.',
+  },
+  pferdErschoepft: { text: 'Das Pferd ist außer Atem und fällt in den Trab. Galopp ist erst wieder möglich, wenn es sich etwas erholt hat.', einmalig: false },
+  aufsitzenWasser: { text: 'Im Wasser können Sie nicht aufsitzen.', einmalig: false },
+  aufsitzenSteil: { text: 'Am Steilhang können Sie nicht aufsitzen.', einmalig: false },
   nacht: {
     touch: 'Es wird dunkel. „Fackel“ oben rechts spendet Licht.',
     tastatur: 'Es wird dunkel. F entzündet die Fackel.',
   },
   rand: { text: 'Hier endet das Übungsgelände.', einmalig: false },
-  erschoepft: { text: 'Außer Atem. Die Ausdauer kehrt rasch zurück, am schnellsten im Stehen.', einmalig: false },
+  erschoepft: { text: 'Außer Atem: Der Sprint ist zu Ende. Die Ausdauer kehrt rasch zurück, am schnellsten im Stehen.', einmalig: false },
+  sprintGesperrt: { text: 'Noch außer Atem. Ein neuer Sprint ist erst möglich, wenn sich die Ausdauer etwas erholt hat.', einmalig: false },
 };
 
 // Meldungen zu Ereignissen
@@ -36,4 +48,6 @@ export const MELDUNGEN = {
   untergegangen: 'Die Kräfte verlassen Sie. Mit letzter Mühe retten Sie sich zurück ans Ufer.',
   untergegangenSchwer: 'Die schwere Ausrüstung zieht Sie unter Wasser. Mit letzter Mühe retten Sie sich zurück ans Ufer.',
   fackelNass: 'Die Fackel erlischt im Wasser.',
+  absteigenWasser: 'Im tiefen Wasser können Sie nicht absteigen.',
+  absteigenEng: 'Hier ist kein Platz zum Absteigen.',
 };

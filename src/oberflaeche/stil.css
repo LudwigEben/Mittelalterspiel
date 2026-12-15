@@ -42,9 +42,13 @@ button.an { background: var(--akzent); color: #1c1712; font-weight: 600; }
 /* --- HUD --- */
 #hud-links { position: absolute; left: calc(12px + var(--sl)); top: calc(10px + var(--so)); min-width: 150px; }
 #uhr { font-size: 15px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
-#ausdauer { margin-top: 6px; width: 150px; height: 9px; background: rgba(0, 0, 0, 0.55); border: 1px solid var(--rand); border-radius: 5px; overflow: hidden; }
-#ausdauer-balken { height: 100%; width: 100%; background: var(--gruen); transform-origin: left; }
-#ausdauer.knapp #ausdauer-balken { background: var(--rot); }
+.balken { position: relative; margin-top: 6px; width: 150px; height: 9px; background: rgba(0, 0, 0, 0.55); border: 1px solid var(--rand); border-radius: 5px; overflow: hidden; }
+.balken > div { height: 100%; width: 100%; background: var(--gruen); transform-origin: left; }
+.balken.knapp > div { background: var(--rot); }
+#pferd-ausdauer { overflow: visible; }
+#pferd-ausdauer > div { background: var(--akzent); border-radius: 4px; }
+#pferd-ausdauer.knapp > div { background: var(--rot); }
+#pferd-ausdauer span { position: absolute; left: 158px; top: -5px; font-size: 12px; text-shadow: 0 1px 3px #000, 0 0 2px #000; }
 #hud-rechts { position: absolute; right: calc(12px + var(--sr)); top: calc(10px + var(--so)); display: flex; gap: 8px; }
 #hud-rechts button { min-width: 64px; padding: 8px 12px; }
 
@@ -54,9 +58,17 @@ button.an { background: var(--akzent); color: #1c1712; font-weight: 600; }
 #k-sprint { right: calc(124px + var(--sr)); bottom: calc(112px + var(--su)); width: 76px; height: 76px; }
 #k-schleichen { right: calc(40px + var(--sr)); bottom: calc(140px + var(--su)); width: 76px; height: 76px; font-size: 12px; }
 #touch button.an { background: var(--akzent); }
-#stick { position: absolute; width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%; border: 2px solid rgba(246, 238, 218, 0.45); background: rgba(28, 23, 18, 0.25); }
-#stick-knopf { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(246, 238, 218, 0.7); }
-#stick-ruhe { position: absolute; left: calc(46px + var(--sl)); bottom: calc(46px + var(--su)); width: 110px; height: 110px; border-radius: 50%; border: 2px dashed rgba(246, 238, 218, 0.3); }
+#touch button.gesperrt { opacity: 0.4; }
+/* Stick: fest unten links verankert. Die Berührfläche (Fangradius) ist etwas größer als der sichtbare Ring. */
+#stick {
+  position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%;
+  left: calc(var(--stick-links) - var(--stick-fang) + var(--sl)); bottom: calc(var(--stick-unten) - var(--stick-fang) + var(--su));
+  width: calc(var(--stick-fang) * 2); height: calc(var(--stick-fang) * 2);
+}
+#stick-ring { position: absolute; left: 50%; top: 50%; width: calc(var(--stick-radius) * 2); height: calc(var(--stick-radius) * 2); margin: calc(var(--stick-radius) * -1) 0 0 calc(var(--stick-radius) * -1); border-radius: 50%; border: 2px solid rgba(246, 238, 218, 0.45); background: rgba(28, 23, 18, 0.3); pointer-events: none; }
+#stick-knopf { position: absolute; left: 50%; top: 50%; width: calc(var(--stick-knopf) * 2); height: calc(var(--stick-knopf) * 2); margin: calc(var(--stick-knopf) * -1) 0 0 calc(var(--stick-knopf) * -1); border-radius: 50%; background: rgba(246, 238, 218, 0.55); pointer-events: none; }
+#stick.aktiv #stick-knopf { background: rgba(246, 238, 218, 0.85); }
+#k-pferd { position: absolute; right: calc(26px + var(--sr)); bottom: calc(236px + var(--su)); min-width: 132px; height: 52px; border-radius: 26px; background: var(--akzent); color: #1c1712; font-weight: 600; border-color: transparent; }
 
 #hinweis {
   position: absolute; left: 50%; bottom: calc(22px + var(--su)); transform: translateX(-50%);

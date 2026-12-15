@@ -1,6 +1,6 @@
 // Diagnoseanzeige: Bildrate, Qualitätsstufe, Speicherstand, Fehlermeldungen.
 // Der Fehlerbericht lässt sich in die Zwischenablage kopieren.
-import { VERSION, STUFE } from '../config.js';
+import { VERSION, STUFE, BAUSTAND } from '../config.js';
 
 export function erzeugeDiagnose(el, quelle) {
   const fehler = [];
@@ -32,13 +32,14 @@ export function erzeugeDiagnose(el, quelle) {
     const sp = d.speicher;
     const alter = sp.letzter ? `${sp.art}, vor ${Math.round((Date.now() - sp.letzter) / 1000)} s, ${(sp.groesse / 1024).toFixed(1)} kB` : 'noch nicht gespeichert';
     return [
-      `Mittelalterspiel ${VERSION} · Stufe ${STUFE}`,
+      `Mittelalterspiel ${VERSION} · Stufe ${STUFE} · Stand ${BAUSTAND}`,
       `Bildrate: ${d.fps.toFixed(0)} B/s · Bild ${d.frameMs.toFixed(1)} ms · Ziel ${d.ziel}`,
       `Qualität: ${d.stufe} (${d.modus === 'auto' ? 'automatisch' : 'fest'})`,
       `Zeichenaufrufe: ${d.aufrufe} · Dreiecke: ${(d.dreiecke / 1000).toFixed(0)} Tsd.`,
       `Position: ${d.pos.x.toFixed(1)} / ${d.pos.y.toFixed(1)} / ${d.pos.z.toFixed(1)} · ${d.untergrund}`,
       `Tempo: ${d.tempo.toFixed(1)} m/s · ${d.gang} · Ausdauer ${d.ausdauer.toFixed(0)} · ${d.schwimmt ? 'im Wasser' : d.amBoden ? 'am Boden' : 'in der Luft'}`,
       `Ausrüstung: ${d.ausruestung} · Fackel ${d.fackel ? 'an' : 'aus'} · Spielstunde ${d.stundenDauer} min`,
+      `Pferd: ${d.pferd.reitet ? 'aufgesessen' : `${d.pferd.abstand.toFixed(0)} m entfernt`} · ${d.pferd.gang} ${d.pferd.tempo.toFixed(1)} m/s · Ausdauer ${d.pferd.ausdauer.toFixed(0)} · Hufabdrücke ${d.pferd.spuren}`,
       `Spielzeit: ${d.zeit} · Sicht: ${d.perspektive} · Eingabe: ${d.geraet}`,
       `Speicherstand: ${alter}${sp.verfuegbar ? '' : ' · Browser-Speicher nicht verfügbar'}`,
       sp.fehler ? `Speicherfehler: ${sp.fehler}` : null,

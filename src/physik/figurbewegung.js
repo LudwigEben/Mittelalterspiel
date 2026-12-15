@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { klemme, winkelDiff } from '../kern/rauschen.js';
+import { hangTempo, hangKosten } from './hang.js';
 
 export function erzeugeFigurbewegung(gelaende, physik) {
   const B = CONFIG.bewegung, A = CONFIG.ausdauer, F = CONFIG.figur;
@@ -18,7 +19,8 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     sichtY: 0,                      // geglättete Höhe für Darstellung und Kamera
     amBoden: true,
     tempo: 0, rx: 0, rz: 1,         // tatsächliches Tempo und Richtung
-    ausdauer: A.max, erschoepft: false,
+    ausdauer: A.max, ausdauerMax: A.max,   // die maximale Ausdauer steht im Spielstand (Wachstum durch Training später)
+    erschoepft: false,
     gang: 'gehen',                  // 'gehen' | 'laufen' | 'sprint' | 'schleichen' | 'schwimmen'
     laeuft: false, sprintet: false, schleicht: false, schwimmt: false, sinkt: false,
     duck: 0, schwimmAnteil: 0,      // geglättete Haltung (0 … 1) für Darstellung und Kamera
@@ -187,8 +189,7 @@ export function erzeugeFigurbewegung(gelaende, physik) {
       if (aufGelaende) {
         gelaende.gefaelle(z.pos.x, z.pos.z, g);
         steigung = g.x * wx + g.z * wz;
-        if (steigung > 0) ziel *= Math.max(0.35, 1 - steigung * B.hangBremse);
-        else ziel *= 1 + Math.min(0.3, -steigung) * B.hangSchub;
+        ziel *= hangTempo(steigung, B.hang);
         ziel *= 1 - werte.widerstand * anteil;
         if (z.erschoepft) ziel *= 1 - werte.erschoepft * anteil;
       }
@@ -308,7 +309,7 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     if (z.schwimmt) {
       kosten = Wa.schwimmKostenProSek * lf.schwimmKosten * (staerke > 0.1 ? 1 : Wa.schwimmRuheAnteil);
     } else if (z.amBoden && z.tempo > 0.5) {
-      if (z.sprintet) kosten += A.sprintProSek * (1 + Math.max(0, steigung) * A.hangFaktor);
+      if (z.sprintet) kosten += A.sprintProSek * hangKosten(steigung, B.hang);
       if (z.sprintet || z.laeuft) kosten += werte.ausdauerLaufen * anteil;
       kosten *= lf.ausdauer;
     }
@@ -316,13 +317,13 @@ export function erzeugeFigurbewegung(gelaende, physik) {
     else if (z.amBoden) {
       z.ausdauer += (z.tempo < 0.2 ? A.erholungStehen : z.gang === 'laufen' ? A.erholungLaufen : A.erholungGehen) * dt;
     }
-    z.ausdauer = Math.max(0, Math.min(A.max, z.ausdauer));
+    z.ausdauer = Math.max(0, Math.min(z.ausdauerMax, z.ausdauer));
     if (z.ausdauer <= 0) {
       if (!z.erschoepft && z.sprintet) z.sprintLeer = true;
       z.erschoepft = true;
       // Im tiefen Wasser ohne Kraft: untergehen
       if (z.schwimmt) { sinken = { t: 0 }; z.sinkt = true; }
-    } else if (z.erschoepft && z.ausdauer >= A.erschoepftBis) z.erschoepft = false;
+    } else if (z.erschoepft && z.ausdauer >= A.sprintAb) z.erschoepft = false;
 
     // Blickrichtung der Figur: Ego mit der Kamera, sonst in die gewünschte Richtung
     if (ego) z.gier = kameraGier;

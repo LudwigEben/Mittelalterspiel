@@ -1,9 +1,11 @@
 // Zentrale Konfiguration: alle Stellschrauben des Spiels an einer Stelle.
 // Spielinhalte (Orte, Hindernisse, Texte) stehen in src/daten/.
 
-export const VERSION = '0.1.1';
-export const STUFE = 1;
-export const SPIELSTAND_VERSION = 1;
+export const VERSION = '0.2.0';
+export const STUFE = '1b';
+export const SPIELSTAND_VERSION = 2;
+// Baustand: wird beim Build automatisch gesetzt (Datum, Uhrzeit, Kurzkennung des Commits)
+export const BAUSTAND = typeof __BAUSTAND__ === 'string' ? __BAUSTAND__ : 'Entwicklung';
 
 export const CONFIG = {
   figur: {
@@ -15,7 +17,7 @@ export const CONFIG = {
   // Vorläufige Gewichtsklassen der Ausrüstung zum Testen (Einstellungen → „Ausrüstung“).
   // Sie werden in Stufe 3 durch den Figurenbaukasten ersetzt.
   // kg: Gewicht der Ausrüstung; schwimmKosten: Faktor auf den Ausdauerverbrauch beim Schwimmen;
-  // schwimmTempo: Faktor auf das Schwimmtempo.
+  // schwimmTempo: Faktor auf das Schwimmtempo. Vorerst wirkt die Ausrüstung nur beim Schwimmen.
   ausruestung: {
     start: 'ohne',
     klassen: {
@@ -49,8 +51,20 @@ export const CONFIG = {
     stufenVorausProTempo: 0.17, // s, so weit voraus (Tempo × Wert) wird vor Stufen und Hindernissen abgebremst
     stufenVorausMax: 0.9,   // m, höchstens so viel zusätzlich zur Grundweite von 0,45 m
     maxNeigungGrad: 40,     // steilere Hänge sind nicht begehbar
-    hangBremse: 0.9,        // Tempoverlust je 100 % Steigung bergauf
-    hangSchub: 0.25,        // Tempogewinn bergab (begrenzt)
+    // Steigung und Gefälle (Neigung als Verhältnis Höhe/Strecke: 0,1 = 10 %)
+    hang: {
+      abNeigung: 0.03,        // erst ab dieser Neigung wirken Steigung und Gefälle
+      bremseBergauf: 0.9,     // Tempoverlust je 100 % Steigung
+      minAnteilBergauf: 0.35, // langsamer als dieser Anteil wird es bergauf nicht
+      schubBergab: 0.5,       // Tempogewinn je 100 % Gefälle
+      schubMax: 0.1,          // höchstens so viel schneller (10 %)
+      steilAb: 0.3,           // ab diesem Gefälle wird wieder gebremst
+      steilBremse: 1.2,       // Tempoverlust je 100 % Gefälle über steilAb
+      minAnteilBergab: 0.5,
+      kostenBergauf: 2.0,     // Mehrverbrauch im Sprint je 100 % Steigung (Gehen und Laufen kosten nichts)
+    },
+    sprintNachlaufSek: 10,  // s ohne Bewegungseingabe, nach denen der Sprint-Zustand endet
+    laufNachSprintSek: 0.4, // s, Tastatur: nach erschöpftem Sprint läuft die Figur weiter, bis sie so lange steht
     rutschTempo: 2.2,       // m/s, Abrutschen an zu steilen Hängen
     fussRand: 0.1,          // m, Toleranz beim Stehen auf Kanten
   },
@@ -58,21 +72,23 @@ export const CONFIG = {
   // Ausdauer: Gehen und Laufen kosten auf festem Boden nichts. Es kosten nur
   // Sprint, Laufen auf schwierigem Untergrund, Schwimmen, Springen und Hochziehen.
   ausdauer: {
-    max: 100,
+    max: 100,               // Startwert der maximalen Ausdauer (wächst später durch Training, Stufe 8)
     sprintProSek: 4.5,      // Verbrauch im Sprint (ohne Ausrüstung etwa 22 s)
     erholungStehen: 14,     // Erholung je Sekunde
     erholungGehen: 9,
     erholungLaufen: 4,
     sprungKosten: 7,
     kletterKosten: 4,
-    hangFaktor: 2.0,        // Mehrverbrauch im Sprint je 100 % Steigung
-    erschoepftBis: 25,      // nach völliger Erschöpfung erst ab diesem Wert wieder Sprint
+    sprintAb: 25,           // Mindestschwelle: nach leerer Ausdauer ist erst ab diesem Wert wieder ein Sprint möglich
   },
 
+  // Das Gewicht der Ausrüstung wirkt vorerst nur beim Schwimmen der Figur (siehe ausruestung.klassen),
+  // nicht auf Gehen, Laufen, Sprint und Springen und nicht auf das Pferd. Die Werte je kg bleiben
+  // als Stellschrauben erhalten und stehen bis auf Weiteres auf 0.
   gewicht: {
-    tempoVerlustProKg: 0.005,   // Anteil je kg Ausrüstung
-    sprungVerlustProKg: 0.009,
-    ausdauerProKg: 0.012,       // Mehrverbrauch je kg (Sprint, schwieriger Untergrund, Sprung)
+    tempoVerlustProKg: 0,       // Anteil je kg Ausrüstung
+    sprungVerlustProKg: 0,
+    ausdauerProKg: 0,           // Mehrverbrauch je kg (Sprint, schwieriger Untergrund, Sprung)
   },
 
   // Untergrundarten. widerstand: Tempoverlust (0 … 1); ausdauerLaufen: Verbrauch je Sekunde
@@ -102,7 +118,7 @@ export const CONFIG = {
     sinkTempo: 0.5,         // m/s
     rettungAusdauer: 35,    // Ausdauer nach dem Zurücksetzen ans Ufer
     uferTiefeMax: 0.05,     // m, bis zu dieser Wassertiefe gilt ein Standpunkt als sicheres Ufer
-    hueftTiefe: 0.2,        // m, Becken unter der Wasseroberfläche beim Schwimmen
+    hueftTiefe: 0.15,       // m, Becken unter der Wasseroberfläche beim Schwimmen
     augenUeberWasser: 0.14, // m, Kamerahöhe über dem Wasser (Ego) beim Schwimmen
     augenVor: 0.85,         // m, Kamera vor dem Becken (Ego) beim Schwimmen, damit der Rumpf nicht die Sicht verdeckt
     schulterUeberWasser: 0.6,
@@ -113,39 +129,186 @@ export const CONFIG = {
     // schritt: Schrittlänge als Anteil der Körpergröße; stand: Anteil des Schrittzyklus,
     // in dem ein Fuß am Boden ist (unter 0,5 gibt es eine Flugphase);
     // hub: Fußhub als Anteil der Körpergröße; arm: Armschwung (rad); neigung: Rumpfneigung (rad);
-    // wippen: Auf und Ab des Beckens als Anteil der Körpergröße.
+    // wippen: Auf und Ab des Beckens als Anteil der Körpergröße;
+    // versatz: Anteil, um den die Standstrecke nach hinten verschoben ist (Abdruck hinter dem Körper).
     gang: {
-      stand:      { schritt: 0.10, stand: 0.60, hub: 0.018, arm: 0.0,  neigung: 0.0,  wippen: 0.0 },
-      schleichen: { schritt: 0.24, stand: 0.60, hub: 0.03,  arm: 0.08, neigung: 0.0,  wippen: 0.006 },
-      gehen:      { schritt: 0.38, stand: 0.50, hub: 0.035, arm: 0.26, neigung: 0.03, wippen: 0.010 },
-      laufen:     { schritt: 0.76, stand: 0.22, hub: 0.17,  arm: 0.5,  neigung: 0.11, wippen: 0.018 },
-      sprint:     { schritt: 0.96, stand: 0.18, hub: 0.24,  arm: 0.75, neigung: 0.19, wippen: 0.02 },
+      stand:      { schritt: 0.10, stand: 0.60, hub: 0.018, arm: 0.0,  neigung: 0.0,  wippen: 0.0,   versatz: 0.0 },
+      schleichen: { schritt: 0.24, stand: 0.60, hub: 0.03,  arm: 0.08, neigung: 0.0,  wippen: 0.006, versatz: 0.0 },
+      gehen:      { schritt: 0.38, stand: 0.50, hub: 0.035, arm: 0.26, neigung: 0.03, wippen: 0.010, versatz: 0.04 },
+      laufen:     { schritt: 0.76, stand: 0.24, hub: 0.13,  arm: 0.5,  neigung: 0.11, wippen: 0.018, versatz: 0.1 },
+      sprint:     { schritt: 0.96, stand: 0.20, hub: 0.19,  arm: 0.75, neigung: 0.17, wippen: 0.02,  versatz: 0.12 },
     },
     gangRate: 9,            // 1/s, wie schnell die Gangwerte dem Tempo folgen
+    bewegtAb: 0.35,         // m/s, ab diesem Tempo beginnt der Schrittzyklus …
+    bewegtBis: 0.15,        // … und unter diesem endet er (kein Hin- und Herspringen dazwischen)
     schwungWeich: 0.25,     // Anteil des weichen Fußwegs im Schwung zusätzlich zum Standanteil
-    hubFruehLaufen: 0.6,    // unter 1: Der Fuß erreicht im Lauf früh seinen höchsten Punkt (Anfersen)
+    hubFormLaufen: 1.7,     // über 1: Der Fuß bleibt nach dem Abdrücken zunächst flach und hebt sich dann (Anfersen)
+    fussDrehMax: 0.35,      // rad, so weit bleibt ein Standfuß in einer Wende höchstens hinter dem Becken zurück
     fussNeigung: 0.35,      // rad, Abrollen des Fußes im Schwung
     fussNeigungLaufen: 1.6, // zusätzlicher Anteil der Spitzenneigung beim Anfersen im Lauf
+    // Abdrücken: Steht der Fuß hinter dem Becken, hebt sich die Ferse so weit, dass das Bein gestreckt bleibt
+    abrollAb: 0.04,         // Anteil der Körpergröße hinter dem Becken, ab dem die Ferse heben darf
+    abrollWinkel: 0.75,     // rad, größter Winkel des Fußes beim Abrollen
+    abrollStreckung: 0.985, // Anteil der Beinlänge, auf den sich das Bein beim Abdrücken streckt
     freiraum: 0.06,         // m, Abstand über Hindernissen beim Übersteigen
     standbreite: 0.1,       // m, seitlicher Abstand der Füße von der Körpermitte
     beckenTiefMax: 0.16,    // m, so weit senkt sich das Becken höchstens, um einen Standfuß zu erreichen
     nachziehAb: 0.1,        // m, bleibt ein Standfuß so weit hinter der Standstrecke zurück, hebt er vorzeitig ab
     aufsetzDauer: 0.09,     // s, zügiges Aufsetzen, wenn die Schwungzeit schon vorbei ist
-    ruheSchwelle: 0.14,     // m, ab dieser Abweichung setzt die Figur im Stand nach
+    ruheSchwelle: 0.14,     // m, ab dieser Abweichung von seinem Platz setzt ein Fuß im Stand nach
+    ruheGenau: 0.09,        // m, nach kurzem Stillstand richten sich die Füße genauer aus
     ruheTiefMax: 0.2,       // m, so viel tiefer als die Figur darf ein Fuß im Stand höchstens stehen
     ruheSchrittDauer: 0.24, // s
-    // Drehen im Stand: kleine Schritte, je Schritt höchstens drehSchritt
-    drehSchwelle: 0.38,     // rad, ab dieser Abweichung von der Körperrichtung setzt ein Fuß um
-    drehSchritt: 0.9,       // rad
-    drehSchrittDauer: 0.14, // s (bei schnellem Drehen kürzer)
-    drehRuheNach: 0.6,      // s Stillstand, danach richten sich die Füße genau aus
+    // Drehen im Stand: Becken und Füße drehen gemeinsam (die Füße auf dem Ballen),
+    // bei großen Winkeln mit Ausgleichsschritten; der Oberkörper folgt leicht gedämpft
+    drehSchrittDauer: 0.13, // s
+    drehSchrittHub: 0.03,   // Anteil der Körpergröße
+    drehVorhalt: 1.1,       // rad, so weit setzt ein Ausgleichsschritt höchstens voraus
+    drehRuheNach: 0.5,      // s Stillstand, danach richten sich die Füße genau aus
+    rumpfDrehRate: 16,      // 1/s, Nachführen des Oberkörpers
+    rumpfDrehMax: 0.22,     // rad, so weit bleibt der Oberkörper höchstens zurück
     // Schleichen
     duckTiefe: 0.14,        // Anteil der Körpergröße, um den das Becken sinkt
     duckNeigung: 0.42,      // rad, Rumpf nach vorn
     duckRate: 7,            // 1/s, Tempo des Duckens
-    // Schwimmen
-    schwimmNeigung: 1.15,   // rad, Rumpf nahezu waagerecht
-    schwimmZugProSek: 0.75, // Armzüge je Sekunde bei vollem Tempo
+    // Schwimmen (Kraul mit erhobenem Kopf)
+    schwimmNeigung: 1.27,   // rad, Rumpf nahezu waagerecht
+    schwimmZugProSek: 0.8,  // Armzyklen je Sekunde bei vollem Schwimmtempo (ein Zyklus = beide Arme)
+    schwimmRuheTakt: 0.3,   // Anteil des Takts beim Treiben auf der Stelle
+    schwimmZugAnteil: 0.6,  // Anteil des Zyklus, in dem ein Arm unter Wasser zieht
+    schwimmRollen: 0.26,    // rad, Rollen um die Längsachse
+    beinschlagProZug: 3,    // Beinschläge je Armzyklus und Bein
+    beinschlagHub: 0.12,    // Anteil der Körpergröße, Ausschlag der Füße nach oben und unten
+    wasserUebergang: 0.35,  // s, in denen die Beine nach dem Schwimmen unter den Körper kommen
+    wasserBeinTempo: 3.2,   // m/s, höchstes Tempo der Füße bei diesen Übergängen
+    watNeigungAb: 0.7,      // m Wassertiefe, ab der sich die Figur beim Waten nach vorn neigt
+    watNeigung: 0.3,        // rad kurz vor der Schwimmtiefe
+  },
+
+  // ---------------------------------------------------------------------------------------
+  // Pferd (Stufe 1b: nur Fortbewegung). Dieselbe Steuerung wie zu Fuß: Stick und Kamera,
+  // der Sprint-Knopf setzt das Pferd in den Galopp.
+  pferd: {
+    widerrist: 1.5,         // m, Höhe des Rückens (bestimmt die Größe des Modells)
+    radius: 0.48,           // m, Kollisionsradius (zwei Kreise: Brust und Kruppe)
+    kreisAbstand: 0.55,     // m, Abstand der beiden Kreise von der Körpermitte
+    // Höchsttempo je Gangart (m/s)
+    schritt: 1.8,
+    trab: 5.2,
+    galopp: 12.5,
+    trabAbAuslenkung: 0.72, // Stick: darunter Schritt, darüber Trab (Tastatur: Umschalt = Trab)
+    schrittMinAnteil: 0.45, // Anteil des Schritt-Tempos bei kleinster Auslenkung
+    beschleunigung: 4.2,    // m/s²
+    bremsen: 6.5,           // m/s², wenn ein langsamerer Gang gewünscht ist
+    ausrollen: 2.6,         // m/s² ohne Bewegungseingabe (bremst ausrollend bis zum Stand)
+    // Lenken: Das Pferd dreht sich nicht auf der Stelle, sondern läuft einen Bogen
+    wendeRadiusMin: 1.3,    // m, engster Bogen im Schritt
+    querBeschleunigung: 6.5,// m/s², begrenzt die Drehung bei hohem Tempo (Galopp: Bogen von gut 20 m)
+    drehMax: 1.5,           // rad/s
+    drehZug: 3.5,           // 1/s, wie zügig das Pferd in die gewünschte Richtung einlenkt
+    kehrtAb: 2.3,           // rad, ab dieser Abweichung gilt die Wende als Kehrtwende (Drehrichtung bleibt)
+    wendeBremsAb: 0.7,      // rad Abweichung von der gewünschten Richtung, ab der es langsamer wird …
+    wendeBremsBis: 1.9,     // … und bei der es den kleinsten Anteil erreicht
+    wendeAnteil: 0.45,      // kleinster Anteil des Gangtempos in der engen Wende
+    wendeTempoBlockiert: 0.8, // m/s, mit diesem Tempo wendet es, wenn es vor einem Hindernis steht
+    maxNeigungGrad: 33,     // steilere Hänge sind nicht begehbar
+    // Steigung und Gefälle (wie bei der Figur, eigene Werte); kostenBergauf gilt nur für den Galopp
+    hang: {
+      abNeigung: 0.03, bremseBergauf: 1.1, minAnteilBergauf: 0.3,
+      schubBergab: 0.4, schubMax: 0.08, steilAb: 0.25, steilBremse: 1.6, minAnteilBergab: 0.4,
+      kostenBergauf: 2.5,
+    },
+    // Eigene Ausdauer des Pferdes: Schritt und Trab kosten nichts, nur der Galopp
+    ausdauer: {
+      max: 100,
+      galoppProSek: 2.2,    // Verbrauch im Galopp (leer nach etwa 45 s, rund 550 m)
+      erholungStand: 9,     // Erholung je Sekunde
+      erholungSchritt: 6,
+      erholungTrab: 2.5,
+      galoppAb: 25,         // Mindestschwelle: nach leerer Ausdauer erst ab diesem Wert wieder Galopp
+      sprungKosten: 2,
+      schwimmProSek: 2.4,   // Verbrauch beim Schwimmen
+    },
+    // Schwieriger Untergrund (Werte je Art: CONFIG.untergrund): Faktoren für das Pferd
+    untergrund: { widerstand: 0.8, trabKosten: 0.8, galoppKosten: 1.6 },
+    wasser: {
+      schwimmTiefe: 1.4,    // m, ab dieser Wassertiefe schwimmt das Pferd
+      schwimmHysterese: 0.12,
+      schwimmTempo: 1.5,    // m/s
+      erschoepftTempo: 0.9, // m/s bei leerer Ausdauer: Es geht nicht unter, sondern erreicht langsam das Ufer
+      spritzerAb: 0.04,     // m Wassertiefe, ab der die Hufe Wasser aufspritzen
+      spritzerJeHuf: 7,     // Tropfen je Hufschlag (im Galopp mehr)
+    },
+    sprung: {
+      stufe: 0.3,           // m, bis zu dieser Höhe steigt das Pferd ohne Sprung darüber
+      hoeheMax: 1.05,       // m, höchstes Hindernis, das es überspringt; höhere blocken
+      tiefeMax: 1.6,        // m, größte Tiefe eines überspringbaren Hindernisses
+      tempoMin: 3.2,        // m/s, darunter (im Schritt) springt es nicht
+      vorausSek: 0.55,      // s, so weit voraus (Tempo × Wert) erkennt es Hindernisse
+      vorausMin: 2.2,       // m
+      freiraum: 0.3,        // m über dem Hindernis
+      rand: 1.0,            // m Abstand vor und hinter dem Hindernis (Absprung und Landung)
+      dauerMin: 0.6,        // s, kürzeste Dauer eines Sprungs
+      hoeheKnopf: 0.9,      // m, Sprunghöhe mit dem Springen-Knopf ohne Hindernis
+      landeFrei: 1.4,       // m hinter dem Hindernis muss frei sein
+    },
+    aufsitzen: {
+      abstand: 2.3,         // m, bis zu diesem Abstand erscheint das Bedienelement
+      dauer: 0.8,           // s für den Schwung in den Sattel (davor tritt die Figur an das Pferd heran)
+      geheTempo: 1.7,       // m/s beim Herantreten
+      schrittweite: 0.45,   // m je Schritt beim Herantreten
+      absitzDauer: 0.95,    // s Absteigen
+      seitenAbstand: 1.0,   // m neben dem Pferd steht die Figur vor dem Aufsitzen und nach dem Absteigen
+      neigungMax: 0.3,      // steilere Hänge: kein Aufsitzen
+      wasserMax: 0.15,      // m, tieferes Wasser: kein Aufsitzen
+      tempoMax: 0.35,       // m/s, das Pferd muss stehen (beim Absteigen hält es zuerst an)
+    },
+    // Gangarten des Pferdes (Animation). zyklus: Strecke eines Bewegungszyklus (m);
+    // stand: Anteil des Zyklus, in dem ein Huf am Boden ist; aufsetzen: Zeitpunkt im Zyklus, zu dem
+    // die Hufe aufsetzen (vorn links, vorn rechts, hinten links, hinten rechts);
+    // hub: Hufhub (m); wippen: Auf und Ab des Körpers (m); nicken: Kopf- und Körperneigung (rad)
+    gang: {
+      stand:   { zyklus: 1.2, stand: 0.70, aufsetzen: [0.25, 0.75, 0.0, 0.5],  hub: 0.06, wippen: 0.0,   nicken: 0.0 },
+      schritt: { zyklus: 1.6, stand: 0.60, aufsetzen: [0.25, 0.75, 0.0, 0.5],  hub: 0.11, wippen: 0.012, nicken: 0.05 },  // Viertakt
+      trab:    { zyklus: 2.6, stand: 0.36, aufsetzen: [0.5, 1.0, 0.0, 0.5],    hub: 0.17, wippen: 0.045, nicken: 0.015 }, // Zweitakt, diagonale Beinpaare
+      galopp:  { zyklus: 4.4, stand: 0.21, aufsetzen: [0.2, 1.38, 0.0, 0.18],  hub: 0.26, wippen: 0.075, nicken: 0.085 }, // Dreitakt mit Schwebephase
+    },
+    beinStreckung: 1.09,    // um so viel dürfen sich die Beine über ihre Länge hinaus strecken (Fesselgelenk)
+    gangRate: 5,            // 1/s, wie schnell die Gangwerte dem Tempo folgen (weiche Wechsel)
+    // Eigenbewegungen im Stand
+    ruhe: {
+      atemProSek: 0.24, atemHub: 0.014,
+      schweifAlleSek: [4, 11],  // Abstand zwischen zwei Schweifschlägen (von, bis)
+      ohrAlleSek: [1.5, 6],
+      kopfAlleSek: [12, 24],    // Kopfsenken (nur ohne Reiter)
+      kopfDauerSek: [3, 6],
+      schnaubenAlleSek: [14, 40],
+    },
+    ton: { lautstaerke: 0.9, zaumzeug: 0.25, sattel: 0.2, atem: 0.3 },
+  },
+
+  // Spuren (Fuß- und Hufabdrücke): Daten und Schnittstelle sind vorbereitet,
+  // die Darstellung folgt mit Stufe 2. tiefe: Eindrücktiefe je Untergrundart (m).
+  spuren: {
+    max: 600,               // Ringpuffer: so viele Abdrücke bleiben höchstens erhalten
+    tiefe: { sand: 0.03, matsch: 0.05, schnee: 0.07, ufer: 0.02, flachwasser: 0 },
+    // Untergründe, auf denen statt eines Abdrucks ein harter Hufschlag zu hören ist
+    hart: ['weg', 'hof', 'fels', 'hindernis'],
+  },
+
+  // Wasserspritzer (Hufe im flachen Wasser)
+  spritzer: { max: 160, schwerkraft: 9, dauer: 0.7, groesse: 0.09 },
+
+  // Touch-Bedienung (Maße in Bildpunkten, Abstände zusätzlich zur Safe-Area des Geräts)
+  touch: {
+    stick: {
+      mitteLinks: 112,      // Mitte des Sticks vom linken Bildrand
+      mitteUnten: 112,      // Mitte des Sticks vom unteren Bildrand
+      radius: 62,           // sichtbarer Ring und größte Auslenkung
+      fangRadius: 86,       // Berührfläche; außerhalb davon steuert eine Berührung die Kamera
+      knopfRadius: 27,
+      totzone: 0.14,        // Auslenkung (Anteil), unter der der Stick als Ruhe gilt
+    },
   },
 
   kamera: {
@@ -154,6 +317,15 @@ export const CONFIG = {
     schulterSeite: 0.5,
     schulterHoehe: 0.92,    // Anteil der Körpergröße
     schleichAbsenkung: 0.17,// Anteil der Körpergröße, um den die Kamera beim Schleichen sinkt
+    // Reiten: Die Schulterkamera liegt höher und weiter hinten und schwankt dezent mit dem Gang
+    reiten: {
+      abstand: 5.6,         // m hinter dem Reiter
+      hoehe: 2.75,          // m über dem Boden
+      seite: 0.75,          // m seitlich
+      schwanken: 0.3,       // Anteil der Körperbewegung des Pferdes, den die Kamera mitmacht
+      schwankenMax: 0.07,   // m, größte Auslenkung der Kamera
+      sichtfeldGalopp: 7,   // Grad, um die sich der Blickwinkel im vollen Galopp weitet
+    },
     empfindlichkeitMaus: 0.0024,
     empfindlichkeitTouch: 0.0052,
     neigungMin: -1.25,

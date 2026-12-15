@@ -1,8 +1,10 @@
-// Eingabe: Tastatur und Maus sowie Touch (virtueller Stick, Kamerawischen, Bildschirmtasten).
+// Eingabe: Tastatur und Maus sowie Touch (fest verankerter Stick, Kamerawischen, Bildschirmtasten).
 // Beide Wege füllen denselben Zustand, das Spiel kennt nur diesen.
+// Zu Fuß und auf dem Pferd gilt dieselbe Mechanik (Sprint-Knopf = Galopp).
 import { CONFIG } from '../config.js';
 
 export function erzeugeEingabe(flaeche, ereignis) {
+  const B = CONFIG.bewegung, ST = CONFIG.touch.stick;
   const z = {
     x: 0, y: 0,               // Bewegung: x rechts, y vorwärts (−1 … 1)
     laufen: false, sprint: false, schleichen: false, springen: false,
@@ -12,18 +14,52 @@ export function erzeugeEingabe(flaeche, ereignis) {
     empfindlichkeit: 1,
   };
   const tasten = new Set();
-  const stick = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
+  // Jeder Finger bleibt bei dem Bedienelement, auf dem er aufgesetzt wurde
+  const stick = { id: null, mx: 0, my: 0, dx: 0, dy: 0 };   // dx, dy: Auslenkung −1 … 1
   const wisch = { id: null, x: 0, y: 0 };
   let laufSchalter = false, schleichSchalter = false, sprintSchalter = false, mausGedrueckt = false;
   let nachSprint = false;         // Tastatur: nach erschöpftem Sprint weiterlaufen, bis die Figur anhält
-  let letzteBewegung = 0, sprintGenutzt = false;
-  const SPRINT_AUS_NACH_MS = 400; // der Sprint-Schalter fällt ab, wenn die Figur nach einem Sprint so lange nicht gesteuert wird
-  const STICK_RADIUS = 58;
+  let sprintSperre = false;       // Ausdauer unter der Mindestschwelle: kein neuer Sprint
+  let letzteBewegung = 0;
 
   function setzeGeraet(g) {
     if (z.geraet !== g) { z.geraet = g; ereignis('geraet', g); }
   }
   const inEingabefeld = (e) => e.target instanceof HTMLElement && !!e.target.closest('textarea, input, select');
+
+  // --- Schalter ---
+  function schalteLaufen() {
+    laufSchalter = !laufSchalter;
+    if (laufSchalter) schleichSchalter = false; else { sprintSchalter = false; nachSprint = false; }
+    ereignis('schalter');
+  }
+  // Sprint (auf dem Pferd: Galopp) ist ein Umschalter. Er endet durch erneutes Antippen,
+  // durch Schleichen, bei leerer Ausdauer und nach längerem Stillstand (Nachlauf).
+  function schalteSprint() {
+    if (!sprintSchalter && sprintSperre) { ereignis('sprintGesperrt'); return; }
+    sprintSchalter = !sprintSchalter; nachSprint = false;
+    letzteBewegung = performance.now();
+    if (sprintSchalter) schleichSchalter = false;
+    ereignis('schalter');
+  }
+  function schalteSchleichen() {
+    schleichSchalter = !schleichSchalter;
+    if (schleichSchalter) { laufSchalter = false; sprintSchalter = false; nachSprint = false; }
+    ereignis('schalter');
+  }
+  // Die Ausdauer ist im Sprint ausgegangen: Der Sprint-Zustand endet, die Figur läuft normal weiter
+  // (zuFuss: false beim Reiten; dort fällt das Pferd von selbst auf Trab zurück)
+  function sprintErschoepft(zuFuss = true) {
+    if (!sprintSchalter) return;
+    sprintSchalter = false;
+    if (zuFuss) { if (z.geraet === 'touch') laufSchalter = true; else nachSprint = true; }
+    ereignis('schalter');
+  }
+  function setzeSprintSperre(an) {
+    if (sprintSperre === !!an) return;
+    sprintSperre = !!an;
+    ereignis('schalter');
+  }
 
   // --- Tastatur ---
   const SPIELTASTEN = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight'];
@@ -39,6 +75,7 @@ export function erzeugeEingabe(flaeche, ereignis) {
     if (e.code === 'KeyC') schalteSchleichen();
     if (e.code === 'KeyR') schalteSprint();
     if (e.code === 'KeyF') ereignis('fackel');
+    if (e.code === 'KeyE') ereignis('pferd');
     if (e.code === 'KeyV') ereignis('perspektive');
     if (e.code === 'KeyI') ereignis('diagnose');
   });
@@ -76,26 +113,36 @@ export function erzeugeEingabe(flaeche, ereignis) {
   });
 
   // --- Touch ---
+  // Der Stick ist fest verankert und reagiert nur auf Berührungen innerhalb seiner Fläche.
+  function lenkeStick(x, y) {
+    let dx = (x - stick.mx) / ST.radius, dy = (y - stick.my) / ST.radius;
+    const l = Math.hypot(dx, dy);
+    if (l > 1) { dx /= l; dy /= l; }
+    stick.dx = dx; stick.dy = dy;
+    ereignis('stick', { an: true, dx: dx * ST.radius, dy: dy * ST.radius });
+  }
+  function bindeStick(el) {
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      setzeGeraet('touch');
+      e.preventDefault(); e.stopPropagation();
+      if (!z.aktiv || stick.id !== null) return;
+      const r = el.getBoundingClientRect();
+      stick.id = e.pointerId; stick.mx = r.left + r.width / 2; stick.my = r.top + r.height / 2;
+      lenkeStick(e.clientX, e.clientY);
+    });
+  }
+  // Alle anderen Berührungen des Spielbilds steuern ausschließlich die Kamera
   flaeche.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse') { setzeGeraet('tastatur'); return; }
     setzeGeraet('touch');
     if (!z.aktiv) return;
     e.preventDefault();
-    if (e.clientX < innerWidth * 0.45 && stick.id === null) {
-      stick.id = e.pointerId; stick.x0 = stick.x = e.clientX; stick.y0 = stick.y = e.clientY;
-      ereignis('stick', { an: true, x: stick.x0, y: stick.y0, dx: 0, dy: 0 });
-    } else if (wisch.id === null) {
-      wisch.id = e.pointerId; wisch.x = e.clientX; wisch.y = e.clientY;
-    }
+    if (wisch.id === null) { wisch.id = e.pointerId; wisch.x = e.clientX; wisch.y = e.clientY; }
   });
   const bewegt = (e) => {
-    if (e.pointerId === stick.id) {
-      stick.x = e.clientX; stick.y = e.clientY;
-      let dx = (stick.x - stick.x0) / STICK_RADIUS, dy = (stick.y - stick.y0) / STICK_RADIUS;
-      const l = Math.hypot(dx, dy);
-      if (l > 1) { dx /= l; dy /= l; }
-      ereignis('stick', { an: true, x: stick.x0, y: stick.y0, dx: dx * STICK_RADIUS, dy: dy * STICK_RADIUS });
-    } else if (e.pointerId === wisch.id) {
+    if (e.pointerId === stick.id) lenkeStick(e.clientX, e.clientY);
+    else if (e.pointerId === wisch.id) {
       const k = CONFIG.kamera.empfindlichkeitTouch * z.empfindlichkeit;
       z.blickX -= (e.clientX - wisch.x) * k;
       z.blickY -= (e.clientY - wisch.y) * k;
@@ -103,7 +150,7 @@ export function erzeugeEingabe(flaeche, ereignis) {
     }
   };
   const los = (e) => {
-    if (e.pointerId === stick.id) { stick.id = null; ereignis('stick', { an: false }); }
+    if (e.pointerId === stick.id) { stick.id = null; stick.dx = 0; stick.dy = 0; ereignis('stick', { an: false, dx: 0, dy: 0 }); }
     if (e.pointerId === wisch.id) wisch.id = null;
   };
   addEventListener('pointermove', bewegt, { passive: true });
@@ -124,10 +171,8 @@ export function erzeugeEingabe(flaeche, ereignis) {
   function lies() {
     let x = 0, y = 0;
     if (stick.id !== null) {
-      x = (stick.x - stick.x0) / STICK_RADIUS; y = -(stick.y - stick.y0) / STICK_RADIUS;
-      const l = Math.hypot(x, y);
-      if (l > 1) { x /= l; y /= l; }
-      if (l < 0.14) { x = 0; y = 0; }
+      x = stick.dx; y = -stick.dy;
+      if (Math.hypot(x, y) < ST.totzone) { x = 0; y = 0; }
     } else {
       if (tasten.has('KeyW') || tasten.has('ArrowUp')) y += 1;
       if (tasten.has('KeyS') || tasten.has('ArrowDown')) y -= 1;
@@ -135,13 +180,14 @@ export function erzeugeEingabe(flaeche, ereignis) {
       if (tasten.has('KeyA') || tasten.has('ArrowLeft')) x -= 1;
     }
     z.x = z.aktiv ? x : 0; z.y = z.aktiv ? y : 0;
-    // Sprint ist ein Umschalter; er fällt ab, sobald die Figur nach dem Sprint anhält.
-    // Im Stand eingeschaltet bleibt er bereit, bis die Figur losgelaufen ist.
+    // Sprint-Nachlauf: Der Sprint-Zustand bleibt nach dem Anhalten bestehen und endet erst
+    // nach längerem Stillstand. Bei erneuter Bewegungseingabe sprintet die Figur weiter.
     const jetzt = performance.now();
-    if (x !== 0 || y !== 0) { letzteBewegung = jetzt; if (sprintSchalter || nachSprint) sprintGenutzt = true; }
-    else if (!z.aktiv) letzteBewegung = jetzt;
-    else if (sprintGenutzt && jetzt - letzteBewegung > SPRINT_AUS_NACH_MS) {
-      sprintSchalter = false; nachSprint = false; sprintGenutzt = false; ereignis('schalter');
+    if (x !== 0 || y !== 0 || !z.aktiv) letzteBewegung = jetzt;
+    else {
+      const still = (jetzt - letzteBewegung) / 1000;
+      if (sprintSchalter && still > B.sprintNachlaufSek) { sprintSchalter = false; ereignis('schalter'); }
+      if (nachSprint && still > B.laufNachSprintSek) nachSprint = false;
     }
     z.laufen = z.aktiv && (tasten.has('ShiftLeft') || tasten.has('ShiftRight') || laufSchalter || nachSprint);
     z.sprint = z.aktiv && sprintSchalter;
@@ -149,44 +195,27 @@ export function erzeugeEingabe(flaeche, ereignis) {
     return z;
   }
 
-  function schalteLaufen() {
-    laufSchalter = !laufSchalter;
-    if (laufSchalter) schleichSchalter = false; else { sprintSchalter = false; nachSprint = false; }
-    ereignis('schalter');
-  }
-  function schalteSprint() {
-    sprintSchalter = !sprintSchalter; nachSprint = false; sprintGenutzt = false;
-    if (sprintSchalter) schleichSchalter = false;
-    ereignis('schalter');
-  }
-  function schalteSchleichen() {
-    schleichSchalter = !schleichSchalter;
-    if (schleichSchalter) { laufSchalter = false; sprintSchalter = false; nachSprint = false; }
-    ereignis('schalter');
-  }
-  // Die Ausdauer ist im Sprint ausgegangen: Sprint aus, die Figur läuft normal weiter
-  function sprintErschoepft() {
-    if (!sprintSchalter) return;
-    sprintSchalter = false;
-    if (z.geraet === 'touch') laufSchalter = true; else nachSprint = true;
-    ereignis('schalter');
-  }
-
   function setzeAktiv(an) {
     z.aktiv = an;
     if (!an) {
-      stick.id = null; wisch.id = null; z.springen = false; z.blickX = 0; z.blickY = 0;
-      ereignis('stick', { an: false });
+      stick.id = null; stick.dx = 0; stick.dy = 0; wisch.id = null; z.springen = false; z.blickX = 0; z.blickY = 0;
+      ereignis('stick', { an: false, dx: 0, dy: 0 });
       if (document.pointerLockElement === flaeche) document.exitPointerLock();
     }
   }
 
   return {
-    zustand: z, lies, setzeAktiv, taste,
+    zustand: z, lies, setzeAktiv, taste, bindeStick,
     springe() { if (z.aktiv) z.springen = true; },
-    schalteLaufen, schalteSprint, schalteSchleichen, sprintErschoepft,
+    schalteLaufen, schalteSprint, schalteSchleichen, sprintErschoepft, setzeSprintSperre,
+    beendeSchleichen() { if (schleichSchalter) { schleichSchalter = false; ereignis('schalter'); } },
+    // Beim Auf- und Absitzen beginnt der Sprint- bzw. Galopp-Zustand neu
+    beendeSprint() { if (sprintSchalter || nachSprint) { sprintSchalter = false; nachSprint = false; ereignis('schalter'); } },
     get laufSchalter() { return laufSchalter; },
     get schleichSchalter() { return schleichSchalter; },
     get sprintSchalter() { return sprintSchalter; },
+    get sprintSperre() { return sprintSperre; },
+    get stickFinger() { return stick.id; },
+    get kameraFinger() { return wisch.id; },
   };
 }
