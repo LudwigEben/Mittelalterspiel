@@ -1,0 +1,250 @@
+// Bewegung des Pferdes: Tempo je Gangart, Lenken im Bogen (kein Drehen auf der Stelle),
+// Steigung und Gefälle, Untergrund, Waten und Schwimmen, Springen, Hindernisse, eigene Ausdauer.
+// Die Steuerung entspricht der Figur zu Fuß; ohne Reiter bleibt das Pferd stehen.
+import * as THREE from 'three';
+import { CONFIG } from '../config.js';
+import { klemme, glattstufe, winkelDiff } from '../kern/rauschen.js';
+import { hangTempo, hangKosten } from '../physik/hang.js';
+
+export function erzeugePferdbewegung(gelaende, physik) {
+  const P = CONFIG.pferd, A = P.ausdauer, Wa = P.wasser, SP = P.sprung, U = CONFIG.untergrund;
+  const maxSteigung = Math.tan((P.maxNeigungGrad * Math.PI) / 180);
+  const grenze = gelaende.daten.begehbar;
+
+  const z = {
+    pos: new THREE.Vector3(),       // Punkt am Boden unter der Körpermitte
+    gier: 0,                        // Blickrichtung (vorn = sin/cos)
+    tempo: 0,                       // m/s in Blickrichtung
+    drehrate: 0,                    // rad/s
+    gang: 'stand',                  // 'stand' | 'schritt' | 'trab' | 'galopp' | 'schwimmen'
+    wunsch: 'stand',                // vom Reiter verlangte Gangart
+    ausdauer: A.max, ausdauerMax: A.max, erschoepft: false,
+    neigung: 0,                     // rad, Körper folgt dem Gelände (positiv = bergab, Nase tiefer)
+    sprungY: 0,                     // m, Höhe über dem Boden im Sprung
+    springt: false, sprungAnteil: 0,// 0 … 1 Verlauf des Sprungs
+    wattiefe: 0, schwimmt: false, schwimmAnteil: 0, wasserY: 0,
+    untergrund: 'gras',
+    gesperrt: null,                 // 'steil' | 'rand' | null
+    blockiert: false,               // steht vor einem Hindernis
+    anhalten: false,                // der Reiter will absteigen: zügig bis zum Stand bremsen
+    steigung: 0,
+    galoppLeer: false,              // Galopp endete in diesem Bild, weil die Ausdauer leer ist
+    abgesprungen: false, gelandet: false,   // je ein Bild lang
+    strecke: 0,
+  };
+  const g = { x: 0, z: 0 }, p = { x: 0, z: 0 };
+  let sprung = null;                // { t, dauer, hoehe }
+  let artX = Infinity, artZ = Infinity, art = 'gras';
+  let wendeSeite = 0;               // gewählte Drehrichtung einer Kehrtwende
+
+  function untergrundHier() {
+    if (Math.hypot(z.pos.x - artX, z.pos.z - artZ) > U.pruefAbstand) {
+      art = gelaende.untergrund(z.pos.x, z.pos.z);
+      artX = z.pos.x; artZ = z.pos.z;
+    }
+    return art;
+  }
+
+  function setze(x, zz, gier = 0) {
+    z.pos.set(x, gelaende.hoehe(x, zz), zz);
+    z.gier = gier; z.tempo = 0; z.drehrate = 0; z.gang = 'stand'; z.wunsch = 'stand';
+    z.sprungY = 0; z.springt = false; z.sprungAnteil = 0; sprung = null;
+    z.schwimmt = false; z.schwimmAnteil = 0; z.neigung = 0; z.blockiert = false;
+    artX = Infinity;
+    // steht es im tiefen Wasser (geladener Spielstand), schwimmt es sofort
+    const tiefe = gelaende.wassertiefe(x, zz);
+    if (tiefe >= Wa.schwimmTiefe) { z.schwimmt = true; z.schwimmAnteil = 1; z.wasserY = gelaende.wasserpegel(x, zz); z.pos.y = z.wasserY - Wa.schwimmTiefe; }
+  }
+
+  function beginneSprung(hoehe, laenge) {
+    const dauer = Math.max(SP.dauerMin, laenge / Math.max(z.tempo, 0.1));
+    sprung = { t: 0, dauer, hoehe };
+    z.springt = true; z.sprungAnteil = 0; z.abgesprungen = true;
+    z.ausdauer = Math.max(0, z.ausdauer - A.sprungKosten);
+  }
+
+  // e: { x, y, trab, galopp, springen } oder null (ohne Reiter)
+  function schritt(dt, e, kameraGier) {
+    z.gesperrt = null; z.galoppLeer = false; z.abgesprungen = false; z.gelandet = false;
+    const fx = Math.sin(z.gier), fz = Math.cos(z.gier);
+    const altX = z.pos.x, altZ = z.pos.z;
+
+    // Wunschrichtung relativ zur Kamera
+    let wx = 0, wz = 0, staerke = 0;
+    if (e) {
+      const sg = Math.sin(kameraGier), cg = Math.cos(kameraGier);
+      wx = sg * e.y - cg * e.x; wz = cg * e.y + sg * e.x;
+      staerke = Math.min(1, Math.hypot(e.x, e.y));
+      if (staerke > 0.01) { const l = Math.hypot(wx, wz); wx /= l; wz /= l; }
+    }
+    const lenkt = staerke > 0.01;
+
+    // Wasser am Standort
+    const tiefeHier = gelaende.wassertiefe(z.pos.x, z.pos.z);
+    if (!z.schwimmt && tiefeHier >= Wa.schwimmTiefe && !sprung) { z.schwimmt = true; z.wasserY = gelaende.wasserpegel(z.pos.x, z.pos.z); }
+    z.wattiefe = tiefeHier;
+
+    // Gewünschte Gangart: Schritt bei leichter Auslenkung, Trab bei voller, Galopp über den Sprint-Knopf
+    let ziel = 0, werte = U.fest, anteil = 0;
+    z.wunsch = 'stand';
+    if (lenkt) {
+      if (e.galopp && !z.erschoepft && staerke > 0.5) z.wunsch = 'galopp';
+      else if (e.trab || (e.galopp && staerke > 0.5)) z.wunsch = 'trab';     // ohne Ausdauer fällt der Galopp auf Trab zurück
+      else z.wunsch = 'schritt';
+    }
+    gelaende.gefaelle(z.pos.x, z.pos.z, g);
+    z.steigung = g.x * fx + g.z * fz;
+    if (z.schwimmt) {
+      z.untergrund = 'wasser';
+      if (lenkt) ziel = z.erschoepft ? Wa.erschoepftTempo : Wa.schwimmTempo;
+    } else {
+      if (z.wunsch === 'galopp') ziel = P.galopp;
+      else if (z.wunsch === 'trab') ziel = P.trab;
+      else if (z.wunsch === 'schritt') ziel = P.schritt * klemme(staerke / P.trabAbAuslenkung, P.schrittMinAnteil, 1);
+      // Untergrund und Hang
+      z.untergrund = tiefeHier > 0.03 ? 'flachwasser' : untergrundHier();
+      werte = U.arten[z.untergrund] || U.fest;
+      anteil = z.untergrund === 'flachwasser' ? Math.min(1, tiefeHier / Wa.schwimmTiefe) : 1;
+      ziel *= hangTempo(z.steigung, P.hang);
+      ziel *= 1 - werte.widerstand * anteil * P.untergrund.widerstand;
+    }
+
+    // Lenken: in die gewünschte Richtung einlenken. Der Bogen hängt vom Tempo ab;
+    // im Stand dreht sich das Pferd nicht, es muss dafür antreten.
+    let abweichung = 0;
+    if (lenkt && !sprung) {
+      abweichung = winkelDiff(z.gier, Math.atan2(wx, wz));
+      // Kehrtwende: die einmal gewählte Drehrichtung beibehalten (sonst pendelt sie bei 180° hin und her)
+      if (Math.abs(abweichung) > P.kehrtAb) {
+        if (!wendeSeite) wendeSeite = Math.sign(abweichung) || 1;
+        if (Math.sign(abweichung) !== wendeSeite) abweichung += wendeSeite * 2 * Math.PI;
+      } else wendeSeite = 0;
+      const fahrt = Math.max(z.tempo, z.blockiert ? P.wendeTempoBlockiert : 0);
+      const wMax = Math.min(P.drehMax, fahrt / P.wendeRadiusMin, P.querBeschleunigung / Math.max(fahrt, 0.1));
+      z.drehrate = klemme(abweichung * P.drehZug, -wMax, wMax);
+      // In der engen Wende wird es langsamer (aus dem Galopp heraus bremst es zum Wenden)
+      const ab = Math.abs(abweichung);
+      if (!z.schwimmt) ziel *= 1 - (1 - P.wendeAnteil) * glattstufe(P.wendeBremsAb, P.wendeBremsBis, ab);
+    } else { z.drehrate *= Math.exp(-dt * 8); wendeSeite = 0; }
+    z.gier += z.drehrate * dt;
+
+    // Tempo nähert sich dem Ziel (ohne Eingabe rollt das Pferd aus)
+    if (!sprung) {
+      const rate = z.schwimmt ? 1.6 : ziel > z.tempo ? P.beschleunigung : lenkt || z.anhalten ? P.bremsen : P.ausrollen;
+      const dv = ziel - z.tempo;
+      z.tempo += klemme(dv, -rate * dt, rate * dt);
+      if (z.tempo < 0.02 && ziel === 0) z.tempo = 0;
+    }
+
+    // Springen: von selbst vor niedrigen Hindernissen im Trab und Galopp, sonst über den Springen-Knopf
+    if (!sprung && !z.schwimmt && z.tempo >= SP.tempoMin && tiefeHier < 0.5) {
+      const weit = Math.max(SP.vorausMin, z.tempo * SP.vorausSek) + P.kreisAbstand;
+      // drei Strahlen: Mitte und beide Schultern
+      let h = null;
+      for (const seite of [0, -0.3, 0.3]) {
+        const q = physik.hindernisVoraus(z.pos.x + fz * seite, z.pos.z - fx * seite, fx, fz, weit, z.pos.y, SP.stufe);
+        if (q && (!h || q.abstand < h.abstand || (Math.abs(q.abstand - h.abstand) < 0.3 && q.hoehe > h.hoehe))) h = q;
+      }
+      if (h && !h.rund && h.hoehe <= SP.hoeheMax && h.tiefe <= SP.tiefeMax) {
+        const laenge = Math.max(h.tiefe + 2 * SP.rand + 2 * P.kreisAbstand, z.tempo * SP.dauerMin);
+        const mitte = h.abstand + h.tiefe / 2;
+        // Landung muss frei sein
+        const lx2 = z.pos.x + fx * (mitte + h.tiefe / 2 + SP.landeFrei), lz2 = z.pos.z + fz * (mitte + h.tiefe / 2 + SP.landeFrei);
+        const frei = !physik.blockiert(lx2, lz2, gelaende.hoehe(lx2, lz2), 0.3) && gelaende.wassertiefe(lx2, lz2) < Wa.schwimmTiefe;
+        if (frei && mitte <= laenge / 2) beginneSprung(h.hoehe + SP.freiraum, laenge);
+      } else if (e && e.springen && (!h || h.abstand > 1.5)) {
+        beginneSprung(SP.hoeheKnopf, Math.max(2 * SP.rand + 2 * P.kreisAbstand, z.tempo * SP.dauerMin));
+      }
+    }
+    if (sprung) {
+      sprung.t += dt;
+      const u = Math.min(1, sprung.t / sprung.dauer);
+      z.sprungY = 4 * sprung.hoehe * u * (1 - u);
+      z.sprungAnteil = u;
+      if (u >= 1) { sprung = null; z.springt = false; z.sprungY = 0; z.sprungAnteil = 0; z.gelandet = true; }
+    }
+
+    // Bewegung in Blickrichtung
+    let nx = z.pos.x + fx * z.tempo * dt, nz = z.pos.z + fz * z.tempo * dt;
+
+    // Zu steile Hänge sind nicht begehbar
+    if (!z.schwimmt && !sprung && z.tempo > 0) {
+      const vx = nx + fx * P.kreisAbstand, vz = nz + fz * P.kreisAbstand;
+      gelaende.gefaelle(vx, vz, g);
+      const n = Math.hypot(g.x, g.z);
+      if (n > maxSteigung && g.x * fx + g.z * fz > 0) { nx = z.pos.x; nz = z.pos.z; z.gesperrt = 'steil'; }
+    }
+    // Rand des Geländes
+    const rand = grenze - P.kreisAbstand;
+    if (Math.abs(nx) > rand) { nx = Math.sign(nx) * rand; z.gesperrt = 'rand'; }
+    if (Math.abs(nz) > rand) { nz = Math.sign(nz) * rand; z.gesperrt = 'rand'; }
+
+    // Hindernisse: zwei Kreise (Brust und Kruppe). Im Sprung blocken nur hohe Hindernisse.
+    const fussY = z.pos.y, stufe = sprung ? SP.hoeheMax + 0.1 : SP.stufe;
+    let schubX = 0, schubZ = 0;
+    for (const ab of [P.kreisAbstand, -P.kreisAbstand]) {
+      p.x = nx + schubX + fx * ab; p.z = nz + schubZ + fz * ab;
+      const x0 = p.x, z0 = p.z;
+      if (physik.loeseSeitlich(p, P.radius, fussY, fussY + P.widerrist + 0.3, stufe, null)) { schubX += p.x - x0; schubZ += p.z - z0; }
+    }
+    nx += schubX; nz += schubZ;
+
+    // Wie weit kam es tatsächlich voran? Vor einem Hindernis bleibt es stehen, statt hineinzulaufen.
+    const soll = z.tempo * dt, ist = (nx - altX) * fx + (nz - altZ) * fz;
+    z.blockiert = soll > 1e-5 && (ist < soll * 0.5 || z.gesperrt !== null);
+    if (z.blockiert) z.tempo = Math.min(z.tempo, Math.max(0, ist) / dt + 0.4);
+    z.pos.x = nx; z.pos.z = nz;
+
+    // Höhe: Gelände, im tiefen Wasser schwimmend
+    const boden = gelaende.hoehe(nx, nz);
+    if (z.schwimmt) {
+      const t2 = gelaende.wassertiefe(nx, nz);
+      if (t2 < Wa.schwimmTiefe - Wa.schwimmHysterese) { z.schwimmt = false; z.pos.y = boden; }
+      else { z.wasserY = gelaende.wasserpegel(nx, nz); z.pos.y = Math.max(boden, z.wasserY - Wa.schwimmTiefe); }
+    } else z.pos.y = boden;
+    z.schwimmAnteil += ((z.schwimmt ? 1 : 0) - z.schwimmAnteil) * (1 - Math.exp(-dt * 3));
+
+    // Körperneigung mit dem Gelände (vorn und hinten abgetastet)
+    const hv = Math.max(gelaende.hoehe(nx + fx * 0.6, nz + fz * 0.6), z.pos.y - 0.2);
+    const hh = Math.max(gelaende.hoehe(nx - fx * 0.6, nz - fz * 0.6), z.pos.y - 0.2);
+    const nz2 = z.schwimmt ? 0 : -Math.atan2(hv - hh, 1.2);
+    z.neigung += (nz2 - z.neigung) * (1 - Math.exp(-dt * 8));
+
+    // Gangart nach dem tatsächlichen Tempo
+    const v = z.tempo;
+    z.gang = z.schwimmt ? 'schwimmen' : v < 0.1 ? 'stand' : v < (P.schritt + P.trab) / 2 ? 'schritt' : v < (P.trab + P.galopp) / 2 ? 'trab' : 'galopp';
+    z.strecke += Math.hypot(z.pos.x - altX, z.pos.z - altZ);
+
+    // Ausdauer: Schritt und Trab kosten nichts, nur Galopp (bergauf mehr), schwieriger Untergrund und Schwimmen
+    let kosten = 0;
+    if (z.schwimmt) kosten = z.erschoepft ? 0 : A.schwimmProSek;
+    else if (v > 0.5) {
+      if (z.wunsch === 'galopp' && v > P.trab) kosten += A.galoppProSek * hangKosten(z.steigung, P.hang) + werte.ausdauerLaufen * anteil * P.untergrund.galoppKosten;
+      else if (v > (P.schritt + P.trab) / 2) kosten += werte.ausdauerLaufen * anteil * P.untergrund.trabKosten;
+    }
+    if (kosten > 0) z.ausdauer -= kosten * dt;
+    else if (!z.schwimmt) z.ausdauer += (v < 0.2 ? A.erholungStand : z.gang === 'schritt' ? A.erholungSchritt : A.erholungTrab) * dt;
+    z.ausdauer = klemme(z.ausdauer, 0, z.ausdauerMax);
+    if (z.ausdauer <= 0) {
+      if (!z.erschoepft && z.wunsch === 'galopp') z.galoppLeer = true;
+      z.erschoepft = true;
+    } else if (z.erschoepft && z.ausdauer >= A.galoppAb) z.erschoepft = false;
+  }
+
+  // Lange Bilder in kurze Teilschritte zerlegen
+  function aktualisiere(dt, e, kameraGier) {
+    const teile = Math.max(1, Math.ceil(dt / (1 / 45)));
+    let leer = false, ab = false, gelandet = false, gesperrt = null;
+    for (let i = 0; i < teile; i++) {
+      schritt(dt / teile, e, kameraGier);
+      if (e) e.springen = false;
+      leer = leer || z.galoppLeer; ab = ab || z.abgesprungen; gelandet = gelandet || z.gelandet; gesperrt = gesperrt || z.gesperrt;
+    }
+    z.galoppLeer = leer; z.abgesprungen = ab; z.gelandet = gelandet; z.gesperrt = gesperrt;
+  }
+
+  // Für später (Stufe 8 und danach): das Pferd herbeirufen. Noch ohne Umsetzung.
+  function rufe(/* zielX, zielZ */) { return false; }
+
+  return { zustand: z, setze, aktualisiere, rufe };
+}
