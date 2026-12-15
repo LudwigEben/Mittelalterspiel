@@ -88,7 +88,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   // Mantel: halbkreisförmiger Umhang über Schultern und Rücken, an der rechten Schulter geschlossen
   if (kl.mantel) {
     const mm = mat(farbeVon('mantel'), { side: THREE.DoubleSide });
-    const ma = netz(new THREE.CylinderGeometry(0.125 * H * breit * dick, 0.21 * H * breit, 0.6 * H, 12, 1, true, Math.PI * 0.42, Math.PI * 1.16).translate(0, oberHoehe - 0.27 * H, -0.012 * H), mm, rumpf, true, 'mantel');
+    const ma = netz(new THREE.CylinderGeometry(0.122 * H * breit * dick, 0.17 * H * breit, 0.54 * H, 12, 1, true, Math.PI * 0.5, Math.PI * 1.0).translate(0, oberHoehe - 0.24 * H, -0.015 * H), mm, rumpf, true, 'mantel');
     ma.scale.z = 0.8 * tief;
     netz(new THREE.SphereGeometry(0.014 * H, 6, 5).translate(-0.085 * H * breit, oberHoehe + 0.012 * H, 0.05 * H * tief), M.eisen, rumpf, false, 'fibel');
   }

@@ -3,11 +3,14 @@
 3D-Abenteuer- und Rollenspiel für den Browser in der Stauferzeit (Einzelspieler).
 Das Spiel entsteht in Ausbaustufen; die vollständige Vorgabe steht in [CLAUDE.md](CLAUDE.md).
 
-**Stand: Stufe 1b (Grundlage und Pferd).** Ein technisches Übungsgelände, noch kein realer Ort:
+**Stand: Stufe 3 (Grundlage, Pferd, Umwelt, Figurenbaukasten).** Ein technisches Übungsgelände, noch kein realer Ort:
 Gelände mit Hügeln, Wald, Wegen, Bach mit Furten und Teich; Figur mit Ego- und Schulterperspektive;
 Laufen, Sprint, Schleichen, Springen, Schwimmen, Übersteigen von Hindernissen und Stufen;
 ein Pferd zum Reiten (Schritt, Trab, Galopp, Springen, Schwimmen, Aufsitzen, Absteigen, Abspringen mit Sturzrolle),
-das sich ohne Reiter von selbst verhält (grasen, trinken, umsehen), mit Teststrecken; Wasser reagiert auf Figur und Pferd;
+das sich ohne Reiter von selbst verhält (grasen, trinken, umsehen); Wasser reagiert auf Figur und Pferd;
+Jahreszeiten (gerafft), Wetter (Sonne, Wolken, Regen, Gewitter, Nebel, Schnee, Wind) mit Wirkung auf die Bewegung,
+Schnee, Matsch und Eis, Fußspuren und Hufabdrücke, Abendrot, Sternenhimmel mit Sternschnuppen, Geräusche der Umwelt;
+Figurenbaukasten vor Spielbeginn (Aussehen, Kleidung) mit drehbarer Vorschau, Inventar und Ausrüstungswahl im Menü;
 Tageslauf mit Zeitraffer, dunkle Nacht mit Fackel; Qualitätsstufen; Speichern im Browser und als Text-Code;
 Diagnoseanzeige mit Baustand.
 
@@ -59,8 +62,15 @@ Der Sprint-Zustand bleibt nach kurzem Anhalten bestehen (10 Sekunden) und endet 
 dasselbe gilt für den Galopp des Pferdes.
 
 In den Einstellungen lassen sich unter anderem die Dauer einer Spielstunde (Standard: 4 Minuten),
-die Nachthelligkeit, Fell und Mähne des Pferdes und zum Testen das Gewicht der Ausrüstung
-(ohne, leicht, schwer; wirkt vorerst nur beim Schwimmen) wählen.
+die Nachthelligkeit sowie Fell und Mähne des Pferdes wählen. Zum Testen gibt es dort zwei Schalter:
+„Wetter (zum Testen)“ hält eine Wetterlage fest, „Zur nächsten Jahreszeit“ spult im Zeitraffer vor.
+
+„Neues Spiel“ öffnet den Figurenbaukasten (Aussehen und Kleidung, Vorschau mit dem Finger drehbar).
+Im Menü steht „Inventar und Ausrüstung“: Kleidung, Rüstung und Waffen mit Gewicht; in dieser Stufe frei wählbar.
+Das Gewicht wirkt vorerst nur beim Schwimmen der Figur zu Fuß.
+
+Oben links stehen Tag und Uhrzeit, darunter Jahreszeit, Wetter und der Zustand der Figur (durchnässt, friert, Hitze).
+Eine Jahreszeit dauert vorläufig 8 Spielstunden (32 Minuten bei Standardtempo).
 
 ### Teststrecken im Übungsgelände
 
@@ -89,15 +99,16 @@ alles entsteht aus Geometrie, Shadern und Web-Audio.
 | Ordner | Inhalt |
 | --- | --- |
 | `src/config.js` | alle Stellschrauben (Gangarten, Ausdauer, Untergründe, Wasser, Schrittmaße, Tageslänge, Nacht, Qualitätsstufen …) |
-| `src/daten/` | Spielinhalte: Weltdaten, Hinweistexte, Fellfarben |
+| `src/daten/` | Spielinhalte: Weltdaten, Hinweistexte, Fellfarben, Aussehen der Figur, Kleidung, Rüstung und Waffen |
 | `src/welt/` | Gelände, Hindernisse, Vegetation |
 | `src/physik/` | Kollisionskörper, Bewegung der Figur |
-| `src/figur/` | Figurenmodell, Körperanimation, Kamera |
-| `src/pferd/` | Pferd: Modell, Bewegung, Animation, Auf- und Absitzen |
-| `src/umwelt/` | Tageslauf, Himmel und Licht, Fackel, Spuren (Daten), Wasserspritzer |
+| `src/figur/` | Figurenmodell (Aussehen, Kleidung, Ausrüstung), Körperanimation, Kamera |
+| `src/inventar/` | Inventar: Getragenes, Gewicht, Wärme- und Regenschutz, Schutzwert |
+| `src/pferd/` | Pferd: Modell, Bewegung, Animation, Verhalten ohne Reiter, Auf- und Absitzen, Abspringen |
+| `src/umwelt/` | Tageslauf, Jahreslauf, Wetter, Himmel und Licht, Niederschlag, Wirkung auf die Bewegung, Jahreszeiten an Boden und Pflanzen, Spuren, Fackel, Wasserringe und Spritzer |
 | `src/eingabe/` | Tastatur, Maus, Touch |
-| `src/oberflaeche/` | HUD, Menü, Hinweise |
+| `src/oberflaeche/` | HUD, Menü, Hinweise, Figurenbaukasten |
 | `src/speichern/` | Spielstand im Browser und als Text-Code |
 | `src/kern/` | Qualitätssteuerung, Diagnose, Rauschen |
-| `src/ton/` | Ton-Grundlage, Geräusche des Pferdes (weitere Geräusche folgen in Stufe 2) |
+| `src/ton/` | Ton-Grundlage, Geräusche des Pferdes und der Umwelt (Schritte, Wind, Regen, Donner, Wasser, Vögel) |
 | `tests/` | Browsertests |
