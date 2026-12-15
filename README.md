@@ -3,7 +3,7 @@
 3D-Abenteuer- und Rollenspiel für den Browser in der Stauferzeit (Einzelspieler).
 Das Spiel entsteht in Ausbaustufen; die vollständige Vorgabe steht in [CLAUDE.md](CLAUDE.md).
 
-**Stand: Stufe 3 (Grundlage, Pferd, Umwelt, Figurenbaukasten).** Ein technisches Übungsgelände, noch kein realer Ort:
+**Stand: Stufe 4a (Grundlage, Pferd, Umwelt, Figurenbaukasten, Dorf und Interaktion).** Ein technisches Übungsgelände, noch kein realer Ort:
 Gelände mit Hügeln, Wald, Wegen, Bach mit Furten und Teich; Figur mit Ego- und Schulterperspektive;
 Laufen, Sprint, Schleichen, Springen, Schwimmen, Übersteigen von Hindernissen und Stufen;
 ein Pferd zum Reiten (Schritt, Trab, Galopp, Springen, Schwimmen, Aufsitzen, Absteigen, Abspringen mit Sturzrolle),
@@ -46,6 +46,7 @@ Safari kann Browserdaten löschen. Sichern Sie deshalb gelegentlich den Spielsta
 | Schleichen (geduckt) | Taste „Schleichen“ (ein/aus) | C (ein/aus) |
 | Springen, Hochziehen | Taste „Sprung“ | Leertaste |
 | Schwimmen | von selbst in tiefem Wasser | von selbst in tiefem Wasser |
+| Aktion (aufheben, setzen, Tür öffnen, ansprechen …) | Taste über den Bewegungstasten, erscheint am Ziel | E |
 | Fackel | Taste „Fackel“ oben rechts | F |
 | Aufsitzen, Absteigen (in Bewegung: Abspringen) | Taste rechts über den Bewegungstasten (erscheint am Pferd) | E |
 | Reiten: Schritt, Trab | Stick leicht, Stick voll | W, W mit Umschalt |
@@ -64,6 +65,12 @@ dasselbe gilt für den Galopp des Pferdes.
 In den Einstellungen lassen sich unter anderem die Dauer einer Spielstunde (Standard: 4 Minuten),
 die Nachthelligkeit sowie Fell und Mähne des Pferdes wählen. Zum Testen gibt es dort zwei Schalter:
 „Wetter (zum Testen)“ hält eine Wetterlage fest, „Zur nächsten Jahreszeit“ spult im Zeitraffer vor.
+Der Umschalter „Kamera folgt der Blickrichtung“ lässt die Kamera hinter die Figur schwenken (Standard aus).
+
+Südlich des Übungsplatzes liegt ein erfundener Weiler (dem Weg folgen oder in den Einstellungen „Zum Dorf“):
+Häuser zum Betreten, Gegenstände zum Aufheben, Sitze, Türen, Truhen, Fensterläden, Bett, Treppe, Leiter,
+Brunnen, Feuerstellen und Dorfbewohner zum Ansprechen. Aufgehobene Gegenstände stehen im Inventar und
+lassen sich dort wieder ablegen.
 
 „Neues Spiel“ öffnet den Figurenbaukasten (Aussehen und Kleidung, Vorschau mit dem Finger drehbar).
 Im Menü steht „Inventar und Ausrüstung“: Kleidung, Rüstung und Waffen mit Gewicht; in dieser Stufe frei wählbar.

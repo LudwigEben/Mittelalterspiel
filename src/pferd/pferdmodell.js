@@ -58,6 +58,12 @@ export function erzeugePferdmodell() {
   netz(new THREE.CylinderGeometry(0.068 * k, 0.078 * k, 0.1 * k, 7).scale(0.9, 1, 1.2).translate(0, 0.54 * k, 0), M.nase, kopf, false);
   for (const s of [1, -1]) netz(new THREE.SphereGeometry(0.026 * k, 6, 5).translate(s * 0.095 * k, 0.13 * k, -0.035 * k), M.auge, kopf, false);
   masse.maul.set(0, 0.58 * k, 0);
+  // Zaumzeug (Platzhalterform): Nasenriemen, Backenstücke, Stirnriemen; an den Gebissringen setzen die Zügel an
+  netz(new THREE.TorusGeometry(0.086 * k, 0.011 * k, 4, 10).rotateX(Math.PI / 2).scale(0.9, 1, 1.22).translate(0, 0.42 * k, 0), M.leder, kopf, false);
+  for (const s of [1, -1]) netz(new THREE.BoxGeometry(0.012 * k, 0.36 * k, 0.02 * k).translate(s * 0.1 * k, 0.24 * k, 0.01 * k), M.leder, kopf, false);
+  netz(new THREE.BoxGeometry(0.22 * k, 0.02 * k, 0.012 * k).translate(0, 0.1 * k, -0.115 * k), M.leder, kopf, false);
+  masse.gebiss = [new THREE.Vector3(0.09 * k, 0.42 * k, 0.03 * k), new THREE.Vector3(-0.09 * k, 0.42 * k, 0.03 * k)];
+  masse.zuegelRuhe = [new THREE.Vector3(0.07 * k, 0.5 * k, 0.22 * k), new THREE.Vector3(-0.07 * k, 0.5 * k, 0.22 * k)];   // am Sattel, wenn niemand reitet
   const ohren = [];
   for (const s of [1, -1]) {
     const ohr = new THREE.Group();
@@ -128,5 +134,7 @@ export function erzeugePferdmodell() {
     M.maehne.color.setHex(m.farbe);
   }
 
-  return { wurzel, koerper, rumpf, hals, kopf, ohren, maehne, schweif, sattel, beinGruppe, beine, masse, setzeFarben, massstab: k };
+  // Zügel (Platzhalterform): zwei Riemen vom Gebiss zu den Händen des Reiters, in Weltkoordinaten
+  const zuegel = [0, 1].map(() => { const z = netz(new THREE.CylinderGeometry(0.008 * k, 0.008 * k, 1, 4).translate(0, -0.5, 0), M.leder, beinGruppe, false); z.name = 'zuegel'; return z; });
+  return { wurzel, koerper, rumpf, hals, kopf, ohren, maehne, schweif, sattel, beinGruppe, beine, zuegel, masse, setzeFarben, massstab: k };
 }

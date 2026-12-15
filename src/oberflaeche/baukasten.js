@@ -79,10 +79,17 @@ export function erzeugeBaukasten(wurzel, fertig, zurueck) {
   function lies(e) {
     const t = e.target;
     if (!(t instanceof HTMLElement) || !t.id.startsWith('b-')) return;
+    // (Regler melden sich laufend, Auswahlfelder einmal je Wahl: nicht doppelt neu bauen)
+    if ((e.type === 'input') === (t.tagName === 'SELECT')) return;
     const id = t.id.slice(2);
     if (id === 'groesse') z.merkmale.groesse = Math.max(F.groesseMin, Math.min(F.groesseMax, Number(t.value)));
     else if (id === 'statur') z.merkmale.statur = Number(t.value);
-    else if (id.startsWith('kl-')) z.kleidung[id.slice(3)] = t.value === 'ohne' ? null : t.value;
+    else if (id.startsWith('kl-')) {
+      const k = id.slice(3), statt = KLEIDUNG[k].statt;
+      z.kleidung[k] = t.value === 'ohne' ? null : t.value;
+      // (Überrock und Waffenrock werden nicht übereinander getragen)
+      if (statt && z.kleidung[k] && z.kleidung[statt]) { z.kleidung[statt] = null; $(`#b-kl-${statt}`).value = 'ohne'; }
+    }
     else if (id in z.merkmale) z.merkmale[id] = t.value;
     beschrifte(); baue();
   }

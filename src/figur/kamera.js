@@ -19,6 +19,14 @@ export function erzeugeKamera(physik, gelaende) {
     z.gier = (z.gier + dGier) % (Math.PI * 2);
     z.neigung = klemme(z.neigung + dNeigung, K.neigungMin, K.neigungMax);
   }
+  // Gedämpft in eine Blickrichtung schwenken (staerke 0 … 1)
+  function folge(dt, zielGier, staerke) {
+    if (staerke <= 0) return;
+    let d = zielGier - z.gier;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    const schritt = klemme(d * (1 - Math.exp(-dt * K.folgen.rate * staerke)), -K.folgen.tempoMax * dt, K.folgen.tempoMax * dt);
+    z.gier = (z.gier + schritt) % (Math.PI * 2);
+  }
   function wechsle() { z.modus = z.modus === 'ego' ? 'schulter' : 'ego'; return z.modus; }
 
   // reit (beim Reiten): { anteil: 0 … 1, basisY: Höhe des Beckens im Sattel ohne Wippen,
@@ -93,5 +101,5 @@ export function erzeugeKamera(physik, gelaende) {
   function setzeGroesse(b, h) { kamera.aspect = b / h; kamera.updateProjectionMatrix(); }
   function setzeSichtweite(w) { kamera.far = w + 40; kamera.updateProjectionMatrix(); }
 
-  return { kamera, zustand: z, drehe, wechsle, aktualisiere, setzeGroesse, setzeSichtweite };
+  return { kamera, zustand: z, drehe, folge, wechsle, aktualisiere, setzeGroesse, setzeSichtweite };
 }

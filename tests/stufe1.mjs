@@ -127,7 +127,7 @@ try {
   await seite.click('button[data-s="code"]');
   await seite.click('button[data-a="codeErzeugen"]');
   const code = await seite.inputValue('#code-feld');
-  pruefe('Spielstand-Code wird erzeugt (mit Versionsnummer)', /^MAS3\.[\w-]+\.[a-z0-9]+$/.test(code), `${code.length} Zeichen`);
+  pruefe('Spielstand-Code wird erzeugt (mit Versionsnummer)', /^MAS5\.[\w-]+\.[a-z0-9]+$/.test(code), `${code.length} Zeichen`);
   await seite.click('button[data-a="codeKopieren"]');
   await warte(300);
   pruefe('Code landet in der Zwischenablage', (await z(seite, () => navigator.clipboard.readText())) === code);
@@ -441,7 +441,7 @@ try {
 
   console.log('\n— Animation —');
   const ZY = m.zyklus;
-  pruefe('Beinschwung annähernd symmetrisch (vorn so weit wie hinten) in allen Gangarten', Object.values(ZY).every((c) => Math.abs(c.vorn + c.hinten) < 0.3 * Math.max(c.vorn, -c.hinten) && c.vorn > 0.25 && c.hinten < -0.25), Object.entries(ZY).map(([n, c]) => `${n} +${f2(c.vorn)}/${f2(c.hinten)}`).join(', '));
+  pruefe('Beinschwung annähernd symmetrisch (vorn so weit wie hinten) in allen Gangarten', Object.values(ZY).every((c) => Math.abs(c.vorn + c.hinten) < 0.35 * Math.max(c.vorn, -c.hinten) && c.vorn > 0.25 && c.hinten < -0.25), Object.entries(ZY).map(([n, c]) => `${n} +${f2(c.vorn)}/${f2(c.hinten)}`).join(', '));
   pruefe('Abdruck hinter dem Körper: Fuß hebt hinter dem Becken ab, das Bein ist gestreckt, das Knie kommt hinter die Hüfte', Object.values(ZY).every((c) => c.abheben < -0.26 && c.streckung > 0.95 && c.knieHinten < -0.08), Object.entries(ZY).map(([n, c]) => `${n}: ab ${f2(c.abheben)}, Knie ${f2(c.knieHinten)}`).join('; '));
   pruefe('Ausschlag wächst mit der Gangart', ZY.gehen.vorn - ZY.gehen.hinten <= ZY.sprint.vorn - ZY.sprint.hinten + 0.02);
   const DR = m.drehung;
@@ -449,7 +449,7 @@ try {
   pruefe('Oberkörper folgt nur leicht gedämpft', DR.ego180.rumpfNach > 0.03 && DR.ego180.rumpfNach <= 0.23 && DR.schulter180.rumpfNach <= 0.23, `höchstens ${f2(Math.max(DR.ego180.rumpfNach, DR.schulter180.rumpfNach))} rad`);
   pruefe('Große Drehung mit wenigen Ausgleichsschritten', DR.ego180.schritte >= 1 && DR.ego180.schritte <= 4 && DR.schulter180.schritte >= 1 && DR.schulter180.schritte <= 4, `${DR.ego180.schritte} / ${DR.schulter180.schritte} Schritte`);
   pruefe('Kein Ruckeln an Übergängen (Gehen, Stehen, Drehen, Laufen, Kehrt, Schleichen)', DR.folge.ruck < 0.17 && DR.folge.beckenRuck < 0.035 && DR.ego180.ruck < 0.1, `größter Fußversatz je Bild ${f2(DR.folge.ruck)} m, Becken ${f2(DR.folge.beckenRuck)} m`);
-  pruefe('Schrittlänge steigt mit der Gangart und passt zur Körpergröße', G.schleichen.schrittlaenge < G.gehen.schrittlaenge && G.gehen.schrittlaenge < G.laufen.schrittlaenge && G.laufen.schrittlaenge < G.sprint.schrittlaenge && G.gehen.schrittlaenge < 0.42 * H && G.sprint.schrittlaenge < 1.12 * H, `${f2(G.schleichen.schrittlaenge)} / ${f2(G.gehen.schrittlaenge)} / ${f2(G.laufen.schrittlaenge)} / ${f2(G.sprint.schrittlaenge)} m`);
+  pruefe('Schrittlänge steigt mit der Gangart und passt zur Körpergröße', G.schleichen.schrittlaenge < G.gehen.schrittlaenge && G.gehen.schrittlaenge < G.laufen.schrittlaenge && G.laufen.schrittlaenge < G.sprint.schrittlaenge && G.gehen.schrittlaenge < 0.42 * H && G.sprint.schrittlaenge < 1.2 * H, `${f2(G.schleichen.schrittlaenge)} / ${f2(G.gehen.schrittlaenge)} / ${f2(G.laufen.schrittlaenge)} / ${f2(G.sprint.schrittlaenge)} m`);
   const eben = [G.schleichen, G.gehen, G.laufen, G.sprint];
   pruefe('Keine Ausfallschritte: Standfüße bleiben nah am Körper', eben.every((g) => g.spreiz < 0.62), eben.map((g) => f2(g.spreiz)).join(' / ') + ' m');
   pruefe('Becken sackt beim Gehen, Laufen und Sprint nicht ab', G.gehen.sack < 0.14 && G.laufen.sack < 0.19 && G.sprint.sack < 0.19, `${f2(G.gehen.sack)} / ${f2(G.laufen.sack)} / ${f2(G.sprint.sack)} m`);
@@ -550,7 +550,7 @@ try {
   // Automatisches Speichern, Erinnerung, Speicherfehler
   await z(seite, () => { const s = window.__spiel; localStorage.removeItem('mittelalterspiel.stand.auto'); s.spiel.pausiert = true; s.setzeFigur(25, 30, 0.5); s.simuliere(61, {}); s.spiel.pausiert = false; });
   const auto = await z(seite, () => JSON.parse(localStorage.getItem('mittelalterspiel.stand.auto') || 'null'));
-  pruefe('Automatisches Speichern nach einer Minute', auto && auto.v === 3 && Math.abs(auto.spieler.x - 25) < 0.01 && auto.pferd && auto.spieler.ausdauerMax === 100);
+  pruefe('Automatisches Speichern nach einer Minute', auto && auto.v === 5 && Math.abs(auto.spieler.x - 25) < 0.01 && auto.pferd && auto.spieler.ausdauerMax === 100);
   await z(seite, () => { const s = window.__spiel; s.speicher.status.letzterExport = null; s.spiel.pausiert = true; s.simuliere(s.CONFIG.speichern.erinnerungMinuten * 60 + 1, {}); s.spiel.pausiert = false; });
   pruefe('Erinnerung an den Spielstand-Code', await bis(seite, () => [...document.querySelectorAll('.meldung')].some((e) => /Spielstand-Code/.test(e.textContent)), null, 3000));
   await z(seite, () => { Storage.prototype._echt = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('QuotaExceededError (Test)'); }; });

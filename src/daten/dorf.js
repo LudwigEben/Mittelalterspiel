@@ -1,0 +1,139 @@
+// Dorf des Übungsgeländes (Stufe 4a): ein erfundener Weiler, kein realer Ort.
+// Quellenstatus: erfunden. Bauweise als vorsichtige Annahme für eine ländliche Siedlung im Reich
+// zwischen 1150 und 1250: Pfostenbauten mit Flechtwerk und Lehm, Stroh- oder Schindeldach, offene
+// Herdstelle ohne Schornstein, Fensteröffnungen mit Läden statt Glas (ungeprüft im Einzelnen).
+// Ein Steinhaus mit Obergeschoss ist für ein Dorf ungewöhnlich; es dient hier dem Ausprobieren von Treppen.
+// Koordinaten: Gebäude und Außenanlagen relativ zur Dorfmitte (x nach Osten, z nach Süden), Möbel relativ
+// zur Gebäudemitte. dreh: Drehung um die Hochachse; ohne Drehung zeigt die Türseite nach Süden.
+const P = Math.PI;
+
+export const DORF = {
+  id: 'weiler', name: 'Weiler am Übungsgelände', status: 'erfunden',
+  hinweis: 'Erfundener Weiler zum Ausprobieren von Häusern, Gegenständen und Bewohnern. Kein realer Ort.',
+  mitte: { x: -25, z: 100 }, radius: 36, rand: 14,
+  ankunft: { x: 0.5, z: -9, gier: 0 },     // Ziel der Testhilfe „Zum Dorf“ (relativ zur Mitte)
+
+  // art: Bauform; wand: 'lehm' | 'holz' | 'stein'; dach: 'stroh' | 'schindel'; tuer.x: Lage der Tür an der Vorderseite.
+  // begehbar: mit Innenraum; ober: Obergeschoss (hoehe = Oberkante der Decke, luke = Öffnung in der Decke)
+  gebaeude: [
+    {
+      id: 'wohnhaus1', art: 'haus', name: 'Wohnhaus', wand: 'lehm', dach: 'stroh', x: -11, z: -16, dreh: P / 2, b: 6, t: 5, wandH: 2.4, begehbar: true, tuer: { x: 1.6 },
+      laeden: [{ seite: 'hinten', pos: 0.9, stock: 0 }],
+      moebel: [
+        { art: 'herd', x: 0.3, z: 0.1 },
+        { art: 'hocker', x: 0.3, z: 1.25, dreh: P },
+        { art: 'tisch', x: -1.8, z: -1.6, b: 1.2, t: 0.7 },
+        { art: 'hocker', x: -1.8, z: -0.8, dreh: P, tisch: true },
+        { art: 'bank', x: -2.5, z: 0.5, dreh: P / 2, l: 1.4 },
+        { art: 'bett', x: 2.25, z: -1.2, seite: -1 },
+        { art: 'truhe', x: -2.4, z: 1.75, dreh: P / 2 },
+      ],
+    },
+    {
+      id: 'steinhaus', art: 'haus', name: 'Steinhaus', wand: 'stein', dach: 'schindel', x: 13, z: -2, dreh: -P / 2, b: 7, t: 6.5, wandH: 5.1, begehbar: true, tuer: { x: -2.0 },
+      ober: { hoehe: 2.6, luke: { x0: -1.04, x1: 3.2, z0: -2.95, z1: -2.05 }, gelaender: true },
+      treppe: { x: 2.6, z: -2.5, breite: 0.9, stufen: 13, auftritt: 0.28, steigung: 0.2 },   // führt von x nach −x hinauf
+      laeden: [{ seite: 'links', pos: 0.6, stock: 0 }, { seite: 'vorn', pos: 1.0, stock: 1 }],
+      moebel: [
+        { art: 'herd', x: 2.3, z: 1.7 },
+        { art: 'tisch', x: 0.2, z: 0.7, b: 1.6, t: 0.8 },
+        { art: 'bank', x: 0.2, z: 1.55, dreh: P, l: 1.5, tisch: true },
+        { art: 'stuhl', x: 0.2, z: -0.2, dreh: 0, tisch: true },
+        { art: 'truhe', x: -2.85, z: -1.6, dreh: P / 2 },
+        { art: 'bett', x: -2.65, z: 1.2, seite: 1, stock: 1 },
+        { art: 'truhe', x: 2.8, z: 2.0, dreh: -P / 2, stock: 1 },
+        { art: 'hocker', x: 1.0, z: 0.4, dreh: 0, stock: 1 },
+      ],
+    },
+    {
+      id: 'leiterhaus', art: 'haus', name: 'Holzhaus', wand: 'holz', dach: 'schindel', x: -12, z: 2, dreh: P / 2, b: 6, t: 5.5, wandH: 4.7, begehbar: true, tuer: { x: -1.7 },
+      ober: { hoehe: 2.4, luke: { x0: 0.9, x1: 2.75, z0: -2.5, z1: -1.4 } },
+      leiter: { x0: 1.95, x1: 0.9, z: -1.95, obenX: 0.4 },     // Fuß, Anlehnpunkt an der Luke, Standpunkt oben
+      laeden: [{ seite: 'vorn', pos: 1.2, stock: 1 }],
+      moebel: [
+        { art: 'herd', x: -0.3, z: 0.2 },
+        { art: 'tisch', x: -1.9, z: -1.8, b: 1.2, t: 0.7 },
+        { art: 'hocker', x: -1.9, z: -1.0, dreh: P, tisch: true },
+        { art: 'bank', x: 2.5, z: 1.0, dreh: -P / 2, l: 1.4 },
+        { art: 'bett', x: -2.25, z: 1.3, seite: 1, stock: 1 },
+        { art: 'truhe', x: -2.4, z: -1.8, dreh: P / 2, stock: 1 },
+      ],
+    },
+    { id: 'wohnhaus2', art: 'haus', name: 'Wohnhaus', wand: 'lehm', dach: 'stroh', x: 11, z: -18, dreh: -P / 2, b: 6.5, t: 5, wandH: 2.4, tuer: { x: 1.2 } },
+    { id: 'wohnhaus3', art: 'haus', name: 'Wohnhaus', wand: 'holz', dach: 'stroh', x: 10, z: -30, dreh: 0, b: 6, t: 4.5, wandH: 2.3, tuer: { x: -1.2 } },
+    { id: 'wohnhaus4', art: 'haus', name: 'Wohnhaus', wand: 'lehm', dach: 'stroh', x: -9, z: 28, dreh: P, b: 6, t: 4.5, wandH: 2.3, tuer: { x: 1.0 } },
+    { id: 'kapelle', art: 'kapelle', name: 'Kapelle', wand: 'stein', dach: 'schindel', x: 6, z: 22, dreh: -P / 2, b: 5, t: 9, wandH: 3.6, tuer: { x: 0 } },
+    { id: 'schmiede', art: 'schmiede', name: 'Schmiede', wand: 'holz', dach: 'schindel', x: -13, z: 17, dreh: P / 2, b: 5, t: 4, wandH: 2.5 },
+    { id: 'scheune', art: 'scheune', name: 'Scheune', wand: 'holz', dach: 'stroh', x: 15, z: 11, dreh: -P / 2, b: 7, t: 5.5, wandH: 3.0, tuer: { x: 0 } },
+    { id: 'stall', art: 'scheune', name: 'Stall', wand: 'holz', dach: 'stroh', x: -10, z: -28, dreh: 0, b: 6, t: 4.5, wandH: 2.3, tuer: { x: 0 } },
+  ],
+  // Schmiede: Esse, Amboss und Standplatz des Schmieds (relativ zur Gebäudemitte)
+  schmiede: { esse: { x: -1.4, z: -1.2 }, amboss: { x: 0.5, z: 0.1 }, stand: { x: 0.5, z: 0.85, gier: P } },
+
+  // Außenanlagen (relativ zur Dorfmitte)
+  aussen: [
+    { art: 'brunnen', id: 'brunnen', x: 3.5, z: 3 },
+    { art: 'feuer', id: 'feuer1', x: -3.5, z: -6 },
+    { art: 'stamm', id: 'sitz1', x: -3.5, z: -4.35, dreh: P },
+    { art: 'stamm', id: 'sitz2', x: -5.15, z: -6, dreh: P / 2 },
+    { art: 'stamm', id: 'sitz3', x: -1.85, z: -6, dreh: -P / 2 },
+    { art: 'feuer', id: 'feuer2', x: 7, z: 12.5 },
+    { art: 'bank', id: 'bank2', x: 7, z: 14.2, dreh: P, l: 1.5 },
+    { art: 'bank', id: 'bank1', x: -7.9, z: -14.2, dreh: P / 2, l: 1.5 },
+    { art: 'holzstoss', x: -8.15, z: -19.7, dreh: P / 2 },
+    { art: 'holzstoss', x: 8.1, z: -21.6, dreh: P / 2 },
+    { art: 'holzstoss', x: -10.6, z: 19.6, dreh: P / 2 },
+    { art: 'zaun', x: -15.5, z: -23, l: 5, dreh: 0 },
+    { art: 'zaun', x: 17.5, z: -14, l: 6, dreh: P / 2 },
+    { art: 'zaun', x: 17.5, z: 20, l: 6, dreh: 0 },
+    { art: 'zaun', x: -16.5, z: 26, l: 5, dreh: 0 },
+  ],
+  // Wege im Dorf (Weltkoordinaten, wie in den Weltdaten)
+  wege: [
+    { id: 'dorfweg', breite: 2.4, punkte: [[4, 26], [-8, 46], [-20, 60], [-25, 70], [-25, 128]] },
+    { id: 'dorfgasse', breite: 1.8, punkte: [[-34, 102], [-13, 102]] },
+  ],
+
+  // Gegenstände zum Aufheben. haus: im Gebäude (Lage relativ zur Gebäudemitte, y über dem Boden des Geschosses),
+  // in: in dieser Truhe; ohne haus: Dorfmitte (x, z) oder freie Natur (wx, wz in Weltkoordinaten).
+  sachen: [
+    { id: 's-brot1', art: 'brot', haus: 'wohnhaus1', x: -2.05, z: -1.6, y: 0.78 },
+    { id: 's-krug1', art: 'krug', haus: 'wohnhaus1', x: -1.5, z: -1.7, y: 0.78 },
+    { id: 's-apfel1', art: 'apfel', haus: 'wohnhaus1', in: 0 },
+    { id: 's-messer1', art: 'messer', haus: 'steinhaus', x: 0.5, z: 0.6, y: 0.78 },
+    { id: 's-brot2', art: 'brot', haus: 'steinhaus', x: -0.1, z: 0.75, y: 0.78 },
+    { id: 's-beutel1', art: 'beutel', haus: 'steinhaus', in: 1 },
+    { id: 's-apfel2', art: 'apfel', haus: 'steinhaus', in: 0 },
+    { id: 's-seil1', art: 'seil', haus: 'leiterhaus', x: -0.6, z: 1.6, y: 0, stock: 1 },
+    { id: 's-messer2', art: 'messer', haus: 'leiterhaus', in: 0 },
+    { id: 's-krug2', art: 'krug', x: 4.5, z: 3.6 },
+    { id: 's-scheit1', art: 'holzscheit', x: -7.5, z: -20.4 },
+    { id: 's-scheit2', art: 'holzscheit', x: -4.6, z: -7.2 },
+    { id: 's-apfel3', art: 'apfel', wx: -14, wz: 2 },
+    { id: 's-scheit3', art: 'holzscheit', wx: -11.5, wz: 44 },
+    { id: 's-seil2', art: 'seil', wx: -95, wz: 73 },
+    { id: 's-beutel2', art: 'beutel', wx: 117, wz: 23 },
+  ],
+
+  // Dorfbewohner (Platzhalter). routine: 'schmied' | 'sitzt' | 'steht' | 'wasser' | 'geht' (Lage relativ zur Dorfmitte)
+  bewohner: [
+    { id: 'schmied', rolle: 'schmied', frau: false, kleid: 0x5a4636, haar: 0x3a2a1c, routine: { art: 'schmied' } },
+    { id: 'baeuerin1', rolle: 'baeuerin', frau: true, kleid: 0x6f7f5a, haar: 0xd9d2c0, routine: { art: 'wasser', von: [7.4, -13.2], zu: [3.5, 1.75] } },
+    { id: 'bauer1', rolle: 'bauer', frau: false, kleid: 0x7a6248, haar: 0x6b5236, routine: { art: 'sitzt', sitz: 'sitz3' } },
+    { id: 'knecht', rolle: 'knecht', frau: false, kleid: 0x58683f, haar: 0x2c2218, routine: { art: 'geht', punkte: [[1, -24], [1, -9], [-1, 8], [-1.6, 25]] } },
+    { id: 'alte', rolle: 'alte', frau: true, kleid: 0x4d4a55, haar: 0xe6e0d4, routine: { art: 'steht', x: 0.4, z: 19.2, gier: 0.8 } },
+    { id: 'magd', rolle: 'magd', frau: true, kleid: 0x8a5a3c, haar: 0xcfc8b4, routine: { art: 'geht', punkte: [[10, 9], [6.3, 6.8], [1.5, 5.5], [0.8, 0], [0.6, -13], [-4.5, -23.6], [-9.5, -24.6]] } },
+    { id: 'bauer2', rolle: 'bauer', frau: false, kleid: 0x65553f, haar: 0x8a7a5c, routine: { art: 'steht', x: -6.9, z: -21.3, gier: 2.6 } },
+    { id: 'baeuerin2', rolle: 'baeuerin', frau: true, kleid: 0x7c4f4a, haar: 0xddd6c4, routine: { art: 'steht', x: 8.35, z: 12.5, gier: -P / 2 } },
+  ],
+  // Kurze Sätze beim Ansprechen, je Rolle (frei erfunden, schlichtes Deutsch)
+  saetze: {
+    schmied: ['Das Eisen wartet nicht. Einen Augenblick.', 'Hufeisen, Nägel, Sicheln. Mehr verlangt hier keiner.', 'Vorsicht an der Esse, die Glut ist heiß.', 'Ein gutes Stück braucht seine Zeit.'],
+    baeuerin: ['Das Wasser trägt sich nicht von allein.', 'Der Brunnen ist tief, aber das Wasser ist gut.', 'Bei dem Wetter bleibt die Wäsche lange feucht.', 'Am Feuer ist noch Platz.'],
+    bauer: ['Am Feuer redet es sich am besten.', 'Die Ernte war ordentlich. Mehr sage ich dazu nicht.', 'Der Winter kommt früh genug.', 'Das Holz dort ist für den Herd gedacht.'],
+    knecht: ['Ich muss weiter, der Stall macht sich nicht von selbst.', 'Auf dem Weg nach Norden liegt der Übungsplatz.', 'Viel los ist hier nie.'],
+    magd: ['Die Scheune ist voll, zum Glück.', 'Ich bin den ganzen Tag auf den Beinen.', 'Das Pferd dort drüben ist ein schönes Tier.'],
+    alte: ['Die Kapelle steht länger, als ich lebe.', 'Früher standen hier nur drei Höfe.', 'Abends wird es kalt. Das Feuer hilft.', 'Ich sehe den Leuten gern zu.'],
+    dank: ['Danke. Das kann ich gut brauchen.', 'Das ist freundlich. Danke.', 'Vergelt es Gott.'],
+  },
+};

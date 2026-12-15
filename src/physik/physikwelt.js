@@ -31,8 +31,10 @@ export function erzeugePhysikwelt(gelaende) {
   }
 
   // Quader: Mittelpunkt x/z, Unter- und Oberkante y0/y1, halbe Maße hx/hz, Drehung um die Hochachse
-  function quader({ x, z, y0, y1, hx, hz, dreh = 0, cannonKoerper = true }) {
-    const k = { typ: 'quader', x, z, y0, y1, hx, hz, cos: Math.cos(dreh), sin: Math.sin(dreh) };
+  // decke: Geschossdecke oder Sturz (trägt von oben, schiebt nie zur Seite, begrenzt den Sprung von unten);
+  // aus: der Körper ist vorübergehend abgeschaltet (offene Tür)
+  function quader({ x, z, y0, y1, hx, hz, dreh = 0, cannonKoerper = true, decke = false }) {
+    const k = { typ: 'quader', x, z, y0, y1, hx, hz, cos: Math.cos(dreh), sin: Math.sin(dreh), decke, aus: false };
     trageEin(k, Math.hypot(hx, hz) + 0.5);
     if (cannonKoerper) {
       const b = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(hx, (y1 - y0) / 2, hz)) });
@@ -68,7 +70,7 @@ export function erzeugePhysikwelt(gelaende) {
     const liste = kandidaten(x, z);
     if (liste) {
       for (const k of liste) {
-        if (k.typ !== 'quader') continue;
+        if (k.typ !== 'quader' || k.aus) continue;
         if (k.y1 > h && k.y1 <= maxY && ueberGrundflaeche(k, x, z, rand)) h = k.y1;
       }
     }
@@ -83,7 +85,7 @@ export function erzeugePhysikwelt(gelaende) {
       const liste = kandidaten(p.x, p.z);
       if (!liste) break;
       for (const k of liste) {
-        if (k.y1 <= fussY + stufe || k.y0 >= kopfY) continue;
+        if (k.aus || k.decke || k.y1 <= fussY + stufe || k.y0 >= kopfY) continue;
         let nx = 0, nz = 0, tiefe = 0;
         const dx = p.x - k.x, dz = p.z - k.z;
         if (k.typ === 'zylinder') {
@@ -122,7 +124,7 @@ export function erzeugePhysikwelt(gelaende) {
     const liste = kandidaten(x, z);
     if (!liste) return false;
     for (const k of liste) {
-      if (k.y1 <= fussY + CONFIG.bewegung.stufenhoehe || k.y0 >= fussY + CONFIG.figur.groesse) continue;
+      if (k.aus || k.decke || k.y1 <= fussY + CONFIG.bewegung.stufenhoehe || k.y0 >= fussY + CONFIG.figur.groesse) continue;
       if (ueberGrundflaeche(k, x, z, rand)) return true;
     }
     return false;
@@ -142,7 +144,7 @@ export function erzeugePhysikwelt(gelaende) {
       for (const k of liste) {
         if (gesehen.has(k)) continue;
         gesehen.add(k);
-        if (k.y1 <= fussY + stufe || k.y0 >= fussY + 2) continue;
+        if (k.aus || k.decke || k.y1 <= fussY + stufe || k.y0 >= fussY + 2) continue;
         let t0, t1;
         const dx = k.x - x, dz = k.z - z;
         if (k.typ === 'zylinder') {
@@ -188,11 +190,19 @@ export function erzeugePhysikwelt(gelaende) {
     const liste = kandidaten(x, z);
     if (liste) {
       for (const k of liste) {
-        if (y > k.y1 + abstand || y < k.y0 - abstand) continue;
+        if (k.aus || y > k.y1 + abstand || y < k.y0 - abstand) continue;
         if (ueberGrundflaeche(k, x, z, abstand)) return true;
       }
     }
     return false;
+  }
+
+  // Unterkante der niedrigsten Decke über der Höhe y an dieser Stelle (Infinity: keine)
+  function deckeUeber(x, z, y) {
+    const liste = kandidaten(x, z);
+    let d = Infinity;
+    if (liste) for (const k of liste) if (k.decke && !k.aus && k.y0 >= y && k.y0 < d && ueberGrundflaeche(k, x, z, 0.05)) d = k.y0;
+    return d;
   }
 
   // Höchstes Hindernis (Oberkante über dem Gelände) in der Nähe, für Hinweise
@@ -201,7 +211,7 @@ export function erzeugePhysikwelt(gelaende) {
     let hoch = 0;
     if (liste) {
       for (const k of liste) {
-        if (k.typ !== 'quader') continue;
+        if (k.typ !== 'quader' || k.decke || k.aus) continue;
         if (ueberGrundflaeche(k, x, z, radius)) hoch = Math.max(hoch, k.y1 - gelaende.hoehe(k.x, k.z));
       }
     }
@@ -220,5 +230,5 @@ export function erzeugePhysikwelt(gelaende) {
     cannon.step(1 / 60, dt, 2);
   }
 
-  return { cannon, koerper, quader, zylinder, bodenhoehe, blockiert, koerperNahe, hindernisVoraus, quaderNahe, loeseSeitlich, punktVerdeckt, punktInHindernis, hindernisNahe, schritt };
+  return { cannon, koerper, quader, zylinder, bodenhoehe, blockiert, koerperNahe, hindernisVoraus, quaderNahe, loeseSeitlich, punktVerdeckt, punktInHindernis, hindernisNahe, deckeUeber, schritt };
 }

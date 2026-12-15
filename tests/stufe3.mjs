@@ -30,7 +30,7 @@ try {
   const offen = await z(seite, () => { const b = document.querySelector('#baukasten'); const n = (id) => document.querySelectorAll(`#b-${id} option`).length; const g = document.querySelector('#b-groesse'); return { sichtbar: !b.classList.contains('versteckt'), laeuft: window.__spiel.spiel.laeuft, min: g.min, max: g.max, schritt: g.step, wahl: { haut: n('haut'), gesicht: n('gesicht'), haarfarbe: n('haarfarbe'), haarlaenge: n('haarlaenge'), haarstil: n('haarstil'), bart: n('bart') }, kleidung: document.querySelectorAll('[id^="b-kl-"]').length }; });
   pruefe('„Neues Spiel“ öffnet den Figurenbaukasten, das Spiel beginnt noch nicht', offen.sichtbar && !offen.laeuft);
   pruefe('Auswahl: Körpergröße 1,60 bis 1,95 m stufenlos, Statur, Hautton, Gesicht, Haarfarbe, Haarlänge, Haarstil, Bart', offen.min === '1.6' && offen.max === '1.95' && Number(offen.schritt) <= 0.01 && offen.wahl.haut >= 5 && offen.wahl.gesicht >= 4 && offen.wahl.haarfarbe >= 6 && offen.wahl.haarlaenge === 3 && offen.wahl.haarstil >= 3 && offen.wahl.bart >= 3, JSON.stringify(offen.wahl));
-  pruefe('Kleidung: Kotte, Beinlinge, Schuhe, Gürtel, Überrock, Kapuze, Mantel', offen.kleidung === 7);
+  pruefe('Kleidung: Kotte, Beinlinge, Schuhe, Gürtel, Überrock, Waffenrock mit Kreuz, Kapuze, Mantel', offen.kleidung === 8);
   await warte(300);
   const v0 = await vorschau();
   await seite.screenshot({ path: `${AUFNAHMEN}/60-baukasten.png` });
@@ -96,11 +96,12 @@ try {
   await z(seite, () => { const s = window.__spiel; s.neuesSpiel({ merkmale: { groesse: 1.8 } }); s.setzePferd(60, 60, 0, false); s.pferd.verhalten.zustand.an = false; });
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="inventar"]');
   const seiteInv = await z(seite, () => ({ kleidung: document.querySelectorAll('[data-kleidung]').length, teile: [...document.querySelectorAll('[data-teil]')].map((e) => e.dataset.teil), an: [...document.querySelectorAll('[data-teil]')].filter((e) => e.checked).map((e) => e.dataset.teil), summe: document.querySelector('.inventar .summe').textContent, alt: !!document.querySelector('#e-ausruestung') }));
-  pruefe('Inventar im Menü: Kleidung, Rüstung (Gambeson, Kettenhemd, Kettenhaube, Helm, Schild) und Waffen mit Gewicht', seiteInv.kleidung === 7 && ['gambeson', 'kettenhemd', 'kettenhaube', 'helm', 'schild', 'schwert', 'axt', 'speer', 'kolben', 'dolch', 'bogen', 'armbrust'].every((t) => seiteInv.teile.includes(t)) && seiteInv.an.join() === 'uebungsschwert' && /Gesamtgewicht/.test(seiteInv.summe), seiteInv.summe.slice(0, 60));
+  pruefe('Inventar im Menü: Kleidung, Rüstung (Gambeson, Kettenhemd, Kettenhaube, Helm, Schild) und Waffen mit Gewicht', seiteInv.kleidung === 8 && ['gambeson', 'kettenhemd', 'kettenhaube', 'helm', 'schild', 'schwert', 'axt', 'speer', 'kolben', 'dolch', 'bogen', 'armbrust'].every((t) => seiteInv.teile.includes(t)) && seiteInv.an.join() === 'uebungsschwert' && /Gesamtgewicht/.test(seiteInv.summe), seiteInv.summe.slice(0, 60));
   await seite.screenshot({ path: `${AUFNAHMEN}/63-inventar.png` });
   await seite.click('#i-kettenhemd'); await seite.click('#i-helm'); await seite.selectOption('#i-kl-mantel', 'waidblau');
   const nachWahl = await z(seite, () => { const s = window.__spiel; let brust = null; s.figur.wurzel.traverse((o) => { if (o.name === 'brust') brust = o.material.color.getHex(); }); return { ausruestung: s.inventar.zustand.ausruestung, teile: s.figur.teile(), brust, kg: s.f.lastKg, summe: document.querySelector('.inventar .summe').textContent, an: document.querySelector('#i-kettenhemd').checked, mantel: s.inventar.zustand.kleidung.mantel }; });
   pruefe('Ausrüstungswahl über das Menü: Angelegtes erscheint an der Figur, das Gewicht zählt mit', nachWahl.ausruestung.includes('kettenhemd') && nachWahl.ausruestung.includes('helm') && nachWahl.teile.includes('helm') && nachWahl.brust === 0x8b9198 && nachWahl.an && nachWahl.mantel === 'waidblau' && nachWahl.teile.includes('mantel') && Math.abs(nachWahl.kg - (0.9 + 0.4 + 0.6 + 0.2 + 1.6 + 0.9 + 11 + 1.3)) < 0.01 && /16,9 kg/.test(nachWahl.summe), nachWahl.summe.slice(0, 60));
+  await z(seite, () => document.activeElement && document.activeElement.blur());
   await seite.keyboard.press('KeyM');
   const inv = await z(seite, () => {
     const s = window.__spiel, f = s.f, aus = {}; s.spiel.pausiert = true; const OST = Math.PI / 2, teich = s.gelaende.teiche[0];
@@ -150,7 +151,7 @@ try {
     s.wendeStandAn(s.speicher.importiere(code));
     return { code: code.slice(0, 5), vor, dazwischen, nach: { m: { ...s.merkmale }, inv: s.inventar.lies(), kg: s.f.lastKg, groesse: s.figur.masse.groesse, teile: s.figur.teile() } };
   });
-  pruefe('Spielstand behält Aussehen, Kleidung und Ausrüstung', ss.code === 'MAS3.' && Math.abs(ss.dazwischen - 1.78) < 0.001 && JSON.stringify(ss.vor.m) === JSON.stringify(ss.nach.m) && JSON.stringify(ss.vor.inv) === JSON.stringify(ss.nach.inv) && Math.abs(ss.nach.groesse - 1.66) < 0.001 && ss.nach.teile.includes('schild') && ss.nach.teile.includes('kapuze') && Math.abs(ss.vor.kg - ss.nach.kg) < 0.001, `${ss.nach.kg.toFixed(1)} kg`);
+  pruefe('Spielstand behält Aussehen, Kleidung und Ausrüstung', ss.code === 'MAS5.' && Math.abs(ss.dazwischen - 1.78) < 0.001 && JSON.stringify(ss.vor.m) === JSON.stringify(ss.nach.m) && JSON.stringify(ss.vor.inv) === JSON.stringify(ss.nach.inv) && Math.abs(ss.nach.groesse - 1.66) < 0.001 && ss.nach.teile.includes('schild') && ss.nach.teile.includes('kapuze') && Math.abs(ss.vor.kg - ss.nach.kg) < 0.001, `${ss.nach.kg.toFixed(1)} kg`);
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="code"]');
   await seite.fill('#code-feld', VORVERSION); await seite.click('button[data-a="codeEinlesen"]');
   const alt = await z(seite, () => { const s = window.__spiel; return { laeuft: s.spiel.laeuft, x: s.f.pos.x, groesse: s.figur.masse.groesse, m: s.merkmale, inv: s.inventar.lies(), kg: s.f.lastKg }; });
