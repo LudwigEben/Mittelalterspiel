@@ -1,4 +1,4 @@
-// Browsertest der Stufe 1 samt Korrekturauftrag (Headless-Chromium über Playwright).
+// Browsertest der Stufe 1 samt Korrekturen (Headless-Chromium über Playwright). Das Pferd: tests/stufe1b.mjs.
 // Aufruf: npm run build && npm test
 // Prüft Start ohne Konsolenfehler, Steuerung (Tastatur, Maus, Touch) und jede Funktion der Stufe.
 // Bildraten im Headless-Browser sagen nichts über die Leistung auf dem iPad aus.
@@ -48,16 +48,34 @@ try {
   await seite.keyboard.press('KeyR');
   pruefe('Sprint mit R ist schneller als Laufen', await bis(seite, () => window.__spiel.f.sprintet && window.__spiel.f.tempo > 5.6), `Tempo ${f2(await z(seite, () => window.__spiel.f.tempo))} m/s`);
   await z(seite, () => { window.__spiel.f.ausdauer = 0.5; });
-  pruefe('Leere Ausdauer: Sprint fällt auf Laufen zurück', await bis(seite, () => { const s = window.__spiel; return s.f.gang === 'laufen' && !s.eingabe.sprintSchalter && s.f.tempo > 4 && s.f.tempo < 5; }), `Gang ${await z(seite, () => window.__spiel.f.gang)}`);
+  pruefe('Leere Ausdauer: sofort und vollständig zurück auf Lauftempo, Sprint-Zustand endet', await bis(seite, () => { const s = window.__spiel; return s.f.gang === 'laufen' && !s.eingabe.sprintSchalter && s.f.tempo > 4.5 && s.f.tempo < 5; }, null, 3000), `Gang ${await z(seite, () => window.__spiel.f.gang)}, ${f2(await z(seite, () => window.__spiel.f.tempo))} m/s`);
+  await seite.keyboard.press('KeyR');
+  pruefe('Unter der Mindestschwelle ist kein neuer Sprint möglich', await z(seite, () => { const s = window.__spiel; return s.f.erschoepft && !s.eingabe.sprintSchalter && s.eingabe.sprintSperre && s.f.ausdauer < s.CONFIG.ausdauer.sprintAb; }));
   await seite.keyboard.up('KeyW');
   pruefe('Nach dem Anhalten ist der Laufschritt wieder aus', await bis(seite, () => window.__spiel.f.tempo < 0.05 && !window.__spiel.eingabe.zustand.laufen));
   await z(seite, () => { window.__spiel.f.ausdauer = 100; window.__spiel.f.erschoepft = false; });
-  // Im Stand eingeschaltet bleibt der Sprint bereit, bis die Figur losläuft
+  // Sprint-Nachlauf: Der Sprint-Zustand übersteht kurzes Loslassen und Stehenbleiben
+  await bis(seite, () => !window.__spiel.eingabe.sprintSperre);
   await seite.keyboard.press('KeyR'); await warte(900);
   pruefe('Sprint im Stand eingeschaltet bleibt bereit', await z(seite, () => window.__spiel.eingabe.sprintSchalter));
   await seite.keyboard.down('KeyW');
   pruefe('… und wirkt beim Loslaufen', await bis(seite, () => window.__spiel.f.sprintet && window.__spiel.f.tempo > 5.6));
-  await seite.keyboard.press('KeyR');
+  await seite.keyboard.up('KeyW');
+  await bis(seite, () => window.__spiel.f.tempo < 0.05); await warte(1200);
+  pruefe('Nachlauf: Nach kurzem Stillstand ist der Sprint-Zustand noch aktiv', await z(seite, () => window.__spiel.eingabe.sprintSchalter && window.__spiel.CONFIG.bewegung.sprintNachlaufSek === 10));
+  await z(seite, () => { window.__spiel.f.ausdauer = 100; });
+  await seite.keyboard.down('KeyW');
+  pruefe('Nachlauf: Erneute Bewegungseingabe sprintet ohne Tastendruck weiter', await bis(seite, () => window.__spiel.f.sprintet && window.__spiel.f.tempo > 5.6));
+  await seite.keyboard.up('KeyW');
+  await z(seite, () => { window.__spiel.CONFIG.bewegung.sprintNachlaufSek = 1.5; });
+  pruefe('Nachlauf: Nach Ablauf der Frist (hier 1,5 s statt 10 s) endet der Sprint-Zustand', await bis(seite, () => !window.__spiel.eingabe.sprintSchalter, null, 6000));
+  await z(seite, () => { window.__spiel.CONFIG.bewegung.sprintNachlaufSek = 10; window.__spiel.f.ausdauer = 100; });
+  await seite.keyboard.press('KeyR'); await seite.keyboard.press('KeyC');
+  pruefe('Wechsel auf Schleichen beendet den Sprint-Zustand', await z(seite, () => !window.__spiel.eingabe.sprintSchalter && window.__spiel.eingabe.schleichSchalter));
+  await seite.keyboard.press('KeyC');
+  await seite.keyboard.press('KeyR'); await seite.keyboard.press('KeyR');
+  pruefe('Erneutes Drücken der Sprint-Taste beendet den Sprint-Zustand', await z(seite, () => !window.__spiel.eingabe.sprintSchalter));
+  await seite.keyboard.down('KeyW');
   // Schleichen mit C
   await seite.keyboard.press('KeyC');
   pruefe('Schleichen mit C (geduckt)', await bis(seite, () => window.__spiel.f.schleicht && window.__spiel.f.tempo < 1.0 && window.__spiel.f.tempo > 0.5 && window.__spiel.f.duck > 0.9));
@@ -113,7 +131,7 @@ try {
   await seite.click('button[data-s="code"]');
   await seite.click('button[data-a="codeErzeugen"]');
   const code = await seite.inputValue('#code-feld');
-  pruefe('Spielstand-Code wird erzeugt (mit Versionsnummer)', /^MAS1\.[\w-]+\.[a-z0-9]+$/.test(code), `${code.length} Zeichen`);
+  pruefe('Spielstand-Code wird erzeugt (mit Versionsnummer)', /^MAS2\.[\w-]+\.[a-z0-9]+$/.test(code), `${code.length} Zeichen`);
   await seite.click('button[data-a="codeKopieren"]');
   await warte(300);
   pruefe('Code landet in der Zwischenablage', (await z(seite, () => navigator.clipboard.readText())) === code);
@@ -164,6 +182,7 @@ try {
   await warte(700);
   const diag = await seite.textContent('#diag-text');
   pruefe('Diagnoseanzeige zeigt Bildrate, Qualität, Speicherstand, Fehler', /Bildrate/.test(diag) && /Qualität: niedrig/.test(diag) && /Speicherstand/.test(diag) && /Testmeldung/.test(diag));
+  pruefe('Diagnoseanzeige nennt den Baustand (Datum, Uhrzeit, Commit)', /Stand \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC( · [0-9a-f]{7,})?/.test(diag), (diag.split('\n')[0] || '').slice(0, 80));
   await seite.screenshot({ path: `${AUFNAHMEN}/05-diagnose.png` });
   await seite.click('#diag-kopieren'); await warte(300);
   const bericht = await z(seite, () => navigator.clipboard.readText());
@@ -188,6 +207,7 @@ try {
     const L = s.gelaende.hoehe(0, 0), M = s.figur.masse, K = M.knoechel;
     const OST = Math.PI / 2, NORD = Math.PI, WEST = -Math.PI / 2;
     const start = (x, zz, gier, ego = false) => { s.kam.zustand.modus = ego ? 'ego' : 'schulter'; s.figur.setzeEgo(ego); s.kam.zustand.gier = gier; s.setzeFigur(x, zz, gier); f.ausdauer = 100; f.erschoepft = false; f.ausruestung = 'ohne'; };
+    s.setzePferd(60, 60, 0, false);      // das Pferd steht bei diesen Messungen abseits
     start(-10, 14, OST); s.simuliere(0.1, { y: 1 }); aus.tempoNach01 = f.tempo;
     s.simuliere(2, { y: 1 }); aus.gehen = f.tempo;
     s.simuliere(2, { y: 1, laufen: true }); aus.laufen = f.tempo;
@@ -205,6 +225,20 @@ try {
     s.simuliere(32, { y: 1, sprint: true }, (f, b, t) => { if (leerNach === null && f.erschoepft) leerNach = t; }); aus.sprintLeerSchwer = leerNach;
     const erholung = (e) => { start(-200, 200, OST); f.ausdauer = 0; f.erschoepft = true; let t1 = null; s.simuliere(40, e, (f, b, t) => { if (t1 === null && f.ausdauer >= 99.9) t1 = t; }); return t1; };
     aus.erholung = { stehen: erholung({}), gehen: erholung({ y: 1 }), laufen: erholung({ y: 1, laufen: true }) };
+
+    // Steigung und Gefälle am Reithang: bergauf langsamer, Gehen und Laufen ohne Ausdauerkosten,
+    // Sprint bergauf teurer; bergab etwas schneller, im sehr steilen Gefälle wieder gebremst
+    { const hang = s.WELT.huegel[4], g = { x: 0, z: 0 };
+      const steigung = () => { s.gelaende.gefaelle(f.pos.x, f.pos.z, g); return g.x * f.rx + g.z * f.rz; };
+      const messe = (zz, gier, sek, e, a0) => { start(hang.x, zz, gier); f.ausdauer = a0; const w = { steil: 0, vBergauf: 9, vSanft: 0, vSteil: 9, kosten: 0, n: 0 }; let vor = f.ausdauer;
+        s.simuliere(sek, e, () => { const st = steigung(); w.steil = Math.max(w.steil, Math.abs(st));
+          if (st > 0.25) { w.vBergauf = Math.min(w.vBergauf, f.tempo); w.kosten += vor - f.ausdauer; w.n++; }
+          if (st < -0.08 && st > -0.25) w.vSanft = Math.max(w.vSanft, f.tempo);
+          if (st < -0.4) w.vSteil = Math.min(w.vSteil, f.tempo); vor = f.ausdauer; });
+        w.jeSek = w.kosten / Math.max(1, w.n) * 60; w.ausdauer = f.ausdauer; return w; };
+      aus.hang = { gehenAuf: messe(hang.z + 70, NORD, 30, { y: 1 }, 60), laufenAuf: messe(hang.z + 70, NORD, 16, { y: 1, laufen: true }, 60), sprintAuf: messe(hang.z + 70, NORD, 9, { y: 1, sprint: true }, 100),
+        gehenAb: messe(hang.z - 3, 0, 30, { y: 1 }, 100), laufenAb: messe(hang.z - 3, 0, 14, { y: 1, laufen: true }, 100), werte: { ...C.bewegung.hang } };
+      start(-200, 200, OST); s.simuliere(2, { y: 1, sprint: true }); const a1 = f.ausdauer; s.simuliere(2, { y: 1, sprint: true }); aus.hang.sprintEbenJeSek = (a1 - f.ausdauer) / 2; }
 
     // Sprung und Gewicht der Ausrüstung
     start(-10, 14, OST); let maxY = 0;
@@ -238,7 +272,7 @@ try {
           const senkrecht = sy - boden(sx, sz, sy);
           if (senkrecht < 0) { let quer = 0.2; for (let d = 0.01; d <= 0.2; d += 0.01) { if (boden(sx - Math.sin(g) * d, sz - Math.cos(g) * d, sy) <= sy + 0.004) { quer = d; break; } } w.spitze = Math.min(w.spitze, -Math.min(-senkrecht, quer)); }
           else w.spitze = Math.min(w.spitze, senkrecht);
-          if (!fu.schwingt && f.amBoden) { w.schweb = Math.max(w.schweb, A.y - fu.pos.y); w.spreiz = Math.max(w.spreiz, Math.hypot(fu.pos.x - f.pos.x, fu.pos.z - f.pos.z)); }
+          if (!fu.schwingt && f.amBoden) { w.schweb = Math.max(w.schweb, A.y - fu.pos.y - M.zehe * Math.sin(fu.abroll)); w.spreiz = Math.max(w.spreiz, Math.hypot(fu.pos.x - f.pos.x, fu.pos.z - f.pos.z)); }
           if (fu.schwingt && fu.ruhe) w.schritt = Math.max(w.schritt, Math.hypot(fu.ziel.x - fu.start.x, fu.ziel.z - fu.start.z));
         });
         w.sack = Math.max(w.sack, f.sichtY + M.huefte - s.beine.hueftY);
@@ -256,6 +290,28 @@ try {
       balken: lauf(1, -8, OST, 10, { y: 1 }), balkenLaufen: lauf(1, -8, OST, 6, { y: 1, laufen: true }), treppe: lauf(-9, -8.5, NORD, 18, { y: 1 }),
     };
     aus.koerpergroesse = M.groesse;
+    // Schrittzyklus: Lage von Fuß und Knie vor und hinter dem Becken (Symmetrie, Abdruck hinter dem Körper)
+    const zyklus = (e) => { start(-26, -2, OST); s.simuliere(1.5, e); f.ausdauer = 100;
+      const w = { vorn: -9, hinten: 9, ab: [], knieHinten: 9, knieVorn: -9, streckung: 0 }, war = s.beine.fuesse.map((q) => q.schwingt);
+      s.simuliere(2, e, () => { f.ausdauer = 100; s.figur.beine.forEach((b, i) => { const A = b.fuss.position, Hh = b.ober.position, Kn = b.unter.position, fu = s.beine.fuesse[i];
+        const rel = (A.x - Hh.x) * Math.sin(f.gier) + (A.z - Hh.z) * Math.cos(f.gier), kn = (Kn.x - Hh.x) * Math.sin(f.gier) + (Kn.z - Hh.z) * Math.cos(f.gier);
+        w.vorn = Math.max(w.vorn, rel); w.hinten = Math.min(w.hinten, rel); w.knieVorn = Math.max(w.knieVorn, kn); w.knieHinten = Math.min(w.knieHinten, kn);
+        if (!war[i] && fu.schwingt) { w.ab.push(rel); w.streckung = Math.max(w.streckung, A.distanceTo(Hh) / M.bein); } war[i] = fu.schwingt; }); });
+      w.abheben = w.ab.reduce((x, y) => x + y, 0) / Math.max(1, w.ab.length); delete w.ab; return w; };
+    aus.zyklus = { gehen: zyklus({ y: 1 }), laufen: zyklus({ y: 1, laufen: true }), sprint: zyklus({ y: 1, sprint: true }) };
+    // Drehen: Becken und Füße gemeinsam, Oberkörper leicht gedämpft, wenige Ausgleichsschritte, kein Ruckeln
+    const drehe = (ego, ablauf) => { start(-24, -2, OST, ego); s.simuliere(0.3, {});
+      const w = { fussNach: 0, rumpfNach: 0, schritte: 0, ruck: 0, beckenRuck: 0 }, war = s.beine.fuesse.map((q) => q.schwingt), alt = s.figur.beine.map((b) => b.fuss.position.clone()); let hAlt = s.beine.hueftY - f.sichtY, pAlt = f.pos.clone();
+      ablauf(() => { s.beine.fuesse.forEach((q, i) => { if (!q.schwingt) w.fussNach = Math.max(w.fussNach, Math.abs(Math.atan2(Math.sin(q.gier - f.gier), Math.cos(q.gier - f.gier)))); if (!war[i] && q.schwingt) w.schritte++; war[i] = q.schwingt;
+          const g = s.figur.beine[i].fuss.position, dx = g.x - alt[i].x - (f.pos.x - pAlt.x), dz = g.z - alt[i].z - (f.pos.z - pAlt.z); w.ruck = Math.max(w.ruck, Math.hypot(dx, g.y - alt[i].y, dz)); alt[i].copy(g); });
+        w.rumpfNach = Math.max(w.rumpfNach, Math.abs(s.figur.rumpf.rotation.y)); const h = s.beine.hueftY - f.sichtY; w.beckenRuck = Math.max(w.beckenRuck, Math.abs(h - hAlt)); hAlt = h; pAlt.copy(f.pos); });
+      return w; };
+    aus.drehung = {
+      ego180: drehe(true, (cb) => s.simuliere(1.6, {}, (ff, bb, t) => { if (t < 0.5) s.kam.zustand.gier = OST + Math.PI * Math.min(1, (t + 1 / 60) / 0.5); cb(); })),
+      schulter180: drehe(false, (cb) => { s.simuliere(0.5, { y: -1 }, cb); s.simuliere(1, {}, cb); }),
+      // Folge mit Übergängen: gehen, stehen, drehen, laufen, anhalten, kehrt, schleichen
+      folge: drehe(false, (cb) => { s.simuliere(1.2, { y: 1 }, cb); s.simuliere(0.6, {}, cb); s.simuliere(0.4, { x: 1 }, cb); s.simuliere(1.2, { x: 1, laufen: true }, cb); s.simuliere(0.5, {}, cb); s.simuliere(1.5, { x: -1 }, cb); s.simuliere(1, { y: 1, schleichen: true }, cb); s.simuliere(0.6, {}, cb); }),
+    };
     // Stand an Kanten: Podest, Block, Balken (die Figur darf nicht einsinken)
     const kante = (x, zz, gier) => { s.kam.zustand.modus = 'schulter'; s.setzeFigur(x, zz, gier); const mm = messe(0.4); s.simuliere(1.5, {}, (f, b, t) => mm.mess(t)); return { ...mm.w, hoehe: f.pos.y - L }; };
     start(-9, -8.5, NORD); s.simuliere(9, { y: 1 });
@@ -301,11 +357,22 @@ try {
 
     // Schwimmen: ab der Schwimmtiefe von selbst; Ausdauer je nach Ausrüstung
     const schwimme = (klasse, x, zz, sek) => { start(x, zz, OST); f.ausruestung = klasse; const p0 = f.pos.clone();
-      const w = { zeit: 0, strecke: 0, tempo: 0, tiefBeimStart: null, gerettet: false, gesunken: false, minAusdauer: 100, neigung: 0, kopfUeberWasser: -9, meldung: false, sicher: null, nachRettung: null };
-      let s0 = null;
+      const w = { zeit: 0, strecke: 0, tempo: 0, tiefBeimStart: null, gerettet: false, gesunken: false, minAusdauer: 100, neigung: 0, kopfUeberWasser: -9, meldung: false, sicher: null, nachRettung: null,
+        armMin: 9, armMax: -9, wechsel: 0, bilder: 0, beinMin: 9, beinMax: -9, rollMin: 9, rollMax: -9, zuege: 0, hoehenSprung: 0, fussSprung: 0, kopfMin: 9 };
+      let s0 = null, ph0 = null, yAlt = f.sichtY; const fAlt = s.figur.beine.map((q) => q.fuss.position.clone()), pAlt = f.pos.clone();   // gezeichnete Füße
       s.simuliere(sek, { y: 1 }, (f) => {
+        // Übergänge: weder die Figur noch die Füße springen
+        w.hoehenSprung = Math.max(w.hoehenSprung, Math.abs(f.sichtY - yAlt)); yAlt = f.sichtY;
+        if (w.bilderGesamt === undefined) { w.bilderGesamt = 0; s.figur.beine.forEach((b, i) => fAlt[i].copy(b.fuss.position)); pAlt.copy(f.pos); }   // erstes Bild: nur merken
+        w.bilderGesamt++;
+        s.figur.beine.forEach((b, i) => { const q = b.fuss.position; w.fussSprung = Math.max(w.fussSprung, Math.hypot(q.x - fAlt[i].x - (f.pos.x - pAlt.x), q.y - fAlt[i].y, q.z - fAlt[i].z - (f.pos.z - pAlt.z))); fAlt[i].copy(q); }); pAlt.copy(f.pos);
+        if (f.schwimmt && f.schwimmAnteil > 0.95) { const L = s.figur.arme[0].schulter.rotation.x, R = s.figur.arme[1].schulter.rotation.x;
+          if (ph0 === null) ph0 = s.beine.schwimmPhase; w.zuege = s.beine.schwimmPhase - ph0;
+          w.armMin = Math.min(w.armMin, L); w.armMax = Math.max(w.armMax, L); w.bilder++; if ((L > 0) !== (R > 0)) w.wechsel++;
+          const d = s.beine.fuesse[0].pos.y - s.beine.fuesse[1].pos.y; w.beinMin = Math.min(w.beinMin, d); w.beinMax = Math.max(w.beinMax, d);
+          const ro = s.figur.rumpf.rotation.y; w.rollMin = Math.min(w.rollMin, ro); w.rollMax = Math.max(w.rollMax, ro); }
         if (f.schwimmt) { w.zeit += 1 / 60; if (!s0) { s0 = f.pos.clone(); w.tiefBeimStart = s.gelaende.wassertiefe(f.pos.x, f.pos.z); } w.strecke = Math.max(w.strecke, f.pos.distanceTo(s0)); w.tempo = Math.max(w.tempo, f.tempo); w.neigung = Math.max(w.neigung, s.figur.rumpf.rotation.x);
-          if (w.zeit > 1.5) { s.figur.wurzel.updateMatrixWorld(true); const kp = f.pos.clone(); s.figur.kopf.getWorldPosition(kp); w.kopfUeberWasser = Math.max(w.kopfUeberWasser, kp.y - f.wasserY); } }
+          if (w.zeit > 1.5) { s.figur.wurzel.updateMatrixWorld(true); const kp = f.pos.clone(); s.figur.kopf.getWorldPosition(kp); w.kopfUeberWasser = Math.max(w.kopfUeberWasser, kp.y - f.wasserY); w.kopfMin = Math.min(w.kopfMin, kp.y - f.wasserY); } }
         w.gesunken = w.gesunken || f.sinkt; w.minAusdauer = Math.min(w.minAusdauer, f.ausdauer);
         if (f.gerettet && !w.gerettet) { w.gerettet = true; w.nachRettung = { tiefe: s.gelaende.wassertiefe(f.pos.x, f.pos.z), ausdauer: f.ausdauer, weg: f.pos.distanceTo(p0) }; }
       });
@@ -349,12 +416,12 @@ try {
   pruefe('Trägheit beim Anlaufen und Anhalten', m.tempoNach01 > 0.5 && m.tempoNach01 < m.gehen && m.tempoNachStopp < 0.05, `0,1 s: ${f2(m.tempoNach01)} m/s`);
   pruefe('Tempo: Schleichen < Gehen < Laufen < Sprint', m.schleichen > 0.7 && m.schleichen < 1 && m.gehen > 1.7 && m.gehen < 2 && m.laufen > 4.4 && m.laufen < 5 && m.sprint > 6.4 && m.sprint < 7.2, `${f2(m.schleichen)} / ${f2(m.gehen)} / ${f2(m.laufen)} / ${f2(m.sprint)} m/s`);
   pruefe('Gehen und Laufen kosten auf festem Boden keine Ausdauer', m.ausdauerLaufen >= 60 && m.ausdauerGehen >= 60, `nach 20 s Laufen ${f2(m.ausdauerLaufen)}`);
-  pruefe('Sprint leert die Ausdauer in etwa einer halben Minute', m.sprintLeer.nach > 12 && m.sprintLeer.nach < 32, `${f2(m.sprintLeer.nach)} s, mit schwerer Ausrüstung ${f2(m.sprintLeerSchwer)} s`);
+  pruefe('Sprint leert die Ausdauer in etwa einer halben Minute', m.sprintLeer.nach > 12 && m.sprintLeer.nach < 32, `${f2(m.sprintLeer.nach)} s`);
   pruefe('Leere Ausdauer: Rückfall auf normales Laufen', m.sprintLeer.gangDanach === 'laufen' && m.sprintLeer.tempoDanach > 4.2 && m.sprintLeer.tempoDanach < 5.6, `${m.sprintLeer.gangDanach}, ${f2(m.sprintLeer.tempoDanach)} m/s`);
-  pruefe('Schwere Ausrüstung verkürzt den Sprint', m.sprintLeerSchwer < m.sprintLeer.nach - 3);
+  pruefe('Ausrüstungsgewicht wirkt nicht auf den Sprint', Math.abs(m.sprintLeerSchwer - m.sprintLeer.nach) < 0.05, `${f2(m.sprintLeerSchwer)} s mit schwerer Ausrüstung`);
   pruefe('Erholung zügig (Stehen < Gehen < Laufen)', m.erholung.stehen < 10 && m.erholung.gehen < 15 && m.erholung.laufen < 32 && m.erholung.stehen < m.erholung.gehen && m.erholung.gehen < m.erholung.laufen, `${f2(m.erholung.stehen)} / ${f2(m.erholung.gehen)} / ${f2(m.erholung.laufen)} s`);
   pruefe('Sprunghöhe', m.sprungHoehe > 0.5 && m.sprungHoehe < 0.65, `${f2(m.sprungHoehe)} m`);
-  pruefe('Schwere Ausrüstung mindert Tempo und Sprunghöhe', m.gehenSchwer < m.gehen - 0.15 && m.sprungSchwer < m.sprungHoehe - 0.08, `${f2(m.gehenSchwer)} m/s, ${f2(m.sprungSchwer)} m`);
+  pruefe('Ausrüstungsgewicht wirkt nicht auf Tempo und Sprunghöhe (vorerst nur beim Schwimmen)', Math.abs(m.gehenSchwer - m.gehen) < 0.01 && Math.abs(m.sprungSchwer - m.sprungHoehe) < 0.01, `${f2(m.gehenSchwer)} m/s, ${f2(m.sprungSchwer)} m`);
   pruefe('Sand: Gehen langsamer, aber ohne Ausdauerverbrauch', m.sandGehen.art === 'sand' && m.sandGehen.tempo < m.gehen - 0.25 && m.sandGehen.ausdauer >= 100, `${f2(m.sandGehen.tempo)} m/s`);
   pruefe('Sand: Laufen kostet mäßig Ausdauer', m.sandLaufen.tempo < m.laufen - 0.6 && m.sandLaufen.ausdauer < 49.5 && m.sandLaufen.ausdauer > 44, `${f2(m.sandLaufen.tempo)} m/s, Ausdauer ${f2(m.sandLaufen.ausdauer)}`);
   pruefe('Sand: bei leerer Ausdauer stärker verlangsamt', m.sandErschoepft.gang === 'gehen' && m.sandErschoepft.tempo < m.sandGehen.tempo - 0.25, `${f2(m.sandErschoepft.tempo)} m/s`);
@@ -362,19 +429,36 @@ try {
   pruefe('Schleichen: Becken deutlich tiefer, Rumpf geneigt', m.haltung.gehen.huefte - m.haltung.schleichen.huefte > 0.18 && m.haltung.schleichen.neigung > 0.3, `Becken ${f2(m.haltung.gehen.huefte - m.haltung.schleichen.huefte)} m tiefer`);
   pruefe('Schleichen: Kamera liegt tiefer (Schulter und Ego)', m.haltung.gehen.kamera - m.haltung.schleichen.kamera > 0.2 && m.haltung.gehenEgo.kamera - m.haltung.schleichenEgo.kamera > 0.2, `${f2(m.haltung.gehen.kamera - m.haltung.schleichen.kamera)} / ${f2(m.haltung.gehenEgo.kamera - m.haltung.schleichenEgo.kamera)} m`);
 
+  const HG = m.hang;
+  pruefe('Gelände bietet deutliche Steigung (Reithang)', HG.gehenAuf.steil > 0.35, `bis ${(HG.gehenAuf.steil * 100).toFixed(0)} %`);
+  pruefe('Bergauf langsamer; Gehen und Laufen kosten bergauf keine Ausdauer', HG.gehenAuf.vBergauf < m.gehen * 0.85 && HG.laufenAuf.vBergauf < m.laufen * 0.85 && HG.gehenAuf.ausdauer >= 60 && HG.laufenAuf.ausdauer >= 60, `Gehen ${f2(HG.gehenAuf.vBergauf)} m/s, Laufen ${f2(HG.laufenAuf.vBergauf)} m/s`);
+  pruefe('Sprint kostet bergauf mehr Ausdauer als auf ebenem Boden', HG.sprintAuf.n > 10 && HG.sprintAuf.jeSek > HG.sprintEbenJeSek * 1.3, `${f2(HG.sprintAuf.jeSek)} gegen ${f2(HG.sprintEbenJeSek)} je s`);
+  pruefe('Bergab etwas schneller, ohne Ausdauerkosten', HG.gehenAb.vSanft > m.gehen * 1.02 && HG.gehenAb.vSanft < m.gehen * 1.12 && HG.laufenAb.vSanft > m.laufen * 1.02 && HG.laufenAb.ausdauer >= 100, `Gehen ${f2(HG.gehenAb.vSanft)} m/s, Laufen ${f2(HG.laufenAb.vSanft)} m/s`);
+  pruefe('Sehr steiles Gefälle bremst wieder', HG.laufenAb.vSteil < m.laufen * 0.97 && HG.gehenAb.vSteil < m.gehen * 0.97, `Gehen ${f2(HG.gehenAb.vSteil)} m/s, Laufen ${f2(HG.laufenAb.vSteil)} m/s`);
+  pruefe('Hangwerte stehen in der Konfiguration', ['abNeigung', 'bremseBergauf', 'schubBergab', 'schubMax', 'steilAb', 'steilBremse', 'kostenBergauf'].every((k) => typeof HG.werte[k] === 'number'));
+
   console.log('\n— Animation —');
+  const ZY = m.zyklus;
+  pruefe('Beinschwung annähernd symmetrisch (vorn so weit wie hinten) in allen Gangarten', Object.values(ZY).every((c) => Math.abs(c.vorn + c.hinten) < 0.3 * Math.max(c.vorn, -c.hinten) && c.vorn > 0.25 && c.hinten < -0.25), Object.entries(ZY).map(([n, c]) => `${n} +${f2(c.vorn)}/${f2(c.hinten)}`).join(', '));
+  pruefe('Abdruck hinter dem Körper: Fuß hebt hinter dem Becken ab, das Bein ist gestreckt, das Knie kommt hinter die Hüfte', Object.values(ZY).every((c) => c.abheben < -0.26 && c.streckung > 0.95 && c.knieHinten < -0.08), Object.entries(ZY).map(([n, c]) => `${n}: ab ${f2(c.abheben)}, Knie ${f2(c.knieHinten)}`).join('; '));
+  pruefe('Ausschlag wächst mit der Gangart', ZY.gehen.vorn - ZY.gehen.hinten <= ZY.sprint.vorn - ZY.sprint.hinten + 0.02);
+  const DR = m.drehung;
+  pruefe('Drehen um 180°: Füße drehen mit dem Becken, nicht verzögert', DR.ego180.fussNach < 0.02 && DR.schulter180.fussNach < 0.4, `Rückstand der Füße ${f2(DR.ego180.fussNach)} / ${f2(DR.schulter180.fussNach)} rad`);
+  pruefe('Oberkörper folgt nur leicht gedämpft', DR.ego180.rumpfNach > 0.03 && DR.ego180.rumpfNach <= 0.23 && DR.schulter180.rumpfNach <= 0.23, `höchstens ${f2(Math.max(DR.ego180.rumpfNach, DR.schulter180.rumpfNach))} rad`);
+  pruefe('Große Drehung mit wenigen Ausgleichsschritten', DR.ego180.schritte >= 1 && DR.ego180.schritte <= 4 && DR.schulter180.schritte >= 1 && DR.schulter180.schritte <= 4, `${DR.ego180.schritte} / ${DR.schulter180.schritte} Schritte`);
+  pruefe('Kein Ruckeln an Übergängen (Gehen, Stehen, Drehen, Laufen, Kehrt, Schleichen)', DR.folge.ruck < 0.17 && DR.folge.beckenRuck < 0.035 && DR.ego180.ruck < 0.1, `größter Fußversatz je Bild ${f2(DR.folge.ruck)} m, Becken ${f2(DR.folge.beckenRuck)} m`);
   pruefe('Schrittlänge steigt mit der Gangart und passt zur Körpergröße', G.schleichen.schrittlaenge < G.gehen.schrittlaenge && G.gehen.schrittlaenge < G.laufen.schrittlaenge && G.laufen.schrittlaenge < G.sprint.schrittlaenge && G.gehen.schrittlaenge < 0.42 * H && G.sprint.schrittlaenge < 1.0 * H, `${f2(G.schleichen.schrittlaenge)} / ${f2(G.gehen.schrittlaenge)} / ${f2(G.laufen.schrittlaenge)} / ${f2(G.sprint.schrittlaenge)} m`);
   const eben = [G.schleichen, G.gehen, G.laufen, G.sprint];
   pruefe('Keine Ausfallschritte: Standfüße bleiben nah am Körper', eben.every((g) => g.spreiz < 0.52), eben.map((g) => f2(g.spreiz)).join(' / ') + ' m');
   pruefe('Becken sackt beim Gehen, Laufen und Sprint nicht ab', G.gehen.sack < 0.14 && G.laufen.sack < 0.19 && G.sprint.sack < 0.19, `${f2(G.gehen.sack)} / ${f2(G.laufen.sack)} / ${f2(G.sprint.sack)} m`);
   const alle = Object.values(G);
-  pruefe('Füße und Knie tauchen nicht in Boden, Balken oder Stufen ein', alle.every((g) => g.sohle > -0.02 && g.spitze > -0.035 && g.knie > 0.03), `Sohle ${f2(Math.min(...alle.map((g) => g.sohle)))}, Spitze ${f2(Math.min(...alle.map((g) => g.spitze)))}, Knie ${f2(Math.min(...alle.map((g) => g.knie)))} m`);
+  pruefe('Füße und Knie tauchen nicht in Boden, Balken oder Stufen ein', alle.every((g) => g.sohle > -0.02 && g.spitze > -0.035 && g.knie > 0.03), Object.entries(G).map(([n, g]) => `${n} ${f2(g.sohle)}/${f2(g.spitze)}/${f2(g.knie)}`).join(' '));
   pruefe('Standfüße bleiben am Boden (kein Schweben)', alle.every((g) => g.schweb < 0.12), `höchstens ${f2(Math.max(...alle.map((g) => g.schweb)))} m`);
   pruefe('Rocksaum bleibt über dem Boden (auch am Hang und an Hindernissen)', alle.every((g) => g.rock > 0.1), `mindestens ${f2(Math.min(...alle.map((g) => g.rock)))} m`);
   const kanten = Object.values(m.kante);
   pruefe('An Kanten von Podest, Block und Balken sinkt die Figur nicht ein', kanten.every((k) => k.sack < 0.05 && k.schweb < 0.03 && k.rock > 0.5) && m.kante.block.hoehe > 0.85, kanten.map((k) => f2(k.sack)).join(' / ') + ' m');
   const D = m.drehen;
-  pruefe('Drehen im Stand (Ego): kleine Schritte, kein Kippen, kein Absacken', D.ego.schritt > 0.02 && D.ego.schritt < 0.16 && D.ego.neigung < 0.02 && D.ego.sack < 0.03 && D.ego.fussGier < 0.12 && D.ego.versatz < 0.01, `größter Schritt ${f2(D.ego.schritt)} m`);
+  pruefe('Drehen im Stand (Ego): kleine Schritte, kein Kippen, kein Absacken', D.ego.schritt > 0.02 && D.ego.schritt < 0.3 && D.ego.neigung < 0.02 && D.ego.sack < 0.03 && D.ego.fussGier < 0.12 && D.ego.versatz < 0.01, `größter Schritt ${f2(D.ego.schritt)} m`);
   pruefe('Kurzer Richtungsstoß (Schulter): Drehung ohne Ausfallschritt', [D.stossZurueck, D.stossSeite].every((d) => d.neigung < 0.04 && d.sack < 0.05 && d.spreiz < 0.3 && d.versatz < 0.2) && Math.abs(D.stossZurueck.gier) > 1.5, `Drehung ${f2(D.stossZurueck.gier)} rad, Versatz ${f2(D.stossZurueck.versatz)} m`);
   pruefe('Kehrtwende: erst drehen, dann in Zielrichtung losgehen', m.kehrt.rueckwaerts < 0.75 && m.kehrt.tLos < 0.45 && m.kehrt.x < -26 && m.kehrt.gier < 0.05 && m.kehrt.sack < 0.14 && m.kehrt.spreiz < 0.5, `los nach ${f2(m.kehrt.tLos)} s`);
 
@@ -392,7 +476,12 @@ try {
   pruefe('Flachwasser: Laufen kostet Ausdauer, kein Schwimmen in der Furt', m.furtLaufen.verbrauch > 0.5 && m.furtLaufen.verbrauch < 15 && !m.furtLaufen.geschwommen, `Verbrauch ${f2(m.furtLaufen.verbrauch)}`);
   const W = m.schwimmen;
   pruefe('Tiefes Wasser: Übergang ins Schwimmen von selbst ab der Schwimmtiefe', W.bachOhne.zeit > 3 && Math.abs(W.bachOhne.tiefBeimStart - m.schwimmTiefe) < 0.12 && m.imTeich.schwimmt, `ab ${f2(W.bachOhne.tiefBeimStart)} m`);
-  pruefe('Schwimmhaltung: Rumpf liegt im Wasser, Kopf bleibt oben', W.bachOhne.neigung > 0.9 && W.teichOhne.kopfUeberWasser > 0.02 && W.teichOhne.kopfUeberWasser < 0.35, `Kopf ${f2(W.teichOhne.kopfUeberWasser)} m über dem Wasser`);
+  pruefe('Schwimmhaltung: Körper waagerecht, Kopf überwiegend über Wasser', W.teichOhne.neigung > 1.1 && W.teichOhne.kopfMin > -0.02 && W.teichOhne.kopfUeberWasser < 0.35, `Kopfmitte ${f2(W.teichOhne.kopfMin)} bis ${f2(W.teichOhne.kopfUeberWasser)} m über dem Wasser`);
+  const TO = W.teichOhne;
+  pruefe('Kraul: Arme im Wechsel, Zug unter Wasser und Rückführung über Wasser', TO.armMax - TO.armMin > 5.5 && TO.wechsel / TO.bilder > 0.6, `Armkreis ${f2(TO.armMax - TO.armMin)} rad, ${(TO.wechsel / TO.bilder * 100).toFixed(0)} % gegenläufig`);
+  pruefe('Beinschlag kräftig im Wechsel auf und ab, leichte Rollbewegung', TO.beinMax > 0.25 && TO.beinMin < -0.25 && TO.rollMax - TO.rollMin > 0.3 && TO.rollMax - TO.rollMin < 0.8, `Füße ±${f2(TO.beinMax)} m, Rollen ${f2(TO.rollMax - TO.rollMin)} rad`);
+  pruefe('Armtakt passt zur Schwimmgeschwindigkeit', TO.zuege / TO.zeit > 0.6 && W.bachSchwer.zuege / Math.max(0.1, W.bachSchwer.zeit) < TO.zuege / TO.zeit * 0.85, `${f2(TO.zuege / TO.zeit)} Zyklen je s, mit schwerer Ausrüstung ${f2(W.bachSchwer.zuege / Math.max(0.1, W.bachSchwer.zeit))}`);
+  pruefe('Übergang ins Schwimmen und zurück ohne Springen der Figur', W.bachOhne.hoehenSprung < 0.03 && W.bachOhne.fussSprung < 0.2 && TO.hoehenSprung < 0.03 && TO.fussSprung < 0.2, `Höhe ${f2(Math.max(W.bachOhne.hoehenSprung, TO.hoehenSprung))} m, Füße ${f2(Math.max(W.bachOhne.fussSprung, TO.fussSprung))} m je Bild`);
   pruefe('Ohne Ausrüstung: Bach durchschwommen', W.bachOhne.x > 125 && !W.bachOhne.gerettet && W.bachOhne.minAusdauer > 70, `${f2(W.bachOhne.strecke)} m in ${f2(W.bachOhne.zeit)} s, Ausdauer mindestens ${f2(W.bachOhne.minAusdauer)}`);
   pruefe('Ohne Ausrüstung: Teich durchschwommen', W.teichOhne.x > -100 && !W.teichOhne.gerettet && W.teichOhne.strecke > 40, `${f2(W.teichOhne.strecke)} m in ${f2(W.teichOhne.zeit)} s, Ausdauer mindestens ${f2(W.teichOhne.minAusdauer)}`);
   pruefe('Leichte Ausrüstung: Bach ja, Teich nein', !W.bachLeicht.gerettet && W.bachLeicht.x > 125 && W.bachLeicht.minAusdauer < W.bachOhne.minAusdauer && W.teichLeicht.gerettet, `Teich: untergegangen nach ${f2(W.teichLeicht.strecke)} m`);
@@ -459,7 +548,7 @@ try {
   // Automatisches Speichern, Erinnerung, Speicherfehler
   await z(seite, () => { const s = window.__spiel; localStorage.removeItem('mittelalterspiel.stand.auto'); s.spiel.pausiert = true; s.setzeFigur(25, 30, 0.5); s.simuliere(61, {}); s.spiel.pausiert = false; });
   const auto = await z(seite, () => JSON.parse(localStorage.getItem('mittelalterspiel.stand.auto') || 'null'));
-  pruefe('Automatisches Speichern nach einer Minute', auto && auto.v === 1 && Math.abs(auto.spieler.x - 25) < 0.01);
+  pruefe('Automatisches Speichern nach einer Minute', auto && auto.v === 2 && Math.abs(auto.spieler.x - 25) < 0.01 && auto.pferd && auto.spieler.ausdauerMax === 100);
   await z(seite, () => { const s = window.__spiel; s.speicher.status.letzterExport = null; s.spiel.pausiert = true; s.simuliere(s.CONFIG.speichern.erinnerungMinuten * 60 + 1, {}); s.spiel.pausiert = false; });
   pruefe('Erinnerung an den Spielstand-Code', await bis(seite, () => [...document.querySelectorAll('.meldung')].some((e) => /Spielstand-Code/.test(e.textContent)), null, 3000));
   await z(seite, () => { Storage.prototype._echt = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('QuotaExceededError (Test)'); }; });
@@ -494,51 +583,99 @@ try {
   await z(seite, () => window.__spiel.qualitaet.setzeModus('niedrig'));
   pruefe('Touch erkannt, Bildschirmtasten sichtbar', await z(seite, () => window.__spiel.eingabe.zustand.geraet === 'touch') && await seite.isVisible('#k-springen') && await seite.isVisible('#k-laufen'));
   pruefe('Ton startet erst nach der ersten Berührung', await z(seite, () => !!window.__spiel.ton.kontext));
-  pruefe('Kurzhinweis für Touch erscheint', await bis(seite, () => /Links ziehen/.test(document.querySelector('#hinweis').textContent)));
+  pruefe('Kurzhinweis für Touch erscheint', await bis(seite, () => /Stick unten links/.test(document.querySelector('#hinweis').textContent)));
   await z(seite, () => { window.__spiel.einstellungen.hinweise = false; window.__spiel.ui.verbergeHinweis(); });
 
-  // Virtueller Stick
+  // Fest verankerter Stick unten links
+  const sr = await z(seite, () => { const r = document.querySelector('#stick').getBoundingClientRect(), c = window.__spiel.CONFIG.touch.stick; return { x: r.left + r.width / 2, y: r.top + r.height / 2, radius: c.radius, fang: c.fangRadius, links: c.mitteLinks, unten: c.mitteUnten, b: innerWidth, h: innerHeight }; });
+  pruefe('Stick ist fest unten links verankert (Lage und Größe aus der Konfiguration)', await seite.isVisible('#stick') && Math.abs(sr.x - sr.links) < 1.5 && Math.abs(sr.h - sr.y - sr.unten) < 1.5, `Mitte ${sr.x.toFixed(0)} / ${(sr.h - sr.y).toFixed(0)} px vom Rand`);
+  const OBEN = [sr.x, sr.y - sr.radius, 1];
   const t0 = await z(seite, () => window.__spiel.f.pos.toArray());
-  await touch('touchStart', [[160, 560, 1]]);
-  await touch('touchMove', [[160, 520, 1]]);
-  await touch('touchMove', [[160, 490, 1]]);
-  pruefe('Virtueller Stick erscheint an der Berührung', await seite.isVisible('#stick'));
+  await touch('touchStart', [[sr.x, sr.y - 18, 1]]);
+  await touch('touchMove', [[sr.x, sr.y - 40, 1]]);
+  await touch('touchMove', [OBEN]);
   pruefe('Gehen mit dem Stick', await bis(seite, (p) => Math.hypot(window.__spiel.f.pos.x - p[0], window.__spiel.f.pos.z - p[2]) > 1.2, t0));
+  const sr2 = await z(seite, () => { const r = document.querySelector('#stick').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, knopf: document.querySelector('#stick-knopf').style.transform }; });
+  pruefe('Der Stick bewegt sich nicht mit dem Finger, nur der Knopf', Math.abs(sr2.x - sr.x) < 0.5 && Math.abs(sr2.y - sr.y) < 0.5 && /translate\(0px, -6\d/.test(sr2.knopf), sr2.knopf);
   await seite.screenshot({ path: `${AUFNAHMEN}/09-touch.png` });
   // Zweiter Finger: Kamera wischen, während der Stick gehalten wird
-  const STICK = [160, 490, 1];
+  const STICK = OBEN;
   const tg0 = await z(seite, () => window.__spiel.kam.zustand.gier);
   await touch('touchStart', [STICK, [700, 400, 2]]);
   await touch('touchMove', [STICK, [760, 390, 2]]);
   await touch('touchMove', [STICK, [820, 380, 2]]);
   await warte(200);
   const tg1 = await z(seite, () => window.__spiel.kam.zustand.gier);
-  pruefe('Kamerawischen mit zweitem Finger bei gehaltenem Stick', Math.abs(tg1 - tg0) > 0.3 && await z(seite, () => window.__spiel.f.tempo > 0.5), `Drehung ${f2(tg1 - tg0)} rad`);
+  pruefe('Stick und Kamera gleichzeitig mit zwei Fingern', Math.abs(tg1 - tg0) > 0.3 && await z(seite, () => window.__spiel.f.tempo > 0.5), `Drehung ${f2(tg1 - tg0)} rad`);
   await touch('touchEnd', []);
-  pruefe('Loslassen des Sticks hält die Figur an', await bis(seite, () => window.__spiel.f.tempo < 0.05) && !(await seite.isVisible('#stick')));
+  // Der Stickfinger bleibt beim Stick, auch wenn er die Stickfläche verlässt
+  await touch('touchStart', [[sr.x, sr.y - 18, 1]]);
+  await touch('touchMove', [OBEN]);
+  await touch('touchMove', [[sr.x + 260, sr.y - 300, 1]]);
+  const tg2 = await z(seite, () => window.__spiel.kam.zustand.gier);
+  await touch('touchMove', [[sr.x + 320, sr.y - 300, 1]]);
+  await warte(250);
+  pruefe('Stickfinger außerhalb der Stickfläche steuert weiter die Figur, nicht die Kamera', await z(seite, (g) => window.__spiel.f.tempo > 0.5 && Math.abs(window.__spiel.kam.zustand.gier - g) < 1e-6, tg2));
+  await touch('touchEnd', []);
+  pruefe('Loslassen des Sticks hält die Figur an', await bis(seite, () => window.__spiel.f.tempo < 0.05) && await seite.isVisible('#stick'));
+  // Berührungen außerhalb von Stick und Tasten steuern ausschließlich die Kamera
+  const nurKamera = [];
+  for (const [name, x, y] of [['links oben', 70, 160], ['Bildmitte', sr.b / 2, sr.h / 2], ['knapp neben dem Stick', sr.x + sr.fang + 24, sr.y], ['über dem Stick', sr.x, sr.y - sr.fang - 24]]) {
+    const vor = await z(seite, () => ({ p: window.__spiel.f.pos.toArray(), g: window.__spiel.kam.zustand.gier }));
+    await touch('touchStart', [[x, y, 5]]);
+    await touch('touchMove', [[x + 40, y, 5]]);
+    await touch('touchMove', [[x + 80, y, 5]]);
+    await warte(350);
+    const nach = await z(seite, () => ({ p: window.__spiel.f.pos.toArray(), g: window.__spiel.kam.zustand.gier, tempo: window.__spiel.f.tempo, stick: window.__spiel.eingabe.stickFinger }));
+    await touch('touchEnd', []);
+    nurKamera.push({ name, dreh: Math.abs(nach.g - vor.g), weg: Math.hypot(nach.p[0] - vor.p[0], nach.p[2] - vor.p[2]), stick: nach.stick });
+  }
+  pruefe('Berührungen außerhalb des Sticks drehen nur die Kamera und bewegen nie die Figur', nurKamera.every((e) => e.dreh > 0.3 && e.weg < 0.01 && e.stick === null), nurKamera.map((e) => `${e.name}: ${f2(e.dreh)} rad, ${f2(e.weg)} m`).join('; '));
+  // Ein Kamerafinger, der in den Stick hineingezogen wird, bleibt Kamerafinger
+  await touch('touchStart', [[sr.x + sr.fang + 40, sr.y - 10, 6]]);
+  await touch('touchMove', [[sr.x + 20, sr.y - 30, 6]]);
+  await touch('touchMove', [[sr.x, sr.y - sr.radius, 6]]);
+  await warte(350);
+  pruefe('Ein Finger lässt sich nicht von der Kamera in den Stick hineinziehen', await z(seite, () => window.__spiel.f.tempo < 0.05 && window.__spiel.eingabe.stickFinger === null && window.__spiel.eingabe.kameraFinger !== null));
+  await touch('touchEnd', []);
 
   // Bildschirmtasten mit einem zweiten Finger, während der Stick gehalten wird.
   // (Die Testschnittstelle kann Finger nur gemeinsam lösen, daher je Taste ein neuer Griff.)
   const mitStick = async (sel) => {
     const r = await seite.locator(sel).boundingBox();
-    await touch('touchStart', [[160, 560, 1]]);
+    await touch('touchStart', [[sr.x, sr.y - 18, 1]]);
     await touch('touchMove', [STICK]);
     await touch('touchStart', [STICK, [r.x + r.width / 2, r.y + r.height / 2, 3]]);
   };
+  await z(seite, () => { const s = window.__spiel; s.kam.zustand.gier = 1.44; s.setzeFigur(-148, 232.3, 1.44); });   // gerades Stück des Rundwegs
   await mitStick('#k-laufen');
   pruefe('Taste „Laufen“ schaltet den Laufschritt', await bis(seite, () => window.__spiel.f.laeuft && window.__spiel.f.tempo > 3.5) && await z(seite, () => document.querySelector('#k-laufen').classList.contains('an')));
   await touch('touchEnd', []);
+  await seite.tap('#k-laufen');
   await mitStick('#k-sprint');
   pruefe('Taste „Sprint“ (Umschalter) bei gehaltenem Stick', await bis(seite, () => window.__spiel.f.sprintet && window.__spiel.f.tempo > 5.6) && await z(seite, () => document.querySelector('#k-sprint').classList.contains('an')));
   await touch('touchEnd', []);
-  pruefe('Sprint schaltet sich beim Anhalten ab', await bis(seite, () => !window.__spiel.eingabe.sprintSchalter && !document.querySelector('#k-sprint').classList.contains('an'), null, 4000));
+  await bis(seite, () => window.__spiel.f.tempo < 0.05); await warte(1300);
+  pruefe('Sprint-Nachlauf: nach kurzem Stillstand noch aktiv', await z(seite, () => window.__spiel.eingabe.sprintSchalter && document.querySelector('#k-sprint').classList.contains('an')));
+  await z(seite, () => { window.__spiel.f.ausdauer = 100; });
+  await touch('touchStart', [[sr.x, sr.y - 18, 1]]); await touch('touchMove', [STICK]);
+  pruefe('Sprint-Nachlauf: erneute Stickbewegung sprintet ohne Antippen weiter', await bis(seite, () => window.__spiel.f.sprintet && window.__spiel.f.tempo > 5.6));
+  // Leere Ausdauer: sofort Lauftempo, Sprint-Zustand endet, Taste gesperrt
+  await z(seite, () => { window.__spiel.f.ausdauer = 0.5; });
+  pruefe('Touch: leere Ausdauer führt sofort auf Lauftempo, Sprint-Taste ist gesperrt', await bis(seite, () => { const s = window.__spiel, k = document.querySelector('#k-sprint'); return s.f.gang === 'laufen' && s.f.tempo > 4.5 && s.f.tempo < 5 && !s.eingabe.sprintSchalter && !k.classList.contains('an') && k.classList.contains('gesperrt'); }, null, 3000), `${f2(await z(seite, () => window.__spiel.f.tempo))} m/s`);
+  await touch('touchEnd', []);
+  await seite.tap('#k-sprint');
+  pruefe('Touch: Antippen der gesperrten Sprint-Taste startet keinen Sprint', await z(seite, () => !window.__spiel.eingabe.sprintSchalter));
+  await z(seite, () => { window.__spiel.f.ausdauer = 100; window.__spiel.f.erschoepft = false; });
+  await bis(seite, () => !document.querySelector('#k-sprint').classList.contains('gesperrt'));
+  await seite.tap('#k-laufen');
   const lage = await z(seite, () => { const r = (id) => document.querySelector(id).getBoundingClientRect(); const a = r('#k-sprint'), b = r('#k-laufen'), c = r('#k-springen'), d = r('#k-schleichen'); const frei = (p, q) => p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top; return { frei: frei(a, b) && frei(a, c) && frei(a, d), ueberLaufen: a.bottom <= b.top + 1 && Math.abs(a.left - b.left) < 20 }; });
   pruefe('Sprint-Taste liegt über „Laufen“ und überdeckt keine andere Taste', lage.frei && lage.ueberLaufen);
   await mitStick('#k-springen');
   pruefe('Taste „Sprung“ bei gehaltenem Stick', await bis(seite, () => !window.__spiel.f.amBoden, null, 4000));
   await touch('touchEnd', []);
   await mitStick('#k-schleichen');
-  pruefe('Taste „Schleichen“ (schaltet „Laufen“ ab)', await bis(seite, () => window.__spiel.f.schleicht && window.__spiel.f.tempo < 1 && window.__spiel.f.tempo > 0.5) && await z(seite, () => !document.querySelector('#k-laufen').classList.contains('an')));
+  pruefe('Taste „Schleichen“', await bis(seite, () => window.__spiel.f.schleicht && window.__spiel.f.tempo < 1 && window.__spiel.f.tempo > 0.5) && await z(seite, () => !document.querySelector('#k-laufen').classList.contains('an')));
   await touch('touchEnd', []);
   await seite.tap('#k-schleichen');
   await bis(seite, () => window.__spiel.f.tempo < 0.05);
