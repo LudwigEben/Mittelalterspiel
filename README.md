@@ -5,8 +5,9 @@ Das Spiel entsteht in Ausbaustufen; die vollständige Vorgabe steht in [CLAUDE.m
 
 **Stand: Stufe 1 (Grundlage).** Ein technisches Übungsgelände, noch kein realer Ort:
 Gelände mit Hügeln, Wald, Wegen, Bach mit Furt und Teich; Figur mit Ego- und Schulterperspektive;
-Gehen, Laufen, Schleichen, Springen, Übersteigen von Hindernissen und Stufen; Tageslauf mit Zeitraffer;
-Qualitätsstufen; Speichern im Browser und als Text-Code; Diagnoseanzeige.
+Gehen, Laufen, Sprint, Schleichen, Springen, Schwimmen, Übersteigen von Hindernissen und Stufen;
+Tageslauf mit Zeitraffer, dunkle Nacht mit Fackel; Qualitätsstufen; Speichern im Browser und als Text-Code;
+Diagnoseanzeige.
 
 ## Spielen
 
@@ -36,15 +37,21 @@ Safari kann Browserdaten löschen. Sichern Sie deshalb gelegentlich den Spielsta
 | --- | --- | --- |
 | Gehen | linke Bildhälfte ziehen | W A S D oder Pfeiltasten |
 | Umsehen | rechte Bildhälfte wischen | Maus (vorher ins Bild klicken) |
-| Laufen | Taste „Laufen“ | Umschalt halten |
-| Schleichen | Taste „Schleichen“ | C |
+| Laufen (kostet auf festem Boden keine Ausdauer) | Taste „Laufen“ (ein/aus) | Umschalt halten |
+| Sprint (kostet Ausdauer) | Taste „Sprint“ über „Laufen“ (ein/aus, fällt beim Anhalten ab) | R (ein/aus) |
+| Schleichen (geduckt) | Taste „Schleichen“ (ein/aus) | C (ein/aus) |
 | Springen, Hochziehen | Taste „Sprung“ | Leertaste |
+| Schwimmen | von selbst in tiefem Wasser | von selbst in tiefem Wasser |
+| Fackel | Taste „Fackel“ oben rechts | F |
 | Perspektive wechseln | Taste „Sicht“ | V |
 | Menü | Taste „Menü“ | M oder Esc |
 | Diagnoseanzeige | Menü → Diagnoseanzeige | I |
 
 Die Diagnoseanzeige zeigt Bildrate, Qualitätsstufe, Speicherstand und Fehlermeldungen.
 „Fehlerbericht kopieren“ legt den Bericht in die Zwischenablage.
+
+In den Einstellungen lassen sich unter anderem die Dauer einer Spielstunde (Standard: 4 Minuten),
+die Nachthelligkeit und zum Testen das Gewicht der Ausrüstung (ohne, leicht, schwer) wählen.
 
 ## Entwicklung
 
@@ -60,12 +67,12 @@ alles entsteht aus Geometrie, Shadern und Web-Audio.
 
 | Ordner | Inhalt |
 | --- | --- |
-| `src/config.js` | alle Stellschrauben (Tempo, Stufenhöhe, Tageslänge, Qualitätsstufen …) |
+| `src/config.js` | alle Stellschrauben (Gangarten, Ausdauer, Untergründe, Wasser, Schrittmaße, Tageslänge, Nacht, Qualitätsstufen …) |
 | `src/daten/` | Spielinhalte: Weltdaten, Hinweistexte |
 | `src/welt/` | Gelände, Hindernisse, Vegetation |
 | `src/physik/` | Kollisionskörper, Bewegung der Figur |
 | `src/figur/` | Figurenmodell, Beinanimation, Kamera |
-| `src/umwelt/` | Tageslauf, Himmel und Licht |
+| `src/umwelt/` | Tageslauf, Himmel und Licht, Fackel |
 | `src/eingabe/` | Tastatur, Maus, Touch |
 | `src/oberflaeche/` | HUD, Menü, Hinweise |
 | `src/speichern/` | Spielstand im Browser und als Text-Code |
