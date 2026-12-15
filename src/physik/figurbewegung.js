@@ -11,7 +11,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
   const UW = umwelt ? umwelt.zustand : { sprintKosten: 1, erholung: 1, tempo: 1 };
   const griffAuf = (art) => (umwelt ? umwelt.griff(art) : 1);
   const B = CONFIG.bewegung, A = CONFIG.ausdauer, F = CONFIG.figur;
-  const Wa = CONFIG.wasser, U = CONFIG.untergrund, AUS = CONFIG.ausruestung;
+  const Wa = CONFIG.wasser, U = CONFIG.untergrund, LAST = CONFIG.last;
   const maxSteigung = Math.tan((B.maxNeigungGrad * Math.PI) / 180);
   const grenze = gelaende.daten.begehbar;
 
@@ -32,7 +32,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
     wattiefe: 0,
     untergrund: 'gras',             // Untergrundart am Standort (CONFIG.untergrund)
     griff: 1,                       // Bodenhaftung am Standort (1 = voll)
-    ausruestung: AUS.start,         // Gewichtsklasse (CONFIG.ausruestung)
+    lastKg: 0,                      // Gesamtgewicht von Kleidung, Rüstung und Waffen (kg, aus dem Inventar)
     gesperrt: null,                 // 'steil' | 'rand' | null (für Hinweise)
     aufStufen: false,               // Stufe oder niedriges Hindernis direkt vor oder hinter der Figur
     stufenTiefe: 0,                 // m, Abstand der Stufenkanten in Laufrichtung (0 = keine Treppe)
@@ -52,15 +52,19 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
   let hoehenVersatz = 0;            // sichtY − pos.y, klingt nach Stufen und Kanten ab
   let artX = Infinity, artZ = Infinity, art = 'gras';
 
+  // Wirkung des Gewichts: vorerst nur beim Schwimmen (Stützwerte in CONFIG.last)
   function last() {
-    const k = AUS.klassen[z.ausruestung] || AUS.klassen[AUS.start];
-    const G = CONFIG.gewicht;
+    const kg = Math.max(0, z.lastKg || 0), G = CONFIG.gewicht, K = LAST.kg;
+    let i = 1;
+    while (i < K.length - 1 && kg > K[i]) i++;
+    const t = klemme((kg - K[i - 1]) / (K[i] - K[i - 1]), 0, 1.5);
     return {
-      kg: k.kg,
-      tempo: Math.max(0.4, 1 - k.kg * G.tempoVerlustProKg),
-      sprung: Math.max(0.3, 1 - k.kg * G.sprungVerlustProKg),
-      ausdauer: 1 + k.kg * G.ausdauerProKg,
-      schwimmKosten: k.schwimmKosten, schwimmTempo: k.schwimmTempo,
+      kg,
+      tempo: Math.max(0.4, 1 - kg * G.tempoVerlustProKg),
+      sprung: Math.max(0.3, 1 - kg * G.sprungVerlustProKg),
+      ausdauer: 1 + kg * G.ausdauerProKg,
+      schwimmKosten: LAST.kosten[i - 1] + (LAST.kosten[i] - LAST.kosten[i - 1]) * t,
+      schwimmTempo: Math.max(0.3, LAST.tempo[i - 1] + (LAST.tempo[i] - LAST.tempo[i - 1]) * t),
     };
   }
 

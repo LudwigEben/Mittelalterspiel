@@ -26,7 +26,7 @@ try {
   let { browser, kontext, seite, fehler } = await oeffne({ breite: 720, hoehe: 450 });
   pruefe('Startbildschirm erscheint', await seite.isVisible('#s-neu'));
   await seite.screenshot({ path: `${AUFNAHMEN}/01-start.png` });
-  await seite.click('#s-neu');
+  await seite.click('#s-neu'); await seite.click('#b-start');
   pruefe('Spiel startet, HUD sichtbar', await seite.isVisible('#uhr') && await z(seite, () => window.__spiel.spiel.laeuft));
   await z(seite, () => { window.__spiel.qualitaet.setzeModus('niedrig'); });
   pruefe('Eingabegerät Tastatur erkannt, Touch-Tasten verborgen', await z(seite, () => window.__spiel.eingabe.zustand.geraet === 'tastatur') && !(await seite.isVisible('#k-springen')));
@@ -160,9 +160,6 @@ try {
   pruefe('Dauer der Spielstunde einstellbar', await z(seite, () => window.__spiel.CONFIG.zeit.echtSekundenProSpielstunde === 120));
   await seite.selectOption('#e-tag', '4');
   pruefe('Standard: 1 Spielstunde = 4 Echtminuten', await z(seite, () => window.__spiel.CONFIG.zeit.echtSekundenProSpielstunde === 240 && /Standard/.test(document.querySelector('#e-tag option[value="4"]').textContent)));
-  await seite.selectOption('#e-ausruestung', 'schwer');
-  pruefe('Ausrüstung zum Testen umschaltbar', await z(seite, () => window.__spiel.f.ausruestung === 'schwer'));
-  await seite.selectOption('#e-ausruestung', 'ohne');
   await seite.fill('#e-nacht', '2'); await seite.dispatchEvent('#e-nacht', 'change');
   pruefe('Regler für die Nachthelligkeit', await z(seite, () => window.__spiel.einstellungen.nachtHelligkeit === 2));
   await seite.fill('#e-nacht', '1'); await seite.dispatchEvent('#e-nacht', 'change');
@@ -202,7 +199,7 @@ try {
     s.spiel.pausiert = true;
     const L = s.gelaende.hoehe(0, 0), M = s.figur.masse, K = M.knoechel;
     const OST = Math.PI / 2, NORD = Math.PI, WEST = -Math.PI / 2;
-    const start = (x, zz, gier, ego = false) => { s.kam.zustand.modus = ego ? 'ego' : 'schulter'; s.figur.setzeEgo(ego); s.kam.zustand.gier = gier; s.setzeFigur(x, zz, gier); f.ausdauer = 100; f.erschoepft = false; f.ausruestung = 'ohne'; };
+    const start = (x, zz, gier, ego = false) => { s.kam.zustand.modus = ego ? 'ego' : 'schulter'; s.figur.setzeEgo(ego); s.kam.zustand.gier = gier; s.setzeFigur(x, zz, gier); f.ausdauer = 100; f.erschoepft = false; f.lastKg = ({ ohne: 0, leicht: 14, schwer: 32 })['ohne']; };
     s.setzePferd(60, 60, 0, false);      // das Pferd steht bei diesen Messungen abseits
     start(-10, 14, OST); s.simuliere(0.1, { y: 1, tempoMax: 1.9 }); aus.tempoNach01 = f.tempo;
     s.simuliere(2, { y: 1, tempoMax: 1.9 }); aus.gehen = f.tempo;
@@ -219,7 +216,7 @@ try {
     start(-200, 200, OST); let leerNach = null, gangDanach = null, tempoDanach = 0;
     s.simuliere(32, { y: 1, sprint: true }, (f, b, t) => { if (leerNach === null && f.erschoepft) leerNach = t; if (leerNach !== null && gangDanach === null && t > leerNach + 1) { gangDanach = f.gang; tempoDanach = f.tempo; } });
     aus.sprintLeer = { nach: leerNach, gangDanach, tempoDanach };
-    start(-200, 200, OST); f.ausruestung = 'schwer'; leerNach = null;
+    start(-200, 200, OST); f.lastKg = ({ ohne: 0, leicht: 14, schwer: 32 })['schwer']; leerNach = null;
     s.simuliere(32, { y: 1, sprint: true }, (f, b, t) => { if (leerNach === null && f.erschoepft) leerNach = t; }); aus.sprintLeerSchwer = leerNach;
     const erholung = (e) => { start(-200, 200, OST); f.ausdauer = 0; f.erschoepft = true; let t1 = null; s.simuliere(40, e, (f, b, t) => { if (t1 === null && f.ausdauer >= 99.9) t1 = t; }); return t1; };
     aus.erholung = { stehen: erholung({}), gehen: erholung({ y: 1, schleichen: true }), laufen: erholung({ y: 1 }) };
@@ -243,8 +240,8 @@ try {
     { const stand = s.beine.hueftY - f.sichtY; let tief = 0, ab = null, neig = 0;
       s.simuliere(1.2, { springen: true }, (f, b, t) => { maxY = Math.max(maxY, f.pos.y - L); if (ab === null) { if (!f.amBoden) ab = t; else { tief = Math.max(tief, stand - (b.hueftY - f.sichtY)); neig = Math.max(neig, s.figur.rumpf.rotation.x); } } });
       aus.sprungHoehe = maxY; aus.hocke = { tief, ab, neig }; }
-    start(-10, 14, OST); f.ausruestung = 'schwer'; s.simuliere(2, { y: 1, tempoMax: 1.9 }); aus.gehenSchwer = f.tempo; maxY = 0;
-    start(-10, 14, OST); f.ausruestung = 'schwer'; s.simuliere(1.2, { springen: true }, (f) => { maxY = Math.max(maxY, f.pos.y - L); }); aus.sprungSchwer = maxY;
+    start(-10, 14, OST); f.lastKg = ({ ohne: 0, leicht: 14, schwer: 32 })['schwer']; s.simuliere(2, { y: 1, tempoMax: 1.9 }); aus.gehenSchwer = f.tempo; maxY = 0;
+    start(-10, 14, OST); f.lastKg = ({ ohne: 0, leicht: 14, schwer: 32 })['schwer']; s.simuliere(1.2, { springen: true }, (f) => { maxY = Math.max(maxY, f.pos.y - L); }); aus.sprungSchwer = maxY;
 
     // Schwierige Untergründe: Sand (Sandbahn) und Flachwasser (Furt)
     const sb = s.WELT.flaechen[0];
@@ -356,7 +353,7 @@ try {
     s.simuliere(6, { y: 1, laufen: true }, (f) => { if (f.wattiefe > 0.1 && f.ausdauer < vorher) verbrauch += vorher - f.ausdauer; vorher = f.ausdauer; geschwommen = geschwommen || f.schwimmt; }); aus.furtLaufen = { verbrauch, geschwommen, x: f.pos.x };
 
     // Schwimmen: ab der Schwimmtiefe von selbst; Ausdauer je nach Ausrüstung
-    const schwimme = (klasse, x, zz, sek) => { start(x, zz, OST); f.ausruestung = klasse; const p0 = f.pos.clone();
+    const schwimme = (klasse, x, zz, sek) => { start(x, zz, OST); f.lastKg = ({ ohne: 0, leicht: 14, schwer: 32 })[klasse]; const p0 = f.pos.clone();
       const w = { zeit: 0, strecke: 0, tempo: 0, tiefBeimStart: null, gerettet: false, gesunken: false, minAusdauer: 100, neigung: 0, kopfUeberWasser: -9, meldung: false, sicher: null, nachRettung: null,
         armMin: 9, armMax: -9, wechsel: 0, bilder: 0, beinMin: 9, beinMax: -9, rollMin: 9, rollMax: -9, zuege: 0, hoehenSprung: 0, fussSprung: 0, kopfMin: 9 };
       let s0 = null, ph0 = null, yAlt = f.sichtY; const fAlt = s.figur.beine.map((q) => q.fuss.position.clone()), pAlt = f.pos.clone();   // gezeichnete Füße
@@ -376,7 +373,7 @@ try {
         w.gesunken = w.gesunken || f.sinkt; w.minAusdauer = Math.min(w.minAusdauer, f.ausdauer);
         if (f.gerettet && !w.gerettet) { w.gerettet = true; w.nachRettung = { tiefe: s.gelaende.wassertiefe(f.pos.x, f.pos.z), ausdauer: f.ausdauer, weg: f.pos.distanceTo(p0) }; }
       });
-      w.x = f.pos.x; f.ausruestung = 'ohne'; return w; };
+      w.x = f.pos.x; f.lastKg = ({ ohne: 0, leicht: 14, schwer: 32 })['ohne']; return w; };
     aus.schwimmen = { bachOhne: schwimme('ohne', 95, 60, 40), bachLeicht: schwimme('leicht', 95, 60, 40), bachSchwer: schwimme('schwer', 95, 60, 24), teichOhne: schwimme('ohne', -165, 98, 110), teichLeicht: schwimme('leicht', -165, 98, 70) };
     aus.schwimmTiefe = C.wasser.schwimmTiefe;
     // Sprung ins tiefe Wasser führt ins Schwimmen
@@ -584,7 +581,7 @@ try {
   pruefe('Viewport sperrt Zoom und nutzt die Safe-Area', /user-scalable=no/.test(meta) && /viewport-fit=cover/.test(meta));
   pruefe('Vollbild als Home-Bildschirm-App vorbereitet', await z(seite, () => !!document.querySelector('meta[name="apple-mobile-web-app-capable"][content="yes"]') && !!document.querySelector('link[rel=manifest]')));
   pruefe('Gesten gesperrt (touch-action: none)', await z(seite, () => getComputedStyle(document.querySelector('#leinwand')).touchAction === 'none' && getComputedStyle(document.body).touchAction === 'none'));
-  await seite.tap('#s-neu');
+  await seite.tap('#s-neu'); await seite.tap('#b-start');
   await z(seite, () => window.__spiel.qualitaet.setzeModus('niedrig'));
   pruefe('Touch erkannt, Bildschirmtasten sichtbar', await z(seite, () => window.__spiel.eingabe.zustand.geraet === 'touch') && await seite.isVisible('#k-springen') && await seite.isVisible('#k-sprint') && await z(seite, () => !document.querySelector('#k-laufen')));
   pruefe('Ton startet erst nach der ersten Berührung', await z(seite, () => !!window.__spiel.ton.kontext));

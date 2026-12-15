@@ -20,7 +20,7 @@ const server = await starteServer();
 let abbruch = null;
 try {
   const { browser, seite, fehler } = await oeffne({ breite: 960, hoehe: 600, umwelt: true });
-  await seite.click('#s-neu');
+  await seite.click('#s-neu'); await seite.click('#b-start');
   // Hilfen in der Seite: Jahresanteil und Uhrzeit einstellen, Wetterlage sofort herstellen
   await z(seite, () => {
     const s = window.__spiel; s.qualitaet.setzeModus('mittel'); s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false;
@@ -148,7 +148,7 @@ try {
     // Das Eis taut: Die Figur bricht ein und schwimmt
     T.wetter('wolken', { eis: 0.2 }); s.simuliere(1.5, {}); aus.eisTaut = { schwimmt: f.schwimmt, traegt: s.gelaende.eisTraegt };
     // Hitze: Sprint teurer, Erholung langsamer; schwere Ausrüstung verschärft das
-    const sprint = (ausr) => { T.start(-200, 200, OST); f.ausruestung = ausr; s.simuliere(1, { y: 1, sprint: true }); const a0 = f.ausdauer; s.simuliere(4, { y: 1, sprint: true }); const v = (a0 - f.ausdauer) / 4; f.ausdauer = 20; f.erschoepft = false; const b0 = f.ausdauer; s.simuliere(2, {}); const e = (f.ausdauer - b0) / 2; f.ausruestung = 'ohne'; return { verbrauch: v, erholung: e, hitze: s.wirkung.zustand.hitze, temp: w.temperatur }; };
+    const sprint = (ausr) => { T.start(-200, 200, OST); f.lastKg = ({ ohne: 0, leicht: 14, schwer: 32 })[ausr]; s.simuliere(1, { y: 1, sprint: true }); const a0 = f.ausdauer; s.simuliere(4, { y: 1, sprint: true }); const v = (a0 - f.ausdauer) / 4; f.ausdauer = 20; f.erschoepft = false; const b0 = f.ausdauer; s.simuliere(2, {}); const e = (f.ausdauer - b0) / 2; f.lastKg = ({ ohne: 0, leicht: 14, schwer: 32 })['ohne']; return { verbrauch: v, erholung: e, hitze: s.wirkung.zustand.hitze, temp: w.temperatur }; };
     T.jahr(0.3, 9); T.wetter('wolken'); aus.mild = sprint('ohne');
     T.jahr(0.56, 15); T.wetter('sonne'); aus.heiss = sprint('ohne'); aus.heissSchwer = sprint('schwer');
     // Auskühlen: Kälte, Nässe und Wind kühlen aus; die Fackel und Bewegung wärmen
@@ -182,7 +182,7 @@ try {
   const sp = await z(seite, () => {
     const s = window.__spiel, f = s.f, T = window.T, C = s.CONFIG, aus = {}; s.spiel.pausiert = true;
     const OST = Math.PI / 2, sb = s.WELT.flaechen[0];
-    const gehe = (x, zz, sek, e = { y: 1 }, ausr = 'ohne') => { T.start(x, zz, OST); f.ausruestung = ausr; s.spuren.leere(); const k0 = { ...s.umweltton.zaehler }; s.simuliere(sek, e); s.simuliere(0.6, {}); const l = s.spuren.liste(); f.ausruestung = 'ohne'; return { zahl: l.length, links: l.filter((q) => q.seite > 0).length, rechts: l.filter((q) => q.seite < 0).length, staerke: l.length ? l.reduce((a, q) => a + q.staerke, 0) / l.length : 0, art: l[0] ? l[0].untergrund : null, fuss: l.every((q) => q.art === 'fuss'), sichtbar: s.spuren.sichtbar, schritte: s.umweltton.zaehler.schritt - k0.schritt, klang: s.umweltton.zaehler.letzterKlang, abstand: l.length > 2 ? Math.hypot(l[2].x - l[1].x, l[2].z - l[1].z) : 0 }; };
+    const gehe = (x, zz, sek, e = { y: 1 }, ausr = 'ohne') => { T.start(x, zz, OST); f.lastKg = ({ ohne: 0, leicht: 14, schwer: 32 })[ausr]; s.spuren.leere(); const k0 = { ...s.umweltton.zaehler }; s.simuliere(sek, e); s.simuliere(0.6, {}); const l = s.spuren.liste(); f.lastKg = ({ ohne: 0, leicht: 14, schwer: 32 })['ohne']; return { zahl: l.length, links: l.filter((q) => q.seite > 0).length, rechts: l.filter((q) => q.seite < 0).length, staerke: l.length ? l.reduce((a, q) => a + q.staerke, 0) / l.length : 0, art: l[0] ? l[0].untergrund : null, fuss: l.every((q) => q.art === 'fuss'), sichtbar: s.spuren.sichtbar, schritte: s.umweltton.zaehler.schritt - k0.schritt, klang: s.umweltton.zaehler.letzterKlang, abstand: l.length > 2 ? Math.hypot(l[2].x - l[1].x, l[2].z - l[1].z) : 0 }; };
     T.jahr(0.45, 12); T.wetter('wolken');
     aus.sand = gehe(sb.x - 4, sb.z, 1.6); aus.sandSchwer = gehe(sb.x - 4, sb.z, 1.6, { y: 1 }, 'schwer');
     aus.gras = gehe(-200, 200, 2);

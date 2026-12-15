@@ -20,7 +20,7 @@ try {
 
   console.log('\n— Verhalten des Pferdes ohne Reiter —');
   ({ browser, kontext, seite, fehler } = await oeffne({ breite: 900, hoehe: 560 }));
-  await seite.click('#s-neu');
+  await seite.click('#s-neu'); await seite.click('#b-start');
   await z(seite, () => { const s = window.__spiel; s.qualitaet.setzeModus('niedrig'); s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); });
   const beob = (ort) => z(seite, (ort) => {
     const s = window.__spiel, p = s.pferd.zustand, v = s.pferd.verhalten.zustand, V = s.CONFIG.pferd.verhalten; s.spiel.pausiert = true;

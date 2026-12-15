@@ -112,3 +112,21 @@ input[type="range"] { accent-color: var(--akzent); }
 dl.steuerung { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0 0 12px; }
 dl.steuerung dt { color: var(--akzent); white-space: nowrap; }
 dl.steuerung dd { margin: 0; }
+
+/* --- Figurenbaukasten --- */
+#baukasten { position: absolute; inset: 0; display: flex; background: linear-gradient(160deg, #2b241b, #17130e); z-index: 30; pointer-events: auto; }
+#b-vorschau { flex: 1 1 46%; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: calc(10px + var(--so)) 8px calc(8px + var(--su)) calc(8px + var(--sl)); }
+#b-leinwand { flex: 1; width: 100%; min-height: 0; touch-action: none; cursor: grab; border-radius: 10px; background: radial-gradient(ellipse at 50% 70%, #4a4032, #241e16); }
+#b-wahl { flex: 1 1 54%; max-width: 520px; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: calc(12px + var(--so)) calc(16px + var(--sr)) calc(16px + var(--su)) 12px; }
+#b-wahl h2 { margin: 0 0 4px; }
+#b-wahl h3 { margin: 14px 0 4px; font-size: 15px; color: var(--akzent); }
+#b-wahl .zeile label span { opacity: 0.8; margin-left: 6px; font-variant-numeric: tabular-nums; }
+@media (orientation: portrait) {
+  #baukasten { flex-direction: column; }
+  #b-vorschau { flex: 0 0 42%; padding-right: calc(8px + var(--sr)); }
+  #b-wahl { max-width: none; flex: 1 1 58%; padding-left: calc(16px + var(--sl)); }
+}
+/* --- Inventar --- */
+.inventar .summe { margin: 6px 0 10px; font-size: 14px; }
+.inventar h3 { margin: 12px 0 2px; font-size: 14px; color: var(--akzent); }
+.inventar .zeile small { opacity: 0.75; margin-left: 6px; }

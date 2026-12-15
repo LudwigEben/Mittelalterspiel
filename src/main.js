@@ -35,6 +35,9 @@ import { erzeugeUmweltwirkung } from './umwelt/wirkung.js';
 import { erzeugeNiederschlag } from './umwelt/niederschlag.js';
 import { erzeugeUmweltton } from './ton/umweltton.js';
 import { NATUR } from './umwelt/natur.js';
+import { erzeugeInventar } from './inventar/inventar.js';
+import { erzeugeBaukasten } from './oberflaeche/baukasten.js';
+import { AUSSEHEN_STANDARD, HAUTTOENE, HAARFARBEN, GESICHTER, HAARLAENGEN, HAARSTILE, BAERTE } from './daten/aussehen.js';
 import { FELLFARBEN, MAEHNENFARBEN } from './daten/pferde.js';
 
 const leinwand = document.getElementById('leinwand');
@@ -46,12 +49,10 @@ const einstellungen = {
   qualitaet: 'auto', lautstaerke: CONFIG.ton.lautstaerke, stumm: false, empfindlichkeit: 1,
   stundenDauer: CONFIG.zeit.echtSekundenProSpielstunde / 60,   // Echtminuten je Spielstunde
   nachtHelligkeit: CONFIG.nacht.helligkeit,
-  ausruestung: CONFIG.ausruestung.start,                       // vorläufige Gewichtsklasse zum Testen
   hinweise: true, gesehen: {}, diagnose: false,
   ...speicher.ladeEinstellungen(),
 };
 if (!CONFIG.zeit.stundenDauerWahl.includes(einstellungen.stundenDauer)) einstellungen.stundenDauer = CONFIG.zeit.echtSekundenProSpielstunde / 60;
-if (!CONFIG.ausruestung.klassen[einstellungen.ausruestung]) einstellungen.ausruestung = CONFIG.ausruestung.start;
 const sichereEinstellungen = () => speicher.speichereEinstellungen(einstellungen);
 
 const ui = erzeugeOberflaeche(document.getElementById('ui'), aktion);
@@ -88,15 +89,15 @@ function baue() {
   gelaende.setzeUeberzug((art) => wirkung.untergrund(art));
   const niederschlag = erzeugeNiederschlag(szene);
 
-  // Figur
-  const figur = erzeugeFigur(CONFIG.figur.groesse);
-  szene.add(figur.wurzel, figur.beinGruppe);
+  // Figur: Bewegung und Kamera; Modell, Beinanimation, Fackel und Reiten hängen von Aussehen und
+  // Ausrüstung ab und werden in baueFigur (weiter unten) erzeugt und bei Änderungen neu gebaut
   const bewegung = erzeugeFigurbewegung(gelaende, physik, wirkung);
-  let figurEreignis = () => {};     // Schritte der Figur (Wasser; ab Stufe 2 auch Spuren und Geräusche)
-  const beine = erzeugeBeinanimation(figur, physik, gelaende, (name, d) => figurEreignis(name, d));
-  const fackel = erzeugeFackel(figur);
+  let figurEreignis = () => {};     // Schritte der Figur (Wasser, Spuren, Geräusche)
   const kam = erzeugeKamera(physik, gelaende);
   const f = bewegung.zustand;
+  const inventar = erzeugeInventar();
+  let merkmale = { ...AUSSEHEN_STANDARD }, traglast = inventar.werte();
+  let figur = null, beine = null, fackel = null, reiten = null, rz = { zustand: 'frei', anteil: 0 };
 
   // Pferd: Modell, Bewegung, Animation, Töne, Spuren und Wasserspritzer
   const P = CONFIG.pferd;
@@ -189,8 +190,29 @@ function baue() {
   const verhalten = erzeugePferdverhalten({ bewegung: pBewegung, gelaende, physik });
   let mitteOffen = false;           // nach dem Abspringen: Areal festlegen, sobald das Pferd steht
   const pferd = { daten: WELT.pferde[0], modell: pModell, bewegung: pBewegung, animation: pAnimation, verhalten, zustand: pz, farbe: { fell: WELT.pferde[0].fell, maehne: WELT.pferde[0].maehne } };
-  const reiten = erzeugeReiten({ figur, beine, figurbewegung: bewegung, pferd, gelaende, physik });
-  const rz = reiten.zustand;
+  // Figur aus Aussehen, Kleidung und Ausrüstung (neu) bauen
+  function baueFigur() {
+    const fackelAn = fackel ? fackel.zustand.an : false, ego = kam.zustand.modus === 'ego';
+    if (figur) { szene.remove(figur.wurzel, figur.beinGruppe); figur.entsorge(); }
+    figur = erzeugeFigur(merkmale, inventar.zustand.kleidung, inventar.zustand.ausruestung);
+    szene.add(figur.wurzel, figur.beinGruppe);
+    CONFIG.figur.groesse = figur.masse.groesse;
+    beine = erzeugeBeinanimation(figur, physik, gelaende, (name, d) => figurEreignis(name, d));
+    fackel = erzeugeFackel(figur); fackel.setze(fackelAn);
+    reiten = erzeugeReiten({ figur, beine, figurbewegung: bewegung, pferd, gelaende, physik });
+    rz = reiten.zustand;
+    traglast = inventar.werte(); f.lastKg = traglast.kg;
+    figur.setzeEgo(ego);
+    beine.setzeZurueck(f);
+  }
+  // Aussehen prüfen (unbekannte oder fehlende Angaben erhalten Standardwerte)
+  function pruefeMerkmale(d = {}) {
+    const m = { ...AUSSEHEN_STANDARD }, F = CONFIG.figur, zahl = (v, a, b, ersatz) => (Number.isFinite(Number(v)) && v !== null && v !== undefined && v !== '' ? Math.max(a, Math.min(b, Number(v))) : ersatz);
+    m.groesse = zahl(d.groesse, F.groesseMin, F.groesseMax, m.groesse); m.statur = zahl(d.statur, 0, 1, m.statur);
+    for (const [k, t] of [['haut', HAUTTOENE], ['gesicht', GESICHTER], ['haarfarbe', HAARFARBEN], ['haarlaenge', HAARLAENGEN], ['haarstil', HAARSTILE], ['bart', BAERTE]]) if (t[d[k]]) m[k] = d[k];
+    return m;
+  }
+  baueFigur();
   const pferdEingabe = { x: 0, y: 0, trab: false, galopp: false, springen: false };
   function faerbePferd(fell, maehne) {
     if (FELLFARBEN[fell]) pferd.farbe.fell = fell;
@@ -250,7 +272,7 @@ function baue() {
     ausdauer: f.ausdauer, amBoden: f.amBoden, schwimmt: f.schwimmt, zeit: tageslauf.text(),
     umwelt: { jahreszeit: jahr.werte.name, wetter: wz.name, temperatur: wz.temperatur, wind: wz.windStaerke, nass: wz.bodenNass, matsch: wz.matsch, schnee: wz.schneedecke, eis: wz.eis,
       figurNass: wirkung.zustand.nass, kaelte: wirkung.zustand.kaelte, hitze: wirkung.zustand.hitze, griff: rz.zustand === 'reitet' ? pz.griff : f.griff, spuren: spuren.sichtbar, sterne: himmel.sternzahl },
-    ausruestung: f.ausruestung, fackel: fackel.zustand.an, stundenDauer: einstellungen.stundenDauer,
+    lastKg: f.lastKg, fackel: fackel.zustand.an, stundenDauer: einstellungen.stundenDauer,
     perspektive: kam.zustand.modus, geraet: eingabe.zustand.geraet,
     speicher: speicher.status, grafik,
   }));
@@ -270,7 +292,6 @@ function baue() {
     eingabe.zustand.empfindlichkeit = einstellungen.empfindlichkeit;
     CONFIG.zeit.echtSekundenProSpielstunde = 60 * einstellungen.stundenDauer;
     himmel.setzeNachthelligkeit(einstellungen.nachtHelligkeit);
-    f.ausruestung = einstellungen.ausruestung;
     diagnose.zeige(!!einstellungen.diagnose);
   }
   wendeEinstellungenAn();
@@ -280,6 +301,7 @@ function baue() {
     return {
       welt: WELT.id,
       spieler: { x: f.pos.x, z: f.pos.z, gier: f.gier, ausdauer: f.ausdauer, ausdauerMax: f.ausdauerMax, fackel: fackel.zustand.an },
+      figur: { ...merkmale }, inventar: inventar.lies(),
       pferd: {
         vorhanden: true, x: pz.pos.x, z: pz.pos.z, gier: pz.gier, aufgesessen: rz.zustand === 'reitet',
         ausdauer: pz.ausdauer, ausdauerMax: pz.ausdauerMax, fell: pferd.farbe.fell, maehne: pferd.farbe.maehne,
@@ -321,6 +343,10 @@ function baue() {
     kam.zustand.modus = s.kamera && s.kamera.modus === 'ego' ? 'ego' : 'schulter';
     kam.zustand.gier = (s.kamera && Number(s.kamera.gier)) || 0;
     kam.zustand.neigung = (s.kamera && Number(s.kamera.neigung)) || 0;
+    // Aussehen und Inventar (fehlen sie in älteren Ständen: der Knappe in seiner Grundausstattung)
+    if (rz.zustand !== 'frei') { reiten.setze(false); ui.setzeReiten(false); }
+    merkmale = pruefeMerkmale(s.figur || {}); inventar.wende(s.inventar || {});
+    baueFigur();
     const g = WELT.begehbar;
     setzeFigur(Math.max(-g, Math.min(g, Number(sp.x) || 0)), Math.max(-g, Math.min(g, Number(sp.z) || 0)), Number(sp.gier) || 0);
     f.ausdauerMax = Math.max(1, Number(sp.ausdauerMax) || CONFIG.ausdauer.max);
@@ -335,9 +361,13 @@ function baue() {
     setzeUmweltSofort();
     spiel.spielzeit = Number(s.spielzeit) || 0;
   }
-  function neuesSpiel() {
+  // d (optional): { merkmale, kleidung } aus dem Figurenbaukasten
+  function neuesSpiel(d = null) {
     kam.zustand.modus = 'schulter';
     kam.zustand.gier = WELT.start.blick; kam.zustand.neigung = -0.1;
+    if (rz.zustand !== 'frei') { reiten.setze(false); ui.setzeReiten(false); }
+    merkmale = pruefeMerkmale(d && d.merkmale ? d.merkmale : {}); inventar.wende(d && d.kleidung ? { kleidung: d.kleidung } : {});
+    baueFigur();
     setzeFigur(WELT.start.x, WELT.start.z, WELT.start.blick);
     f.ausdauerMax = CONFIG.ausdauer.max; f.ausdauer = f.ausdauerMax; f.erschoepft = false;
     ui.setzeFackel(fackel.setze(false));
@@ -378,7 +408,7 @@ function baue() {
     wetter.aktualisiere(dStunden, dt);
     wendeBodenAn();
     const reitet = rz.zustand === 'reitet';
-    wirkung.aktualisiere(dt, f, { lastKg: bewegung.last().kg, fackel: fackel.zustand.an, reitet, rastet: raffer });
+    wirkung.aktualisiere(dt, f, { lastKg: Math.max(0, f.lastKg - (traglast.kg - traglast.kgAusruestung)), kleidungWaerme: traglast.waerme, regenschutz: traglast.regenschutz, fackel: fackel.zustand.an, reitet, rastet: raffer });
     spuren.aktualisiere(dt, wz);
     // Regen löscht offene Flammen
     if (fackel.zustand.an && wz.regenfall > UM.regenLoeschtAb && wirkung.zustand.an) { ui.setzeFackel(fackel.setze(false)); ui.meldung(MELDUNGEN.fackelRegen); }
@@ -492,7 +522,7 @@ function baue() {
         if (f.gerettet) {
           // Im tiefen Wasser untergegangen: zurück am letzten sicheren Uferpunkt
           beine.setzeZurueck(f);
-          ui.meldung(f.ausruestung === 'schwer' ? MELDUNGEN.untergegangenSchwer : MELDUNGEN.untergegangen, 'schlecht', 7000);
+          ui.meldung(f.lastKg >= CONFIG.last.schwerAb ? MELDUNGEN.untergegangenSchwer : MELDUNGEN.untergegangen, 'schlecht', 7000);
         }
         if (f.schwimmt && fackel.zustand.an) { ui.setzeFackel(fackel.setze(false)); ui.meldung(MELDUNGEN.fackelNass); }
       }
@@ -593,15 +623,28 @@ function baue() {
   pAnimation.aktualisiere(0.016, pz, false);
   requestAnimationFrame(bild);
 
+  // Ausrüstung im Spiel ändern (Inventar): nur zu Fuß; die Figur wird neu gebaut
+  function aendereInventar(d) {
+    if (rz.zustand !== 'frei') return 'reitet';
+    if (d.art === 'kleidung') inventar.setzeKleidung(d.id, d.wert); else inventar.lege(d.id, !!d.wert);
+    baueFigur();
+    beine.aktualisiere(0.016, f);
+    return 'ok';
+  }
+  ui.setzeInventarQuelle(() => ({ kleidung: inventar.zustand.kleidung, ausruestung: inventar.zustand.ausruestung, werte: inventar.werte(), last: bewegung.last() }));
+
   return {
-    renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, fackel, figur, bewegung, beine,
-    pferd, reiten, pferdeton, spuren, spritzer, ringe, jahr, wetter, wirkung, niederschlag, umweltton, natur: NATUR, setzeUmweltSofort, umweltBild, setzePferd, faerbePferd, zeigeHinweis,
+    renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, bewegung, inventar, aendereInventar,
+    get figur() { return figur; }, get beine() { return beine; }, get fackel() { return fackel; }, get reiten() { return reiten; }, get merkmale() { return merkmale; },
+    pferd, pferdeton, spuren, spritzer, ringe, jahr, wetter, wirkung, niederschlag, umweltton, natur: NATUR, setzeUmweltSofort, umweltBild, setzePferd, faerbePferd, zeigeHinweis,
     absprung() { ui.setzeReiten(false); eingabe.beendeSprint(); mitteOffen = true; },
     kam, eingabe, qualitaet, f, standDaten, wendeStandAn, neuesSpiel, speichere, wendeEinstellungenAn, simuliere, setzeFigur,
   };
 }
 
 let S = null; // Spielsysteme nach dem Aufbau
+// Figurenbaukasten vor Spielbeginn
+const baukasten = erzeugeBaukasten(document.getElementById('ui'), (merkmale, kleidung) => aktion('neu', { merkmale, kleidung }), () => {});
 
 function starteSpiel() {
   spiel.laeuft = true; spiel.pausiert = false;
@@ -626,7 +669,15 @@ function aktion(name, wert) {
       catch (f) { ui.meldung(f.message, 'schlecht'); }
       break;
     }
-    case 'neu': S.neuesSpiel(); starteSpiel(); break;
+    case 'neu': S.neuesSpiel(wert || null); starteSpiel(); break;
+    case 'baukasten': baukasten.oeffne(); break;
+    case 'inventar': {
+      const e = S.aendereInventar(wert);
+      if (e === 'reitet') ui.meldung('Die Ausrüstung lässt sich nur zu Fuß ändern.', 'schlecht');
+      S.speichere('auto');
+      ui.zeigeMenue('inventar');
+      break;
+    }
     case 'menue':
       if (!spiel.laeuft) { if (ui.menueOffen) ui.schliesseMenue(); break; }
       if (S.tageslauf.imZeitraffer) break;
@@ -710,7 +761,6 @@ function aktion(name, wert) {
       else if (n === 'empf') einstellungen.empfindlichkeit = Number(w);
       else if (n === 'tag') einstellungen.stundenDauer = Number(w);
       else if (n === 'nacht') einstellungen.nachtHelligkeit = Number(w);
-      else if (n === 'ausruestung') einstellungen.ausruestung = String(w);
       else if (n === 'wetter') { S.wetter.halteFest(w === 'auto' ? null : String(w)); break; }
       else if (n === 'fell') { S.faerbePferd(String(w), S.pferd.farbe.maehne); S.speichere('auto'); break; }
       else if (n === 'maehne') { S.faerbePferd(S.pferd.farbe.fell, String(w)); S.speichere('auto'); break; }
@@ -741,7 +791,8 @@ requestAnimationFrame(() => setTimeout(() => {
     S = baue();
     ui.zeigeStart(!!speicher.ladeNeuesten());
     // Zugriff für Tests und Fehlersuche
-    window.__spiel = { VERSION, CONFIG, WELT, spiel, einstellungen, speicher, ton, ui, aktion, diagnose, ...S };
+    // (die Figur wird bei Änderungen neu gebaut: Die Zugriffe darauf bleiben über Getter aktuell)
+    window.__spiel = Object.defineProperties({ VERSION, CONFIG, WELT, spiel, einstellungen, speicher, ton, ui, aktion, diagnose, baukasten }, Object.getOwnPropertyDescriptors(S));
   } catch (f) {
     console.error(f);
     ui.startFehler(`Das Spiel konnte nicht gestartet werden: ${f.message}`);

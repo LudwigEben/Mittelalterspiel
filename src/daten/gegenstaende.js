@@ -1,0 +1,66 @@
+// Kleidung, Rüstung und Waffen in Grundausführung (Stufe 3). Alle Stücke sind für die Stauferzeit
+// (etwa 1150 bis 1250) gedacht; „ab“ nennt das Jahr, ab dem ein Stück im Spiel verfügbar ist.
+// kg: Gewicht; waerme: Schutz gegen Kälte (°C gefühlt); regen: Schutz gegen Durchnässen (0 … 1);
+// schutz: Schutzwert (0 … 10); handhabung: Tempo (0 … 10) und Reichweite (m). Schutzwert und Handhabung
+// werden angezeigt und wirken mit dem Kampf (Stufe 8). Das Gewicht wirkt vorerst nur beim Schwimmen.
+//
+// Quellenstatus (für den späteren Kodex): gesichert = durch Museumsangaben gestützt; ungeprüft = nach
+// allgemeinem Kenntnisstand angesetzt, nicht eigens nachgeprüft; umstritten = in der Literatur uneinheitlich.
+
+// Farben nach den Färbemitteln der Zeit (Pflanzenfarben und ungefärbte Wolle)
+export const STOFFFARBEN = {
+  natur:     { name: 'ungefärbt (naturweiß)', farbe: 0xcfc4a8 },
+  grauwolle: { name: 'ungefärbt (grau)',      farbe: 0x8c877c },
+  braun:     { name: 'nussbraun',             farbe: 0x6d4f38 },
+  waidblau:  { name: 'waidblau',              farbe: 0x596f8c },
+  dunkelblau:{ name: 'dunkles Waidblau',      farbe: 0x34455e },
+  krapprot:  { name: 'krapprot',              farbe: 0x9b3f2e },
+  waugelb:   { name: 'wau-gelb',              farbe: 0xb89a3e },
+  gruen:     { name: 'grün (Waid und Wau)',   farbe: 0x4f6b3a },
+  schwarzbraun: { name: 'schwarzbraun',       farbe: 0x38302a },
+};
+export const LEDERFARBEN = {
+  leder:  { name: 'braunes Leder',  farbe: 0x3b2b21 },
+  hell:   { name: 'helles Leder',   farbe: 0x7a5a3a },
+  schwarz:{ name: 'dunkles Leder',  farbe: 0x231c18 },
+};
+
+// Kleidung. pflicht: immer getragen; farben: Farbtabelle; stoff: Material
+export const KLEIDUNG = {
+  kotte:     { name: 'Kotte',       stoff: 'Wolle',  kg: 0.9, waerme: 3,   regen: 0.05, pflicht: true,  farben: STOFFFARBEN, standard: 'waidblau', status: 'ungeprüft' },
+  beinlinge: { name: 'Beinlinge',   stoff: 'Wolle',  kg: 0.4, waerme: 1.5, regen: 0,    pflicht: true,  farben: STOFFFARBEN, standard: 'braun',    status: 'ungeprüft' },
+  schuhe:    { name: 'Wendeschuhe', stoff: 'Leder',  kg: 0.6, waerme: 0.5, regen: 0.05, pflicht: true,  farben: LEDERFARBEN, standard: 'leder',    status: 'ungeprüft' },
+  guertel:   { name: 'Gürtel',      stoff: 'Leder',  kg: 0.2, waerme: 0,   regen: 0,    pflicht: true,  farben: LEDERFARBEN, standard: 'leder',    status: 'ungeprüft' },
+  ueberrock: { name: 'Überrock',    stoff: 'Wolle',  kg: 0.8, waerme: 2.5, regen: 0.1,  pflicht: false, farben: STOFFFARBEN, standard: null,       status: 'umstritten',
+    hinweis: 'ärmelloser Überrock über der Kotte; kommt im Lauf des 12. Jahrhunderts auf, die Datierung ist uneinheitlich' },
+  kapuze:    { name: 'Kapuze mit Schulterkragen', stoff: 'Wolle', kg: 0.4, waerme: 2, regen: 0.3, pflicht: false, farben: STOFFFARBEN, standard: null, status: 'ungeprüft' },
+  mantel:    { name: 'Mantel',      stoff: 'Wolle',  kg: 1.6, waerme: 5,   regen: 0.35, pflicht: false, farben: STOFFFARBEN, standard: null,       status: 'ungeprüft',
+    hinweis: 'halbkreisförmiger Umhang, an der Schulter geschlossen' },
+};
+
+// Rüstung
+export const RUESTUNG = {
+  gambeson:    { name: 'Gambeson',    kg: 3.5, schutz: 2,   waerme: 4, ab: 1150, status: 'ungeprüft', hinweis: 'gestepptes Polstergewand, auch unter dem Kettenhemd' },
+  kettenhemd:  { name: 'Kettenhemd',  kg: 11,  schutz: 5,   waerme: 0.5, ab: 1150, status: 'gesichert', hinweis: 'knielang mit langen Ärmeln (Gewicht ungeprüft)' },
+  kettenhaube: { name: 'Kettenhaube', kg: 1.8, schutz: 1.5, waerme: 0.5, ab: 1150, status: 'gesichert' },
+  helm:        { name: 'Nasalhelm',   kg: 1.3, schutz: 2,   waerme: 0, ab: 1150, status: 'gesichert', hinweis: 'bis etwa 1250 gebräuchlich; geschlossene Helmformen erst gegen Ende des 12. Jahrhunderts (Datierung uneinheitlich)' },
+  schild:      { name: 'Schild',      kg: 4.5, schutz: 3,   waerme: 0, ab: 1150, status: 'gesichert', hinweis: 'großer mandelförmiger Schild (Gewicht ungeprüft)' },
+};
+
+// Waffen. hand: 1 = einhändig, 2 = beidhändig
+export const WAFFEN = {
+  uebungsschwert: { name: 'Übungsschwert (Holz)', kg: 0.9, tempo: 6, reichweite: 0.9, hand: 1, ab: 1150, status: 'ungeprüft', knappe: true },
+  schwert:  { name: 'Schwert',  kg: 1.2, tempo: 6, reichweite: 0.95, hand: 1, ab: 1150, status: 'ungeprüft' },
+  axt:      { name: 'Axt',      kg: 1.3, tempo: 5, reichweite: 0.8,  hand: 1, ab: 1150, status: 'ungeprüft' },
+  speer:    { name: 'Speer',    kg: 1.8, tempo: 5, reichweite: 2.1,  hand: 2, ab: 1150, status: 'ungeprüft' },
+  kolben:   { name: 'Kolben',   kg: 1.4, tempo: 4, reichweite: 0.7,  hand: 1, ab: 1150, status: 'ungeprüft' },
+  dolch:    { name: 'Dolch',    kg: 0.3, tempo: 9, reichweite: 0.35, hand: 1, ab: 1150, status: 'ungeprüft' },
+  bogen:    { name: 'Bogen mit Pfeilen',      kg: 1.3, tempo: 5, reichweite: 60, hand: 2, ab: 1150, status: 'ungeprüft' },
+  armbrust: { name: 'Armbrust mit Bolzen',    kg: 3.2, tempo: 2, reichweite: 70, hand: 2, ab: 1150, status: 'ungeprüft' },
+};
+
+// Ausstattung des Knappen zu Spielbeginn: einfache Kleidung und Übungswaffe
+export const AUSSTATTUNG_KNAPPE = {
+  kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, kapuze: null, mantel: null },
+  ausruestung: ['uebungsschwert'],
+};

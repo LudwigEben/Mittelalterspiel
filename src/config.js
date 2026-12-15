@@ -9,22 +9,20 @@ export const BAUSTAND = typeof __BAUSTAND__ === 'string' ? __BAUSTAND__ : 'Entwi
 
 export const CONFIG = {
   figur: {
-    groesse: 1.78,          // m (ab Stufe 3 im Figurenbaukasten wählbar)
+    groesse: 1.78,          // m, Standard; im Figurenbaukasten wählbar (wird beim Bau der Figur gesetzt)
+    groesseMin: 1.6, groesseMax: 1.95,
     radius: 0.28,           // m, Kollisionsradius
     masse: 72,              // kg Körpermasse
   },
 
-  // Vorläufige Gewichtsklassen der Ausrüstung zum Testen (Einstellungen → „Ausrüstung“).
-  // Sie werden in Stufe 3 durch den Figurenbaukasten ersetzt.
-  // kg: Gewicht der Ausrüstung; schwimmKosten: Faktor auf den Ausdauerverbrauch beim Schwimmen;
-  // schwimmTempo: Faktor auf das Schwimmtempo. Vorerst wirkt die Ausrüstung nur beim Schwimmen.
-  ausruestung: {
-    start: 'ohne',
-    klassen: {
-      ohne:   { name: 'ohne',   kg: 0,  schwimmKosten: 1,   schwimmTempo: 1 },
-      leicht: { name: 'leicht', kg: 14, schwimmKosten: 2.4, schwimmTempo: 0.8 },
-      schwer: { name: 'schwer', kg: 32, schwimmKosten: 14,  schwimmTempo: 0.5 },
-    },
+  // Gewicht von Kleidung, Rüstung und Waffen (Inventar): wirkt vorerst nur beim Schwimmen der Figur zu Fuß.
+  // Stützwerte: kg Gesamtgewicht, kosten: Faktor auf den Ausdauerverbrauch beim Schwimmen,
+  // tempo: Faktor auf das Schwimmtempo; dazwischen wird gemischt.
+  last: {
+    kg:     [0, 6,    14,  22,  32],
+    kosten: [1, 1.15, 2.4, 6,   14],
+    tempo:  [1, 0.97, 0.8, 0.65, 0.5],
+    schwerAb: 18,           // kg, ab hier gilt die Ausrüstung als schwer (Meldung beim Untergehen)
   },
 
   bewegung: {

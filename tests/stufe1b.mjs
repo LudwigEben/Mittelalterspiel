@@ -22,7 +22,7 @@ try {
   // ======================= Computer: Tastatur =======================
   console.log('\n— Pferd in der Welt, Aufsitzen (Tastatur) —');
   let { browser, kontext, seite, fehler } = await oeffne({ breite: 720, hoehe: 450 });
-  await seite.click('#s-neu');
+  await seite.click('#s-neu'); await seite.click('#b-start');
   await z(seite, () => { const s = window.__spiel; s.qualitaet.setzeModus('niedrig'); s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false; });   // das eigene Verhalten des Pferdes wird weiter unten geprüft
   const start = await z(seite, () => { const s = window.__spiel, p = s.pferd.zustand; return { abstand: Math.hypot(p.pos.x - s.WELT.start.x, p.pos.z - s.WELT.start.z), teile: { hals: !!s.pferd.modell.hals, kopf: !!s.pferd.modell.kopf, maehne: s.pferd.modell.maehne.length, schweif: s.pferd.modell.schweif.length, beine: s.pferd.modell.beine.length, ohren: s.pferd.modell.ohren.length }, taste: !document.querySelector('#k-pferd').classList.contains('versteckt') }; });
   pruefe('Ein Pferd steht am Startpunkt', start.abstand < 15, `${f2(start.abstand)} m vom Start`);
@@ -102,7 +102,7 @@ try {
     s.spiel.pausiert = true;
     const OST = Math.PI / 2, NORD = Math.PI, WEST = -Math.PI / 2, SUED = 0;
     const SCHRITT = { y: 1, trab: false }, TRAB = { y: 1, trab: true }, GALOPP = { y: 1, trab: true, galopp: true };
-    const start = (x, zz, gier, kam = gier) => { s.kam.zustand.modus = 'schulter'; s.figur.setzeEgo(false); s.kam.zustand.gier = kam; s.setzePferd(x, zz, gier, true); p.ausdauer = p.ausdauerMax; p.erschoepft = false; f.ausruestung = 'ohne'; };
+    const start = (x, zz, gier, kam = gier) => { s.kam.zustand.modus = 'schulter'; s.figur.setzeEgo(false); s.kam.zustand.gier = kam; s.setzePferd(x, zz, gier, true); p.ausdauer = p.ausdauerMax; p.erschoepft = false; f.lastKg = ({ ohne: 0, leicht: 14, schwer: 32 })['ohne']; };
 
     // Freie Bahn: kein Baum und kein Hindernis näher als 1,6 m an der Strecke, kein Wasser
     const frei = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), rx = (x1 - x0) / l, rz = (z1 - z0) / l;
@@ -185,7 +185,7 @@ try {
       aus.galoppLeer = { nach: leer, danach, wiederGalopp, figurAusdauer: f.ausdauer, strecke: p.strecke }; }
     { start(-200, 200, OST); p.ausdauer = 0; p.erschoepft = true; let t1 = null; s.simuliere(30, {}, (ff, bb, t) => { if (t1 === null && p.ausdauer >= 99.9) t1 = t; }); aus.erholungStand = t1; }
     // Ausrüstungsgewicht der Figur wirkt nicht auf das Pferd
-    const mitLast = (klasse) => { start(-200, 200, OST); f.ausruestung = klasse; s.simuliere(6, GALOPP); const r = { tempo: p.tempo, ausdauer: p.ausdauer, x: p.pos.x }; f.ausruestung = 'ohne'; return r; };
+    const mitLast = (klasse) => { start(-200, 200, OST); f.lastKg = ({ ohne: 0, leicht: 14, schwer: 32 })[klasse]; s.simuliere(6, GALOPP); const r = { tempo: p.tempo, ausdauer: p.ausdauer, x: p.pos.x }; f.lastKg = ({ ohne: 0, leicht: 14, schwer: 32 })['ohne']; return r; };
     aus.last = { ohne: mitLast('ohne'), schwer: mitLast('schwer') };
 
     // Gelände: Hang, Untergrund
@@ -225,9 +225,9 @@ try {
       s.simuliere(9, TRAB, () => { tief = Math.max(tief, p.wattiefe); if (p.wattiefe > 0.2) vMin = Math.min(vMin, p.tempo); spritzer = Math.max(spritzer, s.spritzer.aktiv); if (p.wattiefe > 0.15) klang[s.pferdeton.zaehler.letzterKlang] = 1; });
       aus.furt = { x: p.pos.x, tief, vMin, spritzer, klang: Object.keys(klang), geschwommen: p.schwimmt, reitet: s.reiten.zustand.zustand }; }
     const teich = s.WELT.teiche[0];
-    const durchTeich = (klasse, leer) => { start(teich.x - 42, teich.z, OST); f.ausruestung = klasse; const w = { zeit: 0, tempo: 0, minAusdauer: 100, reitet: true, sattelUeberWasser: 9, gesunken: false };
+    const durchTeich = (klasse, leer) => { start(teich.x - 42, teich.z, OST); f.lastKg = ({ ohne: 0, leicht: 14, schwer: 32 })[klasse]; const w = { zeit: 0, tempo: 0, minAusdauer: 100, reitet: true, sattelUeberWasser: 9, gesunken: false };
       s.simuliere(70, TRAB, () => { if (p.schwimmt) { if (leer && w.zeit < 0.05) { p.ausdauer = 0.5; } w.zeit += 1 / 60; if (w.zeit > 3) w.tempo = Math.max(w.tempo, p.tempo); w.sattelUeberWasser = Math.min(w.sattelUeberWasser, s.beine.hueftY - p.wasserY); } w.minAusdauer = Math.min(w.minAusdauer, p.ausdauer); w.reitet = w.reitet && s.reiten.zustand.zustand === 'reitet'; w.gesunken = w.gesunken || f.sinkt || f.gerettet; });
-      w.x = p.pos.x; w.erschoepft = p.erschoepft; w.schwimmt = p.schwimmt; f.ausruestung = 'ohne'; return w; };
+      w.x = p.pos.x; w.erschoepft = p.erschoepft; w.schwimmt = p.schwimmt; f.lastKg = ({ ohne: 0, leicht: 14, schwer: 32 })['ohne']; return w; };
     aus.teich = durchTeich('ohne', false);
     aus.teichSchwer = durchTeich('schwer', false);
     aus.teichLeer = durchTeich('ohne', true);
@@ -361,7 +361,7 @@ try {
   ({ browser, kontext, seite, fehler } = await oeffne({ touch: true, breite: 1024, hoehe: 768 }));
   const cdp = await kontext.newCDPSession(seite);
   const touch = (type, punkte) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: punkte.map(([x, y, id]) => ({ x, y, id })) });
-  await seite.tap('#s-neu');
+  await seite.tap('#s-neu'); await seite.tap('#b-start');
   await z(seite, () => { const s = window.__spiel; s.qualitaet.setzeModus('niedrig'); s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); const p = s.pferd.zustand; s.setzeFigur(p.pos.x - 1.5, p.pos.z + 0.8, 1.2); });
   pruefe('Touch: Taste „Aufsitzen“ erscheint rechts über den Bewegungstasten', await bis(seite, () => !document.querySelector('#k-pferd').classList.contains('versteckt')) && await z(seite, () => { const r = (id) => document.querySelector(id).getBoundingClientRect(); const a = r('#k-pferd'), b = r('#k-schleichen'), c = r('#k-sprint'); return a.bottom <= b.top + 2 && a.right > innerWidth - 60 && a.bottom < c.top + 80 && /^Aufsitzen$/.test(document.querySelector('#k-pferd').textContent); }));
   await seite.screenshot({ path: `${AUFNAHMEN}/29-touch-aufsitzen.png` });
