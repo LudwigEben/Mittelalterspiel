@@ -1,0 +1,10 @@
+{
+  "name": "Mittelalterspiel",
+  "short_name": "Mittelalter",
+  "lang": "de",
+  "start_url": ".",
+  "scope": ".",
+  "display": "fullscreen",
+  "background_color": "#1c1712",
+  "theme_color": "#1c1712"
+}
