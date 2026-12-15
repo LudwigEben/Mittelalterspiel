@@ -27,6 +27,7 @@ export function erzeugePferdbewegung(gelaende, physik) {
     gesperrt: null,                 // 'steil' | 'rand' | null
     blockiert: false,               // steht vor einem Hindernis
     anhalten: false,                // der Reiter will absteigen: zügig bis zum Stand bremsen
+    bremsung: 0,                    // m/s², geglättete Verzögerung (Animation)
     steigung: 0,
     galoppLeer: false,              // Galopp endete in diesem Bild, weil die Ausdauer leer ist
     abgesprungen: false, gelandet: false,   // je ein Bild lang
@@ -36,6 +37,14 @@ export function erzeugePferdbewegung(gelaende, physik) {
   let sprung = null;                // { t, dauer, hoehe }
   let artX = Infinity, artZ = Infinity, art = 'gras';
   let wendeSeite = 0;               // gewählte Drehrichtung einer Kehrtwende
+  let auslauf = null;               // { v0, t, dauer }: zügiges Auslaufen ohne Bewegungseingabe
+  // Dauer des Auslaufens nach dem Tempo: Schritt fast sofort, Trab und Galopp entsprechend länger
+  function auslaufDauer(v) {
+    const D = P.auslauf;
+    if (v <= P.schritt) return D.schritt * Math.max(0.4, v / P.schritt);
+    if (v <= P.trab) return D.schritt + (D.trab - D.schritt) * (v - P.schritt) / (P.trab - P.schritt);
+    return D.trab + (D.galopp - D.trab) * Math.min(1.2, (v - P.trab) / (P.galopp - P.trab));
+  }
 
   function untergrundHier() {
     if (Math.hypot(z.pos.x - artX, z.pos.z - artZ) > U.pruefAbstand) {
@@ -50,7 +59,7 @@ export function erzeugePferdbewegung(gelaende, physik) {
     z.gier = gier; z.tempo = 0; z.drehrate = 0; z.gang = 'stand'; z.wunsch = 'stand';
     z.sprungY = 0; z.springt = false; z.sprungAnteil = 0; sprung = null;
     z.schwimmt = false; z.schwimmAnteil = 0; z.neigung = 0; z.blockiert = false;
-    artX = Infinity;
+    artX = Infinity; auslauf = null; z.bremsung = 0;
     // steht es im tiefen Wasser (geladener Spielstand), schwimmt es sofort
     const tiefe = gelaende.wassertiefe(x, zz);
     if (tiefe >= Wa.schwimmTiefe) { z.schwimmt = true; z.schwimmAnteil = 1; z.wasserY = gelaende.wasserpegel(x, zz); z.pos.y = z.wasserY - Wa.schwimmTiefe; }
@@ -77,7 +86,8 @@ export function erzeugePferdbewegung(gelaende, physik) {
       staerke = Math.min(1, Math.hypot(e.x, e.y));
       if (staerke > 0.01) { const l = Math.hypot(wx, wz); wx /= l; wz /= l; }
     }
-    const lenkt = staerke > 0.01;
+    const lenkt = staerke > 0.01 && !z.anhalten;
+    if (z.anhalten) staerke = 0;
 
     // Wasser am Standort
     const tiefeHier = gelaende.wassertiefe(z.pos.x, z.pos.z);
@@ -101,6 +111,8 @@ export function erzeugePferdbewegung(gelaende, physik) {
       if (z.wunsch === 'galopp') ziel = P.galopp;
       else if (z.wunsch === 'trab') ziel = P.trab;
       else if (z.wunsch === 'schritt') ziel = P.schritt * klemme(staerke / P.trabAbAuslenkung, P.schrittMinAnteil, 1);
+      // (eigenes Verhalten ohne Reiter: begrenztes Tempo, etwa der kurze ruhige Trab)
+      if (e && e.tempoMax > 0) ziel = Math.min(ziel, e.tempoMax);
       // Untergrund und Hang
       z.untergrund = tiefeHier > 0.03 ? 'flachwasser' : untergrundHier();
       werte = U.arten[z.untergrund] || U.fest;
@@ -119,7 +131,8 @@ export function erzeugePferdbewegung(gelaende, physik) {
         if (!wendeSeite) wendeSeite = Math.sign(abweichung) || 1;
         if (Math.sign(abweichung) !== wendeSeite) abweichung += wendeSeite * 2 * Math.PI;
       } else wendeSeite = 0;
-      const fahrt = Math.max(z.tempo, z.blockiert ? P.wendeTempoBlockiert : 0);
+      // (vor einem Hindernis und beim gemächlichen Wenden ohne Reiter dreht es auf engem Raum)
+      const fahrt = Math.max(z.tempo, z.blockiert || e.wendeEng ? P.wendeTempoBlockiert : 0);
       const wMax = Math.min(P.drehMax, fahrt / P.wendeRadiusMin, P.querBeschleunigung / Math.max(fahrt, 0.1));
       z.drehrate = klemme(abweichung * P.drehZug, -wMax, wMax);
       // In der engen Wende wird es langsamer (aus dem Galopp heraus bremst es zum Wenden)
@@ -128,13 +141,26 @@ export function erzeugePferdbewegung(gelaende, physik) {
     } else { z.drehrate *= Math.exp(-dt * 8); wendeSeite = 0; }
     z.gier += z.drehrate * dt;
 
-    // Tempo nähert sich dem Ziel (ohne Eingabe rollt das Pferd aus)
+    // Tempo nähert sich dem Ziel. Ohne Bewegungseingabe läuft das Pferd zügig und ohne Ruck aus:
+    // Das Tempo fällt in der vorgesehenen Zeit weich (ohne Sprung in der Verzögerung) auf null.
+    const vorher = z.tempo;
     if (!sprung) {
-      const rate = z.schwimmt ? 1.6 : ziel > z.tempo ? P.beschleunigung : lenkt || z.anhalten ? P.bremsen : P.ausrollen;
-      const dv = ziel - z.tempo;
-      z.tempo += klemme(dv, -rate * dt, rate * dt);
-      if (z.tempo < 0.02 && ziel === 0) z.tempo = 0;
+      if (ziel === 0 && !z.schwimmt && z.tempo > 0) {
+        if (!auslauf) auslauf = { v0: z.tempo, t: 0, dauer: auslaufDauer(z.tempo) };
+        auslauf.t += dt;
+        const u = Math.min(1, auslauf.t / auslauf.dauer);
+        z.tempo = Math.min(z.tempo, auslauf.v0 * (1 - u * u * (3 - 2 * u)));
+        if (u >= 1 || z.tempo < 0.02) { z.tempo = 0; auslauf = null; }
+      } else {
+        auslauf = null;
+        const rate = z.schwimmt ? 1.6 : ziel > z.tempo ? P.beschleunigung : P.bremsen;
+        const dv = ziel - z.tempo;
+        z.tempo += klemme(dv, -rate * dt, rate * dt);
+        if (z.tempo < 0.02 && ziel === 0) z.tempo = 0;
+      }
     }
+    // (Verzögerung in m/s², geglättet: für die Ausgleichsbewegung von Kopf und Hals)
+    z.bremsung += (Math.max(0, (vorher - z.tempo) / dt) - z.bremsung) * Math.min(1, dt * 12);
 
     // Springen: von selbst vor niedrigen Hindernissen im Trab und Galopp, sonst über den Springen-Knopf
     if (!sprung && !z.schwimmt && z.tempo >= SP.tempoMin && tiefeHier < 0.5) {

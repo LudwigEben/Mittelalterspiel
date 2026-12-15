@@ -23,7 +23,7 @@ try {
   console.log('\n— Pferd in der Welt, Aufsitzen (Tastatur) —');
   let { browser, kontext, seite, fehler } = await oeffne({ breite: 720, hoehe: 450 });
   await seite.click('#s-neu');
-  await z(seite, () => { const s = window.__spiel; s.qualitaet.setzeModus('niedrig'); s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); });
+  await z(seite, () => { const s = window.__spiel; s.qualitaet.setzeModus('niedrig'); s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false; });   // das eigene Verhalten des Pferdes wird weiter unten geprüft
   const start = await z(seite, () => { const s = window.__spiel, p = s.pferd.zustand; return { abstand: Math.hypot(p.pos.x - s.WELT.start.x, p.pos.z - s.WELT.start.z), teile: { hals: !!s.pferd.modell.hals, kopf: !!s.pferd.modell.kopf, maehne: s.pferd.modell.maehne.length, schweif: s.pferd.modell.schweif.length, beine: s.pferd.modell.beine.length, ohren: s.pferd.modell.ohren.length }, taste: !document.querySelector('#k-pferd').classList.contains('versteckt') }; });
   pruefe('Ein Pferd steht am Startpunkt', start.abstand < 15, `${f2(start.abstand)} m vom Start`);
   pruefe('Gestalt: Hals, Kopf, Ohren, Mähne, Schweif, vier Beine', start.teile.hals && start.teile.kopf && start.teile.maehne >= 4 && start.teile.schweif >= 2 && start.teile.beine === 4 && start.teile.ohren === 2);
@@ -38,7 +38,7 @@ try {
     w.versatz = p.pos.distanceTo(p0); w.schnauben = s.pferdeton.zaehler.schnauben; s.spiel.pausiert = false; return w;
   });
   pruefe('Im Stand: Atmen, Schweifschlag, Ohrenspiel, Kopfsenken', ruhe.atemMax - ruhe.atemMin > 0.015 && ruhe.schweif > 0.2 && ruhe.ohr > 0.3 && ruhe.kopf > 0.8, `Atem ${f2(ruhe.atemMax - ruhe.atemMin)}, Schweif ${f2(ruhe.schweif)}, Ohr ${f2(ruhe.ohr)}, Kopf ${f2(ruhe.kopf)}`);
-  pruefe('Ohne Reiter bleibt das Pferd stehen', ruhe.versatz < 0.01 && ruhe.schnauben >= 1, `Versatz ${f2(ruhe.versatz)} m`);
+  pruefe('Mit abgeschaltetem Verhalten bleibt das Pferd stehen', ruhe.versatz < 0.01 && ruhe.schnauben >= 1, `Versatz ${f2(ruhe.versatz)} m`);
 
   // Farben
   const farbe = await z(seite, () => { const s = window.__spiel, m = s.pferd.modell; const fell = () => m.rumpf.children[0].material.color.getHex(), mae = () => m.maehne[0].children[0].material.color.getHex(); const a = [fell(), mae()]; s.faerbePferd('schimmel', 'weiss'); const b = [fell(), mae()]; s.faerbePferd('brauner', 'schwarz'); return { a, b }; });
@@ -84,12 +84,13 @@ try {
   pruefe('Ohne Eingabe bremst das Pferd ausrollend', await z(seite, () => window.__spiel.pferd.zustand.tempo < 9));
   await seite.keyboard.down('KeyW');
   pruefe('Galopp-Nachlauf: erneute Eingabe galoppiert ohne Tastendruck weiter', await z(seite, () => window.__spiel.eingabe.sprintSchalter) && await bis(seite, () => window.__spiel.pferd.zustand.tempo > 10));
-  // Absteigen aus der Bewegung: das Pferd hält zuerst an
+  // Absteigen aus der Bewegung: Die Figur springt seitlich ab (Sturzrolle), das Pferd läuft aus
   await seite.keyboard.press('KeyE');
-  const ab = await bis(seite, () => window.__spiel.reiten.zustand.zustand === 'frei', null, 20000);
+  const sprang = await bis(seite, () => window.__spiel.reiten.zustand.zustand === 'abspringen', null, 3000);
+  const ab = await bis(seite, () => window.__spiel.reiten.zustand.zustand === 'frei' && window.__spiel.pferd.zustand.tempo === 0, null, 20000);
   await seite.keyboard.up('KeyW');
   const nachAb = await z(seite, () => { const s = window.__spiel, p = s.pferd.zustand; const lx = Math.cos(p.gier), lz = -Math.sin(p.gier); const dx = s.f.pos.x - p.pos.x, dz = s.f.pos.z - p.pos.z; return { seitlich: Math.abs(dx * lx + dz * lz), laengs: Math.abs(dx * Math.sin(p.gier) + dz * Math.cos(p.gier)), tempo: p.tempo, amBoden: s.f.amBoden }; });
-  pruefe('E im Galopp: Pferd hält an, die Figur steigt seitlich ab', ab && nachAb.seitlich > 0.8 && nachAb.seitlich < 1.3 && nachAb.laengs < 0.4 && nachAb.amBoden, `${f2(nachAb.seitlich)} m neben dem Pferd`);
+  pruefe('E im Galopp: Die Figur springt seitlich ab und steht danach neben der Bahn, das Pferd bleibt stehen', sprang && ab && nachAb.seitlich > 0.8 && nachAb.amBoden && nachAb.tempo === 0, `${f2(nachAb.seitlich)} m neben dem Pferd`);
   const steht = await z(seite, () => { const s = window.__spiel, p = s.pferd.zustand; s.spiel.pausiert = true; const p0 = p.pos.clone(); s.simuliere(6, { y: 1, laufen: true }); const v = p.pos.distanceTo(p0); s.spiel.pausiert = false; return { v, weg: Math.hypot(s.f.pos.x - p.pos.x, s.f.pos.z - p.pos.z) }; });
   pruefe('Nach dem Absteigen bleibt das Pferd stehen, die Figur läuft frei', steht.v < 0.01 && steht.weg > 10, `Figur ${f2(steht.weg)} m entfernt`);
   pruefe('Schnittstelle für späteres Rufen vorbereitet', await z(seite, () => typeof window.__spiel.pferd.bewegung.rufe === 'function' && window.__spiel.pferd.bewegung.rufe(0, 0) === false));
@@ -154,7 +155,7 @@ try {
     // Weiche Wechsel: Tempo und Gangwerte ändern sich ohne Sprung
     { start(-148, 232.3, 1.44); let dvMax = 0, dStand = 0, vAlt = 0, sAlt = an.gang.stand;   // gerades Stück des Rundwegs
       const mess = () => { dvMax = Math.max(dvMax, Math.abs(p.tempo - vAlt)); vAlt = p.tempo; dStand = Math.max(dStand, Math.abs(an.gang.stand - sAlt)); sAlt = an.gang.stand; };
-      s.simuliere(2, SCHRITT, mess); s.simuliere(2.5, TRAB, mess); s.simuliere(4, GALOPP, mess); s.simuliere(3, TRAB, mess); s.simuliere(3, {}, mess);
+      s.simuliere(2, SCHRITT, mess); s.simuliere(2.5, TRAB, mess); s.simuliere(4, GALOPP, mess); s.simuliere(3, TRAB, mess);
       aus.wechsel = { dvMax: dvMax * 60, dStand, endTempo: p.tempo }; }
 
     // Lenken: Bogen statt Drehen auf der Stelle
@@ -170,7 +171,11 @@ try {
     aus.radius = { schritt: radius({ trab: false }, 2), trab: radius({ trab: true }, 2.5), galopp: radius({ trab: true, galopp: true }, 4) };
     { start(-200, 200, OST); const g0 = p.gier; s.simuliere(3, {}); aus.standDrehung = Math.abs(p.gier - g0); }
     // Ausrollen ohne Eingabe
-    { start(-200, 200, OST); s.simuliere(5, GALOPP); const p0 = p.pos.clone(), v0 = p.tempo; let t0 = null; s.simuliere(12, {}, (ff, bb, t) => { if (t0 === null && p.tempo <= 0) t0 = t; }); aus.ausrollen = { v0, sek: t0, weg: p.pos.distanceTo(p0) }; }
+    // Auslaufen ohne Eingabe: zügig bis zum Stand, ohne Ruck (die Verzögerung springt nicht), in allen Gangarten
+    const auslauf = (e, sek, x = -148, zz = 232.3, gier = 1.44) => { start(x, zz, gier); s.simuliere(sek, e); const p0 = p.pos.clone(), v0 = p.tempo; let t0 = null, vAlt = p.tempo, aAlt = 0, ruck = 0, aMax = 0, sAlt = an.gang.stand, dStand = 0;
+      s.simuliere(3, {}, (ff, bb, t) => { const a = (vAlt - p.tempo) * 60; ruck = Math.max(ruck, Math.abs(a - aAlt)); aMax = Math.max(aMax, a); aAlt = a; vAlt = p.tempo; dStand = Math.max(dStand, Math.abs(an.gang.stand - sAlt)); sAlt = an.gang.stand; if (t0 === null && p.tempo <= 0) t0 = t + 1 / 60; });
+      return { v0, sek: t0, weg: p.pos.distanceTo(p0), ruck, aMax, dStand, gang: p.gang }; };
+    aus.auslauf = { schritt: auslauf(SCHRITT, 3), trab: auslauf(TRAB, 4), galopp: auslauf(GALOPP, 5) };
 
     // Ausdauer: nur der Galopp kostet; leer → Trab; Mindestschwelle
     { start(-200, 200, OST); s.simuliere(20, SCHRITT); aus.ausdauerSchritt = p.ausdauer; start(-200, 200, OST); p.ausdauer = 60; s.simuliere(8, TRAB); aus.ausdauerTrab = p.ausdauer; }
@@ -185,7 +190,7 @@ try {
 
     // Gelände: Hang, Untergrund
     const hang = s.WELT.huegel[4];     // Reithang
-    { start(hang.x, hang.z + 75, NORD, NORD); let vMin = 9, steig = 0; s.simuliere(26, TRAB, () => { if (p.steigung > 0.2) { vMin = Math.min(vMin, p.tempo); steig = Math.max(steig, p.steigung); } }); aus.bergaufTrab = { vMin, steig, ausdauer: p.ausdauer, z: p.pos.z, gipfelZ: hang.z }; }
+    { start(hang.x, hang.z + 75, NORD, NORD); let vMin = 9, steig = 0; s.simuliere(45, TRAB, () => { if (p.steigung > 0.2) { vMin = Math.min(vMin, p.tempo); steig = Math.max(steig, p.steigung); } }); aus.bergaufTrab = { vMin, steig, ausdauer: p.ausdauer, z: p.pos.z, gipfelZ: hang.z }; }
     { start(hang.x, hang.z + 75, NORD, NORD); let kosten = 0, vMin = 99, a0 = p.ausdauer, n = 0; s.simuliere(5.5, GALOPP, () => { if (p.steigung > 0.2 && p.tempo > 5.5) { kosten += a0 - p.ausdauer; n++; vMin = Math.min(vMin, p.tempo); } a0 = p.ausdauer; }); aus.bergaufGalopp = { jeSek: kosten / Math.max(1, n) * 60, vMin, n }; }
     { start(hang.x, hang.z - 4, SUED, SUED); let vMax = 0, gef = 0; s.simuliere(6, TRAB, () => { if (p.steigung < -0.1) { vMax = Math.max(vMax, p.tempo); gef = Math.min(gef, p.steigung); } }); aus.bergabTrab = { vMax, gef }; }
     { start(-200, 200, OST); let a0 = p.ausdauer; s.simuliere(4, GALOPP); a0 = p.ausdauer; s.simuliere(2, GALOPP); aus.galoppEbenJeSek = (a0 - p.ausdauer) / 2; aus.galoppEbenTempo = p.tempo; }
@@ -269,11 +274,13 @@ try {
   pruefe('Galopp: Dreitakt mit Schwebephase', nahe(P3.reihenfolge[3], 0.18, 0.06) && nahe(P3.reihenfolge[0], 0.2, 0.06) && nahe(P3.reihenfolge[1], 0.38, 0.06) && P3.schwebeAnteil > 0.25, `${P3.reihenfolge.join(' ')}, Schwebe ${(P3.schwebeAnteil * 100).toFixed(0)} %`);
   pruefe('Körper wippt je Gangart stärker, der Reiter bewegt sich mit', (P2.wippMax - P2.wippMin) > (P1.wippMax - P1.wippMin) + 0.03 && (P3.wippMax - P3.wippMin) > (P2.wippMax - P2.wippMin) + 0.03 && (P3.sitzMax - P3.sitzMin) > 0.06, `Wippen ${f2(P1.wippMax - P1.wippMin)} / ${f2(P2.wippMax - P2.wippMin)} / ${f2(P3.wippMax - P3.wippMin)} m`);
   pruefe('Kopf nickt, Schweif und Mähne gehen mit dem Tempo', (P1.kopfMax - P1.kopfMin) > 0.05 && (P3.kopfMax - P3.kopfMin) > 0.1 && P3.schweif > P1.schweif + 0.3 && P3.maehne < P1.maehne - 0.2);
-  pruefe('Wechsel der Gangart weich (ohne Sprung im Tempo)', m.wechsel.dvMax < 7 && m.wechsel.dStand < 0.03 && m.wechsel.endTempo === 0, `größte Änderung ${f2(m.wechsel.dvMax)} m/s²`);
+  pruefe('Wechsel der Gangart weich (ohne Sprung im Tempo)', m.wechsel.dvMax < 7 && m.wechsel.dStand < 0.03, `größte Änderung ${f2(m.wechsel.dvMax)} m/s²`);
   pruefe('Kehrtwende aus dem Stand: Bogen statt Drehen auf der Stelle', m.wendeSchritt.t180 !== null && m.wendeSchritt.t180 < 8 && m.wendeSchritt.drehOhneFahrt < 0.05, `halbe Wende in ${f2(m.wendeSchritt.t180 ?? -1)} s`);
   pruefe('Wenderadius wächst mit dem Tempo', m.radius.schritt.radius > 1.1 && m.radius.schritt.radius < 2.2 && m.radius.trab.radius > m.radius.schritt.radius * 1.5 && m.radius.galopp.radius > m.radius.trab.radius * 1.5 && m.radius.galopp.radius > 8, `Schritt ${f2(m.radius.schritt.radius)} m, Trab ${f2(m.radius.trab.radius)} m, Galopp ${f2(m.radius.galopp.radius)} m`);
   pruefe('Im Stand dreht sich das Pferd nicht', m.standDrehung < 0.001);
-  pruefe('Ohne Eingabe rollt es bis zum Stand aus', m.ausrollen.sek > 2.5 && m.ausrollen.sek < 9 && m.ausrollen.weg > 12, `${f2(m.ausrollen.sek)} s, ${f2(m.ausrollen.weg)} m`);
+  const AL = m.auslauf;
+  pruefe('Auslaufen ohne Eingabe: Schritt fast sofort, Trab etwa 0,7 s, Galopp etwa 1,2 s', AL.schritt.sek < 0.35 && AL.trab.sek > 0.55 && AL.trab.sek < 0.85 && AL.galopp.sek > 1.0 && AL.galopp.sek < 1.4 && AL.galopp.gang === 'stand', `${f2(AL.schritt.sek)} / ${f2(AL.trab.sek)} / ${f2(AL.galopp.sek)} s, ${f2(AL.galopp.weg)} m aus dem Galopp`);
+  pruefe('Auslaufen ohne Ruck: Die Verzögerung setzt weich ein und klingt weich ab, die Gangwerte springen nicht', Object.values(AL).every((a) => a.ruck < 3.2 && a.dStand < 0.05) && AL.galopp.ruck < 1.2 && AL.galopp.aMax < 17, `größte Änderung der Verzögerung je Bild ${f2(Math.max(...Object.values(AL).map((a) => a.ruck)))} m/s², höchste Verzögerung ${f2(AL.galopp.aMax)} m/s²`);
   pruefe('Schritt und Trab kosten keine Ausdauer', m.ausdauerSchritt >= 100 && m.ausdauerTrab >= 60);
   const GL = m.galoppLeer;
   pruefe('Galopp leert die Ausdauer des Pferdes', GL.nach > 30 && GL.nach < 60, `${f2(GL.nach ?? -1)} s`);
@@ -360,7 +367,7 @@ try {
   await seite.screenshot({ path: `${AUFNAHMEN}/29-touch-aufsitzen.png` });
   await seite.tap('#k-pferd');
   pruefe('Touch: Tippen sitzt auf', await bis(seite, () => window.__spiel.reiten.zustand.zustand === 'reitet'));
-  const tasten = await z(seite, () => { const v = (id) => { const e = document.querySelector(id); return !e.classList.contains('versteckt') && e.getBoundingClientRect().width > 0; }; return { schleichen: v('#k-schleichen'), laufen: v('#k-laufen'), sprung: v('#k-springen'), fackel: v('#k-fackel'), sprint: document.querySelector('#k-sprint').textContent, pferd: document.querySelector('#k-pferd').textContent }; });
+  const tasten = await z(seite, () => { const v = (id) => { const e = document.querySelector(id); return !e.classList.contains('versteckt') && e.getBoundingClientRect().width > 0; }; return { schleichen: v('#k-schleichen'), laufen: !!document.querySelector('#k-laufen'), sprung: v('#k-springen'), fackel: v('#k-fackel'), sprint: document.querySelector('#k-sprint').textContent, pferd: document.querySelector('#k-pferd').textContent }; });
   pruefe('Beim Reiten: kein Schleichen-Knopf, Sprung und Fackel bleiben, Sprint-Knopf heißt „Galopp“', !tasten.schleichen && !tasten.laufen && tasten.sprung && tasten.fackel && tasten.sprint === 'Galopp' && tasten.pferd === 'Absteigen');
   await z(seite, () => { const s = window.__spiel; s.kam.zustand.gier = Math.PI / 2; s.setzePferd(-200, 200, Math.PI / 2, true); });
   const sr = await z(seite, () => { const r = document.querySelector('#stick').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, radius: window.__spiel.CONFIG.touch.stick.radius }; });

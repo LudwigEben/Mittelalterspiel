@@ -6,8 +6,8 @@ export const HINWEISE = {
     tastatur: 'W A S D: gehen. Ins Bild klicken, dann mit der Maus umsehen.',
   },
   gangarten: {
-    touch: '„Laufen“: Laufschritt. „Sprint“: kurz noch schneller, kostet Ausdauer. „Schleichen“: geduckt und leise.',
-    tastatur: 'Umschalttaste halten: laufen. R: Sprint (kostet Ausdauer). C: schleichen.',
+    touch: '„Sprint“: kurz schneller, kostet Ausdauer. „Schleichen“: geduckt, langsam und leise.',
+    tastatur: 'R: Sprint (kostet Ausdauer). C: schleichen.',
   },
   hindernis: {
     touch: 'Niedriges übersteigt die Figur von selbst. Für Höheres: „Sprung“.',
@@ -50,4 +50,5 @@ export const MELDUNGEN = {
   fackelNass: 'Die Fackel erlischt im Wasser.',
   absteigenWasser: 'Im tiefen Wasser können Sie nicht absteigen.',
   absteigenEng: 'Hier ist kein Platz zum Absteigen.',
+  aufsitzenEng: 'Neben dem Pferd ist kein Platz zum Aufsitzen.',
 };

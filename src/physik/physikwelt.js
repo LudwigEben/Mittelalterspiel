@@ -181,6 +181,10 @@ export function erzeugePhysikwelt(gelaende) {
   // Für die Kamera: steckt der Punkt in einem Körper oder im Boden?
   function punktVerdeckt(x, y, z, abstand = 0.25) {
     if (y < gelaende.hoehe(x, z) + abstand) return true;
+    return punktInHindernis(x, y, z, abstand);
+  }
+  // wie punktVerdeckt, aber ohne das Gelände (nur Mauern, Stämme, Felsen und andere Hindernisse)
+  function punktInHindernis(x, y, z, abstand = 0.25) {
     const liste = kandidaten(x, z);
     if (liste) {
       for (const k of liste) {
@@ -216,5 +220,5 @@ export function erzeugePhysikwelt(gelaende) {
     cannon.step(1 / 60, dt, 2);
   }
 
-  return { cannon, koerper, quader, zylinder, bodenhoehe, blockiert, koerperNahe, hindernisVoraus, quaderNahe, loeseSeitlich, punktVerdeckt, hindernisNahe, schritt };
+  return { cannon, koerper, quader, zylinder, bodenhoehe, blockiert, koerperNahe, hindernisVoraus, quaderNahe, loeseSeitlich, punktVerdeckt, punktInHindernis, hindernisNahe, schritt };
 }

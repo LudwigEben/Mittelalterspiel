@@ -25,6 +25,7 @@ import { erzeugePferdmodell } from './pferd/pferdmodell.js';
 import { erzeugePferdbewegung } from './pferd/pferdbewegung.js';
 import { erzeugePferdanimation } from './pferd/pferdanimation.js';
 import { erzeugeReiten } from './pferd/reiten.js';
+import { erzeugePferdverhalten } from './pferd/pferdverhalten.js';
 import { erzeugeSpuren } from './umwelt/spuren.js';
 import { erzeugeSpritzer } from './umwelt/spritzer.js';
 import { FELLFARBEN, MAEHNENFARBEN } from './daten/pferde.js';
@@ -78,7 +79,7 @@ function baue() {
   const bewegung = erzeugeFigurbewegung(gelaende, physik);
   const beine = erzeugeBeinanimation(figur, physik, gelaende);
   const fackel = erzeugeFackel(figur);
-  const kam = erzeugeKamera(physik);
+  const kam = erzeugeKamera(physik, gelaende);
   const f = bewegung.zustand;
 
   // Pferd: Modell, Bewegung, Animation, Töne, Spuren und Wasserspritzer
@@ -113,7 +114,9 @@ function baue() {
       if (pAnimation.galoppAnteil > 0.4 && hufZaehler % 4 === 3) pferdeton.atem(0.5 + 0.5 * pAnimation.galoppAnteil, nah);
     } else if (name === 'schnauben') pferdeton.schnauben(naehe());
   });
-  const pferd = { daten: WELT.pferde[0], modell: pModell, bewegung: pBewegung, animation: pAnimation, zustand: pz, farbe: { fell: WELT.pferde[0].fell, maehne: WELT.pferde[0].maehne } };
+  const verhalten = erzeugePferdverhalten({ bewegung: pBewegung, gelaende, physik });
+  let mitteOffen = false;           // nach dem Abspringen: Areal festlegen, sobald das Pferd steht
+  const pferd = { daten: WELT.pferde[0], modell: pModell, bewegung: pBewegung, animation: pAnimation, verhalten, zustand: pz, farbe: { fell: WELT.pferde[0].fell, maehne: WELT.pferde[0].maehne } };
   const reiten = erzeugeReiten({ figur, beine, figurbewegung: bewegung, pferd, gelaende, physik });
   const rz = reiten.zustand;
   const pferdEingabe = { x: 0, y: 0, trab: false, galopp: false, springen: false };
@@ -127,14 +130,13 @@ function baue() {
   const eingabe = erzeugeEingabe(leinwand, (name, wert) => {
     if (name === 'geraet') ui.setzeGeraet(wert);
     else if (name === 'stick') ui.setzeStick(wert);
-    else if (name === 'schalter') ui.setzeSchalter(eingabe.laufSchalter, eingabe.schleichSchalter, eingabe.sprintSchalter, eingabe.sprintSperre);
+    else if (name === 'schalter') ui.setzeSchalter(eingabe.schleichSchalter, eingabe.sprintSchalter, eingabe.sprintSperre);
     else if (name === 'sprintGesperrt') zeigeHinweis('sprintGesperrt');
     else if (name === 'zeigerFrei') { if (spiel.laeuft && !spiel.pausiert) aktion('menue'); }
     else aktion(name, wert);
   });
   ui.setzeGeraet(eingabe.zustand.geraet);
   eingabe.taste(ui.tasten.springen, () => eingabe.springe());
-  eingabe.taste(ui.tasten.laufen, () => eingabe.schalteLaufen());
   eingabe.taste(ui.tasten.sprint, () => eingabe.schalteSprint());
   eingabe.bindeStick(ui.stick);
   eingabe.taste(ui.tasten.schleichen, () => eingabe.schalteSchleichen());
@@ -203,7 +205,7 @@ function baue() {
       welt: WELT.id,
       spieler: { x: f.pos.x, z: f.pos.z, gier: f.gier, ausdauer: f.ausdauer, ausdauerMax: f.ausdauerMax, fackel: fackel.zustand.an },
       pferd: {
-        vorhanden: true, x: pz.pos.x, z: pz.pos.z, gier: pz.gier, aufgesessen: rz.zustand === 'reitet' || rz.zustand === 'aufsitzen',
+        vorhanden: true, x: pz.pos.x, z: pz.pos.z, gier: pz.gier, aufgesessen: rz.zustand === 'reitet',
         ausdauer: pz.ausdauer, ausdauerMax: pz.ausdauerMax, fell: pferd.farbe.fell, maehne: pferd.farbe.maehne,
       },
       kamera: { modus: kam.zustand.modus, gier: kam.zustand.gier, neigung: kam.zustand.neigung },
@@ -222,6 +224,7 @@ function baue() {
     const g = WELT.begehbar - P.kreisAbstand;
     pBewegung.setze(Math.max(-g, Math.min(g, x)), Math.max(-g, Math.min(g, z)), gier);
     pAnimation.setzeZurueck(pz);
+    verhalten.setzeMitte(pz.pos.x, pz.pos.z);    // das Areal des Pferdes liegt um diese Stelle
     reiten.setze(aufgesessen);
     ui.setzeReiten(aufgesessen);
     if (aufgesessen) { eingabe.beendeSchleichen(); f.erschoepft = false; }
@@ -244,8 +247,9 @@ function baue() {
     const g = WELT.begehbar;
     setzeFigur(Math.max(-g, Math.min(g, Number(sp.x) || 0)), Math.max(-g, Math.min(g, Number(sp.z) || 0)), Number(sp.gier) || 0);
     f.ausdauerMax = Math.max(1, Number(sp.ausdauerMax) || CONFIG.ausdauer.max);
-    f.ausdauer = Math.max(0, Math.min(f.ausdauerMax, Number(sp.ausdauer) || f.ausdauerMax));
-    f.erschoepft = false;
+    // (ein Stand mit leerer Ausdauer bleibt leer; fehlt die Angabe, ist sie voll)
+    f.ausdauer = Math.max(0, Math.min(f.ausdauerMax, Number.isFinite(Number(sp.ausdauer)) && sp.ausdauer !== null && sp.ausdauer !== undefined ? Number(sp.ausdauer) : f.ausdauerMax));
+    f.erschoepft = f.ausdauer <= 0;
     ui.setzeFackel(fackel.setze(!!sp.fackel));
     wendePferdAn(s.pferd || {});
     tageslauf.setzeStunden((s.zeit && Number(s.zeit.stunden)) || CONFIG.zeit.startStunde);
@@ -305,7 +309,7 @@ function baue() {
   }
 
   // --- Hauptschleife ---
-  const leer = { x: 0, y: 0, laufen: false, sprint: false, schleichen: false, springen: false };
+  const leer = { x: 0, y: 0, laufen: false, sprint: false, schleichen: false, springen: false, tempoMax: 0 };
   let letzte = performance.now(), warRaffer = false;
 
   // Ein Simulationsschritt: Bewegung von Figur und Pferd, Animation, Zeit, Hinweise, Speichern
@@ -326,19 +330,21 @@ function baue() {
       pz.anhalten = rz.willAbsteigen;
       pBewegung.aktualisiere(dt, pe, kam.zustand.gier);
       e.springen = false;
-      if (pz.galoppLeer) { eingabe.sprintErschoepft(false); zeigeHinweis('pferdErschoepft'); }
+      if (pz.galoppLeer) { eingabe.sprintErschoepft(); zeigeHinweis('pferdErschoepft'); }
       // Die Figur verbraucht im Sattel keine eigene Ausdauer
       f.ausdauer = Math.min(f.ausdauerMax, f.ausdauer + CONFIG.ausdauer.erholungStehen * dt);
       if (f.erschoepft && f.ausdauer >= CONFIG.ausdauer.sprintAb) f.erschoepft = false;
       f.sprintLeer = false; f.gerettet = false;
     } else {
-      // Ohne Reiter bleibt das Pferd stehen
+      // Ohne Reiter verhält sich das Pferd von selbst (grasen, trinken, umsehen, wandern im Areal);
+      // beim Auf- und Absitzen und im Zeitraffer bleibt es stehen
       pz.anhalten = false;
-      pBewegung.aktualisiere(dt, null, 0);
+      if (mitteOffen && pz.tempo === 0) { mitteOffen = false; verhalten.setzeMitte(pz.pos.x, pz.pos.z); }
+      pBewegung.aktualisiere(dt, mitteOffen ? null : verhalten.aktualisiere(dt, f.pos, rz.zustand === 'frei' && !raffer), 0);
       if (rz.zustand === 'frei') {
         bewegung.aktualisiere(dt, ein, kam.zustand.gier, ego);
         reiten.stossAb();
-        if (f.sprintLeer) eingabe.sprintErschoepft(true);
+        if (f.sprintLeer) eingabe.sprintErschoepft();
         if (f.gerettet) {
           // Im tiefen Wasser untergegangen: zurück am letzten sicheren Uferpunkt
           beine.setzeZurueck(f);
@@ -347,11 +353,13 @@ function baue() {
         if (f.schwimmt && fackel.zustand.an) { ui.setzeFackel(fackel.setze(false)); ui.meldung(MELDUNGEN.fackelNass); }
       }
     }
-    pAnimation.aktualisiere(dt, pz, rz.zustand !== 'frei');
+    pAnimation.aktualisiere(dt, pz, rz.zustand !== 'frei', rz.zustand === 'frei' && verhalten.zustand.aktiv ? verhalten.zustand : null);
     // Auf- und Absitzen sowie der Sitz im Sattel
     const ereignis = reiten.aktualisiere(dt);
     if (ereignis === 'aufgesessen') { ui.setzeReiten(true); eingabe.beendeSchleichen(); eingabe.beendeSprint(); pferdeton.schnauben(naehe()); pAnimation.schlageSchweif(); }
-    else if (ereignis === 'abgestiegen') { ui.setzeReiten(false); eingabe.beendeSprint(); }
+    else if (ereignis === 'abgestiegen') { ui.setzeReiten(false); eingabe.beendeSprint(); verhalten.setzeMitte(pz.pos.x, pz.pos.z); }
+    // Abspringen: Das Pferd läuft aus und bleibt stehen; dort liegt danach sein Areal
+    else if (ereignis === 'absprung') { ui.setzeReiten(false); eingabe.beendeSprint(); mitteOffen = true; }
     else if (ereignis === 'absteigen-eng') ui.meldung(MELDUNGEN.absteigenEng, 'schlecht');
     else if (ereignis === 'absteigen-wasser') ui.meldung(MELDUNGEN.absteigenWasser, 'schlecht');
     if (rz.zustand === 'frei') beine.aktualisiere(dt, f);
@@ -371,7 +379,7 @@ function baue() {
 
     // Automatisch speichern und an den Code erinnern
     spiel.autoUhr += dt;
-    if (spiel.autoUhr >= CONFIG.speichern.autoIntervallSek && f.amBoden && !raffer && (rz.zustand === 'frei' || rz.zustand === 'reitet')) {
+    if (spiel.autoUhr >= CONFIG.speichern.autoIntervallSek && (f.amBoden || rz.zustand === 'reitet') && !raffer && (rz.zustand === 'frei' || rz.zustand === 'reitet')) {
       spiel.autoUhr = 0;
       speichere('auto');
     }
@@ -436,6 +444,7 @@ function baue() {
   return {
     renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, fackel, figur, bewegung, beine,
     pferd, reiten, pferdeton, spuren, spritzer, setzePferd, faerbePferd, zeigeHinweis,
+    absprung() { ui.setzeReiten(false); eingabe.beendeSprint(); mitteOffen = true; },
     kam, eingabe, qualitaet, f, standDaten, wendeStandAn, neuesSpiel, speichere, wendeEinstellungenAn, simuliere, setzeFigur,
   };
 }
@@ -488,7 +497,7 @@ function aktion(name, wert) {
     case 'rasten':
     case 'warten':
       if (S.f.schwimmt || S.f.sinkt || (S.reiten.zustand.zustand === 'reitet' && S.pferd.zustand.schwimmt)) { ui.meldung('Im tiefen Wasser können Sie nicht rasten.', 'schlecht'); break; }
-      if (S.reiten.zustand.zustand === 'aufsitzen' || S.reiten.zustand.zustand === 'absitzen') break;
+      if (S.reiten.zustand.zustand !== 'frei' && S.reiten.zustand.zustand !== 'reitet') break;
       ui.schliesseMenue(); pausiere(false);
       if (name === 'rasten') S.tageslauf.vergehen(Number(wert) || 1); else S.tageslauf.warteBis(Number(wert) || 0);
       break;
@@ -499,11 +508,12 @@ function aktion(name, wert) {
       if (r.zustand.zustand === 'frei') {
         const p = r.pruefeAufsitzen();
         if (p.nah && !p.ok && p.grund) S.zeigeHinweis(p.grund === 'wasser' ? 'aufsitzenWasser' : 'aufsitzenSteil');
-        else r.sitzeAuf();
+        else if (r.sitzeAuf() === 'eng') ui.meldung(MELDUNGEN.aufsitzenEng, 'schlecht');
       } else if (r.zustand.zustand === 'reitet') {
         const e = r.steigeAb();
         if (e === 'wasser') ui.meldung(MELDUNGEN.absteigenWasser, 'schlecht');
         else if (e === 'eng') ui.meldung(MELDUNGEN.absteigenEng, 'schlecht');
+        else if (e === 'sprung') S.absprung();
       }
       break;
     }

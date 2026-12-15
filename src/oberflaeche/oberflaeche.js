@@ -16,7 +16,6 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     <div id="touch" class="versteckt">
       <div id="stick"><div id="stick-ring"></div><div id="stick-knopf"></div></div>
       <button id="k-schleichen" type="button">Schleichen</button>
-      <button id="k-laufen" type="button">Laufen</button>
       <button id="k-sprint" type="button">Sprint</button>
       <button id="k-springen" type="button">Sprung</button>
     </div>
@@ -72,16 +71,14 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     $('#stick').classList.toggle('aktiv', !!s.an);
     $('#stick-knopf').style.transform = `translate(${s.dx || 0}px, ${s.dy || 0}px)`;
   }
-  function setzeSchalter(laufen, schleichen, sprint, gesperrt) {
-    $('#k-laufen').classList.toggle('an', laufen);
+  function setzeSchalter(schleichen, sprint, gesperrt) {
     $('#k-schleichen').classList.toggle('an', schleichen);
     $('#k-sprint').classList.toggle('an', sprint);
     $('#k-sprint').classList.toggle('gesperrt', !!gesperrt);
   }
-  // Beim Reiten entfallen „Laufen“ und „Schleichen“; der Sprint-Knopf heißt dann „Galopp“
+  // Beim Reiten entfällt „Schleichen“; der Sprint-Knopf heißt dann „Galopp“
   function setzeReiten(an) {
     reitet = !!an;
-    $('#k-laufen').classList.toggle('versteckt', reitet);
     $('#k-schleichen').classList.toggle('versteckt', reitet);
     $('#k-sprint').textContent = reitet ? 'Galopp' : 'Sprint';
   }
@@ -197,17 +194,17 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       <dl class="steuerung">
         <dt>Stick unten links</dt><dd>gehen (fest verankert, nur innerhalb des Rings)</dd>
         <dt>Übriges Bild</dt><dd>wischen: umsehen</dd>
-        <dt>Sprung · Laufen · Schleichen</dt><dd>Tasten unten rechts</dd>
-        <dt>Sprint</dt><dd>Taste über „Laufen“: antippen schaltet ein und wieder aus; endet auch nach ${CONFIG.bewegung.sprintNachlaufSek} s Stillstand und bei leerer Ausdauer</dd>
+        <dt>Stick</dt><dd>unten links: laufen (jede Auslenkung ergibt Lauftempo)</dd>
+        <dt>Sprung · Schleichen</dt><dd>Tasten unten rechts</dd>
+        <dt>Sprint</dt><dd>Taste links neben „Sprung“: antippen schaltet ein und wieder aus; endet auch nach ${CONFIG.bewegung.sprintNachlaufSek} s Stillstand und bei leerer Ausdauer</dd>
         <dt>Aufsitzen · Absteigen</dt><dd>Taste rechts über den Bewegungstasten, erscheint am Pferd</dd>
         <dt>Reiten</dt><dd>Stick leicht: Schritt, voll: Trab; „Galopp“ (Sprint-Taste); „Sprung“</dd>
         <dt>Fackel · Sicht · Menü</dt><dd>Tasten oben rechts</dd>
       </dl>
       <p class="klein">Tastatur und Maus</p>
       <dl class="steuerung">
-        <dt>W A S D / Pfeile</dt><dd>gehen</dd>
+        <dt>W A S D / Pfeile</dt><dd>laufen</dd>
         <dt>Maus</dt><dd>umsehen (vorher ins Bild klicken)</dd>
-        <dt>Umschalt</dt><dd>laufen (halten)</dd>
         <dt>R</dt><dd>Sprint ein/aus</dd>
         <dt>C</dt><dd>schleichen ein/aus</dd>
         <dt>Leertaste</dt><dd>springen</dd>
@@ -273,6 +270,6 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     get geraet() { return geraet; },
     codeFeld: () => $('#code-feld'),
     diagnoseElement: diagnose,
-    tasten: { springen: $('#k-springen'), laufen: $('#k-laufen'), sprint: $('#k-sprint'), schleichen: $('#k-schleichen') },
+    tasten: { springen: $('#k-springen'), sprint: $('#k-sprint'), schleichen: $('#k-schleichen') },
   };
 }

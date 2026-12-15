@@ -23,7 +23,8 @@ export function erzeugePferdanimation(modell, physik, gelaende, ereignis) {
   let z = null, phase = 0, zeit = 0, bereit = false, wippen = 0, galoppAnteil = 0, trabAnteil = 0;
   let schweifSchlag = 0, naechsterSchweif = 3, naechstesOhr = 2, kopfTief = 0, kopfZiel = 0, naechsterKopf = zwischen(R.kopfAlleSek), kopfBis = 0;
   let naechstesSchnauben = zwischen(R.schnaubenAlleSek), ohrZucken = [0, 0], warBewegt = false, warSprung = false, warSchwimmt = false;
-  let fx = 0, fz = 1;
+  let fx = 0, fz = 1, lenk = 0, brems = 0, blick = 0, kauen = 0;
+  const KO = P.kopf;
   const H = new THREE.Vector3(), K = new THREE.Vector3(), A = new THREE.Vector3();
   const n = new THREE.Vector3(), beuge = new THREE.Vector3(), r = new THREE.Vector3();
   const weich = (t) => t * t * (3 - 2 * t);
@@ -79,7 +80,8 @@ export function erzeugePferdanimation(modell, physik, gelaende, ereignis) {
     warBewegt = false; warSprung = false; warSchwimmt = z.schwimmt; bereit = true;
   }
 
-  function aktualisiere(dt, zustand, reiter) {
+  // verhalten (ohne Reiter): { kopfTief: 0 … 1, blick: −1 … 1 (Kopf zur Seite), kauen: 0 … 1, wachsam } oder null
+  function aktualisiere(dt, zustand, reiter, verhalten = null) {
     z = zustand;
     if (!bereit) setzeZurueck(zustand);
     zeit += dt;
@@ -162,29 +164,47 @@ export function erzeugePferdanimation(modell, physik, gelaende, ereignis) {
     }
     warBewegt = bewegt; warSprung = z.springt; warSchwimmt = z.schwimmt;
 
-    eigenbewegung(dt, bewegt, reiter);
+    eigenbewegung(dt, bewegt, reiter, verhalten);
     richteBeineAus();
   }
 
   // Kopf, Hals, Ohren, Mähne, Schweif und Atmung
-  function eigenbewegung(dt, bewegt, reiter) {
+  function eigenbewegung(dt, bewegt, reiter, verhalten) {
     const ruhig = !bewegt && !z.springt && !z.schwimmt;
     // Atmen: Flanken heben und senken sich, nach Anstrengung schneller
     const muede = 1 - z.ausdauer / z.ausdauerMax;
     modell.rumpf.scale.x = 1 + R.atemHub * (1 + 2 * muede) * Math.sin(2 * Math.PI * R.atemProSek * (1 + 2.5 * muede) * zeit);
-    // Kopfsenken im Stand (nur ohne Reiter)
-    if (ruhig && !reiter) {
+    // Kopfsenken: nach dem Verhalten (Grasen, Trinken), sonst gelegentlich im Stand (nur ohne Reiter)
+    if (verhalten && !reiter) {
+      kopfZiel = z.springt || z.schwimmt ? 0 : verhalten.kopfTief;
+      if (verhalten.wachsam) naechstesOhr -= dt * 2;
+    } else if (ruhig && !reiter) {
       naechsterKopf -= dt;
       if (naechsterKopf <= 0 && kopfZiel === 0) { kopfZiel = 1; kopfBis = zwischen(R.kopfDauerSek); }
       if (kopfZiel === 1) { kopfBis -= dt; if (kopfBis <= 0) { kopfZiel = 0; naechsterKopf = zwischen(R.kopfAlleSek); } }
     } else { kopfZiel = 0; naechsterKopf = Math.max(naechsterKopf, 4); }
     kopfTief += (kopfZiel - kopfTief) * (1 - Math.exp(-dt * 1.6));
-    // Hals: im Schritt nickt der Kopf im Takt, im Galopp streckt sich der Hals und geht mit
-    const nicken = bewegt ? G.nicken * mische(Math.sin(4 * Math.PI * phase), Math.sin(2 * Math.PI * (phase - 0.3)) * 1.1, galoppAnteil) : 0.012 * Math.sin(zeit * 0.9);
-    const halsZiel = 0.78 - 0.07 * trabAnteil + 0.2 * galoppAnteil - 0.28 * z.schwimmAnteil + nicken + kopfTief * 1.25
+    blick += ((verhalten && !reiter ? verhalten.blick : 0) - blick) * (1 - Math.exp(-dt * 2.2));
+    kauen += ((verhalten && !reiter ? verhalten.kauen : 0) - kauen) * (1 - Math.exp(-dt * 3));
+    // Hals und Kopf gehen mit dem Gang: im Schritt leichtes Pendeln, im Trab mäßiges Nicken,
+    // im Galopp deutliches Nicken im Takt der Sprünge. Der Kopf schwingt dem Hals leicht verzögert nach.
+    const schrittAnteil = bewegt ? klemme(z.tempo / P.schritt, 0, 1) * (1 - trabAnteil - galoppAnteil) : 0;
+    const nick = (v) => KO.nickenSchritt * schrittAnteil * Math.sin(4 * Math.PI * (phase - v))
+      + KO.nickenTrab * trabAnteil * Math.sin(4 * Math.PI * (phase - v) + 0.6)
+      + KO.nickenGalopp * galoppAnteil * Math.sin(2 * Math.PI * (phase - 0.3 - v));
+    const nicken = bewegt ? nick(0) : 0.012 * Math.sin(zeit * 0.9);
+    // In der Kurve wenden sich Hals und Kopf in die Kurvenrichtung
+    const lenkZiel = z.tempo > 0.1 && !z.springt ? klemme(z.drehrate / P.drehMax, -1, 1) * KO.lenken : 0;
+    lenk += (lenkZiel - lenk) * (1 - Math.exp(-dt * KO.lenkRate));
+    // Beim Anhalten gleichen Kopf und Hals aus: hoch und zurück, danach wieder in die Ruhelage
+    brems += (Math.min(KO.bremsenMax, (z.bremsung || 0) * KO.bremsen) - brems) * (1 - Math.exp(-dt * KO.bremsRate));
+    const halsZiel = 0.78 - 0.07 * trabAnteil + 0.2 * galoppAnteil - 0.28 * z.schwimmAnteil + nicken + kopfTief * 1.25 - brems
       + (z.springt ? 0.25 * Math.sin(Math.PI * z.sprungAnteil) : 0);
-    modell.hals.rotation.x += (halsZiel - modell.hals.rotation.x) * Math.min(1, dt * 12);
-    modell.kopf.rotation.x = 1.55 - (modell.hals.rotation.x - 0.78) * 0.55 - kopfTief * 0.2 + 0.25 * z.schwimmAnteil;
+    modell.hals.rotation.x += (halsZiel - modell.hals.rotation.x) * Math.min(1, dt * (bewegt ? 34 : 12));
+    modell.hals.rotation.z = -(lenk * 0.55 + blick * 0.5 * (1 - kopfTief));
+    modell.kopf.rotation.x = 1.55 - (modell.hals.rotation.x - 0.78) * 0.45 + (bewegt ? nick(KO.kopfVerzug) * KO.kopfNach : 0) - kopfTief * 0.2
+      + 0.25 * z.schwimmAnteil + brems * 0.5 + kauen * kopfTief * 0.035 * Math.sin(zeit * 7.5);
+    modell.kopf.rotation.z = -(lenk * 0.6 + blick * 0.55 * (1 - kopfTief));
     // Ohrenspiel
     naechstesOhr -= dt;
     if (naechstesOhr <= 0) { ohrZucken[rnd() < 0.5 ? 0 : 1] = 1; if (rnd() < 0.3) ohrZucken[0] = ohrZucken[1] = 1; naechstesOhr = zwischen(R.ohrAlleSek); }
