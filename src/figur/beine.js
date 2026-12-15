@@ -1,17 +1,18 @@
 // Prozedurale Körperanimation: Schrittzyklus je Gangart, Fußplatzierung auf dem Boden,
-// Anheben der Füße über Hindernisse und Stufen, Drehen im Stand mit kleinen Schritten,
-// Ducken beim Schleichen, Schwimmhaltung, Zwei-Gelenk-IK für die Knie.
+// Anheben der Füße über Hindernisse und Stufen, Drehen im Stand (Becken und Füße gemeinsam),
+// Ducken beim Schleichen, Kraulschwimmen, Sitz im Sattel, Zwei-Gelenk-IK für die Knie.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { klemme, mische, glattstufe, winkelDiff } from '../kern/rauschen.js';
 
 const UNTEN = new THREE.Vector3(0, -1, 0);
-const GANGWERTE = ['schritt', 'stand', 'hub', 'arm', 'neigung', 'wippen'];
+const GANGWERTE = ['schritt', 'stand', 'hub', 'arm', 'neigung', 'wippen', 'versatz'];
+const MIT_GROESSE = { schritt: 1, hub: 1, wippen: 1 };
 
 export function erzeugeBeinanimation(figur, physik, gelaende) {
   const S = CONFIG.beine, B = CONFIG.bewegung, Wa = CONFIG.wasser, M = figur.masse, GR = M.groesse;
   const fuesse = figur.beine.map((teile, index) => ({
-    seite: teile.seite, teile, index,   // index 0 hebt bei Phase 0 ab, index 1 bei Phase 0,5
+    seite: teile.seite, teile, index,   // index 0 (links) hebt bei Phase 0 ab, index 1 bei Phase 0,5
     pos: new THREE.Vector3(), start: new THREE.Vector3(), ziel: new THREE.Vector3(),
     schwingt: false, ruhe: false, t: 0,
     dauer: S.ruheSchrittDauer,      // s, Dauer eines Schritts im Stand
@@ -20,30 +21,45 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
     gier: 0, startGier: 0, zielGier: 0,
     hub: 0, frei: 0, neigung: 0,
     hang: 0, startHang: 0, zielHang: 0, // Neigung des Fußes mit dem Gelände
+    abroll: 0,                      // rad, Abrollen über die Fußspitze beim Abdrücken (Ferse hebt sich)
+    abrollRest: 0,                  // rad, davon bleibt nach dem Abheben die Neigung des Fußes (klingt ab)
+    startBoden: 0,                  // Höhe des Knöchels am Boden beim Abheben
+    knieX: 0, knieZ: 0, knieEigen: false,  // eigene Beugerichtung des Knies (Reiten)
   }));
   // Stützwerte der Gangarten nach Tempo
   const STUETZEN = [
     [0, S.gang.stand], [B.schleichen, S.gang.schleichen], [B.gehen, S.gang.gehen],
     [B.laufen, S.gang.laufen], [B.sprint, S.gang.sprint],
   ];
-  const G = { schritt: 0.2, stand: 0.6, hub: 0.03, arm: 0, neigung: 0, wippen: 0 };
+  const G = { schritt: 0.2, stand: 0.6, hub: 0.03, arm: 0, neigung: 0, wippen: 0, versatz: 0 };
   let phase = 0, warBewegt = false, warAmBoden = true, warImWasser = false;
   let hueftY = 0, armSchwung = 0, bereit = false, stillSeit = 0, schwimmPhase = 0;
+  let letzteGier = 0, drehrate = 0, rumpfGier = 0, ausWasser = 0, laufAnteil = 0;
   let z = null, lx = 1, lz = 0, schrittlaenge = 0.6;
-  const H = new THREE.Vector3(), K = new THREE.Vector3(), A = new THREE.Vector3();
+  const H = new THREE.Vector3(), K = new THREE.Vector3(), A = new THREE.Vector3(), T = new THREE.Vector3();
   const n = new THREE.Vector3(), beuge = new THREE.Vector3(), r = new THREE.Vector3();
 
   const boden = (x, zz) => physik.bodenhoehe(x, zz, z.pos.y + B.stufenhoehe + 0.02, 0.02) + M.knoechel;
   const plateau = (u) => 1 - (2 * u - 1) ** 4;
   const weich = (t) => t * t * (3 - 2 * t);
-  let hubFrueh = 1;   // Exponent: unter 1 liegt der höchste Punkt des Fußes früh im Schwung (Anfersen beim Laufen)
-  const hubProfil = (t) => Math.sin(Math.PI * t ** hubFrueh);
-  // Weg des Fußes im Schwung: teils gleichmäßig, teils weich. So bleibt der Fuß im Lauf
-  // nicht weit hinter dem Körper zurück und greift nicht weit voraus (keine Ausfallschritte).
+  // Punkt weich und mit begrenztem Tempo an ein Ziel heranführen (kein Springen bei Übergängen)
+  function naehere(pos, ziel, dt, rate, tempoMax) {
+    const dx = ziel.x - pos.x, dy = ziel.y - pos.y, dz = ziel.z - pos.z, d = Math.hypot(dx, dy, dz);
+    if (d < 1e-5) return;
+    const weg = Math.min(d * (1 - Math.exp(-dt * rate)), tempoMax * dt) / d;
+    pos.x += dx * weg; pos.y += dy * weg; pos.z += dz * weg;
+  }
+  const einweich = (t) => t * t * (3 - t) / 2;      // weicher Beginn, zügiges Ende
+  // Höhe des Fußes im Schwung. Im Lauf bleibt der Fuß nach dem Abdrücken zunächst flach hinter
+  // dem Körper (gestrecktes Bein) und hebt sich erst danach (Anfersen).
+  let hubForm = 1;
+  const hubProfil = (t) => Math.sin(Math.PI * t) ** hubForm;
+  // Weg des Fußes im Schwung: teils gleichmäßig, teils weich. Im Lauf beginnt er weich (der Fuß
+  // bleibt kurz hinter dem Körper zurück) und endet zügig (kein weites Ausgreifen nach vorn).
   let schwungWeich = 1;
-  const schwungweg = (f, t) => (f.ruhe ? weich(t) : mische(t, weich(t), schwungWeich));
+  const schwungweg = (f, t) => (f.ruhe ? weich(t) : mische(t, mische(weich(t), einweich(t), laufAnteil), schwungWeich));
 
-  // Gangwerte (Schrittlänge, Standanteil, Hub …) für das Tempo mischen, an die Körpergröße angepasst
+  // Gangwerte (Schrittlänge, Standanteil, Hub …) für das Tempo mischen, an die Körpergröße angepasst.
   // Die Werte folgen dem Tempo mit kurzer Verzögerung, damit Schritte beim Beschleunigen
   // und Abbremsen nicht abrupt enden.
   function gangwerte(tempo, dt) {
@@ -53,10 +69,13 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
     const t = klemme((tempo - v0) / (v1 - v0), 0, 1);
     const nach = dt > 0 ? 1 - Math.exp(-dt * S.gangRate) : 1;
     for (const k of GANGWERTE) {
-      const ziel = mische(a[k], b[k], t) * (k === 'schritt' || k === 'hub' || k === 'wippen' ? GR : 1);
+      const ziel = mische(a[k], b[k], t) * (MIT_GROESSE[k] ? GR : 1);
       G[k] += (ziel - G[k]) * nach;
     }
   }
+  // Der Fuß setzt etwas vor dem Becken auf und drückt sich weiter dahinter ab
+  const vorAufsetzen = () => G.stand * schrittlaenge * (1 - G.versatz);
+  const hinterAbdruck = () => G.stand * schrittlaenge * (1 + G.versatz);
 
   // Standort eines Fußes. Liegt der Boden dort unerreichbar tief (Kante eines Podests,
   // Blocks oder Balkens) oder steht dort eine Mauer oder ein Stamm, rückt der Fuß zur
@@ -114,9 +133,8 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
   }
 
   function laufZiel(f) {
-    // Strecke, die der Körper bis zum Aufsetzen noch zurücklegt, plus halbe Standstrecke
-    const rest = f.rest * 2 * schrittlaenge;
-    const vor = rest + G.stand * schrittlaenge;
+    // Strecke, die der Körper bis zum Aufsetzen noch zurücklegt, plus Aufsetzpunkt vor dem Becken
+    const vor = f.rest * 2 * schrittlaenge + vorAufsetzen();
     let x = z.pos.x + z.rx * vor + lx * f.seite * S.standbreite;
     let zz = z.pos.z + z.rz * vor + lz * f.seite * S.standbreite;
     if (z.aufStufen) {
@@ -168,21 +186,34 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
     return Math.max(0, 1 - G.stand - seit);
   }
 
+  // Punkt, an dem der Knöchel gezeichnet wird: beim Abrollen hebt sich die Ferse, die Spitze bleibt am Boden
+  function knoechelpunkt(f, aus) {
+    if (f.abroll < 0.002) return aus.copy(f.pos);
+    const v = M.zehe * (1 - Math.cos(f.abroll));
+    return aus.set(f.pos.x + Math.sin(f.gier) * v, f.pos.y + M.zehe * Math.sin(f.abroll), f.pos.z + Math.cos(f.gier) * v);
+  }
+
   // Gehschritt beginnen
   function starteSchritt(f, frueh = false) {
+    f.startBoden = f.pos.y;
+    knoechelpunkt(f, f.start);                         // der Schwung beginnt an der angehobenen Ferse
+    f.pos.copy(f.start); f.abrollRest = f.abroll; f.abroll = 0;
     f.schwingt = true; f.ruhe = false; f.t = 0; f.frei = 0; f.frueh = frueh;
-    f.start.copy(f.pos); f.startGier = f.gier; f.startHang = f.hang;
+    f.startGier = f.gier; f.startHang = f.hang;
     f.rest = restBisAufsetzen(f);
     f.hub = G.hub;
     laufZiel(f);
   }
 
-  // Schritt im Stand: Nachsetzen oder Drehen um höchstens einen Drehschritt
-  function starteRuheschritt(f, zielGier, dauer) {
+  // Schritt im Stand: Nachsetzen oder Mitdrehen
+  function starteRuheschritt(f, zielGier, dauer, hub = S.gang.stand.hub * GR) {
+    f.startBoden = f.pos.y;
+    knoechelpunkt(f, f.start);
+    f.pos.copy(f.start); f.abrollRest = f.abroll; f.abroll = 0;
     f.schwingt = true; f.ruhe = true; f.t = 0; f.frei = 0; f.dauer = dauer;
-    f.start.copy(f.pos); f.startGier = f.gier; f.startHang = f.hang;
+    f.startGier = f.gier; f.startHang = f.hang;
     f.zielGier = zielGier;
-    f.hub = S.gang.stand.hub * GR;
+    f.hub = hub;
     ruheZiel(f, f.ziel, zielGier);
     f.zielHang = hangBei(f.ziel.x, f.ziel.z, zielGier);
     berechneFreiraum(f);
@@ -190,7 +221,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
 
   function stelleHin(f) {
     ruheZiel(f, f.pos, z.gier);
-    f.schwingt = false; f.gier = z.gier; f.neigung = 0;
+    f.schwingt = false; f.gier = z.gier; f.neigung = 0; f.abroll = 0; f.abrollRest = 0; f.knieEigen = false;
     f.hang = hangBei(f.pos.x, f.pos.z, f.gier);
   }
 
@@ -200,7 +231,37 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
     gangwerte(0, 0);
     for (const f of fuesse) stelleHin(f);
     hueftY = z.sichtY + M.huefte;
+    letzteGier = z.gier; rumpfGier = z.gier; drehrate = 0; ausWasser = 0;
     phase = 0; warBewegt = false; warAmBoden = true; warImWasser = false; stillSeit = 0; bereit = true;
+  }
+
+  // Beine per IK ausrichten: Hüftgelenke links und rechts des Beckens (mx, hueftY, mz)
+  function richteBeineAus(mx, mz, breite, sinG, cosG) {
+    const a = M.oberschenkel, b = M.unterschenkel;
+    for (const f of fuesse) {
+      H.set(mx + lx * f.seite * breite, hueftY, mz + lz * f.seite * breite);
+      knoechelpunkt(f, T);
+      n.subVectors(T, H);
+      let d = n.length();
+      if (d < 1e-4) { n.set(0, -1, 0); d = 1e-4; } else n.multiplyScalar(1 / d);
+      d = klemme(d, 0.12, (a + b) * 0.999);
+      A.copy(H).addScaledVector(n, d);
+      const cosH = klemme((a * a + d * d - b * b) / (2 * a * d), -1, 1);
+      const sinH = Math.sqrt(1 - cosH * cosH);
+      // Knie beugt nach vorn (in Blickrichtung des Fußes), beim Reiten nach vorn außen
+      if (f.knieEigen) beuge.set(f.knieX, 0.1, f.knieZ); else beuge.set(Math.sin(f.gier), 0.15, Math.cos(f.gier));
+      beuge.addScaledVector(n, -beuge.dot(n));
+      if (beuge.lengthSq() < 1e-6) beuge.set(sinG, 0, cosG);
+      beuge.normalize();
+      K.copy(H).addScaledVector(n, a * cosH).addScaledVector(beuge, a * sinH);
+      const t = f.teile;
+      t.ober.position.copy(H);
+      t.ober.quaternion.setFromUnitVectors(UNTEN, r.subVectors(K, H).normalize());
+      t.unter.position.copy(K);
+      t.unter.quaternion.setFromUnitVectors(UNTEN, r.subVectors(A, K).normalize());
+      t.fuss.position.copy(A);
+      t.fuss.rotation.set(f.neigung + f.hang + f.abroll + f.abrollRest, f.gier, 0);
+    }
   }
 
   function aktualisiere(dt, zustand) {
@@ -209,27 +270,33 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
     const sinG = Math.sin(z.gier), cosG = Math.cos(z.gier);
     lx = cosG; lz = -sinG;                 // links der Figur in Weltkoordinaten
     const imWasser = z.schwimmt || z.sinkt;
-    const bewegt = z.amBoden && !imWasser && z.tempo > 0.3;
+    // (mit etwas Spiel, damit Gehen und Stehen bei sehr kleinem Tempo nicht hin- und herspringen)
+    const bewegt = z.amBoden && !imWasser && z.tempo > (warBewegt ? S.bewegtBis : S.bewegtAb);
     gangwerte(z.tempo, dt);
-    const laufAnteil = klemme((0.5 - G.stand) / (0.5 - S.gang.laufen.stand), 0, 1);   // 0 Gehen … 1 Laufen mit Flugphase
-    hubFrueh = mische(1, S.hubFruehLaufen, laufAnteil);
+    laufAnteil = klemme((0.5 - G.stand) / (0.5 - S.gang.laufen.stand), 0, 1);   // 0 Gehen … 1 Laufen mit Flugphase
+    hubForm = mische(1, S.hubFormLaufen, laufAnteil);
     schwungWeich = klemme(G.stand + S.schwungWeich, 0, 1);
+    if (dt > 0) drehrate += (winkelDiff(letzteGier, z.gier) / dt - drehrate) * Math.min(1, dt * 25);
+    letzteGier = z.gier;
     let rate = 0;
 
     if (imWasser) {
-      // Schwimmen: Beine nach hinten gestreckt, Beinschlag
-      schwimmPhase += dt * S.schwimmZugProSek * (0.35 + 0.65 * Math.min(1, z.tempo / Wa.schwimmTempo));
+      // Kraulschwimmen: Beine nach hinten gestreckt, kräftiger Beinschlag im Wechsel auf und ab
+      const anteil = Math.min(1, z.tempo / Wa.schwimmTempo);
+      schwimmPhase += dt * S.schwimmZugProSek * (S.schwimmRuheTakt + (1 - S.schwimmRuheTakt) * anteil);
       const oben = z.pos.y + Wa.schwimmTiefe - Wa.hueftTiefe;
       for (const f of fuesse) {
-        const schlag = Math.sin(4 * Math.PI * schwimmPhase + (f.seite > 0 ? 0 : Math.PI));
+        const schlag = Math.sin(2 * Math.PI * schwimmPhase * S.beinschlagProZug + (f.seite > 0 ? 0 : Math.PI));
         r.set(
-          z.pos.x + lx * f.seite * M.hueftBreite * 1.4 - sinG * 0.78 * M.bein,
-          oben - 0.17 + schlag * 0.09,
-          z.pos.z + lz * f.seite * M.hueftBreite * 1.4 - cosG * 0.78 * M.bein,
+          z.pos.x + lx * f.seite * M.hueftBreite * 1.3 - sinG * 0.93 * M.bein,
+          oben - 0.1 + schlag * S.beinschlagHub * GR,
+          z.pos.z + lz * f.seite * M.hueftBreite * 1.3 - cosG * 0.93 * M.bein,
         );
-        f.pos.lerp(r, 1 - Math.exp(-dt * 10));
-        f.schwingt = false; f.gier = z.gier; f.neigung = 1.3; f.hang = 0;
+        // (beim Übergang ins Schwimmen kommen die Beine zügig, aber ohne Sprung nach hinten)
+        naehere(f.pos, r, dt, 24, S.wasserBeinTempo * 1.8);
+        f.schwingt = false; f.gier = z.gier; f.neigung += (2.3 - f.neigung) * Math.min(1, dt * 8); f.hang = 0; f.abroll = 0;
       }
+      ausWasser = S.wasserUebergang;
     } else if (!z.amBoden) {
       // In der Luft: Beine leicht angezogen, ein Bein vor, eines zurück
       for (const f of fuesse) {
@@ -240,11 +307,21 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
           z.pos.z + lz * f.seite * M.hueftBreite + cosG * 0.14 * f.seite,
         );
         f.pos.lerp(r, 1 - Math.exp(-dt * 16));
-        f.gier = z.gier; f.neigung = 0.35; f.hang = 0;
+        f.gier = z.gier; f.neigung = 0.35; f.hang = 0; f.abroll = 0;
       }
+    } else if (ausWasser > 0) {
+      // Wieder Grund unter den Füßen: Die Beine kommen weich aus der Schwimmlage unter den Körper
+      ausWasser -= dt;
+      let fern = false;
+      for (const f of fuesse) {
+        ruheZiel(f, r, z.gier);
+        naehere(f.pos, r, dt, 20, S.wasserBeinTempo);
+        f.schwingt = false; f.gier = z.gier; f.neigung *= Math.exp(-dt * 12);
+        if (f.pos.distanceTo(r) > 0.04) fern = true;
+      }
+      if (ausWasser <= 0) { if (fern) ausWasser = 0.02; else for (const f of fuesse) stelleHin(f); }
     } else {
-      if (warImWasser) for (const f of fuesse) stelleHin(f);          // wieder Grund unter den Füßen
-      else if (!warAmBoden) {
+      if (!warAmBoden) {
         for (const f of fuesse) { setzeFuss(f.pos, f.pos.x, f.pos.z); f.neigung = 0; f.schwingt = false; f.hang = hangBei(f.pos.x, f.pos.z, f.gier); }
       }
       if (bewegt) {
@@ -263,48 +340,58 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
             erster = d0 <= d1 ? 0 : 1;
           }
           phase = (erster === 0 ? 0 : 0.5) + 0.5 - G.stand / 2;
-          const anderer = fuesse[1 - erster];
-          if (anderer.schwingt) { anderer.schwingt = false; setzeFuss(anderer.pos, anderer.pos.x, anderer.pos.z); }
           starteSchritt(fuesse[erster]);
         }
         const alt = phase;
         phase = (phase + rate * dt) % 1;
         if (alt > phase && !fuesse[0].schwingt) starteSchritt(fuesse[0]);
         if (alt < 0.5 && phase >= 0.5 && !fuesse[1].schwingt) starteSchritt(fuesse[1]);
-        // Standfuß ist zu weit zurückgeblieben (etwa beim Beschleunigen): vor der Zeit abheben
         for (const f of fuesse) {
           if (f.schwingt) continue;
+          // In engen Wenden dreht der Standfuß auf dem Ballen mit, statt weit zurückzubleiben
+          const dg = winkelDiff(f.gier, z.gier);
+          if (Math.abs(dg) > S.fussDrehMax) f.gier = z.gier - Math.sign(dg) * S.fussDrehMax;
           const hinten = -((f.pos.x - z.pos.x) * z.rx + (f.pos.z - z.pos.z) * z.rz);
-          if (hinten > G.stand * schrittlaenge + S.nachziehAb) starteSchritt(f, true);
+          // Standfuß ist zu weit zurückgeblieben (etwa beim Beschleunigen): vor der Zeit abheben
+          if (hinten > hinterAbdruck() + S.nachziehAb) { starteSchritt(f, true); continue; }
+          // Abdrücken: Hinter dem Körper hebt sich die Ferse gerade so weit, dass das Bein gestreckt bleibt
+          let ziel = 0;
+          if (hinten > S.abrollAb * GR) {
+            const hx = z.pos.x + lx * f.seite * M.hueftBreite, hz = z.pos.z + lz * f.seite * M.hueftBreite;
+            const d2 = (f.pos.x - hx) ** 2 + (f.pos.z - hz) ** 2;
+            const gestreckt = hueftY - Math.sqrt(Math.max(0.01, (M.bein * S.abrollStreckung) ** 2 - d2));
+            ziel = Math.asin(klemme((gestreckt - f.pos.y) / M.zehe, 0, Math.sin(S.abrollWinkel)));
+          }
+          f.abroll += (ziel - f.abroll) * Math.min(1, dt * 30);
         }
       } else {
-        // Im Stand: mit kleinen Schritten nachsetzen (nach dem Anhalten) und mitdrehen
-        stillSeit += dt;
+        // Im Stand: Die Füße drehen auf dem Ballen mit dem Becken mit; weicht ein Fuß zu weit von
+        // seinem Platz ab (Drehung, Anhalten), setzt er mit einem kleinen Schritt nach.
+        if (Math.abs(drehrate) > 0.4) stillSeit = 0; else stillSeit += dt;
+        for (const f of fuesse) { if (!f.schwingt) f.gier = z.gier; f.abroll *= Math.exp(-dt * 20); }
         if (!fuesse[0].schwingt && !fuesse[1].schwingt) {
-          const schwelle = stillSeit > S.drehRuheNach ? 0.1 : S.drehSchwelle;
-          let wahl = null, dringend = 0, weit = 0;
+          const schwelle = stillSeit > S.drehRuheNach ? S.ruheGenau : S.ruheSchwelle;
+          let wahl = null, dringend = 0;
           for (const f of fuesse) {
-            const dg = winkelDiff(f.gier, z.gier);
-            weit = Math.max(weit, Math.abs(dg));
-            ruheZiel(f, r, f.gier);
+            ruheZiel(f, r, z.gier);
             const ab = Math.hypot(f.pos.x - r.x, f.pos.z - r.z);
-            let d = 0;
-            if (Math.abs(dg) > schwelle) d += Math.abs(dg) / schwelle + (dg * f.seite > 0 ? 0.05 : 0); // Fuß der Drehseite zuerst
-            if (ab > S.ruheSchwelle || Math.abs(f.pos.y - r.y) > 0.03) d += 1 + ab;
+            if (ab <= schwelle && Math.abs(f.pos.y - r.y) <= 0.03) continue;
+            const d = 1 + ab + (drehrate * f.seite > 0 ? 0.02 : 0);     // bei Gleichstand der Fuß der Drehseite zuerst
             if (d > dringend) { dringend = d; wahl = f; }
           }
-          if (weit > 2.4) for (const f of fuesse) stelleHin(f);       // sehr schnelle Drehung: neu aufstellen
-          else if (wahl) {
-            const dg = winkelDiff(wahl.gier, z.gier);
-            const dreht = Math.abs(dg) > 0.2;
-            const dauer = dreht ? S.drehSchrittDauer * (weit > 1.2 ? 0.6 : 1) : S.ruheSchrittDauer;
-            starteRuheschritt(wahl, wahl.gier + klemme(dg, -S.drehSchritt, S.drehSchritt), dauer);
+          if (wahl) {
+            // Beim Drehen setzt der Fuß dorthin, wo das Becken am Ende des Schritts steht
+            const dreht = Math.abs(drehrate) > 0.4;
+            const dauer = dreht ? S.drehSchrittDauer : S.ruheSchrittDauer;
+            const vorhalt = dreht ? klemme(drehrate * dauer * 0.8, -S.drehVorhalt, S.drehVorhalt) : 0;
+            starteRuheschritt(wahl, z.gier + vorhalt, dauer, (dreht ? S.drehSchrittHub : S.gang.stand.hub) * GR);
           }
         }
       }
 
       for (const f of fuesse) {
         if (!f.schwingt) continue;
+        f.abrollRest *= Math.exp(-dt * 14);
         if (f.ruhe) { f.t += dt / f.dauer; ruheZiel(f, f.ziel, f.zielGier); }
         else if (bewegt) {
           // Der Schwung endet genau am Ende der Schwungzeit, auch wenn sich das Tempo ändert
@@ -315,20 +402,25 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
           if (f.t < 0.85) laufZiel(f);
         }
         else { // mitten im Schritt stehen geblieben: als kurzen Schritt im Stand zu Ende führen
-          starteRuheschritt(f, f.gier + klemme(winkelDiff(f.gier, z.gier), -S.drehSchritt, S.drehSchritt), S.ruheSchrittDauer * 0.7);
+          starteRuheschritt(f, z.gier, S.ruheSchrittDauer * 0.7);
         }
         const t = Math.min(1, f.t), s = schwungweg(f, t);
         f.pos.x = mische(f.start.x, f.ziel.x, s);
         f.pos.z = mische(f.start.z, f.ziel.z, s);
         f.pos.y = mische(f.start.y, f.ziel.y, s) + f.hub * (f.ruhe ? Math.sin(Math.PI * t) : hubProfil(t)) + f.frei * plateau(t);
-        f.gier = f.startGier + winkelDiff(f.startGier, f.zielGier) * s;
+        // (im Stand dreht der Fuß stets mit dem Becken; nur sein Platz eilt der Drehung voraus)
+        f.gier = f.ruhe ? z.gier : f.startGier + winkelDiff(f.startGier, f.zielGier) * s;
         f.hang = mische(f.startHang, f.zielHang, s);
         // Abrollen: Spitze erst nach unten, dann nach oben; über Hindernissen flacher
         // (im Lauf zeigt die Spitze beim Anfersen deutlich nach unten)
         const rollen = Math.sin(2 * Math.PI * t);
         f.neigung = rollen * S.fussNeigung * Math.min(1, f.hub / (0.04 * GR)) * (f.frei > 0.02 ? 0.3 : 1)
           * (rollen > 0 ? 1 + laufAnteil * S.fussNeigungLaufen : 1);
-        if (f.t >= 1) { f.schwingt = false; f.pos.copy(f.ziel); f.gier = f.zielGier; f.hang = f.zielHang; f.neigung = 0; }
+        // Die Spitze darf nicht in den Boden zeigen: Neigung nach der Höhe des Fußes begrenzen
+        const frei = f.pos.y - mische(f.startBoden, f.ziel.y, s);
+        const spitzeMax = Math.asin(klemme(frei / M.zehe, 0, 1));
+        if (f.neigung + f.abrollRest > spitzeMax) { f.abrollRest = Math.min(f.abrollRest, spitzeMax); f.neigung = Math.min(f.neigung, spitzeMax - f.abrollRest); }
+        if (f.t >= 1) { f.schwingt = false; f.pos.copy(f.ziel); f.gier = f.ruhe ? z.gier : f.zielGier; f.hang = f.zielHang; f.neigung = 0; }
       }
     }
     warBewegt = bewegt; warAmBoden = z.amBoden; warImWasser = imWasser;
@@ -338,7 +430,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
     const duck = z.duck * S.duckTiefe * GR;
     let ziel;
     if (imWasser) {
-      ziel = z.pos.y + Wa.schwimmTiefe - Wa.hueftTiefe + 0.025 * Math.sin(2 * Math.PI * schwimmPhase);
+      ziel = z.pos.y + Wa.schwimmTiefe - Wa.hueftTiefe + 0.02 * Math.sin(4 * Math.PI * schwimmPhase);
     } else {
       const soll = z.sichtY + M.huefte - duck;
       ziel = soll;
@@ -350,75 +442,103 @@ export function erzeugeBeinanimation(figur, physik, gelaende) {
       let tiefMax = S.beckenTiefMax;
       if (z.amBoden) {
         for (const f of fuesse) {
-          // Ein schwingender Fuß zählt kurz vor dem Aufsetzen mit seinem Ziel zunehmend mit
+          // Ein schwingender Fuß zählt kurz vor dem Aufsetzen zunehmend mit: Maßgeblich ist,
+          // wo er beim Aufsetzen relativ zum Becken stehen wird, nicht der Abstand von jetzt.
           const w = f.schwingt ? glattstufe(0.45, 1, f.t) : 1;
           if (w <= 0) continue;
-          const q = f.schwingt ? f.ziel : f.pos;
           const hx = z.pos.x + lx * f.seite * M.hueftBreite, hz = z.pos.z + lz * f.seite * M.hueftBreite;
-          const d2 = (q.x - hx) ** 2 + (q.z - hz) ** 2;
-          const reicht = q.y + Math.sqrt(Math.max(0.02, (M.bein * 0.995) ** 2 - d2));
+          let d2, qy;
+          if (f.schwingt && !f.ruhe) { d2 = vorAufsetzen() ** 2 + (S.standbreite - M.hueftBreite) ** 2; qy = f.ziel.y; }
+          else if (f.schwingt) { d2 = (f.ziel.x - hx) ** 2 + (f.ziel.z - hz) ** 2; qy = f.ziel.y; }
+          else {
+            // (hinter dem Becken darf sich die Ferse heben, statt das Becken herabzuziehen)
+            d2 = (f.pos.x - hx) ** 2 + (f.pos.z - hz) ** 2;
+            const hinten = -((f.pos.x - z.pos.x) * z.rx + (f.pos.z - z.pos.z) * z.rz);
+            qy = f.pos.y + (bewegt && hinten > S.abrollAb * GR ? M.zehe * Math.sin(S.abrollWinkel) : 0);
+          }
+          const reicht = qy + Math.sqrt(Math.max(0.02, (M.bein * 0.995) ** 2 - d2));
           if (reicht < ziel) ziel = mische(ziel, reicht, w);
           // Steht ein Fuß tiefer (Stufe, Hindernis), darf das Becken entsprechend tiefer sinken
-          tiefMax = Math.max(tiefMax, Math.min(0.4, S.beckenTiefMax + (z.sichtY + M.knoechel - q.y) * 0.8 * w));
+          tiefMax = Math.max(tiefMax, Math.min(0.4, S.beckenTiefMax + (z.sichtY + M.knoechel - qy) * 0.8 * w));
         }
       }
       ziel = Math.max(ziel, soll - tiefMax);
     }
     hueftY += (ziel - hueftY) * (1 - Math.exp(-dt * 22));
 
-    // Rumpf, Kopf und Arme
+    // Rumpf, Kopf und Arme. Das Becken dreht mit den Füßen, der Oberkörper folgt leicht gedämpft.
     figur.wurzel.position.set(z.pos.x, z.sichtY, z.pos.z);
-    figur.wurzel.rotation.y = z.gier;
-    figur.rumpf.position.y = hueftY - z.sichtY;
+    figur.wurzel.rotation.set(0, z.gier, 0);
+    figur.rumpf.position.set(0, hueftY - z.sichtY, 0);
+    rumpfGier += winkelDiff(rumpfGier, z.gier) * (1 - Math.exp(-dt * S.rumpfDrehRate));
+    const nach = klemme(winkelDiff(z.gier, rumpfGier), -S.rumpfDrehMax, S.rumpfDrehMax);
+    rumpfGier = z.gier + nach;
     const sw = z.schwimmAnteil;
-    const neigZiel = imWasser ? S.schwimmNeigung : z.duck * S.duckNeigung + (bewegt ? G.neigung : 0);
-    figur.rumpf.rotation.x += (neigZiel - figur.rumpf.rotation.x) * (1 - Math.exp(-dt * (imWasser ? 6 : 8)));
+    // (im tiefen Wasser neigt sich die Figur schon vor dem Schwimmen etwas nach vorn)
+    const waten = imWasser ? 0 : klemme((z.wattiefe - S.watNeigungAb) / (Wa.schwimmTiefe - S.watNeigungAb), 0, 1) * S.watNeigung;
+    const neigZiel = imWasser ? S.schwimmNeigung : z.duck * S.duckNeigung + (bewegt ? G.neigung : 0) + waten;
+    figur.rumpf.rotation.x += (neigZiel - figur.rumpf.rotation.x) * (1 - Math.exp(-dt * (imWasser ? 5 : 8)));
+    // Rollen um die Längsachse im Takt der Armzüge (die Schulter des zurückgeführten Arms hebt sich)
+    const rollen = sw * S.schwimmRollen * Math.cos(2 * Math.PI * (schwimmPhase - 0.8));
+    figur.rumpf.rotation.y = nach + rollen;
     // Kopf bleibt aufgerichtet (beim Ducken und Schwimmen nach vorn blicken)
-    figur.kopf.rotation.x = -figur.rumpf.rotation.x * (imWasser ? 0.8 : 0.6);
+    figur.kopf.rotation.set(-figur.rumpf.rotation.x * (imWasser ? 0.85 : 0.6), -rollen * 0.8, 0);
     const schwungZiel = bewegt ? G.arm : z.amBoden || imWasser ? 0 : 0.3;
     armSchwung += (schwungZiel - armSchwung) * (1 - Math.exp(-dt * 8));
-    const zyklus = schwimmPhase % 1;
-    const zug = glattstufe(0.3, 0.65, zyklus) - glattstufe(0.7, 1.0, zyklus);       // Brustzug: 0 gestreckt … 1 durchgezogen
-    const beugen = glattstufe(0.55, 0.75, zyklus) - glattstufe(0.82, 1.0, zyklus);
     for (const a of figur.arme) {
       const gehX = a.seite * Math.sin(2 * Math.PI * phase) * armSchwung - z.duck * 0.25;
       const gehE = -(0.18 + laufAnteil * 1.0 * Math.min(1, armSchwung * 2)) - z.duck * 0.5;
-      a.schulter.rotation.x = mische(gehX, -2.9 + 1.5 * zug, sw);
-      a.schulter.rotation.z = a.seite * mische(0.09, 0.09 + 0.95 * zug, sw);
-      a.ellbogen.rotation.x = mische(gehE, -1.5 * beugen, sw);
+      // Kraul: Zug unter Wasser (Arm von vorn nach unten und hinten), Rückführung über Wasser
+      // (angewinkelt von hinten nach oben und vorn); die Arme arbeiten im Wechsel
+      const ph = (((schwimmPhase + (a.seite > 0 ? 0 : 0.5)) % 1) + 1) % 1;
+      const imZug = ph < S.schwimmZugAnteil;
+      const u = imZug ? ph / S.schwimmZugAnteil : (ph - S.schwimmZugAnteil) / (1 - S.schwimmZugAnteil);
+      const kraulX = imZug ? -Math.PI + Math.PI * u : Math.PI * u;
+      const kraulE = imZug ? -0.25 - 0.55 * Math.sin(Math.PI * u) : -1.35 * Math.sin(Math.PI * u);
+      a.schulter.rotation.x = mische(gehX, kraulX, sw);
+      a.schulter.rotation.z = a.seite * mische(0.09, 0.2, sw);
+      a.ellbogen.rotation.x = mische(gehE, kraulE, sw);
     }
+    for (const f of fuesse) f.knieEigen = false;
+    richteBeineAus(z.pos.x, z.pos.z, M.hueftBreite, sinG, cosG);
+  }
 
-    // Beine per IK ausrichten
-    const a = M.oberschenkel, b = M.unterschenkel;
-    for (const f of fuesse) {
-      H.set(z.pos.x + lx * f.seite * M.hueftBreite, hueftY, z.pos.z + lz * f.seite * M.hueftBreite);
-      n.subVectors(f.pos, H);
-      let d = n.length();
-      if (d < 1e-4) { n.set(0, -1, 0); d = 1e-4; } else n.multiplyScalar(1 / d);
-      d = klemme(d, 0.12, (a + b) * 0.999);
-      A.copy(H).addScaledVector(n, d);
-      const cosH = klemme((a * a + d * d - b * b) / (2 * a * d), -1, 1);
-      const sinH = Math.sqrt(1 - cosH * cosH);
-      // Knie beugt nach vorn (in Blickrichtung des Fußes)
-      beuge.set(Math.sin(f.gier), 0.15, Math.cos(f.gier));
-      beuge.addScaledVector(n, -beuge.dot(n));
-      if (beuge.lengthSq() < 1e-6) beuge.set(sinG, 0, cosG);
-      beuge.normalize();
-      K.copy(H).addScaledVector(n, a * cosH).addScaledVector(beuge, a * sinH);
-      const t = f.teile;
-      t.ober.position.copy(H);
-      t.ober.quaternion.setFromUnitVectors(UNTEN, r.subVectors(K, H).normalize());
-      t.unter.position.copy(K);
-      t.unter.quaternion.setFromUnitVectors(UNTEN, r.subVectors(A, K).normalize());
-      t.fuss.position.copy(A);
-      t.fuss.rotation.set(f.neigung + f.hang, f.gier, 0);
+  // Sitz im Sattel (auch während des Auf- und Absitzens): Becken, Füße und Haltung werden vorgegeben.
+  // s: { x, y, z: Becken in Weltkoordinaten; gier; neigung: Rumpf nach vorn (rad); spreiz: Hüftbreite (Anteil);
+  //      fuss: [{ x, y, z, neigung }, …] links und rechts; arm: 0 … 1 Zügelhaltung; wippen: Bewegung der Hände }
+  function sitze(dt, s) {
+    const sinG = Math.sin(s.gier), cosG = Math.cos(s.gier);
+    lx = cosG; lz = -sinG;
+    hueftY = s.y;
+    figur.wurzel.position.set(s.x, s.y - M.huefte, s.z);
+    figur.wurzel.rotation.set(0, s.gier, 0);
+    figur.rumpf.position.set(0, M.huefte, 0);
+    figur.rumpf.rotation.x += (s.neigung - figur.rumpf.rotation.x) * (1 - Math.exp(-dt * 10));
+    figur.rumpf.rotation.y = 0;
+    figur.kopf.rotation.set(-figur.rumpf.rotation.x * 0.7, 0, 0);
+    armSchwung = 0;
+    for (const a of figur.arme) {
+      a.schulter.rotation.x += (mische(0, -0.55 + s.wippen, s.arm) - a.schulter.rotation.x) * Math.min(1, dt * 10);
+      a.schulter.rotation.z = a.seite * mische(0.09, 0.05, s.arm);
+      a.ellbogen.rotation.x += (mische(-0.18, -1.15 - s.wippen, s.arm) - a.ellbogen.rotation.x) * Math.min(1, dt * 10);
     }
+    fuesse.forEach((f, i) => {
+      const q = s.fuss[i];
+      f.pos.set(q.x, q.y, q.z);
+      f.schwingt = false; f.gier = s.gier + f.seite * 0.25 * s.arm; f.neigung = q.neigung || 0; f.hang = 0; f.abroll = 0;
+      // Knie nach vorn und außen (um den Pferdeleib)
+      f.knieEigen = true;
+      f.knieX = sinG + lx * f.seite * 0.9 * s.arm; f.knieZ = cosG + lz * f.seite * 0.9 * s.arm;
+    });
+    richteBeineAus(s.x, s.z, M.hueftBreite * s.spreiz, sinG, cosG);
+    rumpfGier = s.gier; letzteGier = s.gier; drehrate = 0; warBewegt = false; warAmBoden = true; warImWasser = false;
   }
 
   return {
-    aktualisiere, setzeZurueck, fuesse, gang: G,
+    aktualisiere, setzeZurueck, sitze, fuesse, gang: G,
     get phase() { return phase; },
     get hueftY() { return hueftY; },
     get schrittlaenge() { return schrittlaenge; },
+    get schwimmPhase() { return schwimmPhase; },
   };
 }

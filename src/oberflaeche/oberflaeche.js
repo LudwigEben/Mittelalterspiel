@@ -1,7 +1,8 @@
 // Oberfläche: HUD, Bildschirmtasten, Startbildschirm, Menü, Hinweise und Meldungen.
 // Die Oberfläche kennt keine Spiellogik; sie meldet Aktionen über aktion(name, wert).
 import './stil.css';
-import { VERSION, STUFE, CONFIG } from '../config.js';
+import { VERSION, STUFE, CONFIG, BAUSTAND } from '../config.js';
+import { FELLFARBEN, MAEHNENFARBEN } from '../daten/pferde.js';
 
 const STANDARD_STUNDE = CONFIG.zeit.echtSekundenProSpielstunde; // Sekunden, Auslieferungswert
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -9,16 +10,17 @@ const h = (html) => { const t = document.createElement('template'); t.innerHTML 
 export function erzeugeOberflaeche(wurzel, aktion) {
   wurzel.innerHTML = '';
   const hud = h(`<div id="hud" class="versteckt">
-    <div id="hud-links"><div id="uhr"></div><div id="ausdauer" title="Ausdauer"><div id="ausdauer-balken"></div></div></div>
+    <div id="hud-links"><div id="uhr"></div><div id="ausdauer" class="balken" title="Ausdauer"><div id="ausdauer-balken"></div></div>
+      <div id="pferd-ausdauer" class="balken versteckt" title="Ausdauer des Pferdes"><div id="pferd-balken"></div><span>Pferd</span></div></div>
     <div id="hud-rechts"><button id="k-fackel" type="button">Fackel</button><button id="k-sicht" type="button">Sicht</button><button id="k-menue" type="button">Menü</button></div>
     <div id="touch" class="versteckt">
-      <div id="stick-ruhe"></div>
-      <div id="stick" class="versteckt"><div id="stick-knopf"></div></div>
+      <div id="stick"><div id="stick-ring"></div><div id="stick-knopf"></div></div>
       <button id="k-schleichen" type="button">Schleichen</button>
       <button id="k-laufen" type="button">Laufen</button>
       <button id="k-sprint" type="button">Sprint</button>
       <button id="k-springen" type="button">Sprung</button>
     </div>
+    <button id="k-pferd" class="versteckt" type="button">Aufsitzen</button>
     <div id="meldungen"></div>
     <div id="hinweis" class="versteckt"></div>
     <div id="zeitraffer" class="versteckt"><div>Zeit vergeht …</div><div class="gross" id="zr-uhr"></div><button id="zr-abbrechen" type="button">Abbrechen</button></div>
@@ -26,7 +28,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   const diagnose = h('<div id="diagnose" class="versteckt"></div>');
   const start = h(`<div id="start" class="schleier"><div class="tafel">
     <h1>Mittelalterspiel</h1>
-    <p class="klein">Version ${VERSION} · Stufe ${STUFE}: Grundlage (Übungsgelände)</p>
+    <p class="klein">Version ${VERSION} · Stufe ${STUFE}: Grundlage und Pferd (Übungsgelände)<br>Stand: ${BAUSTAND}</p>
     <p id="start-text">Das Gelände wird aufgebaut …</p>
     <div class="liste versteckt" id="start-knoepfe">
       <button class="haupt versteckt" id="s-fortsetzen" type="button">Fortsetzen</button>
@@ -46,34 +48,65 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   $('#k-menue').addEventListener('click', () => aktion('menue'));
   $('#k-sicht').addEventListener('click', () => aktion('perspektive'));
   $('#k-fackel').addEventListener('click', () => aktion('fackel'));
+  $('#k-pferd').addEventListener('click', () => aktion('pferd'));
+  // Stick: Lage und Größe aus der Konfiguration (Abstand zum Rand zusätzlich zur Safe-Area)
+  const ST = CONFIG.touch.stick;
+  for (const [name, wert] of [['--stick-links', ST.mitteLinks], ['--stick-unten', ST.mitteUnten], ['--stick-radius', ST.radius], ['--stick-fang', ST.fangRadius], ['--stick-knopf', ST.knopfRadius]]) {
+    hud.style.setProperty(name, `${wert}px`);
+  }
   $('#zr-abbrechen').addEventListener('click', () => aktion('zeitrafferAbbrechen'));
   $('#hinweis').addEventListener('click', () => verbergeHinweis());
 
+  let reitet = false, pferdTaste = null;
+  function beschriftePferdTaste() {
+    if (!pferdTaste) return;
+    $('#k-pferd').textContent = (pferdTaste === 'auf' ? 'Aufsitzen' : 'Absteigen') + (geraet === 'touch' ? '' : ' (E)');
+  }
   function setzeGeraet(g) {
     geraet = g;
     $('#touch').classList.toggle('versteckt', g !== 'touch');
+    beschriftePferdTaste();
   }
+  // Der Stick ist fest verankert; nur der Knopf folgt dem Finger
   function setzeStick(s) {
-    const el = $('#stick');
-    el.classList.toggle('versteckt', !s.an);
-    $('#stick-ruhe').classList.toggle('versteckt', !!s.an);
-    if (s.an) {
-      el.style.left = `${s.x}px`; el.style.top = `${s.y}px`;
-      $('#stick-knopf').style.transform = `translate(${s.dx}px, ${s.dy}px)`;
-    }
+    $('#stick').classList.toggle('aktiv', !!s.an);
+    $('#stick-knopf').style.transform = `translate(${s.dx || 0}px, ${s.dy || 0}px)`;
   }
-  function setzeSchalter(laufen, schleichen, sprint) {
+  function setzeSchalter(laufen, schleichen, sprint, gesperrt) {
     $('#k-laufen').classList.toggle('an', laufen);
     $('#k-schleichen').classList.toggle('an', schleichen);
     $('#k-sprint').classList.toggle('an', sprint);
+    $('#k-sprint').classList.toggle('gesperrt', !!gesperrt);
+  }
+  // Beim Reiten entfallen „Laufen“ und „Schleichen“; der Sprint-Knopf heißt dann „Galopp“
+  function setzeReiten(an) {
+    reitet = !!an;
+    $('#k-laufen').classList.toggle('versteckt', reitet);
+    $('#k-schleichen').classList.toggle('versteckt', reitet);
+    $('#k-sprint').textContent = reitet ? 'Galopp' : 'Sprint';
+  }
+  // Bedienelement zum Auf- und Absitzen: art 'auf' | 'ab' | null (verborgen)
+  function setzePferdTaste(art) {
+    if (art === pferdTaste) return;
+    pferdTaste = art;
+    $('#k-pferd').classList.toggle('versteckt', !art);
+    beschriftePferdTaste();
   }
   function setzeFackel(an) { $('#k-fackel').classList.toggle('an', an); }
-  let letzteUhr = '', letzteAusdauer = -1;
-  function setzeHud(uhr, ausdauer, knapp) {
+  let letzteUhr = '', letzteAusdauer = -1, letztePferd = -2;
+  // pferd: null (kein Balken) oder { anteil, knapp } für die Ausdauer des Pferdes beim Reiten
+  function setzeHud(uhr, ausdauer, knapp, pferd = null) {
     if (uhr !== letzteUhr) { $('#uhr').textContent = uhr; $('#zr-uhr').textContent = uhr; letzteUhr = uhr; }
     const a = Math.round(ausdauer * 100);
     if (a !== letzteAusdauer) { $('#ausdauer-balken').style.transform = `scaleX(${a / 100})`; letzteAusdauer = a; }
     $('#ausdauer').classList.toggle('knapp', knapp);
+    const p = pferd ? Math.round(pferd.anteil * 100) : -1;
+    if (p !== letztePferd) {
+      $('#pferd-ausdauer').classList.toggle('versteckt', !pferd);
+      if (pferd) $('#pferd-balken').style.transform = `scaleX(${p / 100})`;
+      letztePferd = p;
+    }
+    if (pferd) $('#pferd-ausdauer').classList.toggle('knapp', pferd.knapp);
   }
   function zeigeZeitraffer(an) { $('#zeitraffer').classList.toggle('versteckt', !an); }
 
@@ -153,15 +186,21 @@ export function erzeugeOberflaeche(wurzel, aktion) {
         ${CONFIG.zeit.stundenDauerWahl.map((m) => `<option value="${m}">${m} ${m === 1 ? 'Minute' : 'Minuten'}${m * 60 === STANDARD_STUNDE ? ' (Standard)' : ''}</option>`).join('')}</select></div>
       <div class="zeile"><label for="e-ausruestung">Ausrüstung (zum Testen)</label><select id="e-ausruestung">
         ${Object.entries(CONFIG.ausruestung.klassen).map(([id, k]) => `<option value="${id}">${k.name} (${k.kg} kg)</option>`).join('')}</select></div>
+      <div class="zeile"><label for="e-fell">Pferd: Fell</label><select id="e-fell">
+        ${Object.entries(FELLFARBEN).map(([id, f]) => `<option value="${id}">${f.name}</option>`).join('')}</select></div>
+      <div class="zeile"><label for="e-maehne">Pferd: Mähne und Schweif</label><select id="e-maehne">
+        ${Object.entries(MAEHNENFARBEN).map(([id, f]) => `<option value="${id}">${f.name}</option>`).join('')}</select></div>
       <div class="zeile"><label for="e-hinweise">Hinweise anzeigen</label><input id="e-hinweise" type="checkbox"></div>
       <div class="knoepfe"><button data-s="haupt" type="button">Zurück</button></div>`,
     steuerung: () => `<h2>Steuerung</h2>
       <p class="klein">iPad / Touch</p>
       <dl class="steuerung">
-        <dt>Linke Bildhälfte</dt><dd>ziehen: gehen</dd>
-        <dt>Rechte Bildhälfte</dt><dd>wischen: umsehen</dd>
+        <dt>Stick unten links</dt><dd>gehen (fest verankert, nur innerhalb des Rings)</dd>
+        <dt>Übriges Bild</dt><dd>wischen: umsehen</dd>
         <dt>Sprung · Laufen · Schleichen</dt><dd>Tasten unten rechts</dd>
-        <dt>Sprint</dt><dd>Taste über „Laufen“: antippen schaltet ein, erneut antippen oder Anhalten schaltet aus</dd>
+        <dt>Sprint</dt><dd>Taste über „Laufen“: antippen schaltet ein und wieder aus; endet auch nach ${CONFIG.bewegung.sprintNachlaufSek} s Stillstand und bei leerer Ausdauer</dd>
+        <dt>Aufsitzen · Absteigen</dt><dd>Taste rechts über den Bewegungstasten, erscheint am Pferd</dd>
+        <dt>Reiten</dt><dd>Stick leicht: Schritt, voll: Trab; „Galopp“ (Sprint-Taste); „Sprung“</dd>
         <dt>Fackel · Sicht · Menü</dt><dd>Tasten oben rechts</dd>
       </dl>
       <p class="klein">Tastatur und Maus</p>
@@ -172,6 +211,8 @@ export function erzeugeOberflaeche(wurzel, aktion) {
         <dt>R</dt><dd>Sprint ein/aus</dd>
         <dt>C</dt><dd>schleichen ein/aus</dd>
         <dt>Leertaste</dt><dd>springen</dd>
+        <dt>E</dt><dd>am Pferd: aufsitzen, im Sattel: absteigen</dd>
+        <dt>Reiten</dt><dd>W: Schritt, mit Umschalt: Trab, R: Galopp, Leertaste: Sprung</dd>
         <dt>F</dt><dd>Fackel ein/aus</dd>
         <dt>V</dt><dd>Ego-/Schulterperspektive</dd>
         <dt>M / Esc</dt><dd>Menü</dd>
@@ -208,6 +249,8 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     $('#e-nacht').value = e.nachtHelligkeit;
     $('#e-tag').value = String(e.stundenDauer);
     $('#e-ausruestung').value = e.ausruestung;
+    const pf = pferdFarbe();
+    $('#e-fell').value = pf.fell; $('#e-maehne').value = pf.maehne;
     $('#e-hinweise').checked = e.hinweise;
   }
   tafel.addEventListener('change', (e) => {
@@ -217,8 +260,11 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     aktion('einstellung', { name: t.id.slice(2), wert });
   });
 
+  let pferdFarbe = () => ({ fell: 'brauner', maehne: 'schwarz' });
   return {
-    setzeGeraet, setzeStick, setzeSchalter, setzeFackel, setzeHud, zeigeZeitraffer,
+    setzeGeraet, setzeStick, setzeSchalter, setzeFackel, setzeHud, zeigeZeitraffer, setzeReiten, setzePferdTaste,
+    setzePferdFarbeQuelle(fn) { pferdFarbe = fn; },
+    stick: $('#stick'),
     meldung, hinweis, verbergeHinweis,
     zeigeStart, zeigeSpiel, startFehler, zeigeMenue, schliesseMenue,
     setzeEinstellungen(e) { einstellungen = e; },

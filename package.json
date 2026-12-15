@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview --port 4173 --strictPort",
-    "test": "node tests/stufe1.mjs"
+    "test": "node tests/stufe1.mjs && node tests/stufe1b.mjs"
   },
   "dependencies": {
     "cannon-es": "^0.20.0",
