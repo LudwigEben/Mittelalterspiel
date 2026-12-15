@@ -524,7 +524,7 @@ export const CONFIG = {
     hitzeLastProKg: 0.02,   // je kg Ausrüstung verschärft sich die Hitze um diesen Anteil
     // Auskühlen der Figur: Kälte, Nässe und Wind kühlen aus, Kleidung schützt
     kaelteAb: 9,            // °C gefühlte Temperatur, unter der die Figur auskühlt
-    kaelteProGradSek: 0.0016, // Auskühlen je Sekunde und Grad darunter
+    kaelteProGradSek: 0.0006, // Auskühlen je Sekunde und Grad darunter
     aufwaermenProSek: 0.012,  // Erholung je Sekunde, wenn es warm genug ist
     windKaelte: 5,          // °C gefühlte Abkühlung bei vollem Wind
     nassKaelte: 9,          // °C gefühlte Abkühlung, wenn die Figur durchnässt ist
