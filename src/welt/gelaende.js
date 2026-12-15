@@ -1,0 +1,339 @@
+// Gelände: Höhenfeld aus Parametern (Relief, Hügel, Ebenen, Wege, Bäche, Teiche),
+// dazu Abfragen für Höhe, Gefälle, Wassertiefe und Untergrund.
+import * as THREE from 'three';
+import { erzeugeRauschen, glattstufe, mische, klemme } from '../kern/rauschen.js';
+
+const UFER_BREITE = 5;     // m, Böschung neben dem Bachbett
+const UFER_UEBERSTAND = 0.35;
+
+function bereiteLinie(punkte) {
+  const seg = [];
+  let laenge = 0;
+  for (let i = 0; i < punkte.length - 1; i++) {
+    const [ax, az] = punkte[i], [bx, bz] = punkte[i + 1];
+    const len = Math.hypot(bx - ax, bz - az);
+    seg.push({ ax, az, bx, bz, len, start: laenge });
+    laenge += len;
+  }
+  return { seg, laenge };
+}
+
+const tmp = { d: 0, t: 0, px: 0, pz: 0 };
+function abstandZuLinie(linie, x, z) {
+  let best = Infinity;
+  for (const s of linie.seg) {
+    const dx = s.bx - s.ax, dz = s.bz - s.az;
+    const u = klemme(((x - s.ax) * dx + (z - s.az) * dz) / (s.len * s.len), 0, 1);
+    const px = s.ax + dx * u, pz = s.az + dz * u;
+    const d = Math.hypot(x - px, z - pz);
+    if (d < best) {
+      best = d; tmp.d = d; tmp.px = px; tmp.pz = pz;
+      tmp.t = (s.start + s.len * u) / linie.laenge;
+    }
+  }
+  return tmp;
+}
+
+function punktAufLinie(linie, strecke, aus) {
+  for (const s of linie.seg) {
+    if (strecke <= s.start + s.len || s === linie.seg[linie.seg.length - 1]) {
+      const u = klemme((strecke - s.start) / s.len, 0, 1);
+      aus.x = s.ax + (s.bx - s.ax) * u; aus.z = s.az + (s.bz - s.az) * u;
+      aus.rx = (s.bx - s.ax) / s.len; aus.rz = (s.bz - s.az) / s.len;
+      return aus;
+    }
+  }
+  return aus;
+}
+
+export function erzeugeGelaende(W) {
+  const R = erzeugeRauschen(W.seed);
+  const halb = W.groesse / 2, n = W.zellen, zelle = W.groesse / n;
+  const rel = W.relief;
+
+  const wege = W.wege.map((w) => ({ ...w, linie: bereiteLinie(w.punkte) }));
+  const baeche = W.baeche.map((b) => ({ ...b, linie: bereiteLinie(b.punkte) }));
+
+  // --- Höhenaufbau ---------------------------------------------------------
+  function natur(x, z) {
+    let h = rel.grundhoehe + R.fbm(x / rel.wellenlaenge, z / rel.wellenlaenge, rel.oktaven) * rel.amplitude * 2;
+    for (const hg of W.huegel) {
+      const d2 = ((x - hg.x) ** 2 + (z - hg.z) ** 2) / (hg.radius * hg.radius);
+      if (d2 < 9) h += hg.hoehe * Math.exp(-d2 * 1.6);
+    }
+    // Zum Rand des Netzes hin flach auslaufen
+    const rand = glattstufe(W.begehbar + 15, halb - 6, Math.max(Math.abs(x), Math.abs(z)));
+    return mische(h, rel.grundhoehe, rand);
+  }
+  const ebenen = W.ebenen.map((e) => ({ ...e, niveau: natur(e.x, e.z) }));
+  function mitEbenen(x, z) {
+    let h = natur(x, z);
+    for (const e of ebenen) {
+      const d = Math.hypot(x - e.x, z - e.z);
+      if (d < e.radius + e.rand) h = mische(h, e.niveau, 1 - glattstufe(e.radius, e.radius + e.rand, d));
+    }
+    return h;
+  }
+  const teiche = W.teiche.map((t) => ({ ...t, pegel: mitEbenen(t.x, t.z) - 0.4 }));
+
+  function bachWerte(b, a) {
+    // a: Ergebnis von abstandZuLinie; liefert Pegel und Tiefe an dieser Stelle
+    const pegel = mische(b.pegelStart, b.pegelEnde, a.t);
+    let tiefe = b.tiefe;
+    for (const f of b.furten || []) {
+      const fd = Math.hypot(a.px - f.x, a.pz - f.z);
+      tiefe = mische(tiefe, f.tiefe, 1 - glattstufe(f.radius * 0.5, f.radius, fd));
+    }
+    return { pegel, tiefe };
+  }
+
+  function rohHoehe(x, z) {
+    let h = mitEbenen(x, z);
+    for (const w of wege) {
+      const a = abstandZuLinie(w.linie, x, z);
+      const hb = w.breite / 2;
+      if (a.d < hb + 4) {
+        const f = 1 - glattstufe(hb, hb + 4, a.d);
+        h = mische(h, mitEbenen(a.px, a.pz), f);
+      }
+    }
+    for (const t of teiche) {
+      const d = Math.hypot(x - t.x, z - t.z);
+      const rr = t.radius + 3;
+      if (d < rr + 25) {
+        const s = Math.min(d / rr, 1);
+        const profil = t.pegel - t.tiefe + (t.tiefe + UFER_UEBERSTAND) * s * s;
+        h = mische(h, profil, 1 - glattstufe(rr, rr + 25, d));
+      }
+    }
+    for (const b of baeche) {
+      const a = abstandZuLinie(b.linie, x, z);
+      const hb = b.breite / 2;
+      if (a.d < hb + UFER_BREITE + 45) {
+        const { pegel, tiefe } = bachWerte(b, a);
+        const u = glattstufe(0, 1, (a.d - hb) / UFER_BREITE);
+        const profil = pegel - tiefe + (tiefe + UFER_UEBERSTAND) * u;
+        h = mische(h, profil, 1 - glattstufe(hb + UFER_BREITE, hb + UFER_BREITE + 45, a.d));
+      }
+    }
+    return h;
+  }
+
+  // --- Raster --------------------------------------------------------------
+  const n1 = n + 1;
+  const hoehen = new Float32Array(n1 * n1);
+  for (let iz = 0; iz < n1; iz++) {
+    for (let ix = 0; ix < n1; ix++) {
+      hoehen[iz * n1 + ix] = rohHoehe(-halb + ix * zelle, -halb + iz * zelle);
+    }
+  }
+
+  // Höhe exakt wie das gezeichnete Dreiecksnetz
+  function hoehe(x, z) {
+    const gx = (x + halb) / zelle, gz = (z + halb) / zelle;
+    if (gx < 0 || gz < 0 || gx >= n || gz >= n) return rel.grundhoehe;
+    const ix = Math.floor(gx), iz = Math.floor(gz);
+    const fx = gx - ix, fz = gz - iz;
+    const i = iz * n1 + ix;
+    const ha = hoehen[i], hd = hoehen[i + 1], hb = hoehen[i + n1], hc = hoehen[i + n1 + 1];
+    if (fx + fz <= 1) return ha + (hd - ha) * fx + (hb - ha) * fz;
+    return hc + (hb - hc) * (1 - fx) + (hd - hc) * (1 - fz);
+  }
+
+  function gefaelle(x, z, aus) {
+    const e = 0.7;
+    aus.x = (hoehe(x + e, z) - hoehe(x - e, z)) / (2 * e);
+    aus.z = (hoehe(x, z + e) - hoehe(x, z - e)) / (2 * e);
+    return aus;
+  }
+
+  // --- Wasser --------------------------------------------------------------
+  function wasserpegel(x, z) {
+    let pegel = -Infinity;
+    for (const t of teiche) {
+      if (Math.hypot(x - t.x, z - t.z) < t.radius + 3) pegel = Math.max(pegel, t.pegel);
+    }
+    for (const b of baeche) {
+      const a = abstandZuLinie(b.linie, x, z);
+      if (a.d < b.breite / 2 + UFER_BREITE) pegel = Math.max(pegel, bachWerte(b, a).pegel);
+    }
+    return pegel;
+  }
+  function wassertiefe(x, z) {
+    const p = wasserpegel(x, z);
+    return p === -Infinity ? 0 : Math.max(0, p - hoehe(x, z));
+  }
+
+  function wegAbstand(x, z) {
+    let d = Infinity;
+    for (const w of wege) d = Math.min(d, abstandZuLinie(w.linie, x, z).d - w.breite / 2);
+    return d;
+  }
+  function inEbene(x, z) {
+    for (const e of ebenen) if (Math.hypot(x - e.x, z - e.z) < e.radius) return true;
+    return false;
+  }
+
+  // Waldwert: > Schwelle bedeutet Wald. Am Rand des Geländes geschlossener Wald.
+  function waldwert(x, z) {
+    let v = R.fbm(x / W.wald.wellenlaenge + 31.7, z / W.wald.wellenlaenge - 12.4, 3);
+    for (const hg of W.huegel) {
+      const d2 = ((x - hg.x) ** 2 + (z - hg.z) ** 2) / (hg.radius * hg.radius);
+      if (hg.radius > 40) v += 0.3 * Math.exp(-d2 * 2);
+    }
+    v += glattstufe(W.begehbar - 25, W.begehbar + 10, Math.max(Math.abs(x), Math.abs(z)));
+    for (const e of ebenen) v -= 1 - glattstufe(e.radius + 8, e.radius + 45, Math.hypot(x - e.x, z - e.z));
+    return v;
+  }
+
+  const g = { x: 0, z: 0 };
+  // Untergrund für Bewegung, Diagnose und (ab Stufe 2) Fußspuren
+  function untergrund(x, z) {
+    if (wassertiefe(x, z) > 0.03) return 'wasser';
+    if (inEbene(x, z)) return 'hof';
+    if (wegAbstand(x, z) < 0) return 'weg';
+    const p = wasserpegel(x, z);
+    if (p !== -Infinity && hoehe(x, z) < p + 0.3) return 'ufer';
+    gefaelle(x, z, g);
+    if (Math.hypot(g.x, g.z) > 0.8) return 'fels';
+    if (waldwert(x, z) > W.wald.schwelle + 0.08) return 'waldboden';
+    return 'gras';
+  }
+
+  // --- Netz ----------------------------------------------------------------
+  const FARBEN = {
+    gras: new THREE.Color(0x66883d), grasHell: new THREE.Color(0x86a04c),
+    waldboden: new THREE.Color(0x4c5a2f), fels: new THREE.Color(0x85827a),
+    weg: new THREE.Color(0x86704e), hof: new THREE.Color(0x978460),
+    ufer: new THREE.Color(0x857a5c), grund: new THREE.Color(0x4a5340),
+  };
+  const pos = new Float32Array(n1 * n1 * 3);
+  const col = new Float32Array(n1 * n1 * 3);
+  const c = new THREE.Color();
+  for (let iz = 0; iz < n1; iz++) {
+    for (let ix = 0; ix < n1; ix++) {
+      const i = iz * n1 + ix;
+      const x = -halb + ix * zelle, z = -halb + iz * zelle, h = hoehen[i];
+      pos[i * 3] = x; pos[i * 3 + 1] = h; pos[i * 3 + 2] = z;
+
+      const fleck = R.fbm(x / 23, z / 23, 2) * 0.5 + 0.5;
+      c.copy(FARBEN.gras).lerp(FARBEN.grasHell, fleck);
+      c.lerp(FARBEN.waldboden, glattstufe(W.wald.schwelle - 0.05, W.wald.schwelle + 0.25, waldwert(x, z)) * 0.85);
+      gefaelle(x, z, g);
+      c.lerp(FARBEN.fels, glattstufe(0.6, 0.95, Math.hypot(g.x, g.z)));
+      for (const e of ebenen) {
+        c.lerp(FARBEN.hof, 1 - glattstufe(e.radius - 3, e.radius + 4, Math.hypot(x - e.x, z - e.z)));
+      }
+      c.lerp(FARBEN.weg, (1 - glattstufe(-0.4, 1.6, wegAbstand(x, z))) * 0.8);
+      const p = wasserpegel(x, z);
+      if (p !== -Infinity) {
+        c.lerp(FARBEN.ufer, 1 - glattstufe(p + 0.1, p + 0.5, h));
+        c.lerp(FARBEN.grund, glattstufe(0.1, 0.8, p - h));
+      }
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    }
+  }
+  const idx = new Uint32Array(n * n * 6);
+  let k = 0;
+  for (let iz = 0; iz < n; iz++) {
+    for (let ix = 0; ix < n; ix++) {
+      const a = iz * n1 + ix, b = a + n1, cc = b + 1, d = a + 1;
+      idx[k++] = a; idx[k++] = b; idx[k++] = d;
+      idx[k++] = b; idx[k++] = cc; idx[k++] = d;
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  const netz = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  netz.receiveShadow = true;
+  netz.name = 'gelaende';
+
+  const gruppe = new THREE.Group();
+  gruppe.name = 'gelaende-gruppe';
+  gruppe.add(netz);
+
+  // Weite Fläche außerhalb des Netzes bis zum Horizont (verschwindet im Dunst)
+  const umland = new THREE.Mesh(
+    new THREE.RingGeometry(halb - 10, 4000, 48, 1).rotateX(-Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: FARBEN.waldboden.clone().lerp(FARBEN.gras, 0.4) }),
+  );
+  umland.position.y = rel.grundhoehe - 0.25;
+  gruppe.add(umland);
+
+  // Wege als aufliegende Bänder mit weichem Rand
+  const wegMat = new THREE.MeshLambertMaterial({
+    vertexColors: true, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  const pl = { x: 0, z: 0, rx: 0, rz: 0 };
+  for (const w of wege) {
+    const schritte = Math.ceil(w.linie.laenge / 1.5);
+    const quer = [-w.breite / 2 - 0.7, -w.breite / 2 + 0.25, 0, w.breite / 2 - 0.25, w.breite / 2 + 0.7];
+    const alpha = [0, 0.95, 0.95, 0.95, 0];
+    const p3 = [], c4 = [], ind = [];
+    for (let i = 0; i <= schritte; i++) {
+      punktAufLinie(w.linie, (i / schritte) * w.linie.laenge, pl);
+      const ton = 0.92 + 0.12 * R.rausch2(pl.x / 6, pl.z / 6);
+      for (let q = 0; q < 5; q++) {
+        const x = pl.x - pl.rz * quer[q], z = pl.z + pl.rx * quer[q];
+        p3.push(x, hoehe(x, z) + 0.05, z);
+        c4.push(FARBEN.weg.r * ton, FARBEN.weg.g * ton, FARBEN.weg.b * ton, alpha[q]);
+      }
+      if (i > 0) {
+        for (let q = 0; q < 4; q++) {
+          const a = (i - 1) * 5 + q, b = i * 5 + q;
+          ind.push(a, a + 1, b, a + 1, b + 1, b);
+        }
+      }
+    }
+    const wg = new THREE.BufferGeometry();
+    wg.setAttribute('position', new THREE.Float32BufferAttribute(p3, 3));
+    wg.setAttribute('color', new THREE.Float32BufferAttribute(c4, 4));
+    wg.setIndex(ind);
+    wg.computeVertexNormals();
+    const band = new THREE.Mesh(wg, wegMat);
+    band.receiveShadow = true;
+    band.renderOrder = 1;
+    gruppe.add(band);
+  }
+
+  // Wasserflächen
+  const wasserMat = new THREE.MeshPhongMaterial({
+    color: 0x41707a, transparent: true, opacity: 0.8, shininess: 90,
+    specular: 0x7f8c96, depthWrite: false,
+  });
+  for (const t of teiche) {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(t.radius + 3, 40).rotateX(-Math.PI / 2), wasserMat);
+    m.position.set(t.x, t.pegel, t.z);
+    m.renderOrder = 2;
+    gruppe.add(m);
+  }
+  for (const b of baeche) {
+    const schritte = Math.ceil(b.linie.laenge / 3);
+    const hb = b.breite / 2 + UFER_BREITE;
+    const p3 = [], ind = [];
+    for (let i = 0; i <= schritte; i++) {
+      const t = i / schritte;
+      punktAufLinie(b.linie, t * b.linie.laenge, pl);
+      const y = mische(b.pegelStart, b.pegelEnde, t);
+      p3.push(pl.x - pl.rz * hb, y, pl.z + pl.rx * hb, pl.x + pl.rz * hb, y, pl.z - pl.rx * hb);
+      if (i > 0) { const a = (i - 1) * 2; ind.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    }
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.Float32BufferAttribute(p3, 3));
+    bg.setIndex(ind);
+    bg.computeVertexNormals();
+    const m = new THREE.Mesh(bg, wasserMat);
+    m.renderOrder = 2;
+    gruppe.add(m);
+  }
+
+  return {
+    daten: W, gruppe, netz, ebenen, teiche,
+    hoehe, gefaelle, wasserpegel, wassertiefe, wegAbstand, inEbene, waldwert, untergrund,
+  };
+}
