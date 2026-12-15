@@ -1,0 +1,39 @@
+// Gemeinsame Hilfen für die Browsertests: Vorschau-Server starten, Seite öffnen.
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+// Playwright ist in der Cloud-Umgebung global vorinstalliert (kein Eintrag in package.json).
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const AUFNAHMEN = path.join(WURZEL, 'tests', 'aufnahmen');
+export const ADRESSE = 'http://localhost:4173/Mittelalterspiel/';
+
+export async function starteServer() {
+  const prozess = spawn(process.execPath, [path.join(WURZEL, 'node_modules/vite/bin/vite.js'), 'preview', '--port', '4173', '--strictPort'], { cwd: WURZEL, stdio: 'ignore' });
+  for (let i = 0; i < 60; i++) {
+    try { const a = await fetch(ADRESSE); if (a.ok) return prozess; } catch { /* noch nicht bereit */ }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  prozess.kill();
+  throw new Error('Vorschau-Server startet nicht.');
+}
+
+export async function oeffne({ touch = false, breite = 1180, hoehe = 820 } = {}) {
+  const browser = await chromium.launch();
+  const kontext = await browser.newContext({
+    viewport: { width: breite, height: hoehe }, hasTouch: touch, isMobile: touch,
+    deviceScaleFactor: 1, permissions: ['clipboard-read', 'clipboard-write'],
+  });
+  const seite = await kontext.newPage();
+  const fehler = [];
+  seite.on('console', (m) => { if (m.type() === 'error') fehler.push(`Konsole: ${m.text()}`); });
+  seite.on('pageerror', (f) => fehler.push(`Seitenfehler: ${f.message}`));
+  await seite.goto(ADRESSE);
+  await seite.waitForFunction(() => window.__spiel, null, { timeout: 60000 });
+  return { browser, kontext, seite, fehler };
+}
+
+export const warte = (ms) => new Promise((r) => setTimeout(r, ms));
