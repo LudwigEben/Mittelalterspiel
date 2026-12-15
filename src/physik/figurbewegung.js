@@ -6,9 +6,9 @@ import { CONFIG } from '../config.js';
 import { klemme, winkelDiff } from '../kern/rauschen.js';
 import { hangTempo, hangKosten } from './hang.js';
 
-// umwelt (optional): Wirkung von Wetter und Jahreszeit: griff(untergrund) sowie zustand.sprintKosten, .erholung, .tempo
+// umwelt (optional): Wirkung von Wetter und Jahreszeit: griff(untergrund) sowie zustand.erholung, .tempo
 export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
-  const UW = umwelt ? umwelt.zustand : { sprintKosten: 1, erholung: 1, tempo: 1 };
+  const UW = umwelt ? umwelt.zustand : { erholung: 1, tempo: 1 };
   const griffAuf = (art) => (umwelt ? umwelt.griff(art) : 1);
   const B = CONFIG.bewegung, A = CONFIG.ausdauer, F = CONFIG.figur;
   const Wa = CONFIG.wasser, U = CONFIG.untergrund, LAST = CONFIG.last;
@@ -336,7 +336,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
     if (z.schwimmt) {
       kosten = Wa.schwimmKostenProSek * lf.schwimmKosten * (staerke > 0.1 ? 1 : Wa.schwimmRuheAnteil);
     } else if (z.amBoden && z.tempo > 0.5) {
-      if (z.sprintet) kosten += A.sprintProSek * hangKosten(steigung, B.hang) * UW.sprintKosten;   // Hitze verteuert den Sprint
+      if (z.sprintet) kosten += A.sprintProSek * hangKosten(steigung, B.hang);
       // (auf schwierigem Untergrund kostet auch das Laufen; ohne Ausdauer geht es dort nur langsamer voran)
       if ((z.sprintet || z.laeuft) && !z.erschoepft) kosten += werte.ausdauerLaufen * anteil;
       kosten *= lf.ausdauer;

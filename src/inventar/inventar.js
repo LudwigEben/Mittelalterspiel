@@ -27,7 +27,10 @@ export function erzeugeInventar() {
     if (!k) return false;
     if (!farbe || farbe === 'ohne') { if (k.pflicht) return false; z.kleidung[id] = null; return true; }
     if (!k.farben[farbe]) return false;
-    z.kleidung[id] = farbe; return true;
+    z.kleidung[id] = farbe;
+    // (Überrock und Waffenrock werden nicht übereinander getragen)
+    if (k.statt && z.kleidung[k.statt]) z.kleidung[k.statt] = null;
+    return true;
   }
   // Rüstungsteil oder Waffe anlegen bzw. ablegen
   function lege(id, an) {

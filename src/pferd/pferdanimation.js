@@ -54,7 +54,7 @@ export function erzeugePferdanimation(modell, physik, gelaende, ereignis) {
     wippen += (ziel - wippen) * Math.min(1, dt * 30);
     const schwimmWippen = z.schwimmAnteil * 0.03 * Math.sin(zeit * 3.2);
     const ko = modell.koerper;
-    ko.position.set(z.pos.x, z.pos.y + z.sprungY + M.mitteHoch + wippen + schwimmWippen, z.pos.z);
+    ko.position.set(z.pos.x, (z.sichtY !== undefined ? z.sichtY : z.pos.y) + z.sprungY + M.mitteHoch + wippen + schwimmWippen, z.pos.z);
     ko.rotation.y = z.gier;
     ko.rotation.x += (z.neigung + gangNeigung + sprungNeigung - ko.rotation.x) * Math.min(1, dt * 14);
     // leichte Schräglage in der Kurve

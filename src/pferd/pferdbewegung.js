@@ -7,9 +7,19 @@ import { klemme, glattstufe, winkelDiff } from '../kern/rauschen.js';
 import { hangTempo, hangKosten } from '../physik/hang.js';
 
 export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
-  const UW = umwelt ? umwelt.zustand : { pferdGaloppKosten: 1, pferdErholung: 1 };
   const griffAuf = (art) => (umwelt ? umwelt.griff(art) : 1);
-  const P = CONFIG.pferd, A = P.ausdauer, Wa = P.wasser, SP = P.sprung, U = CONFIG.untergrund;
+  const P = CONFIG.pferd, A = P.ausdauer, Wa = P.wasser, SP = P.sprung, U = CONFIG.untergrund, TR = P.treppe;
+  // Höhe des Bodens in der Entfernung ab vor (+) oder hinter (−) der Körpermitte, wie sie das Pferd Stufe für
+  // Stufe erreicht (jede Stufe höchstens stufeMax): So trägt eine Treppe, ein hoher Block aber nicht.
+  function stufenhoehe(x, zz, fx, fz, ab, y) {
+    const n = Math.max(1, Math.ceil(Math.abs(ab) / 0.28));
+    let h = y;
+    for (let i = 1; i <= n; i++) {
+      const s = (ab * i) / n;
+      h = Math.max(h - TR.abstiegMax, physik.bodenhoehe(x + fx * s, zz + fz * s, h + TR.stufeMax + 0.02, 0));
+    }
+    return h;
+  }
   const maxSteigung = Math.tan((P.maxNeigungGrad * Math.PI) / 180);
   const grenze = gelaende.daten.begehbar;
 
@@ -40,6 +50,7 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
   let sprung = null;                // { t, dauer, hoehe }
   let artX = Infinity, artZ = Infinity, art = 'gras';
   let wendeSeite = 0;               // gewählte Drehrichtung einer Kehrtwende
+  let hoehenVersatz = 0, warAufGelaende = true;   // sichtY − pos.y, klingt nach Stufen ab
   let auslauf = null;               // { v0, t, dauer }: zügiges Auslaufen ohne Bewegungseingabe
   // Dauer des Auslaufens nach dem Tempo: Schritt fast sofort, Trab und Galopp entsprechend länger
   function auslaufDauer(v) {
@@ -62,7 +73,7 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
     z.gier = gier; z.tempo = 0; z.drehrate = 0; z.gang = 'stand'; z.wunsch = 'stand';
     z.sprungY = 0; z.springt = false; z.sprungAnteil = 0; sprung = null;
     z.schwimmt = false; z.schwimmAnteil = 0; z.neigung = 0; z.blockiert = false;
-    artX = Infinity; auslauf = null; z.bremsung = 0;
+    artX = Infinity; auslauf = null; z.bremsung = 0; hoehenVersatz = 0; z.sichtY = z.pos.y; z.aufStufen = false;
     // steht es im tiefen Wasser (geladener Spielstand), schwimmt es sofort
     const tiefe = gelaende.wassertiefe(x, zz);
     if (tiefe >= Wa.schwimmTiefe) { z.schwimmt = true; z.schwimmAnteil = 1; z.wasserY = gelaende.wasserpegel(x, zz); z.pos.y = z.wasserY - Wa.schwimmTiefe; }
@@ -77,7 +88,7 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
 
   // e: { x, y, trab, galopp, springen } oder null (ohne Reiter)
   function schritt(dt, e, kameraGier) {
-    z.gesperrt = null; z.galoppLeer = false; z.abgesprungen = false; z.gelandet = false;
+    z.gesperrt = null; z.galoppLeer = false; z.abgesprungen = false; z.gelandet = false; z.aufStufen = false;
     const fx = Math.sin(z.gier), fz = Math.cos(z.gier);
     const altX = z.pos.x, altZ = z.pos.z;
 
@@ -121,7 +132,12 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
       werte = U.arten[z.untergrund] || U.fest;
       anteil = z.untergrund === 'flachwasser' ? Math.min(1, tiefeHier / Wa.schwimmTiefe) : 1;
       z.griff = griffAuf(z.untergrund);
-      ziel *= hangTempo(z.steigung, P.hang);
+      // (auf dem Gelände wirken Hang und Untergrund, auf Stufen geht es Schritt für Schritt)
+      // (vor einer Treppe bremst es rechtzeitig ab: Blick so weit voraus, wie der Bremsweg reicht)
+      const voraus = 0.9 + z.tempo * 0.55;
+      const aufStufe = Math.abs(z.pos.y - gelaende.hoehe(z.pos.x, z.pos.z)) > 0.03 || Math.abs(stufenhoehe(z.pos.x, z.pos.z, fx, fz, voraus, z.pos.y) - gelaende.hoehe(z.pos.x + fx * voraus, z.pos.z + fz * voraus)) > 0.03;
+      if (aufStufe) { ziel = Math.min(ziel, TR.tempo); z.steigung = 0; z.aufStufen = true; }
+      else ziel *= hangTempo(z.steigung, P.hang);
       ziel *= 1 - werte.widerstand * anteil * P.untergrund.widerstand;
     }
 
@@ -176,6 +192,8 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
         const q = physik.hindernisVoraus(z.pos.x + fz * seite, z.pos.z - fx * seite, fx, fz, weit, z.pos.y, SP.stufe);
         if (q && (!h || q.abstand < h.abstand || (Math.abs(q.abstand - h.abstand) < 0.3 && q.hoehe > h.hoehe))) h = q;
       }
+      // (eine Treppe ist kein Hindernis zum Überspringen: Sie wird Stufe für Stufe begangen)
+      if (h && stufenhoehe(z.pos.x, z.pos.z, fx, fz, h.abstand + 0.2, z.pos.y) >= z.pos.y + h.hoehe - 0.06) { h = null; z.aufStufen = true; }
       if (h && !h.rund && h.hoehe <= SP.hoeheMax && h.tiefe <= SP.tiefeMax) {
         const laenge = Math.max(h.tiefe + 2 * SP.rand + 2 * P.kreisAbstand, z.tempo * SP.dauerMin);
         const mitte = h.abstand + h.tiefe / 2;
@@ -211,14 +229,22 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
     if (Math.abs(nz) > rand) { nz = Math.sign(nz) * rand; z.gesperrt = 'rand'; }
 
     // Hindernisse: zwei Kreise (Brust und Kruppe). Im Sprung blocken nur hohe Hindernisse.
-    const fussY = z.pos.y, stufe = sprung ? SP.hoeheMax + 0.1 : SP.stufe;
+    // (auf Treppen steht die Brust höher als die Körpermitte: Jeder Kreis rechnet mit seiner eigenen Standhöhe)
+    const stufe = sprung ? SP.hoeheMax + 0.1 : SP.stufe;
     let schubX = 0, schubZ = 0;
     for (const ab of [P.kreisAbstand, -P.kreisAbstand]) {
       p.x = nx + schubX + fx * ab; p.z = nz + schubZ + fz * ab;
       const x0 = p.x, z0 = p.z;
+      // (maßgeblich ist der Boden an der Vorderkante des Kreises: Er überdeckt auf einer Treppe mehrere Stufen)
+      const fussY = sprung || z.schwimmt ? z.pos.y : Math.max(z.pos.y, stufenhoehe(nx, nz, fx, fz, ab + P.radius, z.pos.y));
       if (physik.loeseSeitlich(p, P.radius, fussY, fussY + P.widerrist + 0.3, stufe, null)) { schubX += p.x - x0; schubZ += p.z - z0; }
     }
     nx += schubX; nz += schubZ;
+    // Kanten, die höher sind als eine Stufe, betritt es nicht (kein Sturz von Podesten)
+    if (!sprung && !z.schwimmt) {
+      const unten = physik.bodenhoehe(nx, nz, z.pos.y + TR.stufeMax + 0.02, 0);
+      if (unten < z.pos.y - TR.abstiegMax) { nx = z.pos.x; nz = z.pos.z; z.gesperrt = 'kante'; }
+    }
 
     // Wie weit kam es tatsächlich voran? Vor einem Hindernis bleibt es stehen, statt hineinzulaufen.
     const soll = z.tempo * dt, ist = (nx - altX) * fx + (nz - altZ) * fz;
@@ -226,18 +252,25 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
     if (z.blockiert) z.tempo = Math.min(z.tempo, Math.max(0, ist) / dt + 0.4);
     z.pos.x = nx; z.pos.z = nz;
 
-    // Höhe: Gelände, im tiefen Wasser schwimmend
-    const boden = gelaende.hoehe(nx, nz);
+    // Höhe: Gelände und begehbare Stufen, im tiefen Wasser schwimmend
+    const altY = z.pos.y;
+    const boden = sprung || z.schwimmt ? gelaende.hoehe(nx, nz) : physik.bodenhoehe(nx, nz, z.pos.y + TR.stufeMax + 0.02, 0);
     if (z.schwimmt) {
       const t2 = gelaende.wassertiefe(nx, nz);
       if (t2 < Wa.schwimmTiefe - Wa.schwimmHysterese) { z.schwimmt = false; z.pos.y = boden; }
       else { z.wasserY = gelaende.wasserpegel(nx, nz); z.pos.y = Math.max(boden, z.wasserY - Wa.schwimmTiefe); }
     } else z.pos.y = boden;
     z.schwimmAnteil += ((z.schwimmt ? 1 : 0) - z.schwimmAnteil) * (1 - Math.exp(-dt * 3));
+    // Stufen: Die gezeichnete Höhe folgt weich (kein Rucken des Körpers von Stufe zu Stufe)
+    const aufGelaende = Math.abs(z.pos.y - gelaende.hoehe(nx, nz)) < 0.001;
+    if ((!aufGelaende || !warAufGelaende) && !sprung && !z.schwimmt) hoehenVersatz -= z.pos.y - altY;
+    warAufGelaende = aufGelaende;
+    hoehenVersatz = klemme(hoehenVersatz * Math.exp(-dt * TR.glaetten), -0.5, 0.5);
+    z.sichtY = z.pos.y + hoehenVersatz;
 
-    // Körperneigung mit dem Gelände (vorn und hinten abgetastet)
-    const hv = Math.max(gelaende.hoehe(nx + fx * 0.6, nz + fz * 0.6), z.pos.y - 0.2);
-    const hh = Math.max(gelaende.hoehe(nx - fx * 0.6, nz - fz * 0.6), z.pos.y - 0.2);
+    // Körperneigung mit dem Gelände bzw. der Treppe (vorn und hinten abgetastet)
+    const hv = Math.max(sprung || z.schwimmt ? gelaende.hoehe(nx + fx * 0.6, nz + fz * 0.6) : stufenhoehe(nx, nz, fx, fz, 0.6, z.pos.y), z.pos.y - 0.4);
+    const hh = Math.max(sprung || z.schwimmt ? gelaende.hoehe(nx - fx * 0.6, nz - fz * 0.6) : stufenhoehe(nx, nz, fx, fz, -0.6, z.pos.y), z.pos.y - 0.4);
     const nz2 = z.schwimmt ? 0 : -Math.atan2(hv - hh, 1.2);
     z.neigung += (nz2 - z.neigung) * (1 - Math.exp(-dt * 8));
 
@@ -250,11 +283,11 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
     let kosten = 0;
     if (z.schwimmt) kosten = z.erschoepft ? 0 : A.schwimmProSek;
     else if (v > 0.5) {
-      if (z.wunsch === 'galopp' && v > P.trab) kosten += A.galoppProSek * hangKosten(z.steigung, P.hang) * UW.pferdGaloppKosten + werte.ausdauerLaufen * anteil * P.untergrund.galoppKosten;
+      if (z.wunsch === 'galopp' && v > P.trab) kosten += A.galoppProSek * hangKosten(z.steigung, P.hang) + werte.ausdauerLaufen * anteil * P.untergrund.galoppKosten;
       else if (v > (P.schritt + P.trab) / 2) kosten += werte.ausdauerLaufen * anteil * P.untergrund.trabKosten;
     }
     if (kosten > 0) z.ausdauer -= kosten * dt;
-    else if (!z.schwimmt) z.ausdauer += (v < 0.2 ? A.erholungStand : z.gang === 'schritt' ? A.erholungSchritt : A.erholungTrab) * UW.pferdErholung * dt;
+    else if (!z.schwimmt) z.ausdauer += (v < 0.2 ? A.erholungStand : z.gang === 'schritt' ? A.erholungSchritt : A.erholungTrab) * dt;
     z.ausdauer = klemme(z.ausdauer, 0, z.ausdauerMax);
     if (z.ausdauer <= 0) {
       if (!z.erschoepft && z.wunsch === 'galopp') z.galoppLeer = true;

@@ -64,6 +64,7 @@ dasselbe gilt für den Galopp des Pferdes.
 In den Einstellungen lassen sich unter anderem die Dauer einer Spielstunde (Standard: 4 Minuten),
 die Nachthelligkeit sowie Fell und Mähne des Pferdes wählen. Zum Testen gibt es dort zwei Schalter:
 „Wetter (zum Testen)“ hält eine Wetterlage fest, „Zur nächsten Jahreszeit“ spult im Zeitraffer vor.
+Der Umschalter „Kamera folgt der Blickrichtung“ lässt die Kamera hinter die Figur schwenken (Standard aus).
 
 „Neues Spiel“ öffnet den Figurenbaukasten (Aussehen und Kleidung, Vorschau mit dem Finger drehbar).
 Im Menü steht „Inventar und Ausrüstung“: Kleidung, Rüstung und Waffen mit Gewicht; in dieser Stufe frei wählbar.

@@ -77,8 +77,22 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   netz(new THREE.CylinderGeometry(0.092 * H * breit * dick, 0.092 * H * breit * dick, 0.022 * H, 10).translate(0, 0.045 * H, 0), M.guertel, rumpf, true, 'guertel').scale.z = 0.66 * tief * Math.max(1, bauch * 0.85);
   netz(new THREE.CylinderGeometry(0.03 * H, 0.034 * H, 0.05 * H, 8).translate(0, oberHoehe + 0.05 * H, 0), M.haut, rumpf);
 
-  // Überrock: ärmelloses Obergewand über Kotte oder Rüstung, bis unter das Knie
-  if (kl.ueberrock) {
+  // Waffenrock mit Kreuz: weißes, gegürtetes Obergewand über Kotte oder Kettenhemd, schwarzes Kreuz auf Brust und Rücken
+  if (kl.waffenrock) {
+    const wm = mat(farbeVon('waffenrock'), { side: THREE.DoubleSide }), schwarz = mat(0x16130f);
+    const rb = 0.11 * H * breit * dick, rt = 0.66 * tief;
+    const o = netz(new THREE.CylinderGeometry(rb, 0.096 * H * breit * Math.max(1, bauch * 0.94) * dick, oberHoehe * 0.96, 10, 1, true).translate(0, oberHoehe * 0.48 + 0.04 * H, 0), wm, rumpf, true, 'waffenrock');
+    o.scale.z = rt;
+    const u = netz(new THREE.CylinderGeometry(0.097 * H * breit * dick, 0.155 * H * Math.max(breit, bauch * 0.9) * dick, 0.31 * H, 10, 1, true).translate(0, 0.04 * H - 0.155 * H, 0), wm, rumpf, true, 'waffenrock-rock');
+    u.scale.z = 0.85 * tief;
+    netz(new THREE.CylinderGeometry(rb * 0.9, rb * 0.9, 0.024 * H, 10).translate(0, 0.05 * H, 0), M.guertel, rumpf, false, 'waffenrock-guertel').scale.z = rt * 1.04 * Math.max(1, bauch * 0.85);
+    for (const s of [1, -1]) {
+      // Kreuz auf Brust (vorn) und Rücken (hinten)
+      const zz = s * (rb * rt + 0.004 * H), y = oberHoehe * 0.62 + 0.03 * H;
+      netz(new THREE.BoxGeometry(0.022 * H, 0.15 * H, 0.006 * H).translate(0, y, zz), schwarz, rumpf, false, s > 0 ? 'kreuz' : 'kreuz-ruecken');
+      netz(new THREE.BoxGeometry(0.1 * H, 0.022 * H, 0.006 * H).translate(0, y + 0.02 * H, zz), schwarz, rumpf, false, 'kreuz-balken');
+    }
+  } else if (kl.ueberrock) {
     const um = mat(farbeVon('ueberrock'), { side: THREE.DoubleSide });
     const o = netz(new THREE.CylinderGeometry(0.108 * H * breit * dick, 0.094 * H * breit * Math.max(1, bauch * 0.94) * dick, oberHoehe * 0.96, 10, 1, true).translate(0, oberHoehe * 0.48 + 0.04 * H, 0), um, rumpf, true, 'ueberrock');
     o.scale.z = 0.66 * tief;

@@ -46,9 +46,8 @@ export function erzeugeOberflaeche(wurzel, aktion) {
 
   // --- HUD ---
   $('#k-menue').addEventListener('click', () => aktion('menue'));
-  $('#k-sicht').addEventListener('click', () => aktion('perspektive'));
-  $('#k-fackel').addEventListener('click', () => aktion('fackel'));
-  $('#k-pferd').addEventListener('click', () => aktion('pferd'));
+  // (Sicht, Fackel und Aufsitzen/Absteigen reagieren schon auf die Berührung: Ein Klick entsteht auf dem
+  // Tablet nicht, solange ein anderer Finger den Stick hält; siehe main.js)
   // Stick: Lage und Größe aus der Konfiguration (Abstand zum Rand zusätzlich zur Safe-Area)
   const ST = CONFIG.touch.stick;
   for (const [name, wert] of [['--stick-links', ST.mitteLinks], ['--stick-unten', ST.mitteUnten], ['--stick-radius', ST.radius], ['--stick-fang', ST.fangRadius], ['--stick-knopf', ST.knopfRadius]]) {
@@ -106,7 +105,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     }
     if (pferd) $('#pferd-ausdauer').classList.toggle('knapp', pferd.knapp);
   }
-  // Jahreszeit, Wetter und Zustand der Figur (durchnässt, friert, Hitze)
+  // Jahreszeit, Wetter und Zustand der Figur (durchnässt, friert)
   let letzteUmwelt = '';
   function setzeUmwelt(jahreszeit, wetter, ...zustaende) {
     const text = [jahreszeit, wetter, ...zustaende.filter(Boolean)].join(' · ');
@@ -150,6 +149,9 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   function startFehler(text) { $('#start-text').textContent = text; }
 
   // --- Menü ---
+  const kgText = (v) => `${v.toFixed(1).replace('.', ',')} kg`;
+  const inventarSumme = (q) => `Gesamtgewicht ${kgText(q.werte.kg)} (Rüstung und Waffen ${kgText(q.werte.kgAusruestung)}) · Schutzwert ${q.werte.schutz.toFixed(1).replace('.', ',')} · Wärme +${q.werte.waerme.toFixed(0)} °C · Regenschutz ${Math.round(q.werte.regenschutz * 100)} %`;
+  const inventarLast = (q) => `Das Gewicht wirkt vorerst nur beim Schwimmen: Ausdauerverbrauch ×${q.last.schwimmKosten.toFixed(1).replace('.', ',')}, Tempo ×${q.last.schwimmTempo.toFixed(2).replace('.', ',')}. In dieser Stufe ist die Ausrüstung zum Testen frei wählbar; im Spiel folgt die Wahl nach der Schwertleite.`;
   const SEITEN = {
     haupt: () => `<h2>Menü</h2><div class="liste">
         <button class="haupt" data-a="weiter" type="button">Weiterspielen</button>
@@ -185,8 +187,8 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       const q = inventarQuelle(), w = q.werte, kg = (v) => `${v.toFixed(1).replace('.', ',')} kg`;
       const teil = (id, t, extra) => `<div class="zeile"><label for="i-${id}">${t.name}<small>${kg(t.kg)}${extra}</small></label><input id="i-${id}" data-teil="${id}" type="checkbox"${q.ausruestung.includes(id) ? ' checked' : ''}></div>`;
       return `<div class="inventar"><h2>Inventar und Ausrüstung</h2>
-        <p class="summe">Gesamtgewicht ${kg(w.kg)} (Rüstung und Waffen ${kg(w.kgAusruestung)}) · Schutzwert ${w.schutz.toFixed(1).replace('.', ',')} · Wärme +${w.waerme.toFixed(0)} °C · Regenschutz ${Math.round(w.regenschutz * 100)} %</p>
-        <p class="klein">Das Gewicht wirkt vorerst nur beim Schwimmen: Ausdauerverbrauch ×${q.last.schwimmKosten.toFixed(1).replace('.', ',')}, Tempo ×${q.last.schwimmTempo.toFixed(2).replace('.', ',')}. In dieser Stufe ist die Ausrüstung zum Testen frei wählbar; im Spiel folgt die Wahl nach der Schwertleite.</p>
+        <p class="summe" id="i-summe">${inventarSumme(q)}</p>
+        <p class="klein" id="i-last">${inventarLast(q)}</p>
         <h3>Kleidung</h3>
         ${Object.entries(KLEIDUNG).map(([id, k]) => `<div class="zeile"><label for="i-kl-${id}">${k.name}<small>${kg(k.kg)}</small></label><select id="i-kl-${id}" data-kleidung="${id}">${k.pflicht ? '' : '<option value="ohne">ohne</option>'}${Object.entries(k.farben).map(([f, d]) => `<option value="${f}"${q.kleidung[id] === f ? ' selected' : ''}>${d.name}</option>`).join('')}</select></div>`).join('')}
         <h3>Rüstung</h3>
@@ -201,6 +203,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       <div class="zeile"><label for="e-laut">Lautstärke</label><input id="e-laut" type="range" min="0" max="1" step="0.05"></div>
       <div class="zeile"><label for="e-stumm">Ton aus</label><input id="e-stumm" type="checkbox"></div>
       <div class="zeile"><label for="e-empf">Kamera-Empfindlichkeit</label><input id="e-empf" type="range" min="0.4" max="2" step="0.1"></div>
+      <div class="zeile"><label for="e-kamerafolgt">Kamera folgt der Blickrichtung</label><input id="e-kamerafolgt" type="checkbox"></div>
       <div class="zeile"><label for="e-nacht">Nachthelligkeit</label><input id="e-nacht" type="range" min="${CONFIG.nacht.helligkeitMin}" max="${CONFIG.nacht.helligkeitMax}" step="0.1"></div>
       <div class="zeile"><label for="e-tag">Dauer einer Spielstunde</label><select id="e-tag">
         ${CONFIG.zeit.stundenDauerWahl.map((m) => `<option value="${m}">${m} ${m === 1 ? 'Minute' : 'Minuten'}${m * 60 === STANDARD_STUNDE ? ' (Standard)' : ''}</option>`).join('')}</select></div>
@@ -267,6 +270,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     $('#e-laut').value = e.lautstaerke;
     $('#e-stumm').checked = e.stumm;
     $('#e-empf').value = e.empfindlichkeit;
+    $('#e-kamerafolgt').checked = !!e.kameraFolgt;
     $('#e-nacht').value = e.nachtHelligkeit;
     $('#e-tag').value = String(e.stundenDauer);
     $('#e-wetter').value = wetterFest() || 'auto';
@@ -284,11 +288,21 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   });
 
   let pferdFarbe = () => ({ fell: 'brauner', maehne: 'schwarz' }), wetterFest = () => null, inventarQuelle = () => null;
+  // Inventar nach einer Änderung auffrischen: Summen und Schalter werden an Ort und Stelle angepasst. Die Seite
+  // wird dabei nicht neu aufgebaut: Ein Auswahlfeld, das mitten in seiner eigenen Auswahl aus der Seite
+  // verschwindet, lässt auf dem Tablet die Bedienung hängen.
+  function aktualisiereInventar() {
+    const q = inventarQuelle();
+    if (!q || menueSeite !== 'inventar') return;
+    $('#i-summe').textContent = inventarSumme(q); $('#i-last').textContent = inventarLast(q);
+    for (const el of tafel.querySelectorAll('[data-teil]')) el.checked = q.ausruestung.includes(el.dataset.teil);
+    for (const el of tafel.querySelectorAll('[data-kleidung]')) { const w = q.kleidung[el.dataset.kleidung] || 'ohne'; if (el.value !== w) el.value = w; }
+  }
   return {
     setzeGeraet, setzeStick, setzeSchalter, setzeFackel, setzeHud, setzeUmwelt, zeigeZeitraffer, setzeReiten, setzePferdTaste,
     setzePferdFarbeQuelle(fn) { pferdFarbe = fn; },
     setzeWetterQuelle(fn) { wetterFest = fn; },
-    setzeInventarQuelle(fn) { inventarQuelle = fn; },
+    setzeInventarQuelle(fn) { inventarQuelle = fn; }, aktualisiereInventar,
     stick: $('#stick'),
     meldung, hinweis, verbergeHinweis,
     zeigeStart, zeigeSpiel, startFehler, zeigeMenue, schliesseMenue,
@@ -298,6 +312,6 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     get geraet() { return geraet; },
     codeFeld: () => $('#code-feld'),
     diagnoseElement: diagnose,
-    tasten: { springen: $('#k-springen'), sprint: $('#k-sprint'), schleichen: $('#k-schleichen') },
+    tasten: { pferd: $('#k-pferd'), fackel: $('#k-fackel'), sicht: $('#k-sicht'), springen: $('#k-springen'), sprint: $('#k-sprint'), schleichen: $('#k-schleichen') },
   };
 }

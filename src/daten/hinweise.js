@@ -32,7 +32,7 @@ export const HINWEISE = {
     tastatur: 'W: Schritt, mit Umschalt: Trab, R: Galopp (kostet die Ausdauer des Pferdes). Niedriges überspringt es im Trab und Galopp. E: absteigen, in Bewegung abspringen.',
   },
   pferdErschoepft: { text: 'Das Pferd ist außer Atem und fällt in den Trab. Galopp ist erst wieder möglich, wenn es sich etwas erholt hat.', einmalig: false },
-  aufsitzenWasser: { text: 'Im Wasser können Sie nicht aufsitzen.', einmalig: false },
+  aufsitzenWasser: { text: 'Im tiefen Wasser können Sie nicht aufsitzen.', einmalig: false },
   aufsitzenSteil: { text: 'Am Steilhang können Sie nicht aufsitzen.', einmalig: false },
   nacht: {
     touch: 'Es wird dunkel. „Fackel“ oben rechts spendet Licht.',
@@ -42,7 +42,6 @@ export const HINWEISE = {
   erschoepft: { text: 'Außer Atem: Der Sprint ist zu Ende. Die Ausdauer kehrt rasch zurück, am schnellsten im Stehen.', einmalig: false },
   kalt: { text: 'Sie frieren: Kälte, Nässe und Wind kühlen aus. Die Ausdauer erholt sich langsamer. Wärmere Kleidung, Bewegung und eine Fackel helfen.' },
   rutschig: { text: 'Der Boden ist rutschig: Anhalten und Wenden brauchen länger.' },
-  hitze: { text: 'Hitze: Der Sprint kostet mehr Ausdauer, die Erholung dauert länger.' },
   sprintGesperrt: { text: 'Noch außer Atem. Ein neuer Sprint ist erst möglich, wenn sich die Ausdauer etwas erholt hat.', einmalig: false },
 };
 
@@ -52,7 +51,6 @@ export const MELDUNGEN = {
   untergegangenSchwer: 'Die schwere Ausrüstung zieht Sie unter Wasser. Mit letzter Mühe retten Sie sich zurück ans Ufer.',
   fackelNass: 'Die Fackel erlischt im Wasser.',
   absteigenWasser: 'Im tiefen Wasser können Sie nicht absteigen.',
-  fackelRegen: 'Der Regen löscht die Fackel.',
   absteigenEng: 'Hier ist kein Platz zum Absteigen.',
   aufsitzenEng: 'Neben dem Pferd ist kein Platz zum Aufsitzen.',
 };

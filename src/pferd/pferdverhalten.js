@@ -48,9 +48,9 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
   function sucheTraenke() {
     z.traenke = null;
     let beste = Infinity;
-    for (let r = 1; r <= z.radius - V.rand; r += 0.75) {
-      for (let i = 0; i < 20; i++) {
-        const w = (i / 20) * Math.PI * 2, x = z.mitte.x + Math.sin(w) * r, zz = z.mitte.z + Math.cos(w) * r;
+    for (let r = 0; r <= z.radius - V.rand; r += 0.5) {
+      for (let i = 0; i < (r ? 28 : 1); i++) {
+        const w = (i / 28) * Math.PI * 2, x = z.mitte.x + Math.sin(w) * r, zz = z.mitte.z + Math.cos(w) * r;
         const t = gelaende.wassertiefe(x, zz);
         if (t < V.trinkTiefe[0] || t > V.trinkTiefe[1] || !begehbar(x, zz)) continue;
         if (r < beste) { beste = r; z.traenke = { x, z: zz }; }
@@ -59,9 +59,36 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
     }
   }
 
+  // Steht das Pferd am oder im flachen Wasser (Wasser am Maul oder an den Hufen)?
+  function amWasser() {
+    const x = pz.pos.x + Math.sin(pz.gier) * 1.1, zz = pz.pos.z + Math.cos(pz.gier) * 1.1;
+    return pz.wattiefe > 0.03 || gelaende.wassertiefe(x, zz) > 0.03;
+  }
+  // Steht es zu tief im Wasser (etwa nach dem Absteigen in der Furt), sucht es die nächste flache Stelle
+  function zumFlachen() {
+    let beste = null, weit = Infinity;
+    for (let r = 1; r <= z.radius + 8 && !beste; r += 1) {
+      for (let i = 0; i < 20; i++) {
+        const w = (i / 20) * Math.PI * 2, x = pz.pos.x + Math.sin(w) * r, zz = pz.pos.z + Math.cos(w) * r;
+        if (gelaende.wassertiefe(x, zz) > V.trinkTiefe[1] * 0.6 || Math.abs(x) > grenze || Math.abs(zz) > grenze || physik.blockiert(x, zz, gelaende.hoehe(x, zz), P.radius + 0.3)) continue;
+        // der Weg dorthin darf nicht durch Schwimmtiefe führen
+        let ok = true;
+        for (let k = 1; k < 6 && ok; k++) ok = gelaende.wassertiefe(pz.pos.x + (x - pz.pos.x) * k / 6, pz.pos.z + (zz - pz.pos.z) * k / 6) < P.wasser.schwimmTiefe - 0.2;
+        const d = Math.hypot(x - z.mitte.x, zz - z.mitte.z);
+        if (ok && d < weit) { weit = d; beste = { x, z: zz }; }
+      }
+    }
+    if (!beste) return false;
+    // (liegt die Stelle außerhalb des Areals, zieht das Areal dorthin um)
+    if (weit > z.radius - V.rand) { z.mitte.x = beste.x; z.mitte.z = beste.z; sucheTraenke(); }
+    z.ziel.x = beste.x; z.ziel.z = beste.z;
+    waehle('wandern', V.wandernMax); z.ausWasser = true;
+    return true;
+  }
+
   function waehle(art, d) {
     if (art !== z.art) z.wechsel++;
-    z.art = art; dauer = d; fest = 0; z.trab = 0;
+    z.art = art; dauer = d; fest = 0; z.trab = 0; z.ausWasser = false;
   }
   function wandere() {
     for (let i = 0; i < 10; i++) {
@@ -78,6 +105,9 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
   // Nächstes Verhalten nach der Umgebung: Wiese (grasen), Wald (umsehen), Wasser im Areal (trinken)
   function naechstes() {
     const art = gelaende.untergrund(pz.pos.x, pz.pos.z), r = rnd();
+    if (pz.wattiefe > V.wasserMax && zumFlachen()) return null;
+    // am Ufer oder im flachen Wasser senkt es meist den Kopf und trinkt
+    if (amWasser() && seitTrinken > V.trinkenPause && rnd() < V.trinkenAmWasser) return waehle('trinken', zwischen(V.trinken));
     if (art === 'waldboden') {
       if (r < V.wald.umsehen) return waehle('umsehen', zwischen(V.umsehen));
       if (r < V.wald.umsehen + V.wald.wandern && wandere()) return null;
@@ -101,7 +131,8 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
     z.mitte.x = x; z.mitte.z = zz;
     sucheTraenke();
     ruhe();
-    waehle('stehen', zwischen(V.stehen));
+    seitTrinken = Math.max(seitTrinken, V.trinkenSpaetestens - V.trinkenNachAbsteigen);
+    waehle('stehen', zwischen(V.stehen) * 0.6);
   }
 
   // Aufruf je Bild. figurPos: Standort der Figur; zuFuss: Die Figur ist frei zu Fuß unterwegs.
@@ -132,7 +163,7 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
       const nachAussen = mx * fx + mz * fz > 0;
       // Voraus muss es begehbar sein; sonst bricht es ab (kein tiefes Wasser, kein Steilhang, kein Hindernis)
       const vx = pz.pos.x + fx * V.voraus, vz = pz.pos.z + fz * V.voraus;
-      const frei = begehbar(vx, vz, zurTraenke ? V.trinkTiefe[1] + 0.1 : V.wasserMax) || (!nachAussen && vomMittelpunkt > z.radius - V.rand - V.voraus);
+      const frei = begehbar(vx, vz, z.ausWasser ? P.wasser.schwimmTiefe - 0.2 : zurTraenke ? V.trinkTiefe[1] + 0.1 : V.wasserMax) || z.ausWasser || (!nachAussen && vomMittelpunkt > z.radius - V.rand - V.voraus);
       const abweichung = Math.abs(winkelDiff(pz.gier, Math.atan2(dx, dz)));
       const wendet = abweichung > V.wendeAb;
       if ((!frei && !wendet) || pz.blockiert) fest += dt; else fest = Math.max(0, fest - dt);

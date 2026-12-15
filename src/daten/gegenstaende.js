@@ -31,8 +31,11 @@ export const KLEIDUNG = {
   beinlinge: { name: 'Beinlinge',   stoff: 'Wolle',  kg: 0.4, waerme: 1.5, regen: 0,    pflicht: true,  farben: STOFFFARBEN, standard: 'braun',    status: 'ungeprüft' },
   schuhe:    { name: 'Wendeschuhe', stoff: 'Leder',  kg: 0.6, waerme: 0.5, regen: 0.05, pflicht: true,  farben: LEDERFARBEN, standard: 'leder',    status: 'ungeprüft' },
   guertel:   { name: 'Gürtel',      stoff: 'Leder',  kg: 0.2, waerme: 0,   regen: 0,    pflicht: true,  farben: LEDERFARBEN, standard: 'leder',    status: 'ungeprüft' },
-  ueberrock: { name: 'Überrock',    stoff: 'Wolle',  kg: 0.8, waerme: 2.5, regen: 0.1,  pflicht: false, farben: STOFFFARBEN, standard: null,       status: 'umstritten',
+  ueberrock: { name: 'Überrock',    stoff: 'Wolle',  kg: 0.8, waerme: 2.5, regen: 0.1,  pflicht: false, farben: STOFFFARBEN, standard: null,       status: 'umstritten', statt: 'waffenrock',
     hinweis: 'ärmelloser Überrock über der Kotte; kommt im Lauf des 12. Jahrhunderts auf, die Datierung ist uneinheitlich' },
+  waffenrock: { name: 'Waffenrock mit Kreuz', stoff: 'Leinen', kg: 0.9, waerme: 2, regen: 0.1, pflicht: false, standard: null, ab: 1198, status: 'umstritten',
+    farben: { weiss: { name: 'weiß mit schwarzem Kreuz', farbe: 0xe9e6dc } }, statt: 'ueberrock',
+    hinweis: 'weißer, gegürteter Waffenrock mit schwarzem Kreuz nach der Tracht des Deutschen Ordens (Ritterorden seit 1198, weißer Mantel mit schwarzem Kreuz); als Waffenrock erst für das 13. Jahrhundert genannt (eine Angabe: ab 1244). Im Spiel ohne Rücksicht auf das Spieljahr wählbar.' },
   kapuze:    { name: 'Kapuze mit Schulterkragen', stoff: 'Wolle', kg: 0.4, waerme: 2, regen: 0.3, pflicht: false, farben: STOFFFARBEN, standard: null, status: 'ungeprüft' },
   mantel:    { name: 'Mantel',      stoff: 'Wolle',  kg: 1.6, waerme: 5,   regen: 0.35, pflicht: false, farben: STOFFFARBEN, standard: null,       status: 'ungeprüft',
     hinweis: 'halbkreisförmiger Umhang, an der Schulter geschlossen' },
@@ -61,6 +64,6 @@ export const WAFFEN = {
 
 // Ausstattung des Knappen zu Spielbeginn: einfache Kleidung und Übungswaffe
 export const AUSSTATTUNG_KNAPPE = {
-  kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, kapuze: null, mantel: null },
+  kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: null, kapuze: null, mantel: null },
   ausruestung: ['uebungsschwert'],
 };
