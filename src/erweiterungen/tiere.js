@@ -118,7 +118,7 @@ export default {
     }
     const kasten = new THREE.Box3();
     function baueModell(t, g, SU) {
-      const innen = SU.clone(g.scene), halter = new THREE.Group(), schatten = !!C.schatten[stufe];
+      const innen = SU.clone(g.scene), halter = new THREE.Group();
       innen.updateMatrixWorld(true);
       kasten.makeEmpty();
       innen.traverse((o) => {
@@ -127,7 +127,7 @@ export default {
         else { if (o.isSkinnedMesh) o.computeBoundingBox(); kasten.union(new THREE.Box3().copy(o.boundingBox || o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); }
         const alt = o.material;
         o.material = new THREE.MeshLambertMaterial({ vertexColors: !!o.geometry.attributes.color, map: alt.map || null, color: t.ton });
-        o.castShadow = schatten; o.receiveShadow = false;
+        o.castShadow = false; o.receiveShadow = false;
       });
       innen.scale.setScalar(t.A.modellHoehe / Math.max(0.01, kasten.max.y));
       halter.add(innen); halter.visible = false; halter.name = `tier-${t.id}`;
@@ -137,9 +137,10 @@ export default {
         const clip = g.animations.find((c) => c.name === name);
         if (clip) bewegungen[rolle] = mischer.clipAction(clip);
       }
-      return { halter, innen, mischer, bewegungen, laeuft: null, name: null };
+      return { halter, innen, mischer, bewegungen, laeuft: null, name: null, wirft: null };
     }
-    function bewegeModell(t, dt, nah) {
+    let schattenWeite = 0;
+    function bewegeModell(t, dt, nah, ab) {
       const M = t.modell, A = t.A, rolle = t.tempo > A.tempo[1] * 0.45 ? 'rennt' : t.tempo > 0.06 ? 'geht' : t.zustand === 'frisst' ? 'frisst' : 'steht';
       const akt = M.bewegungen[rolle] || M.bewegungen.steht;
       if (akt && akt !== M.laeuft) {
@@ -151,6 +152,9 @@ export default {
       M.halter.position.set(t.pos.x, t.pos.y, t.pos.z);
       M.halter.rotation.set(t.neigung, t.gier, 0, 'YXZ');
       M.halter.scale.setScalar(t.groesse);
+      // (Schatten nur im Umkreis der Schattenkarte: Jeder Schattenwurf zeichnet das Skelettnetz ein zweites Mal)
+      const wirft = schattenWeite > 0 && ab < schattenWeite + 8;
+      if (wirft !== M.wirft) { M.wirft = wirft; M.innen.traverse((o) => { if (o.isMesh) o.castShadow = wirft; }); }
       if (nah) M.mischer.update(dt);
     }
 
@@ -164,7 +168,8 @@ export default {
       }
       const schatten = !!C.schatten[name];
       for (const h of herden.values()) h.netz.castShadow = schatten;
-      for (const t of tiere) if (t.modell) t.modell.innen.traverse((o) => { if (o.isMesh) o.castShadow = schatten; });
+      schattenWeite = schatten ? (K.CONFIG.qualitaet.stufen[name].schattenRadius || 0) : 0;
+      for (const t of tiere) if (t.modell) t.modell.wirft = null;
       fordereModelle();
       voegel.setzeStufe(name);
       zaun.castShadow = schatten;
@@ -180,7 +185,7 @@ export default {
         const ab = Math.hypot(t.pos.x - kam.x, t.pos.z - kam.z), sichtbar = t.an && !t.versteckt && ab <= weit;
         if (t.modell) t.modell.halter.visible = sichtbar && mitModell;
         if (!sichtbar) continue;
-        if (t.modell && mitModell) { bewegeModell(t, dt, ab < C.skelettWeite); gesamt++; skelette++; continue; }
+        if (t.modell && mitModell) { bewegeModell(t, dt, ab < C.skelettWeite, ab); gesamt++; skelette++; continue; }
         const h = herde(t.art), i = zahl.get(t.art) || 0;
         zahl.set(t.art, i + 1);
         eu.set(t.neigung, t.gier, 0);
@@ -195,7 +200,8 @@ export default {
       for (const [art, h] of herden) {
         const n = zahl.get(art) || 0;
         h.netz.count = n; h.netz.visible = n > 0;
-        if (n) { h.netz.instanceMatrix.needsUpdate = true; h.gang.needsUpdate = true; if (h.netz.instanceColor) h.netz.instanceColor.needsUpdate = true; }
+        // (Hüllkugel der Herde nachführen: Was nicht im Bild ist, kostet keinen Zeichenaufruf)
+        if (n) { h.netz.instanceMatrix.needsUpdate = true; h.gang.needsUpdate = true; if (h.netz.instanceColor) h.netz.instanceColor.needsUpdate = true; h.netz.computeBoundingSphere(); }
       }
       gezeigt.gesamt = gesamt; gezeigt.skelette = skelette;
       voegel.bild();
@@ -259,8 +265,9 @@ export default {
     });
     // (schon auf dem Weg zum Tier bleibt es stehen, statt auszuweichen)
     K.ereignisse.an('interaktion', (d) => { if (d.phase === 'start' && d.art === 'tier' && d.ziel && d.ziel.tier) d.ziel.tier.daten.halt = 6; });
-    const ziele = tiere.filter((t) => HANDHOEHE[t.art]).map((t) => K.interaktion.fuegeZielHinzu({ art: 'tier', id: `tier-${t.id}`, x: 0, y: -999, z: 0, r: 2.0, tier: t, hoehe: HANDHOEHE[t.art] }));
-    const pferdeziel = K.interaktion.fuegeZielHinzu({ art: 'tier', id: 'tier-pferd', x: 0, y: -999, z: 0, r: 2.0, pferd: true, hoehe: 1.35 });
+    // (vorrang −3: Ein Tier nimmt keinem anderen Ziel das Bedienelement weg, etwa wenn der Hund am Brunnen neben der Figur steht)
+    const ziele = tiere.filter((t) => HANDHOEHE[t.art]).map((t) => K.interaktion.fuegeZielHinzu({ art: 'tier', id: `tier-${t.id}`, x: 0, y: -999, z: 0, r: 2.0, vorrang: -3, tier: t, hoehe: HANDHOEHE[t.art] }));
+    const pferdeziel = K.interaktion.fuegeZielHinzu({ art: 'tier', id: 'tier-pferd', x: 0, y: -999, z: 0, r: 2.0, vorrang: -3, pferd: true, hoehe: 1.35 });
     function versetzeZiele() {
       for (const q of ziele) {
         const t = q.tier, da = t.an && !t.versteckt && t.wach;

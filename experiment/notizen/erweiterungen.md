@@ -60,6 +60,7 @@ wendeStandAn, neuesSpiel`.
 | `medium`, `texturen` | Datei geladen `{ id, art }`; Texturen an/aus `{ an }` |
 | `auftrag` | Etappe E8: `{ art: 'angenommen' \| 'schritt' \| 'erledigt', id }` |
 | `ruf`, `handel`, `gegessen` | Etappe E8: `{ ruf, stufe }`, `{ art: 'kauf' \| 'verkauf', sache, preis }`, `{ art }` |
+| `tier` | Etappe E6: `{ art: 'gestreichelt' \| 'gefuettert', tier (Kennung oder 'pferd'), gabe }` |
 
 ## Eigene Interaktionen (`K.interaktion`)
 
@@ -86,6 +87,10 @@ Figur in Grundhaltung), `stehpose(), rechts()` (Index des rechten Arms), `seite(
 setzeText(text)` (Beschriftung während des Ablaufs, z. B. „Aufhören“), `ego(an, gier), daten` (frei je Ablauf).
 Vorbilder für Haltungen: die eingebauten Abläufe in `src/dorf/interaktion.js` (aufheben, sitzen, Brunnen).
 Ziele ohne Bewegung (nur Knopfdruck) geben im Ablauf sofort `true` zurück.
+
+Tiere (Etappe E6): Arten, Gruppen und Areale in `src/daten/tiere.js`, Zahl je Grafikstufe in `src/config/tiere.js`;
+Zugriff über `K.erweiterungen.tiere` (`tiere`, `verhalten`, `voegel`, `zuwendung`). Fährten: `K.spuren.melde({ art:
+'paarhufer' | 'pfote', groesse, tier, … })` schreibt in einen eigenen Ringpuffer (`K.spuren.listeTiere()`).
 
 ## Oberfläche (`K.ui`)
 

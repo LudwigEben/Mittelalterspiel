@@ -15,7 +15,7 @@ export default {
       kraehe: { einfach: 2, niedrig: 3, mittel: 5, hoch: 7 },
       greif: { einfach: 1, niedrig: 1, mittel: 1, hoch: 1 },
       schwalbe: { einfach: 0, niedrig: 4, mittel: 7, hoch: 10 },
-      schwarm: { einfach: 0, niedrig: 14, mittel: 28, hoch: 44 },
+      schwarm: { einfach: 0, niedrig: 20, mittel: 40, hoch: 70 },
     },
     // Modelle mit Skelett (Rind, Hirsch, Fuchs) statt der einfachen Formen: 0 = nie („einfach“)
     modelle: { einfach: 0, niedrig: 1, mittel: 1, hoch: 1 },
@@ -44,8 +44,8 @@ export default {
     himmel: {
       kraehenHoehe: [22, 48], kraehenRadius: [50, 130], kraehenTempo: [8, 11],
       greifHoehe: [70, 95], greifRadius: [38, 60], greifTempo: 9,
-      schwalbenHoehe: [3, 13], schwalbenRadius: 30, schwalbenTempo: [9, 13],
-      schwarmHoehe: [55, 85], schwarmTempo: 13, schwarmAlleSek: [50, 110], schwarmBreite: 16,
+      schwalbenHoehe: [2.5, 10], schwalbenRadius: 26, schwalbenTempo: [9, 13],
+      schwarmHoehe: [26, 44], schwarmTempo: 13, schwarmAlleSek: [50, 110], schwarmBreite: 15,
       dorfWeite: 170,        // m: Schwalben nur, wenn die Figur so nah am Dorf ist
     },
     // Füttern und Streicheln

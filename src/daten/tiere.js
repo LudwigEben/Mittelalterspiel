@@ -15,6 +15,9 @@ export const WEIDE = {
   zaunHoehe: 1.05, pfostenAbstand: 2.25,
 };
 
+// Weg von der Weide zum Stall: durch das Gatter, zwischen Heuhaufen und Zaun hindurch, an der Stallecke vorbei
+const HEIMWEG = [[WEIDE.gatter.x, WEIDE.z1 - 1.2], [WEIDE.gatter.x, WEIDE.z1 + 1.5], [-44.6, 75.8], [-40.6, 73.4], [-37.6, 75.7]];
+
 const P = Math.PI;
 // wesen: Verhaltensmuster. tempo: [gehen, fliehen] in m/s. flucht: ab diesem Abstand zur Figur weicht das Tier,
 // wach: ab diesem Abstand hebt es den Kopf und sichert. spur: [Art, Maßstab, Schrittlänge in m].
@@ -100,8 +103,8 @@ export const ARTEN = {
 // regenscheu: sucht bei starkem Regen den Stall auf.
 export const GRUPPEN = [
   { id: 'huehner', arten: ['huhn', 'hahn', 'huhn', 'huhn', 'huhn', 'huhn', 'huhn'], anzahl: 'huhn', kreis: [-31, 77.6, 5.2], stall: true, regenscheu: true, weg: [] },
-  { id: 'schafe', arten: ['schaf'], anzahl: 'schaf', rechteck: [WEIDE.x0 + 1, WEIDE.x1 - 1, WEIDE.z0 + 1, WEIDE.z1 - 1], stall: true, weg: [[WEIDE.gatter.x, WEIDE.z1 - 1.2], [WEIDE.gatter.x, WEIDE.z1 + 1.6], [-41, 77.6]] },
-  { id: 'rinder', arten: ['rind'], anzahl: 'rind', rechteck: [WEIDE.x0 + 1.5, WEIDE.x1 - 1.5, WEIDE.z0 + 1.5, WEIDE.z1 - 1.5], stall: true, weg: [[WEIDE.gatter.x, WEIDE.z1 - 1.2], [WEIDE.gatter.x, WEIDE.z1 + 1.6], [-41, 77.6]] },
+  { id: 'schafe', arten: ['schaf'], anzahl: 'schaf', rechteck: [WEIDE.x0 + 1, WEIDE.x1 - 1, WEIDE.z0 + 1, WEIDE.z1 - 1], stall: true, weg: HEIMWEG },
+  { id: 'rinder', arten: ['rind'], anzahl: 'rind', rechteck: [WEIDE.x0 + 1.5, WEIDE.x1 - 1.5, WEIDE.z0 + 1.5, WEIDE.z1 - 1.5], stall: true, weg: HEIMWEG },
   { id: 'schweine', arten: ['schwein'], anzahl: 'schwein', kreis: [-29.6, 75.6, 3.2], stall: true, weg: [] },
   { id: 'hund', arten: ['hund'], anzahl: 'hund', heim: [-31.2, 89.6, 2.4] },
   // Wild: Reviere am Waldrand; nach einer Flucht kehrt es erst nach einer Weile zurück
@@ -116,6 +119,6 @@ export const GRUPPEN = [
 export const VOEGEL = {
   kraehe: { name: 'Krähe', farbe: 0x1c1c20, spanne: 0.95, schlag: 3.4, ausschlag: 0.6 },
   greif: { name: 'Mäusebussard', farbe: 0x5a4632, spanne: 1.25, schlag: 0, ausschlag: 0, vStellung: 0.14 },
-  schwalbe: { name: 'Rauchschwalbe', farbe: 0x1e222e, spanne: 0.33, schlag: 7.5, ausschlag: 0.75, jahreszeiten: ['fruehling', 'sommer'] },
-  schwarm: { name: 'Star', farbe: 0x24221f, spanne: 0.38, schlag: 9, ausschlag: 0.7, jahreszeiten: ['herbst'] },
+  schwalbe: { name: 'Rauchschwalbe', farbe: 0x1e222e, spanne: 0.38, schlag: 7.5, ausschlag: 0.75, jahreszeiten: ['fruehling', 'sommer'] },
+  schwarm: { name: 'Star', farbe: 0x24221f, spanne: 0.46, schlag: 9, ausschlag: 0.7, jahreszeiten: ['herbst'] },
 };

@@ -282,7 +282,7 @@ export function erzeugeHerde(geo, anzahl, { schatten = false, beidseitig = false
   g.setAttribute('gang', gang);
   const netz = new THREE.InstancedMesh(g, tierMaterial(beidseitig ? { side: THREE.DoubleSide } : {}), anzahl);
   netz.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  netz.frustumCulled = false;       // (die Tiere einer Art stehen verstreut)
+  // (die Hüllkugel der Instanzen führt der Aufrufer je Bild nach: computeBoundingSphere)
   netz.count = 0;
   netz.castShadow = schatten; netz.receiveShadow = false;
   if (schatten) netz.customDepthMaterial = tierTiefenMaterial();
