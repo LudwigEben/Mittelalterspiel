@@ -26,17 +26,17 @@ const BILDER = {
   'ritter-vorn': { kleid: 'ritter', a: 2.7, h: 0.95, w: 0.3 },
   'ritter-hinten': { kleid: 'ritter', a: 2.7, h: 0.95, w: 2.7 },
   'ritter-kopf': { kleid: 'ritter', a: 0.8, h: 1.62, w: 0.5 },
-  lauf: { kleid: 'reise', a: 3.0, h: 0.95, w: 1.2, sim: [1.2, { vor: 1 }] },
-  sprint: { kleid: 'knappe', a: 3.0, h: 0.95, w: 1.9, sim: [1.6, { vor: 1, sprint: true }] },
-  schleichen: { kleid: 'reise', a: 2.8, h: 0.8, w: 1.0, sim: [1.2, { vor: 1, schleichen: true }] },
-  ego: { kleid: 'knappe', ego: true, sim: [1.0, { vor: 1 }] },
+  lauf: { kleid: 'reise', a: 3.0, h: 0.95, w: 1.2, sim: [1.2, { y: 1 }] },
+  sprint: { kleid: 'knappe', a: 3.0, h: 0.95, w: 1.9, sim: [1.6, { y: 1, sprint: true }] },
+  schleichen: { kleid: 'reise', a: 2.8, h: 0.8, w: 1.0, sim: [1.2, { y: 1, schleichen: true }] },
+  ego: { kleid: 'knappe', ego: true, sim: [1.0, { y: 1 }] },
   pferd: { was: 'pferd', a: 4.6, h: 1.2, w: 1.15 },
   'pferd-vorn': { was: 'pferd', a: 3.6, h: 1.4, w: 0.45 },
   'pferd-hinten': { was: 'pferd', a: 4.2, h: 1.3, w: 2.5 },
   'pferd-kopf': { was: 'pferd', a: 1.9, h: 1.9, w: 0.9, vor: 0.9 },
   sattel: { kleid: 'ritter', was: 'pferd', reitet: true, a: 4.8, h: 1.5, w: 1.25 },
-  schritt: { kleid: 'knappe', was: 'pferd', reitet: true, a: 4.8, h: 1.4, w: 1.4, sim: [2.0, { vor: 0.4 }] },
-  galopp: { kleid: 'reise', was: 'pferd', reitet: true, a: 5.2, h: 1.4, w: 1.9, sim: [3.2, { vor: 1, sprint: true }] },
+  schritt: { kleid: 'knappe', was: 'pferd', reitet: true, a: 4.8, h: 1.4, w: 1.4, sim: [2.0, { y: 0.4 }] },
+  galopp: { kleid: 'reise', was: 'pferd', reitet: true, a: 5.2, h: 1.4, w: 1.9, sim: [3.2, { y: 1, sprint: true }] },
   schmied: { was: 'bewohner:schmied', a: 2.8, h: 1.0, w: 0.5 },
   baeuerin: { was: 'bewohner:baeuerin2', a: 2.8, h: 1.0, w: 0.4 },
   alte: { was: 'bewohner:alte', a: 2.6, h: 1.0, w: -0.5 },
@@ -44,7 +44,10 @@ const BILDER = {
   sitzt: { was: 'bewohner:bauer1', a: 3.0, h: 0.8, w: 0.9 },
   magd: { was: 'bewohner:magd', a: 2.8, h: 1.0, w: 0.5 },
   knecht: { was: 'bewohner:knecht', a: 2.8, h: 1.0, w: 2.6 },
-  kind: { was: 'bewohner:kind1', a: 2.4, h: 0.8, w: 0.4 },
+  kind: { was: 'bewohner:kind1', a: 2.6, h: 0.6, w: 0.5, sim: [2.5] },
+  maedchen: { was: 'bewohner:kind2', a: 2.6, h: 0.6, w: 0.5, sim: [4] },
+  'frau-sitzt': { was: 'bewohner:baeuerin2', a: 3.0, h: 0.7, w: 0.9, sitzProbe: true },
+  'mantel-lauf': { kleid: 'reise', a: 3.2, h: 0.95, w: 2.2, sim: [2.0, { y: 1, sprint: true }] },
 };
 
 const server = await starteServer();
@@ -72,16 +75,17 @@ try {
         for (const id of K.an) s.aendereInventar({ art: 'teil', id, wert: true });
       }
       const was = B.was || 'figur';
-      let ziel, gier;
+      let ziel, gier, probe = null;
       if (was === 'pferd') {
         s.setzeFigur(20, 22, 0.6); s.setzePferd(8, 14, 0.6, !!B.reitet);
         if (B.sim) s.simuliere(B.sim[0], B.sim[1]); else s.simuliere(0.6);
         ziel = s.pferd.zustand.pos; gier = s.pferd.zustand.gier;
       } else if (was.startsWith('bewohner:')) {
-        const b = s.bewohner.liste.find((x) => x.id === was.slice(9));
+        const kind = s.erweiterungen.figuren.kinder.find((x) => x.id === was.slice(9));
+        const b = kind ? { pos: kind, get gier() { return kind.gier; }, modell: kind.modell } : s.bewohner.liste.find((x) => x.id === was.slice(9));
         if (!b) return { fehlt: true };
-        s.setzeFigur(b.pos.x + 9, b.pos.z + 9, 0); s.kam.zustand.gier = Math.atan2(-9, -9); s.simuliere(0.5);
-        ziel = { x: b.pos.x, y: s.gelaende.hoehe(b.pos.x, b.pos.z), z: b.pos.z }; gier = b.gier;
+        s.setzeFigur(b.pos.x + 7, b.pos.z + 7, 0); s.kam.zustand.gier = Math.atan2(-9, -9); s.simuliere(B.sim ? B.sim[0] : 0.5);
+        ziel = { x: b.pos.x, y: s.gelaende.hoehe(b.pos.x, b.pos.z), z: b.pos.z }; gier = b.gier; probe = B.sitzProbe ? b : null;
       } else {
         if (s.reiten.zustand.zustand !== 'frei') s.setzePferd(8, 14, 0.6, false);
         s.setzePferd(40, 40, 0, false); s.setzeFigur(3, 10, 2.4);
@@ -90,8 +94,9 @@ try {
         ziel = s.f.pos; gier = s.f.gier;
       }
       const zaehle = (...wurzeln) => { let netze = 0, schatten = 0, dreiecke = 0; for (const w of wurzeln) w.traverse((o) => { if (!o.isMesh || !o.visible) return; netze++; if (o.castShadow) schatten++; const g = o.geometry; dreiecke += (g.index ? g.index.count : g.attributes.position.count) / 3; }); return `${netze} Netze (${schatten} mit Schatten), ${Math.round(dreiecke)} Dreiecke`; };
-      const zahl = was === 'pferd' ? zaehle(s.pferd.modell.wurzel, s.pferd.modell.beinGruppe) + (B.reitet ? ' | Figur ' + zaehle(s.figur.wurzel, s.figur.beinGruppe) : '') : was === 'figur' ? zaehle(s.figur.wurzel, s.figur.beinGruppe) : zaehle(s.bewohner.liste.find((x) => x.id === was.slice(9)).modell.wurzel);
+      const zahl = was === 'pferd' ? zaehle(s.pferd.modell.wurzel, s.pferd.modell.beinGruppe) + (B.reitet ? ' | Figur ' + zaehle(s.figur.wurzel, s.figur.beinGruppe) : '') : was === 'figur' ? zaehle(s.figur.wurzel, s.figur.beinGruppe) : zaehle((s.erweiterungen.figuren.kinder.find((x) => x.id === was.slice(9)) || s.bewohner.liste.find((x) => x.id === was.slice(9))).modell.wurzel);
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      if (probe) { s.bewohner.stelleBeine(probe.modell, 0, false, true); probe.modell.wurzel.position.y -= 0.42; }
       let bild;
       if (B.ego) { s.renderer.render(s.szene, s.kam.kamera); bild = s.renderer.domElement.toDataURL('image/jpeg', 0.9); }
       else {

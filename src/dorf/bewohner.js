@@ -2,58 +2,148 @@
 // schmieden, auf den Wegen gehen). Sie wenden den Kopf zur Figur, treten zur Seite und lassen sich ansprechen.
 // Kein Dialogsystem, kein Handel, kein Schaden. Ihr Zustand wird nicht gespeichert.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
+import { rohr, fuege, faerbe, kachel, forme, kugel, walze, stoffMaterial } from '../figur/gestalt.js';
 
-const HAUT = 0xd8a888;
+const HAUT = 0xd8a888, WEISS = 0xffffff, LEINEN = 0xd9d2c0, STROH = 0xc9ad68;
 const winkelDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
 export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) {
   const B = CONFIG.bewohner, M = D.mitte;
   const gruppe = new THREE.Group();
   gruppe.name = 'bewohner';
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  function farbig(geo, hex) {
-    const f = new THREE.Color(hex), n = geo.attributes.position.count, a = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { a[i * 3] = f.r; a[i * 3 + 1] = f.g; a[i * 3 + 2] = f.b; }
-    geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
-    return geo;
-  }
-  const walze = (r0, r1, h, y, hex, n = 7) => farbig(new THREE.CylinderGeometry(r0, r1, h, n).translate(0, y, 0), hex);
-  const netz = (teile) => { const m = new THREE.Mesh(mergeGeometries(teile), material); m.castShadow = true; return m; };
+  // Gestalt (Experiment, Etappe E10): nach dem Muster der Spielfigur, vereinfacht. Alle Bewohner teilen sich ein
+  // Material; die Farben stehen als Eckfarben in den Netzen (je Gelenk ein Netz wie bisher).
+  const material = stoffMaterial(WEISS, 'wolle', { side: THREE.DoubleSide });
+  const farbig = (geo, hex, hell = 1) => faerbe(geo, hex, WEISS, hell);
+  // Haut und glatte Teile: ohne Stoffmuster (alle UV-Werte auf einen Punkt der Kachel)
+  const glatt = (geo) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.27, 0.27); return geo; };
+  const haut = (geo, hex = HAUT, hell = 1) => farbig(glatt(geo), hex, hell);
+  const teil = (ringe, n, hex, opt = {}) => rohr(ringe.map((r) => ({ ...r, farbe: r.farbe ?? hex })), n, { basis: WEISS, ...opt });
+  const netz = (teile) => { const m = new THREE.Mesh(fuege(teile), material); m.castShadow = true; return m; };
+  const dunkler = (hex, f) => new THREE.Color(hex).multiplyScalar(f).getHex();
+  const weich = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 
-  // Platzhalterfigur: Rumpf, Kopf, zwei Arme, zwei Beine mit Knie
+  // Figur: Rumpf, Kopf, zwei Arme, zwei Beine mit Knie. d: { frau, kleid, haar (bei Frauen die Farbe des Kopftuchs),
+  // kopf: 'bundhaube' | 'strohhut' | 'kapuze' | 'kopftuch' | 'ohne', bart, schurz, aermel: 'kurz', kind, massstab }.
+  // Männer tragen die knielange Kotte: Der Rock hängt in zwei Hälften an den Oberschenkeln und legt sich beim
+  // Sitzen mit. Frauen tragen das knöchellange Kleid: Der Rock hat ein Gelenk am Knie (rock.oben, rock.unten).
   function baue(d) {
-    const dunkel = new THREE.Color(d.kleid).multiplyScalar(0.72).getHex(), bein = d.frau ? dunkel : 0x4a4034;
+    const K0 = d.kleid, sch = dunkler(K0, 0.72), aermel = dunkler(K0, 0.9), bein = 0x4a4034, hautF = d.haut || HAUT;
+    const kopfArt = d.kopf || (d.frau && !d.kind ? 'kopftuch' : 'ohne'), haarF = d.frau && !d.kind ? (d.haarfarbe || 0x5a4130) : d.haar;
     const wurzel = new THREE.Group(), koerper = new THREE.Group();
     wurzel.add(koerper);
+    // Rumpf
     const rumpf = d.frau
-      ? [walze(0.2, 0.34, 1.0, 0.62, d.kleid, 8), walze(0.17, 0.2, 0.36, 1.3, d.kleid, 8), walze(0.21, 0.21, 0.05, 1.0, dunkel, 8)]
-      : [walze(0.19, 0.25, 0.84, 1.05, d.kleid, 8), walze(0.24, 0.24, 0.05, 1.0, 0x3a2c1e, 8)];
+      ? [teil([{ y: 0.9, rx: 0.2, rz: 0.16 }, { y: 1.0, rx: 0.165, rz: 0.125 }, { y: 1.2, rx: 0.188, rz: 0.146 }, { y: 1.37, rx: 0.218, rz: 0.122 }, { y: 1.445, rx: 0.226, rz: 0.105 }, { y: 1.478, rx: 0.16, rz: 0.09 }, { y: 1.5, rx: 0.078, rz: 0.072 }, { y: 1.516, rx: 0.062, rz: 0.062, f: 0.75 }], 10, K0),
+        teil([{ y: 0.985, rx: 0.17, rz: 0.13 }, { y: 1.015, rx: 0.17, rz: 0.13 }], 10, sch)]
+      : [teil([{ y: 0.84, rx: 0.2, rz: 0.15, f: 0.85 }, { y: 0.93, rx: 0.192, rz: 0.142 }, { y: 1.0, rx: 0.178, rz: 0.128 }, { y: 1.2, rx: 0.2, rz: 0.142 }, { y: 1.37, rx: 0.232, rz: 0.13 }, { y: 1.445, rx: 0.236, rz: 0.112 }, { y: 1.478, rx: 0.17, rz: 0.095 }, { y: 1.5, rx: 0.08, rz: 0.075 }, { y: 1.516, rx: 0.062, rz: 0.062, f: 0.75 }], 10, K0),
+        teil([{ y: 0.972, rx: 0.176, rz: 0.126 }, { y: 0.978, rx: 0.188, rz: 0.138 }, { y: 1.02, rx: 0.188, rz: 0.138 }, { y: 1.026, rx: 0.176, rz: 0.126 }], 10, 0x3a2c1e),
+        farbig(glatt(new THREE.TorusGeometry(0.022, 0.006, 4, 8).scale(1.1, 1, 0.6).translate(0, 1.0, 0.142)), 0x9a8452)];
+    // Lederschurz des Schmieds: Latz und Schurz vor Brust und Oberschenkeln
+    if (d.schurz) rumpf.push(teil([{ y: 1.34, rx: 0.15, rz: 0.15 }, { y: 1.02, rx: 0.2, rz: 0.158 }, { y: 0.99, rx: 0.21, rz: 0.16 }, { y: 0.6, rx: 0.24, rz: 0.2, f: 0.85 }], 8, d.schurz === true ? 0x5a4030 : d.schurz, { bogen: [-1.0, 1.0] }));
+    // Schulterkragen der Kapuze (bleibt am Rumpf, damit er dem Kopf nicht folgt)
+    if (kopfArt === 'kapuze') rumpf.push(teil([{ y: 1.53, rx: 0.085, rz: 0.085 }, { y: 1.47, rx: 0.22, rz: 0.13 }, { y: 1.36, rx: 0.29, rz: 0.17, falten: 0.03, f: 0.8 }, { y: 1.375, rx: 0.26, rz: 0.15, f: 0.5 }], 10, d.kapuze || dunkler(K0, 0.6), { faltenZahl: 6 }));
     koerper.add(netz(rumpf));
+    // Kopf mit Gesicht, Haar bzw. Kopfbedeckung
     const kopf = new THREE.Group();
     kopf.position.y = 1.5;
-    const kopfTeile = [farbig(new THREE.SphereGeometry(0.105, 8, 6).translate(0, 0.13, 0), HAUT), walze(0.05, 0.06, 0.08, 0.02, HAUT, 6)];
-    if (d.frau) kopfTeile.push(farbig(new THREE.SphereGeometry(0.12, 8, 6).scale(1, 1.05, 1).translate(0, 0.14, -0.025), d.haar), walze(0.1, 0.13, 0.16, 0.0, d.haar, 7));
-    else kopfTeile.push(farbig(new THREE.SphereGeometry(0.112, 8, 6).scale(1, 0.8, 1).translate(0, 0.165, -0.02), d.haar));
+    const R = 0.105, cy = 0.13;
+    const kopfTeile = [
+      haut(forme(new THREE.SphereGeometry(R, 12, 9), (v) => { const u = weich(-v.y / R); v.x *= 1 - 0.24 * u; v.z *= v.z < 0 ? 1 - 0.2 * u : 0.97; }).translate(0, cy, 0), hautF),
+      haut(walze(0.05, 0.058, 0.1, 8).translate(0, 0.02, -0.008), hautF),
+      haut(kugel(1, 0.012, 0.026, 0.016, 6, 5).rotateX(-0.25).translate(0, cy - 0.012, 0.1), hautF),
+      haut(kugel(1, 0.024, 0.0045, 0.006, 6, 4).translate(0, cy - 0.052, 0.085), dunkler(hautF, 0.68)),
+    ];
+    for (const s of [1, -1]) {
+      kopfTeile.push(haut(kugel(1, 0.0105, 0.0095, 0.006, 6, 5).translate(s * 0.037, cy + 0.008, 0.091), 0x2a221c),
+        haut(kugel(1, 0.02, 0.0045, 0.006, 6, 4).translate(s * 0.038, cy + 0.03, 0.093), d.frau && !d.kind ? dunkler(hautF, 0.6) : dunkler(haarF, 0.9)),
+        haut(kugel(1, 0.008, 0.022, 0.014, 6, 5).translate(s * 0.101, cy, -0.005), hautF));
+    }
+    const kappe = (r, bis, kipp, hex, dy = 0.01, dz = -0.008) => farbig(kachel(new THREE.SphereGeometry(r, 12, 7, 0, Math.PI * 2, 0, Math.PI * bis).rotateX(-kipp), 5, 2).translate(0, cy + dy, dz), hex);
+    const haar = () => kopfTeile.push(kappe(0.113, 0.57, 0.5, haarF));
+    if (d.bart) kopfTeile.push(farbig(kachel(forme(new THREE.SphereGeometry(R, 12, 4, Math.PI / 2 - 1.95, 3.9, Math.PI * 0.56, Math.PI * 0.38), (v) => { const u = weich(-v.y / R); v.x *= (1 - 0.24 * u) * 1.07; v.z *= v.z > 0 ? 1.08 : 1; v.y *= 1.12; }), 6, 2).translate(0, cy, 0.003), haarF));
+    if (kopfArt === 'bundhaube') {
+      // Bundhaube: anliegende Leinenhaube über Haar und Ohren, unter dem Kinn gebunden
+      kopfTeile.push(kappe(0.116, 0.63, 0.32, LEINEN), farbig(new THREE.TorusGeometry(0.1, 0.008, 4, 12, Math.PI).rotateZ(Math.PI).scale(0.86, 1.12, 1).translate(0, cy, 0.012), LEINEN, 0.92));
+    } else if (kopfArt === 'strohhut') {
+      haar();
+      kopfTeile.push(teil([{ y: cy + 0.062, rx: 0.25, rz: 0.26, f: 0.82 }, { y: cy + 0.072, rx: 0.115, rz: 0.12 }, { y: cy + 0.135, rx: 0.1, rz: 0.104 }, { y: cy + 0.158, rx: 0.055, rz: 0.058 }], 12, STROH, { deckelE: true, kachelM: 0.03 }));
+    } else if (kopfArt === 'kapuze') {
+      kopfTeile.push(kappe(0.122, 0.68, 0.22, d.kapuze || dunkler(K0, 0.6), 0.008, -0.012), teil([{ y: cy - 0.02, rx: 0.118, rz: 0.12, z: -0.014 }, { y: 0.03, rx: 0.1, rz: 0.1, z: -0.01 }], 10, d.kapuze || dunkler(K0, 0.6), { bogen: [0.75, Math.PI * 2 - 0.75] }));
+    } else if (kopfArt === 'kopftuch') {
+      // Kopftuch (Schleier): bedeckt das Haar und fällt auf Nacken und Schultern
+      const a = Math.PI * 0.36;
+      kopfTeile.push(kappe(0.119, 0.6, 0.2, d.haar, 0.012, -0.012),
+        teil([{ y: cy + 0.05, rx: 0.108, rz: 0.11, z: -0.012 }, { y: cy - 0.06, rx: 0.122, rz: 0.125, z: -0.014, falten: 0.02 }, { y: -0.01, rx: 0.14, rz: 0.125, z: -0.02, falten: 0.04 }, { y: -0.1, rx: 0.19, rz: 0.13, z: -0.03, falten: 0.06, f: 0.88 }], 12, d.haar, { bogen: [a, Math.PI * 2 - a], faltenZahl: 7 }));
+      // (ältere Frauen: Tuch auch um Kinn und Hals)
+      if (d.rise) kopfTeile.push(teil([{ y: cy - 0.07, rx: 0.088, rz: 0.1 }, { y: 0.0, rx: 0.075, rz: 0.08 }, { y: -0.03, rx: 0.11, rz: 0.1 }], 10, d.haar));
+    } else {
+      haar();
+      // Mädchen: offenes, langes Haar
+      if (d.frau) { const a = Math.PI * 0.4; kopfTeile.push(teil([{ y: cy + 0.04, rx: 0.106, rz: 0.108, z: -0.01 }, { y: cy - 0.08, rx: 0.116, rz: 0.112, z: -0.014, falten: 0.04 }, { y: -0.07, rx: 0.11, rz: 0.1, z: -0.02, falten: 0.07, f: 0.9 }], 12, haarF, { bogen: [a, Math.PI * 2 - a], faltenZahl: 11, kachelM: 0.03 })); }
+    }
     kopf.add(netz(kopfTeile)); koerper.add(kopf);
+    if (d.kind) kopf.scale.setScalar(1.22);         // Kinder haben einen im Verhältnis größeren Kopf
+    // Arme: Ärmel (beim Schmied aufgekrempelt) und Hand
     const arme = [-1, 1].map((s) => {
       const a = new THREE.Group();
       a.position.set(s * 0.235, 1.42, 0);
-      a.add(netz([walze(0.05, 0.042, 0.5, -0.25, dunkel, 6), farbig(new THREE.SphereGeometry(0.045, 6, 4).translate(0, -0.54, 0), HAUT)]));
+      const unten = d.aermel === 'kurz' ? hautF : aermel;
+      a.add(netz([
+        teil([{ y: 0.026, rx: 0.018 }, { y: 0.012, rx: 0.04 }, { y: -0.03, rx: 0.056 }, { y: -0.24, rx: 0.048 }, { y: -0.245, rx: 0.048, farbe: unten }, { y: -0.45, rx: 0.039, farbe: unten }, { y: -0.47, rx: 0.028, farbe: unten, f: 0.7 }], 8, aermel, { deckelA: true }),
+        haut(kugel(0.045, 0.62, 1.3, 0.9, 8, 6).translate(0, -0.535, 0.004), hautF),
+      ]));
       koerper.add(a);
       return a;
     });
+    // Beine; der Schuh sitzt am Unterschenkel
+    const schuh = () => haut(forme(kugel(1, 0.05, 0.05, 0.115, 10, 6).translate(0, -0.42, 0.05), (v) => { const t = weich((v.z + 0.065) / 0.23 * 1.8 - 0.8); v.x *= 1 - 0.45 * t; v.y = Math.max(-0.46, -0.46 + (v.y + 0.46) * (1 - 0.5 * t)); }), 0x3a2c1e);
+    const wade = () => teil([{ y: 0.03, rx: 0.03 }, { y: 0.0, rx: 0.058 }, { y: -0.12, rx: 0.06 }, { y: -0.33, rx: 0.044 }, { y: -0.41, rx: 0.046 }], 8, bein, { deckelA: true });
     const beine = [-1, 1].map((s) => {
       const ober = new THREE.Group(), unter = new THREE.Group();
       ober.position.set(s * 0.1, 0.92, 0); unter.position.y = -0.46;
-      ober.add(netz([walze(0.075, 0.06, 0.46, -0.23, bein, 6)]));
-      unter.add(netz([walze(0.055, 0.045, 0.42, -0.21, bein, 6), farbig(new THREE.BoxGeometry(0.09, 0.07, 0.22).translate(0, -0.425, 0.05), 0x3a2c1e)]));
+      if (!d.frau) {
+        // Oberschenkel mit der Rockhälfte der Kotte (Saum über dem Knie)
+        ober.add(netz([
+          teil([{ y: 0.04, rx: 0.11, rz: 0.13, x: -s * 0.022 }, { y: -0.2, rx: 0.128, rz: 0.15, x: -s * 0.016, falten: 0.03 }, { y: -0.395, rx: 0.14, rz: 0.166, x: -s * 0.01, falten: 0.05 }, { y: -0.4, rx: 0.14, rz: 0.166, x: -s * 0.01, falten: 0.05, f: 0.78 }, { y: -0.415, rx: 0.141, rz: 0.167, x: -s * 0.01, falten: 0.05, f: 0.78 }, { y: -0.395, rx: 0.118, rz: 0.14, x: -s * 0.01, f: 0.45 }], 10, K0, { faltenZahl: 6 }),
+          teil([{ y: -0.3, rx: 0.07 }, { y: -0.45, rx: 0.06 }, { y: -0.485, rx: 0.045 }, { y: -0.5, rx: 0.02 }], 8, bein, { deckelE: true }),
+        ]));
+      }
+      unter.add(netz([wade(), schuh()]));
       ober.add(unter); koerper.add(ober);
       return { ober, unter };
     });
-    wurzel.scale.setScalar(d.frau ? 0.95 : 1.02);
-    return { wurzel, koerper, kopf, arme, beine };
+    // Rock des Kleids mit Gelenk am Knie (legt sich beim Sitzen über die Oberschenkel)
+    let rock = null;
+    if (d.frau) {
+      const oben = new THREE.Group(), unten = new THREE.Group();
+      oben.position.set(0, 0.92, 0); unten.position.y = -0.46;
+      oben.add(netz([teil([{ y: 0.07, rx: 0.19, rz: 0.15 }, { y: -0.08, rx: 0.235, rz: 0.2, falten: 0.025 }, { y: -0.47, rx: 0.27, rz: 0.25, falten: 0.05 }], 12, K0, { faltenZahl: 9 })]));
+      unten.add(netz([
+        farbig(kachel(kugel(1, 0.258, 0.19, 0.236, 12, 8), 12, 6), K0),
+        teil([{ y: 0.02, rx: 0.27, rz: 0.25, falten: 0.05 }, { y: -0.24, rx: 0.3, rz: 0.285, falten: 0.06 }, { y: -0.385, rx: 0.316, rz: 0.3, falten: 0.07 }, { y: -0.39, rx: 0.316, rz: 0.3, falten: 0.07, f: 0.78 }, { y: -0.405, rx: 0.318, rz: 0.302, falten: 0.07, f: 0.78 }, { y: -0.385, rx: 0.29, rz: 0.275, f: 0.45 }], 12, K0, { faltenZahl: 9 }),
+      ]));
+      oben.add(unten); koerper.add(oben);
+      rock = { oben, unten };
+    }
+    wurzel.scale.setScalar(d.massstab || (d.frau ? 0.95 : 1.02));
+    // schritt: Frauen gehen im langen Rock mit kürzeren Schritten
+    return { wurzel, koerper, kopf, arme, beine, rock, schritt: d.frau ? 0.55 : 1 };
+  }
+  // Beine und Rock je nach Gang und Sitzen stellen
+  function stelleBeine(m, phase, geht, sitzt) {
+    const s = Math.sin(phase), w = m.schritt || 1;
+    m.beine.forEach((q, i) => {
+      const v = i ? -1 : 1;
+      if (sitzt) { q.ober.rotation.x = -1.5; q.unter.rotation.x = 1.45; }
+      else if (geht) { q.ober.rotation.x = v * s * 0.5 * w; q.unter.rotation.x = Math.max(0, -v * Math.cos(phase)) * 0.75 * w; }
+      else { q.ober.rotation.x *= 0.85; q.unter.rotation.x *= 0.85; }
+    });
+    if (m.rock) {
+      m.rock.oben.rotation.x = sitzt ? -1.5 : 0;
+      m.rock.unten.rotation.x = sitzt ? 1.45 : geht ? 0.05 * s : 0;
+    }
   }
 
   const ort = (p) => ({ x: M.x + p[0], z: M.z + p[1] });
@@ -72,10 +162,10 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
     b.pos.set(b.heim.x, 0, b.heim.z); b.gier = b.zielGier = b.heim.gier;
     b.pos.y = r.art === 'sitzt' ? b.sitzY - 0.92 * m.wurzel.scale.y - 0.02 + 0.1 : gelaende.hoehe(b.pos.x, b.pos.z);
     if (r.art === 'schmied') {
-      const hammer = new THREE.Mesh(mergeGeometries([farbig(new THREE.BoxGeometry(0.035, 0.3, 0.035).translate(0, -0.66, 0), 0x5a432e), farbig(new THREE.BoxGeometry(0.07, 0.08, 0.16).translate(0, -0.8, 0), 0x36363a)]), material);
+      const hammer = new THREE.Mesh(fuege([farbig(glatt(new THREE.BoxGeometry(0.035, 0.3, 0.035).translate(0, -0.66, 0)), 0x5a432e), farbig(glatt(new THREE.BoxGeometry(0.07, 0.08, 0.16).translate(0, -0.8, 0)), 0x36363a)]), material);
       m.arme[0].add(hammer);
     } else if (r.art === 'wasser') {
-      m.arme[1].add(new THREE.Mesh(farbig(new THREE.CylinderGeometry(0.13, 0.1, 0.22, 7).translate(0, -0.7, 0), 0x7a5a3a), material));
+      m.arme[1].add(new THREE.Mesh(fuege([farbig(glatt(new THREE.CylinderGeometry(0.13, 0.1, 0.22, 9, 1, true).translate(0, -0.72, 0)), 0x7a5a3a), farbig(glatt(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 9).translate(0, -0.82, 0)), 0x5a4230), farbig(glatt(new THREE.TorusGeometry(0.12, 0.008, 4, 10, Math.PI).translate(0, -0.61, 0)), 0x5a4230)]), material));
     }
     b.ziel = { art: 'bewohner', id: d.id, x: b.pos.x, y: b.pos.y, z: b.pos.z, r: B.ansprechWeite, bewohner: b, aktiv: true };
     gruppe.add(m.wurzel);
@@ -150,12 +240,7 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
       const geht = b.tempo > 0.1;
       b.phase += dt * (geht ? 6.2 : 1.1);
       const s = Math.sin(b.phase), sitzt = b.art === 'sitzt';
-      m.beine.forEach((q, i) => {
-        const v = i ? -1 : 1;
-        if (sitzt) { q.ober.rotation.x = -1.5; q.unter.rotation.x = 1.45; }
-        else if (geht) { q.ober.rotation.x = v * s * 0.5; q.unter.rotation.x = Math.max(0, -v * Math.cos(b.phase)) * 0.75; }
-        else { q.ober.rotation.x *= 0.85; q.unter.rotation.x *= 0.85; }
-      });
+      stelleBeine(m, b.phase, geht, sitzt);
       const zeigt = sprech.bewohner === b ? 1 : 0;
       if (schlagen) { b.schlag += dt / B.hammerSek; if (b.schlag >= 1) { b.schlag -= 1; ereignis('hammer', b.amboss); } }
       m.arme.forEach((a, i) => {
@@ -199,6 +284,8 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
     gruppe, liste, ziele, sprech, aktualisiere, stosse, halte, sprich, danke,
     // Experiment (Etappe E8): eigener Satz in der Sprechblase; Platzhalterfigur für weitere Leute (Hirte an der Furt)
     sage, baueFigur: baue,
+    // Experiment (Etappe E10): Beine und Rock einer Figur stellen (für weitere Leute, etwa die Kinder)
+    stelleBeine,
     setzeQualitaet(q) { anzahl = q.bewohner; sicht = q.bewohnerSicht; },
   };
 }
