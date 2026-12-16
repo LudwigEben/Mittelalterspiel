@@ -27,6 +27,9 @@ export const DORF = {
         { art: 'bank', x: -2.5, z: 0.5, dreh: P / 2, l: 1.4 },
         { art: 'bett', x: 2.25, z: -1.2, seite: -1 },
         { art: 'truhe', x: -2.4, z: 1.75, dreh: P / 2 },
+        { art: 'regal', x: -2.63, z: 0.5, dreh: P / 2 },
+        { art: 'kienspan', x: -1.0, z: -1.95 },
+        { art: 'kraeuter', x: -0.9, z: -1.7 },
       ],
     },
     {
@@ -43,6 +46,9 @@ export const DORF = {
         { art: 'bett', x: -2.65, z: 1.2, seite: 1, stock: 1 },
         { art: 'truhe', x: 2.8, z: 2.0, dreh: -P / 2, stock: 1 },
         { art: 'hocker', x: 1.0, z: 0.4, dreh: 0, stock: 1 },
+        { art: 'regal', x: 0.4, z: 2.83, dreh: P },
+        { art: 'kienspan', x: 1.3, z: 0.3 },
+        { art: 'kraeuter', x: -1.2, z: 1.05 },
       ],
     },
     {
@@ -57,6 +63,9 @@ export const DORF = {
         { art: 'bank', x: 2.5, z: 1.0, dreh: -P / 2, l: 1.4 },
         { art: 'bett', x: -2.25, z: 1.3, seite: 1, stock: 1 },
         { art: 'truhe', x: -2.4, z: -1.8, dreh: P / 2, stock: 1 },
+        { art: 'regal', x: -1.9, z: -2.39, dreh: 0 },
+        { art: 'kienspan', x: -1.1, z: -2.1 },
+        { art: 'kraeuter', x: 1.2, z: 0.35 },
       ],
     },
     { id: 'wohnhaus2', art: 'haus', name: 'Wohnhaus', wand: 'lehm', dach: 'stroh', x: 11, z: -18, dreh: -P / 2, b: 6.5, t: 5, wandH: 2.4, tuer: { x: 1.2 } },
@@ -87,6 +96,17 @@ export const DORF = {
     { art: 'zaun', x: 17.5, z: -14, l: 6, dreh: P / 2 },
     { art: 'zaun', x: 17.5, z: 20, l: 6, dreh: 0 },
     { art: 'zaun', x: -16.5, z: 26, l: 5, dreh: 0 },
+    // Hof und Flur (Etappe E5). Krautgarten: b × t, tor: Lage der Lücke an der Südseite, beete von West nach Ost.
+    // Erbsen an Reisern statt „Bohnen an Stangen“: Die Stangenbohne kam erst aus Amerika (die Ackerbohne rankt nicht).
+    { art: 'garten', x: -18.6, z: -16, b: 7, t: 7.5, tor: 1.6, beete: ['kohl', 'lauch', 'erbsen', 'rueben'] },
+    { art: 'bienen', x: -20.3, z: -10.4 },
+    { art: 'heuhaufen', x: 21, z: 9.5 },
+    { art: 'heuhaufen', x: -17.5, z: -29 },
+    { art: 'dung', x: -5.2, z: -28.3, dreh: 0.3 },
+    { art: 'backofen', x: 17, z: -24.5, dreh: -P / 2 },
+    { art: 'karren', x: 15.3, z: 4.6, dreh: 0.12 },
+    { art: 'anbinde', x: -12, z: 11.2 },
+    { art: 'trog', x: -12, z: 12.5 },
   ],
   // Einzelbäume (relativ zur Dorfmitte): die Dorflinde am Platz zwischen Brunnen und Schmiede.
   // stamm: Radius der Kollision; groesse: Maßstab gegenüber der Grundform der Art (src/daten/baeume.js)

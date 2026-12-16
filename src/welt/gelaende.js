@@ -189,7 +189,8 @@ export function erzeugeGelaende(W) {
   }
   const flaechen = W.flaechen || [];
   function flaeche(x, z) {
-    for (const fl of flaechen) if (Math.hypot(x - fl.x, z - fl.z) < fl.radius) return fl.art;
+    // (kreisförmig mit radius oder rechteckig mit halb: [halbe Breite in x, halbe Länge in z])
+    for (const fl of flaechen) if (fl.halb ? Math.abs(x - fl.x) < fl.halb[0] && Math.abs(z - fl.z) < fl.halb[1] : Math.hypot(x - fl.x, z - fl.z) < fl.radius) return fl.art;
     return null;
   }
   function inEbene(x, z) {
@@ -265,6 +266,7 @@ export function erzeugeGelaende(W) {
       const aWeg = 1 - glattstufe(-0.4, 1.6, wegAbstand(x, z));
       c.lerp(FARBEN.weg, aWeg * 0.8);
       for (const fl of flaechen) {
+        if (fl.halb) continue;      // rechteckige Flächen (Äcker) zeichnet ihr eigenes Netz
         const a = 1 - glattstufe(fl.radius - 1.5, fl.radius + 1, Math.hypot(x - fl.x, z - fl.z));
         if (FARBEN[fl.art]) c.lerp(FARBEN[fl.art], a);
         if (fl.art === 'sand') aSand = Math.max(aSand, a); else if (fl.art === 'matsch') aMatsch = Math.max(aMatsch, a);
@@ -404,6 +406,6 @@ export function erzeugeGelaende(W) {
     daten: W, gruppe, netz, wegNetz, umland, ebenen, teiche, grundhoehe, setzeEis,
     setzeUeberzug(fn) { ueberzug = fn; },
     get eisTraegt() { return eisTraegt; }, get eis() { return eisAnteil; },
-    hoehe, gefaelle, wasserpegel, wassertiefe, wegAbstand, wegBaumfrei, inEbene, waldwert, untergrund,
+    hoehe, gefaelle, wasserpegel, wassertiefe, wegAbstand, wegBaumfrei, inEbene, waldwert, untergrund, flaechenart: flaeche,
   };
 }

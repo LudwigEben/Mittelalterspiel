@@ -1,6 +1,7 @@
 // Dorf-Optik (Etappe E5): Oberflächen der Häuser. Die Netze des Dorfs (src/dorf/dorf.js) tragen Texturkoordinaten
 // und die Lage in einer Feldtextur (src/dorf/flaechen.js); hier wird die Feldtextur je Grafikstufe geladen,
 // in der passenden Größe angelegt und auf „einfach“ wieder freigegeben (dort bleiben die Flächenfarben).
+// Dazu der nächtliche Schein der bewohnten Häuser (ein Netz ohne Beleuchtung, nur bei Dunkelheit sichtbar).
 import { DORFOPTIK, erzeugeFeldtextur } from '../dorf/flaechen.js';
 
 export default {
@@ -16,7 +17,8 @@ export default {
       const gl = K.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
       software = /swiftshader|llvmpipe|software/i.test(String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)));
     } catch { /* ohne Belang */ }
-    let karte = null, kante = 0, filter = 1, laedt = false;
+    let karte = null, kante = 0, filter = 1, laedt = false, scheinAn = false, schein = 0, uhr = 0;
+    const glatt = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
     function schalte() {
       const an = !!karte;
@@ -51,10 +53,19 @@ export default {
       qualitaet(q, name) {
         kante = C.kante[name] || 0;
         filter = software ? 1 : Math.max(1, Math.min(C.anisotropie[name] || 1, K.renderer.capabilities.getMaxAnisotropy()));
+        scheinAn = !!C.schein.stufen[name];
         wende();
       },
+      // Nächtlicher Schein aus Türritzen, Läden und Rauchlöchern: blendet mit der Dämmerung ein und flackert leicht
+      bild(dt) {
+        uhr += dt;
+        schein = scheinAn ? glatt(C.schein.ab, C.schein.voll, K.tageslauf.sonne.y) : 0;
+        const n = K.dorf.schein;
+        n.visible = schein > 0.01;
+        if (n.visible) n.material.color.setScalar(schein * C.schein.staerke * (1 + C.schein.flackern * (Math.sin(uhr * 7.3) * 0.6 + Math.sin(uhr * 17.1) * 0.4)));
+      },
       get zustand() {
-        return { texturen: !!karte, kante: karte ? karte.image.width : 0, lagen: karte ? karte.image.depth : 0, laedt, material: materialien.map((m) => !!m.defines.DORF_KARTE) };
+        return { schein: +schein.toFixed(3), scheinSichtbar: K.dorf.schein.visible, texturen: !!karte, kante: karte ? karte.image.width : 0, lagen: karte ? karte.image.depth : 0, laedt, material: materialien.map((m) => !!m.defines.DORF_KARTE) };
       },
     };
   },

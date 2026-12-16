@@ -22,13 +22,15 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   // Zwei Materialien: außen mit Wetter (Schnee, Nässe), innen ohne. Flächen mit dem Namen einer Lage
   // (daten/dorfflaechen.js) tragen auf den Stufen mit Texturen deren Bild, sonst ihre Farbe.
   const O = CONFIG.dorfoptik, matAussen = erzeugeDorfMaterial('aussen'), matInnen = erzeugeDorfMaterial('innen'), material = matInnen;
-  const rauchloecher = [];
+  const rauchloecher = [], schein = [];
 
   // --- Hilfen: Formen in Gebäudekoordinaten, Lage in der Welt ---
   const box = (sx, sy, sz, x, y, z, ry = 0) => { const q = new THREE.BoxGeometry(sx, sy, sz); if (ry) q.rotateY(ry); return q.translate(x, y, z); };
   const walze = (r0, r1, h, x, y, z, n = 8) => new THREE.CylinderGeometry(r0, r1, h, n).translate(x, y, z);
   // lose Teile (Gegenstände, Deckel, Eimer): Farbe oder Lage, ohne Wetter
   const faerbe = (geo, farbe, ton = 1, o = {}) => belege(geo, farbe, ton, { geschuetzt: true, hoch: 2, ...o });
+  const halbrund = (r, tief) => new THREE.CylinderGeometry(r, r, tief, 9, 1, false, -P / 2, P).rotateX(-P / 2);    // Scheibe in der x-y-Ebene, oben rund
+  const kuppel = (r, n = 9) => new THREE.SphereGeometry(r, n, 5, 0, 2 * P, 0, P / 2);
   let zaehler = 0;
   const ton = () => { const r = Math.sin(++zaehler * 12.9898) * 43758.5453; return 0.9 + 0.2 * (r - Math.floor(r)); };
   // Form aus Gebäudekoordinaten in die Welt setzen und in eine Liste (Netz) aufnehmen
@@ -37,6 +39,27 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     setze(liste, g, belege(geo, farbe, t, { versatz: g.uv, geschuetzt: liste !== aussen, ...o }));
   }
   function setze(liste, g, geo) { geo.rotateY(g.dreh); geo.translate(g.wx, g.y0, g.wz); liste.push(geo); }
+  // Nächtlicher Schein: leuchtende Fläche (Ecken in Gebäudekoordinaten, Helligkeit je Ecke) für das Netz, das die
+  // Erweiterung dorfoptik bei Dunkelheit einblendet (Türritzen, Ladenritzen, Rauchloch)
+  function leuchte(g, ecken, hell) {
+    const geo = vierecke([{ ecken, aus: [0, 1, 0] }]), c = new Float32Array(ecken.length * 3);
+    hell.forEach((h, i) => { c[i * 3] = h; c[i * 3 + 1] = h * 0.58; c[i * 3 + 2] = h * 0.22; });
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    setze(schein, g, geo);
+  }
+  // Ritzen einer Tür (unten und an der Schlossseite) und der Lichtfleck davor
+  function tuerschein(g, x, zs) {
+    const b = T.breite / 2, th = T.hoehe, za = g.t / 2 + 0.04;
+    leuchte(g, [[x - b + 0.02, 0.056, zs], [x + b - 0.02, 0.056, zs], [x + b - 0.02, 0.09, zs], [x - b + 0.02, 0.09, zs]], [0.9, 0.9, 0.9, 0.9]);
+    leuchte(g, [[x + b - 0.04, 0.09, zs], [x + b - 0.014, 0.09, zs], [x + b - 0.014, th - 0.05, zs], [x + b - 0.04, th - 0.05, zs]], [0.8, 0.8, 0.45, 0.45]);
+    leuchte(g, [[x - b, 0.03, za], [x + b, 0.03, za], [x + b + 0.45, 0.03, za + 1.5], [x - b - 0.45, 0.03, za + 1.5]], [0.42, 0.42, 0, 0]);
+  }
+  // Ritzen eines geschlossenen Ladens: Mitte (cx, cz) auf der Wandfläche, Normale n, Unterkante der Öffnung y
+  function ladenschein(g, cx, cz, n, y) {
+    const tx = n[1], tz = -n[0], p = (a, h) => [cx + tx * a + n[0] * 0.058, y + h, cz + tz * a + n[1] * 0.058];
+    leuchte(g, [p(-0.28, 0.004), p(0.28, 0.004), p(0.28, 0.026), p(-0.28, 0.026)], [0.75, 0.75, 0.75, 0.75]);
+    leuchte(g, [p(0.278, 0.03), p(0.298, 0.03), p(0.298, 0.69), p(0.278, 0.69)], [0.7, 0.7, 0.4, 0.4]);
+  }
   const welt = (g, lx, lz) => ({ x: g.wx + lx * g.cos + lz * g.sin, z: g.wz - lx * g.sin + lz * g.cos });
   const lokal = (g, x, z) => { const dx = x - g.wx, dz = z - g.wz; return { x: dx * g.cos - dz * g.sin, z: dx * g.sin + dz * g.cos }; };
   function koerper(g, lx, lz, hx, hz, y0, y1, decke = false, dreh = 0) {
@@ -85,6 +108,8 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     if (m.art === 'tisch') {
       teil(liste, g, drehe(box(m.b, 0.06, m.t, 0, 0.75, 0)), 'bohlen', ton(), { meter: 1.1, quer: true });
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) teil(liste, g, drehe(box(0.07, 0.72, 0.07, sx * (m.b / 2 - 0.08), 0.36, sz * (m.t / 2 - 0.08))), 'balken', 0.85);
+      // Daubenschalen (kleine Holzgefäße aus Dauben) auf dem Tisch
+      for (const [dx, dz] of [[0.05, 0.2], [-0.42, 0.2]]) teil(liste, g, drehe(walze(0.085, 0.06, 0.055, dx, 0.807, dz, 9)), 'bohlen', 1.15, { eigen: [1, 0.1] });
       koerper(g, m.x, m.z, m.b / 2, m.t / 2, fy, fy + 0.78, false, d);
     } else if (m.art === 'hocker' || m.art === 'stuhl') {
       teil(liste, g, drehe(box(0.38, 0.05, 0.38, 0, 0.455, 0)), 'balken', 1.15);
@@ -98,8 +123,12 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       koerper(g, m.x, m.z, m.l / 2, 0.15, fy, fy + 0.5, false, d);
       for (const s of [-1, 1]) sitz(g, s < 0 ? m.id || id : `${m.id || id}-b`, m.x + Math.cos(d) * s * m.l * 0.24, m.z - Math.sin(d) * s * m.l * 0.24, fy, 0.48, d, m.tisch ? 0.78 : null, m.x, m.z, m.l / 2);
     } else if (m.art === 'bett') {
+      // Bettkasten mit Pfosten und Kopfbrett, darin ein Strohsack aus Leinen (am Fußende schaut das Stroh heraus)
       teil(liste, g, drehe(box(0.95, 0.34, 1.95, 0, 0.17, 0)), 'balken', 0.85, { quer: true });
-      teil(liste, g, drehe(box(0.87, 0.12, 1.87, 0, 0.4, 0)), 'heu', 1.1);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const h = sz < 0 ? 0.78 : 0.56; teil(liste, g, drehe(box(0.09, h, 0.09, sx * 0.44, h / 2, sz * 0.94)), 'balken', 0.72); }
+      teil(liste, g, drehe(box(0.84, 0.3, 0.04, 0, 0.58, -0.95)), 'bohlen', 0.85, { meter: 1.2, quer: true });
+      teil(liste, g, drehe(box(0.87, 0.12, 1.87, 0, 0.4, 0)), 0xb3a688, 1);
+      teil(liste, g, drehe(box(0.78, 0.09, 0.08, 0, 0.4, 0.94)), 'heu', 1.2);
       teil(liste, g, drehe(box(0.89, 0.05, 1.2, 0, 0.47, 0.32)), FARBE.decke);
       teil(liste, g, drehe(box(0.6, 0.08, 0.3, 0, 0.5, -0.72)), FARBE.stoff);
       koerper(g, m.x, m.z, 0.475, 0.975, fy, fy + 0.5, false, d);
@@ -121,7 +150,36 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       o.ziel = zielBei(g, 'truhe', id, m.x, m.z, fy, m.x + Math.sin(d) * 0.78, m.z + Math.cos(d) * 0.78, d + P, { obj: o, r: 1.3 });
       (g.truhen = g.truhen || []).push(o);
     } else if (m.art === 'herd') {
+      const dy = m.stock ? g.wandH - 0.1 : g.deckeU;      // Unterkante der Decke
       beweglich.add(feuerstelle(liste, g, m.x, m.z, fy, id, true, (m.stock ? g.wandH : g.ober ? g.ober.hoehe - 0.15 : g.wandH - 0.1) - 0.35));
+      // Kesselhaken an einem rußigen Balken über dem Feuer, daran der Kessel; Kugeltöpfe am Rand der Glut
+      teil(liste, g, box(0.14, 0.14, 1.7, m.x, dy - 0.24, m.z), 'balken', 0.4);
+      teil(liste, g, box(0.025, dy - 0.3 - fy - 1.1, 0.025, m.x, (dy - 0.3 + fy + 1.1) / 2, m.z), FARBE.eisen, 0.8);
+      teil(liste, g, new THREE.TorusGeometry(0.17, 0.012, 4, 10, P).translate(m.x, fy + 0.96, m.z), FARBE.eisen, 0.8);
+      teil(liste, g, new THREE.SphereGeometry(0.2, 9, 6, 0, 2 * P, P * 0.28, P * 0.72).translate(m.x, fy + 0.84, m.z), 0x2a2622, 1);
+      teil(liste, g, walze(0.155, 0.155, 0.01, m.x, fy + 0.93, m.z, 9), 0x3a3024, 1);
+      [[0.58, 0.5, 0.13], [-0.62, 0.3, 0.11], [0.2, -0.66, 0.12]].forEach(([dx, dz, r]) => {
+        teil(liste, g, new THREE.SphereGeometry(r, 8, 6).scale(1, 0.92, 1).translate(m.x + dx, fy + r * 0.85, m.z + dz), 0x6a5646, ton());
+        teil(liste, g, walze(r * 0.72, r * 0.6, 0.035, m.x + dx, fy + r * 1.78, m.z + dz, 8), 0x5c4a3c, 1);
+      });
+    } else if (m.art === 'regal') {
+      // Wandbrett auf zwei Knaggen, darauf Kugeltopf, Daubenschale und Becher
+      teil(liste, g, drehe(box(1.2, 0.04, 0.24, 0, 1.45, 0)), 'bohlen', 0.9, { meter: 1.2, quer: true });
+      for (const sx of [-1, 1]) teil(liste, g, drehe(box(0.05, 0.2, 0.2, sx * 0.45, 1.34, 0)), 'balken', 0.8);
+      teil(liste, g, drehe(new THREE.SphereGeometry(0.11, 8, 6).scale(1, 0.95, 1).translate(-0.35, 1.57, 0)), 0x6a5646, 1);
+      teil(liste, g, drehe(walze(0.08, 0.065, 0.035, -0.35, 1.68, 0, 8)), 0x5c4a3c, 1);
+      teil(liste, g, drehe(walze(0.09, 0.06, 0.06, 0.05, 1.5, 0.02, 9)), 'bohlen', 1.15, { eigen: [1, 0.1] });
+      teil(liste, g, drehe(walze(0.06, 0.045, 0.1, 0.38, 1.52, 0, 8)), 0x7a5a40, 1);
+    } else if (m.art === 'kienspan') {
+      // Kienspanhalter: Eisenstab auf einem Holzklotz, oben ein schräg eingeklemmter Span
+      teil(liste, g, drehe(walze(0.09, 0.11, 0.08, 0, 0.04, 0, 7)), 'balken', 0.8, { eigen: [0.4, 0.1] });
+      teil(liste, g, drehe(box(0.018, 1.05, 0.018, 0, 0.6, 0)), FARBE.eisen, 0.9);
+      teil(liste, g, drehe(new THREE.BoxGeometry(0.34, 0.012, 0.03).rotateZ(0.5).translate(0.1, 1.17, 0)), 0xcaa266, 1);
+    } else if (m.art === 'kraeuter') {
+      // Kräuterbündel, kopfüber an einer Schnur unter den Deckenbalken
+      const dy = (m.stock ? g.wandH - 0.1 : g.deckeU) - fy - 0.19, farben = [0x74744e, 0x8c865e, 0x676a4a];
+      teil(liste, g, drehe(box(1.3, 0.012, 0.012, 0, dy, 0)), FARBE.stoff, 0.8);
+      for (let i = 0; i < 5; i++) teil(liste, g, drehe(new THREE.ConeGeometry(0.05 + 0.015 * (i % 2), 0.26, 5).translate((i - 2) * 0.25, dy - 0.16 - 0.03 * (i % 3), 0)), farben[i % 3], ton());
     }
   }
 
@@ -178,6 +236,11 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       const x = v * (B / 2 - 0.01 - e);
       lege(vierecke([{ ecken: [[x, H, -S / 2], [x, H, S / 2], [x, H + hub, 0]], aus: [e ? -v : v, 0, 0] }]), giebel, 0.97, go);
     }
+    // Pfostenbau: Firstständer und Riegel im Giebel
+    if (g.wand !== 'stein' && !laengs) for (const v of [-1, 1]) {
+      teil(aussen, g, box(0.07, hub - 0.15, 0.18, v * (B / 2 + 0.005), H + (hub - 0.15) / 2, 0), 'balken', 0.8);
+      teil(aussen, g, box(0.07, 0.15, S * 0.5, v * (B / 2 + 0.005), H + hub * 0.5, 0), 'balken', 0.8, { quer: true });
+    }
     g.first = oben; g.dachWinkel = al;
   }
   // Rauchloch im First (statt eines Schornsteins): dunkle Öffnung unter einer kleinen Haube auf vier Stützen
@@ -186,6 +249,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     teil(aussen, g, box(0.62, 0.1, 0.5, lx, y - 0.02, 0), 0x16120e, 1);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) teil(aussen, g, box(0.05, 0.44, 0.05, lx + sx * 0.36, y + 0.1, sz * 0.16), 'balken', 0.8);
     teil(aussen, g, dachhaut(lx - 0.55, lx + 0.55, y + 0.3, g.dachWinkel, 0.46, g.dach === 'stroh' ? 0.12 : 0.05), g.dach, 0.9);
+    for (const sz of [-1, 1]) leuchte(g, [[lx - 0.3, y + 0.02, sz * 0.2], [lx + 0.3, y + 0.02, sz * 0.2], [lx + 0.3, y + 0.27, sz * 0.2], [lx - 0.3, y + 0.27, sz * 0.2]], [0.75, 0.75, 0.35, 0.35]);
     const p = welt(g, lx, 0);
     rauchloecher.push({ x: p.x, y: g.y0 + y - 0.2, z: p.z, innen: false, deckeY: Infinity, versatz: rauchloecher.length * 2.3 + 0.9 });
   }
@@ -201,11 +265,14 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     const x = g.tuer.x, zc = g.t / 2 - g.w / 2, h = welt(g, x - T.breite / 2, zc), gr = new THREE.Group();
     gr.position.set(h.x, g.y0, h.z); gr.rotation.y = g.dreh;
     // Bohlentür mit Eisenbändern (das Bild der Lage „tuer“ liegt einmal über dem ganzen Blatt)
-    const blatt = new THREE.Mesh(belege(box(T.breite - 0.04, T.hoehe - 0.06, 0.06, T.breite / 2, (T.hoehe - 0.06) / 2 + 0.03, 0), 'tuer', 1.05, { voll: [0.02, 0.03, T.breite - 0.04, T.hoehe - 0.06] }), matAussen);
+    // (Blatt und Griff in einem Netz: ein Zeichenaufruf je Tür)
+    const blatt = new THREE.Mesh(mergeGeometries([belege(box(T.breite - 0.04, T.hoehe - 0.06, 0.06, T.breite / 2, (T.hoehe - 0.06) / 2 + 0.03, 0), 'tuer', 1.05, { voll: [0.02, 0.03, T.breite - 0.04, T.hoehe - 0.06] }),
+      belege(box(0.05, 0.05, 0.14, T.breite - 0.12, 1.02, 0), FARBE.eisen, 1, { hoch: 1 })]), matAussen);
     blatt.castShadow = true;
-    gr.add(blatt, new THREE.Mesh(belege(box(0.05, 0.05, 0.14, T.breite - 0.12, 1.02, 0), FARBE.eisen, 1, { hoch: 1 }), matAussen));
+    gr.add(blatt);
     gruppe.add(gr);
     tuerrahmen(g, x, zc, T.breite, T.hoehe, g.w + 0.07);
+    if (g.art === 'haus') tuerschein(g, x, zc + 0.036);
     const id = `${g.id}-tuer`, o = { art: 'tuer', id, wert: 0, soll: 0, gruppe: gr, g, sperre: koerper(g, x, zc, T.breite / 2, 0.07, 0, T.hoehe) };
     // Griff in Weltkoordinaten (für die Hand)
     o.griff = (aus) => { const w = g.dreh + o.wert * T.winkel; return aus.set(h.x + Math.cos(w) * (T.breite - 0.12), g.y0 + 1.02, h.z - Math.sin(w) * (T.breite - 0.12)); };
@@ -229,6 +296,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     const mx = cx - n[0] * g.w / 2, mz = cz - n[1] * g.w / 2, tief = g.w + 0.06;
     for (const y of [fy + 0.965, fy + 1.735]) teil(aussen, g, quer ? box(0.74, 0.07, tief, mx, y, mz) : box(tief, 0.07, 0.74, mx, y, mz), 'balken', 0.76, { quer: true });
     for (const s of [-1, 1]) teil(aussen, g, quer ? box(0.07, 0.7, tief, mx + s * 0.335, fy + 1.35, mz) : box(tief, 0.7, 0.07, mx, fy + 1.35, mz + s * 0.335), 'balken', 0.76);
+    if (g.art === 'haus') ladenschein(g, cx, cz, n, fy + 1.0);
     const id = `${g.id}-laden-${nr}`, o = { art: 'laden', id, wert: 0, soll: 0, gruppe: gr, basis: g.dreh + phi };
     objekte.set(id, o);
     const ab = g.w + 0.42;
@@ -254,12 +322,14 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
         teil(aussen, g, box(tb, th, 0.08, d.tuer.x, th / 2, g.t / 2 + 0.02), 'tuer', 1.0, { voll: [d.tuer.x - tb / 2, 0, tb, th] });
         if (d.art !== 'kapelle') tuerrahmen(g, d.tuer.x, g.t / 2 + 0.01, tb, th, 0.16);
         belegt.vorn.push([d.tuer.x, tb / 2 + 0.13]);
+        if (d.art === 'haus') tuerschein(g, d.tuer.x, g.t / 2 + 0.066);
       }
       if (d.art === 'haus') for (const [x, z] of [[-0.9, 1], [1.4, -1]]) {
         const geo = ladenForm().translate(z * x * g.b / 4 - 0.3, 1.35, g.t / 2 + 0.03);
         if (z < 0) geo.rotateY(P);
         setze(aussen, g, geo);
         belegt[z > 0 ? 'vorn' : 'hinten'].push([x * g.b / 4, 0.42]);
+        ladenschein(g, x * g.b / 4, z * g.t / 2, [0, z], 1.0);
       }
     } else {
       oeff.vorn.push({ von: d.tuer.x - T.breite / 2, bis: d.tuer.x + T.breite / 2, unten: 0, oben: T.hoehe, tuer: true });
@@ -292,14 +362,20 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     teil(liste, g, box(g.ix * 2, 0.04, g.iz * 2, 0, 0.02, 0), 'lehmboden', g.wand === 'stein' ? 0.92 : 1);
     koerper(g, 0, 0, g.ix, g.iz, -0.3, g.boden);
     // Decke unter dem Dach (hält auch die Kamera im Raum)
-    teil(liste, g, box(g.ix * 2, 0.1, g.iz * 2, 0, H - 0.05, 0), 'bohlen', 0.78);
+    teil(liste, g, box(g.ix * 2, 0.1, g.iz * 2, 0, H - 0.05, 0), 'bohlen', 0.6);
+    // Rußige Deckenbalken (nicht über der Luke von Treppe oder Leiter)
+    g.deckeU = g.ober ? g.ober.hoehe - 0.15 : H - 0.1;
+    for (const y of g.ober ? [g.deckeU, H - 0.1] : [g.deckeU]) for (let z = -g.iz + 0.55; z < g.iz - 0.3; z += 1.15) {
+      if (g.ober && y === g.deckeU && z > g.ober.luke.z0 - 0.2 && z < g.ober.luke.z1 + 0.2) continue;
+      teil(liste, g, box(g.ix * 2, 0.17, 0.15, 0, y - 0.085, z), 'balken', 0.42, { quer: true });
+    }
     koerper(g, 0, 0, g.ix, g.iz, H - 0.1, H + 0.1, true);
     if (g.ober) {
       // Geschossdecke mit Öffnung (Treppe oder Leiter): vier Felder um die Luke
       const o = g.ober, l = o.luke, y = o.hoehe;
       for (const [x0, x1, z0, z1] of [[-g.ix, l.x0, -g.iz, g.iz], [l.x1, g.ix, -g.iz, g.iz], [l.x0, l.x1, l.z1, g.iz], [l.x0, l.x1, -g.iz, l.z0]]) {
         if (x1 - x0 < 0.02 || z1 - z0 < 0.02) continue;
-        teil(liste, g, box(x1 - x0, 0.15, z1 - z0, (x0 + x1) / 2, y - 0.075, (z0 + z1) / 2), 'bohlen', 0.95);
+        teil(liste, g, box(x1 - x0, 0.15, z1 - z0, (x0 + x1) / 2, y - 0.075, (z0 + z1) / 2), 'bohlen', 0.72);
         koerper(g, (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, y - 0.15, y, true);
       }
       if (o.gelaender) {
@@ -343,7 +419,6 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     teil(aussen, g, new THREE.ConeGeometry(R + 0.28, 1.5, 10, 1, true, P / 2, P).translate(0, AH + 0.7, ost + 0.02), 'schindel', 0.95, { eigen: [3, 0.9] });
     rund(g, 0, ost, R, AH);
     // Rundbogen: Gewände aus hellem Haustein, darin die dunkle Öffnung (flach vor der Wand)
-    const halbrund = (r, tief) => new THREE.CylinderGeometry(r, r, tief, 9, 1, false, -P / 2, P).rotateX(-P / 2);    // Scheibe in der x-y-Ebene, oben rund
     function bogen(lx, y, lz, gier, b, h, tief = 0.03) {
       const setzeBogen = (geo, farbe) => teil(aussen, g, geo.rotateY(gier).translate(lx, y, lz), farbe, 1);
       setzeBogen(box(b + 0.16, h + 0.08, tief, 0, h / 2 - 0.04, 0), sand); setzeBogen(halbrund(b / 2 + 0.08, tief).translate(0, h, 0), sand);
@@ -443,6 +518,84 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       for (let z = -o.l / 2; z <= o.l / 2 + 0.01; z += o.l / Math.round(o.l / 0.6)) teil(aussen, g, walze(0.035, 0.045, 1.12 + 0.1 * ton(), 0, 0.56, z, 5), 'balken', 0.8, { eigen: [0.2, 0.8] });
       teil(aussen, g, box(0.08, 0.92, o.l + 0.06, 0, 0.5, 0), 'flecht', 1);
       koerper(g, 0, 0, 0.07, o.l / 2, -0.3, 0.95);
+    } else if (o.art === 'garten') {
+      // Krautgarten: Flechtzaun ringsum mit einer Lücke im Süden, Beete mit Kohl, Lauch, Rüben und Erbsen an Reisern
+      const hb = o.b / 2, ht = o.t / 2;
+      const zaun = (x0, z0, x1, z1) => {
+        const lang = Math.hypot(x1 - x0, z1 - z0), laengsX = Math.abs(x1 - x0) > Math.abs(z1 - z0), n = Math.round(lang / 0.6);
+        for (let i = 0; i <= n; i++) teil(aussen, g, walze(0.03, 0.04, 1.0 + 0.1 * ton(), x0 + (x1 - x0) * i / n, 0.5, z0 + (z1 - z0) * i / n, 5), 'balken', 0.8, { eigen: [0.2, 0.8] });
+        teil(aussen, g, laengsX ? box(lang, 0.82, 0.07, (x0 + x1) / 2, 0.44, z0) : box(0.07, 0.82, lang, x0, 0.44, (z0 + z1) / 2), 'flecht', 1);
+        koerper(g, (x0 + x1) / 2, (z0 + z1) / 2, laengsX ? lang / 2 : 0.06, laengsX ? 0.06 : lang / 2, -0.3, 0.86);
+      };
+      zaun(-hb, -ht, hb, -ht); zaun(-hb, -ht, -hb, ht); zaun(hb, -ht, hb, ht); zaun(-hb, ht, o.tor - 0.6, ht); zaun(o.tor + 0.6, ht, hb, ht);
+      const gruen = [0x7d9a6c, 0x5d8046, 0x6c9450, 0x5f8a42, 0x6a9a48];
+      (o.beete || []).forEach((art, bi, alle) => {
+        const bx = (bi - (alle.length - 1) / 2) * (o.b - 1.4) / alle.length, lang = o.t - 1.8;
+        teil(aussen, g, box(1.05, 0.13, lang, bx, 0.065, 0), 'acker', 0.85 + 0.1 * ton(), { meter: 1.1 });
+        if (art === 'kohl') for (const sx of [-0.25, 0.25]) for (let z = -lang / 2 + 0.35; z < lang / 2 - 0.2; z += 0.62) {
+          teil(aussen, g, new THREE.SphereGeometry(0.25, 7, 4).scale(1, 0.4, 1).translate(bx + sx, 0.2, z), gruen[1], 0.9 + 0.2 * ton());
+          teil(aussen, g, new THREE.SphereGeometry(0.15, 7, 5).scale(1, 0.85, 1).translate(bx + sx, 0.27, z), gruen[0], 0.9 + 0.2 * ton());
+        } else if (art === 'lauch') for (const sx of [-0.3, 0, 0.3]) for (let z = -lang / 2 + 0.25; z < lang / 2 - 0.15; z += 0.34) {
+          teil(aussen, g, new THREE.ConeGeometry(0.045, 0.42 + 0.1 * ton(), 4).translate(bx + sx, 0.33, z), gruen[2], 0.85 + 0.3 * ton());
+        } else if (art === 'rueben') for (const sx of [-0.28, 0.28]) for (let z = -lang / 2 + 0.3; z < lang / 2 - 0.15; z += 0.45) {
+          teil(aussen, g, new THREE.SphereGeometry(0.16, 6, 4).scale(1, 0.75, 1).translate(bx + sx, 0.2, z), gruen[3], 0.85 + 0.3 * ton());
+        } else if (art === 'erbsen') for (let z = -lang / 2 + 0.4; z < lang / 2 - 0.3; z += 0.7) {
+          // Erbsen ranken an eingesteckten Reisern (keine Stangenbohnen: die kamen erst aus Amerika)
+          for (const sx of [-1, 1]) teil(aussen, g, new THREE.CylinderGeometry(0.012, 0.02, 1.35, 4).rotateZ(sx * 0.22).translate(bx + sx * 0.16, 0.72, z), 'balken', 0.9, { eigen: [0.1, 1] });
+          teil(aussen, g, new THREE.SphereGeometry(0.3, 6, 5).scale(0.8, 1.5, 0.9).translate(bx, 0.62, z), gruen[4], 0.85 + 0.3 * ton());
+        }
+      });
+    } else if (o.art === 'heuhaufen') {
+      // Heu um eine Stange geschichtet
+      const profil = [[1.22, 0], [1.38, 0.5], [1.3, 1.2], [0.92, 1.9], [0.34, 2.4], [0.03, 2.56]].map(([r, y]) => new THREE.Vector2(r, y));
+      teil(aussen, g, new THREE.LatheGeometry(profil, 10), 'heu', 1.05, { eigen: [5, 1.7] });
+      teil(aussen, g, walze(0.035, 0.045, 3.1, 0, 1.55, 0, 5), 'balken', 0.8, { eigen: [0.2, 2] });
+      rund(g, 0, 0, 1.22, 2.2);
+    } else if (o.art === 'dung') {
+      // Dunghaufen am Stall, darin eine hölzerne Gabel
+      teil(aussen, g, kuppel(1.25).scale(1, 0.42, 0.8), 'heu', 0.62, { eigen: [4, 1], toenung: 0xb8997a });
+      teil(aussen, g, new THREE.CylinderGeometry(0.02, 0.022, 1.3, 5).rotateZ(0.32).translate(0.35, 0.95, 0.1), 'balken', 1, { eigen: [0.1, 1] });
+      rund(g, 0, 0, 0.85, 0.45);
+    } else if (o.art === 'bienen') {
+      // Bienenstand: drei Strohkörbe auf einem Brett
+      for (const s of [-1, 1]) teil(aussen, g, walze(0.11, 0.12, 0.45, s * 0.7, 0.225, 0, 7), 'balken', 0.85, { eigen: [0.5, 0.3] });
+      teil(aussen, g, box(1.9, 0.06, 0.5, 0, 0.48, 0), 'bohlen', 0.9, { meter: 1.2, quer: true });
+      const korb = [[0.2, 0], [0.225, 0.12], [0.2, 0.25], [0.12, 0.36], [0.02, 0.41]].map(([r, y]) => new THREE.Vector2(r, y));
+      for (const x of [-0.6, 0, 0.6]) {
+        teil(aussen, g, new THREE.LatheGeometry(korb, 9).translate(x, 0.51, 0), 'stroh', 1.2, { eigen: [0.2, 1.3], quer: true });
+        teil(aussen, g, box(0.07, 0.035, 0.02, x, 0.55, 0.205), 0x1a1510, 1);
+      }
+      koerper(g, 0, 0, 0.95, 0.27, -0.3, 0.95);
+    } else if (o.art === 'backofen') {
+      // Backofen im Freien: Lehmkuppel auf einem Sockel aus Bruchstein, Mundloch nach vorn
+      teil(aussen, g, box(1.55, 0.55, 1.55, 0, 0.275, 0), 'stein', 0.95, { meter: 1.6 });
+      teil(aussen, g, kuppel(0.74, 10).scale(1, 0.88, 1).translate(0, 0.55, 0), 'lehm', 0.9, { eigen: [3, 1], toenung: 0xf0d6bc });
+      teil(aussen, g, box(0.42, 0.2, 0.06, 0, 0.66, 0.72), 0x16120e, 1); teil(aussen, g, halbrund(0.21, 0.06).translate(0, 0.76, 0.72), 0x16120e, 1);
+      teil(aussen, g, box(0.6, 0.05, 0.3, 0, 0.56, 0.85), 'stein', 0.8, { meter: 1.6 });
+      rund(g, 0, 0, 0.86, 1.15);
+    } else if (o.art === 'karren') {
+      // Zweirädriger Karren mit Scheibenrädern und Gabeldeichsel
+      for (const s of [-1, 1]) {
+        teil(aussen, g, new THREE.CylinderGeometry(0.56, 0.56, 0.07, 14).rotateX(P / 2).translate(0, 0.56, s * 0.64), 'bohlen', 0.9, { eigen: [1.2, 0.05] });
+        teil(aussen, g, new THREE.CylinderGeometry(0.09, 0.09, 0.16, 7).rotateX(P / 2).translate(0, 0.56, s * 0.66), 'balken', 0.7, { eigen: [0.3, 0.1] });
+        teil(aussen, g, box(1.9, 0.34, 0.05, 0, 0.88, s * 0.5), 'bohlen', 0.95, { meter: 1.4, quer: true });
+        teil(aussen, g, new THREE.BoxGeometry(1.85, 0.07, 0.07).rotateZ(-0.33).translate(1.82, 0.4, s * 0.36), 'balken', 0.9, { quer: true });
+      }
+      teil(aussen, g, box(0.09, 0.09, 1.36, 0, 0.56, 0), 'balken', 0.75);
+      teil(aussen, g, box(1.9, 0.07, 1.0, 0, 0.69, 0), 'bohlen', 0.85, { meter: 1.4, quer: true });
+      for (const s of [-1, 1]) teil(aussen, g, box(0.05, 0.34, 1.0, s * 0.95, 0.88, 0), 'bohlen', 0.9, { meter: 1.4 });
+      koerper(g, 0, 0, 1.0, 0.66, -0.3, 1.05);
+    } else if (o.art === 'trog') {
+      // Tränke: ausgehöhlter Stamm auf zwei Klötzen
+      for (const s of [-1, 1]) teil(aussen, g, box(0.3, 0.16, 0.5, s * 0.55, 0.08, 0), 'balken', 0.8);
+      teil(aussen, g, box(1.7, 0.34, 0.46, 0, 0.33, 0), 'balken', 0.9, { quer: true });
+      teil(aussen, g, box(1.5, 0.02, 0.3, 0, 0.505, 0), FARBE.wasser, 1); teil(aussen, g, box(1.52, 0.01, 0.32, 0, 0.502, 0), 'balken', 0.5);
+      koerper(g, 0, 0, 0.85, 0.23, -0.3, 0.52);
+    } else if (o.art === 'anbinde') {
+      // Anbindebalken auf zwei Pfosten
+      for (const s of [-1, 1]) teil(aussen, g, box(0.13, 1.12, 0.13, s * 1.1, 0.56, 0), 'balken', 0.85);
+      teil(aussen, g, new THREE.CylinderGeometry(0.055, 0.06, 2.6, 6).rotateZ(P / 2).translate(0, 1.06, 0), 'balken', 1.05, { eigen: [0.3, 1.6] });
+      koerper(g, 0, 0, 1.3, 0.07, -0.3, 1.12);
     } else if (o.art === 'brunnen') {
       teil(aussen, g, walze(0.75, 0.8, 0.8, 0, 0.4, 0, 12), 'stein', 1, { eigen: [1.9, 0.31] });
       teil(aussen, g, walze(0.58, 0.58, 0.02, 0, 0.81, 0, 12), FARBE.wasser, 1);
@@ -470,6 +623,10 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   netz.castShadow = true; netz.receiveShadow = true;
   gruppe.add(netz);
   for (const q of aussen) q.dispose();
+  const scheinNetz = new THREE.Mesh(mergeGeometries(schein), new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  scheinNetz.name = 'dorf-schein'; scheinNetz.visible = false;
+  gruppe.add(scheinNetz);
+  for (const q of schein) q.dispose();
 
   // --- Gegenstände zum Aufheben ---
   const sachGeo = {
@@ -563,7 +720,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   // --- Licht der Feuer (fester Vorrat, damit keine Shader neu übersetzt werden) und Rauch ---
   const lichter = [];
   for (let i = 0; i < K.lichterMax; i++) { const l = new THREE.PointLight(K.feuer.farbe, 0, K.feuer.reichweite, K.feuer.abfall); l.userData.f = null; lichter.push(l); gruppe.add(l); }
-  const RJ = K.rauchJeFeuerMax, rauch = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.2, 0), new THREE.MeshLambertMaterial({ color: 0x9a958c, transparent: true, opacity: 0.3, depthWrite: false }), (feuer.length + rauchloecher.length) * RJ);
+  const RJ = K.rauchJeFeuerMax, rauch = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshLambertMaterial({ color: 0xb8b3aa, emissive: 0x2a2826, transparent: true, opacity: 0.26, depthWrite: false }), (feuer.length + rauchloecher.length) * RJ);
   rauch.frustumCulled = false; rauch.count = (feuer.length + rauchloecher.length) * RJ;
   const rauchstellen = [...feuer, ...rauchloecher];     // Feuer und die Rauchlöcher der Häuser
   gruppe.add(rauch);
@@ -594,7 +751,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     if (lichtUhr <= 0) {
       lichtUhr = 0.6;
       nachNaehe.sort((a, b) => (a.x - o.kamera.x) ** 2 + (a.z - o.kamera.z) ** 2 - (b.x - o.kamera.x) ** 2 - (b.z - o.kamera.z) ** 2);
-      lichter.forEach((l, i) => { const f = i < stufe.lichter ? nachNaehe[i] : null; if (l.userData.f !== f) { l.userData.f = f; if (f) l.position.set(f.x, f.y + 0.35, f.z); } });
+      lichter.forEach((l, i) => { const f = i < stufe.lichter ? nachNaehe[i] : null; if (l.userData.f !== f) { l.userData.f = f; if (f) l.position.set(f.x, f.y + 0.75, f.z); } });
     }
     for (const f of feuer) {
       const t = zeit * K.feuer.flackerTempo + f.versatz;
@@ -641,7 +798,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
 
   const ankunft = { x: M.x + D.ankunft.x, z: M.z + D.ankunft.z, gier: D.ankunft.gier };
   return {
-    gruppe, daten: D, gebaeude, ziele, feuer, rauchloecher, materialien: { aussen: matAussen, innen: matInnen }, netz, objekte, sachen, sitze, brunnen, ankunft, welt, lokal,
+    gruppe, daten: D, gebaeude, ziele, feuer, rauchloecher, materialien: { aussen: matAussen, innen: matInnen }, netz, schein: scheinNetz, objekte, sachen, sitze, brunnen, ankunft, welt, lokal,
     innen, feuerBei, aktualisiere, setzeOffen, setzeEimer, nimmSache, legeSache, lies, wende,
     setzeQualitaet(name) { stufe = K.stufen[name] || K.stufen.mittel; },
     get stufe() { return stufe; },
