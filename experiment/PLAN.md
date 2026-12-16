@@ -16,7 +16,7 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | G1 | Grundlage | Erweiterungs-Schnittstelle, Ereignisbus, Konfigurationsfragmente, Testläufer, Medien-Verwaltung, Nachweise, Seite „Über das Spiel“, Grafikstufe „einfach“ | fertig |
 | E1 | Klang | echte Aufnahmen für Umgebung (Wald, Nacht, Regen, Wind, Bach), Schritte, Pferd, Dorf und Tiere; räumliche Quellen; Regler | fertig |
 | E2 | Gelände und Licht | Fototexturen mit Mischung nach Untergrund und Hang, Nässe und Schnee, weiche Schatten, Tonwertabstimmung | fertig |
-| E3 | Wald und Wiese | Baumarten mit Rinde und Laub, Büsche, Farn, Gras- und Blumenbüschel, Jahreszeiten, Fernstufe | offen |
+| E3 | Wald und Wiese | Baumarten mit Rinde und Laub, Büsche, Farn, Gras- und Blumenbüschel, Jahreszeiten, Fernstufe | fertig |
 | E4 | Wasser | Tiefe, laufende Wellen, Himmelsspiegelung, Uferschaum, Schilf | offen |
 | E5 | Dorf-Optik | Lehmputz, Strohdach, Holz, Stein, Flechtzaun, Schnee auf Dächern, Gärten, Äcker | offen |
 | E6 | Tiere | Hoftiere und Wild mit Verhalten und Fährten, Vogelschwärme | offen |

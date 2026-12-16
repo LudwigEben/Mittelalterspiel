@@ -288,6 +288,10 @@ export function erzeugeBaumMaterial(typ, textur, A = {}, alphaTest = 0.4) {
         float baumFleck = baumRausch(vBaumWelt.xz * 0.45) * 0.6 + baumRausch(vBaumWelt.xz * 2.3) * 0.15 + 0.25 * clamp(vBaumOben, 0.0, 1.0);
         float baumKante = 1.0 - uSchnee * 1.3;
         float baumSchnee = smoothstep(baumKante, baumKante + 0.25, baumFleck) * smoothstep(0.15, 0.6, vBaumOben) * step(0.001, uSchnee);
+        #if defined(BAUM_KARTE) && !defined(BAUM_LAUBFALL)
+          // Nadelbäume: Der Schnee liegt in Flecken auf den Ästen, das Grün schaut durch
+          baumSchnee *= 0.35 + 0.65 * smoothstep(0.35, 0.65, baumRausch(vBaumWelt.xz * 1.7 + vBaumWelt.y * 2.3));
+        #endif
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), baumSchnee * uBaumSchnee);`)
       .replace('#include <normal_fragment_begin>', /* glsl */ `#include <normal_fragment_begin>
         #ifdef BAUM_KARTE

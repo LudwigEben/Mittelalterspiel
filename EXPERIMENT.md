@@ -47,3 +47,10 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
   weichere Schatten, Dunst in der Ferne. 22 Bilddateien (4,1 MB, alle CC0). Auf „einfach“ bleibt der Boden ohne
   Texturen. Die Automatik stuft bei sehr langsamen Geräten sofort ab. Einzelheiten:
   `experiment/etappen/E2-gelaende-licht.md`.
+- **Wald und Wiese (E3):** Sieben heimische Baumarten nach Standort (Eiche, Rotbuche, Birke, Erle, Fichte, Kiefer,
+  Dorflinde) mit Rinde und Laubkarten in der Nähe und Bildtafeln in der Ferne; Austrieb, Herbstfarben je Art,
+  Laubfall, kahles Gezweig und Schnee; Hasel und Holunder, Farn, Buschwindröschen, Wiesenblumen, Pilze nach
+  Jahreszeit; Grasfeld in Horsten. 8 Bilddateien (1,8 MB; CC BY 4.0, CC BY 3.0, CC0 und eigene Zeichnungen). Der Wald
+  braucht auf den Stufen mit Texturen weniger Dreiecke und Zeichenaufrufe als zuvor; „einfach“ bleibt bei den
+  einfachen Formen. Neu ist der Stamm der Linde am Dorfplatz als Hindernis. Einzelheiten:
+  `experiment/etappen/E3-wald-wiese.md`.
