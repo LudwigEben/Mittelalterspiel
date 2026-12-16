@@ -19,7 +19,7 @@ function bereiteLinie(punkte) {
   return { seg, laenge };
 }
 
-const tmp = { d: 0, t: 0, px: 0, pz: 0 };
+const tmp = { d: 0, t: 0, px: 0, pz: 0, rx: 0, rz: 1 };
 function abstandZuLinie(linie, x, z) {
   let best = Infinity;
   for (const s of linie.seg) {
@@ -28,7 +28,7 @@ function abstandZuLinie(linie, x, z) {
     const px = s.ax + dx * u, pz = s.az + dz * u;
     const d = Math.hypot(x - px, z - pz);
     if (d < best) {
-      best = d; tmp.d = d; tmp.px = px; tmp.pz = pz;
+      best = d; tmp.d = d; tmp.px = px; tmp.pz = pz; tmp.rx = dx / s.len; tmp.rz = dz / s.len;
       tmp.t = (s.start + s.len * u) / linie.laenge;
     }
   }
@@ -173,6 +173,25 @@ export function erzeugeGelaende(W) {
     if (eisTraegt) return 0;
     const p = wasserpegel(x, z);
     return p === -Infinity ? 0 : Math.max(0, p - grundhoehe(x, z));
+  }
+
+  // Angaben zum nächsten Gewässer, auch bis „weit“ Meter außerhalb seines Bands (für die Wasserfläche des
+  // Experiments, src/welt/wasser.js): Pegel, Solltiefe, im Bach Abstand von der Mitte (mit Vorzeichen) und Strecke
+  const gw = { art: null, index: 0, pegel: 0, tiefe: 0, quer: 0, strecke: 0 };
+  function gewaesser(x, z, weit = 6) {
+    let best = weit; gw.art = null;
+    teiche.forEach((t, i) => {
+      const d = Math.hypot(x - t.x, z - t.z) - (t.radius + 3);
+      if (d < best) { best = d; gw.art = 'teich'; gw.index = i; gw.pegel = t.pegel; gw.tiefe = t.tiefe; gw.quer = x; gw.strecke = z; }
+    });
+    baeche.forEach((b, i) => {
+      const a = abstandZuLinie(b.linie, x, z), d = a.d - (b.breite / 2 + UFER_BREITE);
+      if (d >= best) return;
+      const w = bachWerte(b, a);
+      best = d; gw.art = 'bach'; gw.index = i; gw.pegel = w.pegel; gw.tiefe = w.tiefe;
+      gw.quer = (x - a.px) * a.rz - (z - a.pz) * a.rx >= 0 ? a.d : -a.d; gw.strecke = a.t * b.linie.laenge;
+    });
+    return gw.art ? gw : null;
   }
 
   // Liegt der Punkt im baumfreien Streifen eines Weges?
@@ -356,7 +375,8 @@ export function erzeugeGelaende(W) {
   wegNetz.name = 'wege';
   gruppe.add(wegNetz);
 
-  // Wasserflächen
+  // Wasserflächen (einfache Fassung; ab dem Detailgrad 1 ersetzt sie die Erweiterung „wasser“)
+  const wasserNetze = [];
   const wasserMat = new THREE.MeshPhongMaterial({
     color: 0x41707a, transparent: true, opacity: 0.8, shininess: 90,
     specular: 0x7f8c96, depthWrite: false,
@@ -365,7 +385,7 @@ export function erzeugeGelaende(W) {
     const m = new THREE.Mesh(new THREE.CircleGeometry(t.radius + 3, 40).rotateX(-Math.PI / 2), wasserMat);
     m.position.set(t.x, t.pegel, t.z);
     m.renderOrder = 2;
-    gruppe.add(m);
+    gruppe.add(m); wasserNetze.push(m);
   }
   for (const b of baeche) {
     const schritte = Math.ceil(b.linie.laenge / 3);
@@ -384,7 +404,7 @@ export function erzeugeGelaende(W) {
     bg.computeVertexNormals();
     const m = new THREE.Mesh(bg, wasserMat);
     m.renderOrder = 2;
-    gruppe.add(m);
+    gruppe.add(m); wasserNetze.push(m);
   }
 
   // Eis auf den Gewässern (0 … 1): Aussehen der Wasserflächen; ab traegtAb trägt es Figur und Pferd.
@@ -403,7 +423,7 @@ export function erzeugeGelaende(W) {
   }
 
   return {
-    daten: W, gruppe, netz, wegNetz, umland, ebenen, teiche, grundhoehe, setzeEis,
+    daten: W, gruppe, netz, wegNetz, umland, ebenen, teiche, grundhoehe, setzeEis, gewaesser, wasserNetze,
     setzeUeberzug(fn) { ueberzug = fn; },
     get eisTraegt() { return eisTraegt; }, get eis() { return eisAnteil; },
     hoehe, gefaelle, wasserpegel, wassertiefe, wegAbstand, wegBaumfrei, inEbene, waldwert, untergrund, flaechenart: flaeche,
