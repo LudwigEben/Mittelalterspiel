@@ -2,9 +2,10 @@
 // mit der Figur mitwanderndes Grasfeld (Dichte je Qualitätsstufe).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { zufallsgenerator } from '../kern/rauschen.js';
+import { zufallsgenerator, erzeugeRauschen } from '../kern/rauschen.js';
 import { CONFIG } from '../config.js';
 import { mitNatur } from '../umwelt/natur.js';
+import { DORF } from '../daten/dorf.js';
 
 const KACHEL = 90; // m, Kantenlänge einer Waldkachel (für Sichtprüfung)
 
@@ -41,12 +42,55 @@ function nadelbaumGeometrie() {
   return g;
 }
 
+// Die einfachen Bäume lassen sich um einen Punkt herum ausblenden: Dort stehen auf den Stufen mit Texturen
+// die ausgearbeiteten Bäume (Erweiterung „wald“). uWaldNah: x, z und Radius (0 = nichts ausblenden).
+function mitNahbereich(material, art) {
+  const nah = { value: new THREE.Vector3(0, 0, 0) };
+  const vorher = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    vorher(shader, renderer);
+    shader.uniforms.uWaldNah = nah;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uWaldNah;')
+      .replace('#include <project_vertex>', 'if (distance(vNaturUrsprung, uWaldNah.xy) < uWaldNah.z) transformed = vec3(0.0);\n#include <project_vertex>');
+  };
+  material.customProgramCacheKey = () => `natur-${art}-nah`;
+  material.userData.nah = nah;
+  return material;
+}
+
+// Baumart nach Standort (Arten: src/daten/baeume.js): am Wasser Erlen, am Waldrand und einzeln Birken und
+// Eichen, im Inneren Buchen- und Eichenbestände; Nadelbäume als Fichten, auf den Kuppen Kiefern.
+// (ohne weitere Zufallszahlen: Die Lage der Bäume bleibt, wie sie war.)
+// Steht der Baum nah am Wasser und kaum höher als der Pegel (feuchter Grund)?
+export function amWasser(gelaende, x, z, hoehe = gelaende.hoehe(x, z)) {
+  for (let d = 0; d <= 16; d += 4) for (let w = 0; w < (d ? 8 : 1); w++) {
+    const pegel = gelaende.wasserpegel(x + Math.cos(w * 0.785) * d, z + Math.sin(w * 0.785) * d);
+    if (pegel !== -Infinity && hoehe < pegel + 2.8) return true;
+  }
+  return false;
+}
+function sorteFuer(W, gelaende, rauschen, x, z, nadel, wert) {
+  const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+  const hoehe = gelaende.hoehe(x, z);
+  if (nadel) return hoehe > 17 + h * 6 ? 'kiefer' : 'fichte';
+  if (amWasser(gelaende, x, z, hoehe)) return h < 0.85 ? 'erle' : 'birke';
+  const rand = wert - W.wald.schwelle;       // < 0: einzeln stehend, klein: Waldrand
+  if (rand < 0) return h < 0.55 ? 'eiche' : 'birke';
+  if (rand < 0.07) return h < 0.45 ? 'birke' : h < 0.8 ? 'eiche' : 'buche';
+  // im Inneren wechseln Buchen- und Eichenbestände in großen Flecken
+  const fleck = rauschen.fbm(x / 95 + 7.3, z / 95 - 3.1, 2);
+  return h < 0.5 + fleck * 1.6 ? 'buche' : h > 0.96 ? 'birke' : 'eiche';
+}
+
 export function erzeugeWald(W, gelaende, physik) {
   const rnd = zufallsgenerator(W.seed + 7);
+  const rauschen = erzeugeRauschen(W.seed + 311);
   const gruppe = new THREE.Group();
   gruppe.name = 'wald';
   // (je Baumart ein Material: Laubbäume färben sich im Herbst und sind im Winter kahl)
-  const mats = ['laub', 'nadel'].map((art) => mitNatur(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), art));
+  const mats = ['laub', 'nadel'].map((art) => mitNahbereich(mitNatur(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), art), art));
+  const baeume = [];
   const geos = [laubbaumGeometrie(), nadelbaumGeometrie()];
   const halb = W.groesse / 2 - 8;
   const kacheln = new Map();
@@ -69,10 +113,22 @@ export function erzeugeWald(W, gelaende, physik) {
       const ks = `${Math.floor((px + halb) / KACHEL)}:${Math.floor((pz + halb) / KACHEL)}:${art}`;
       let liste = kacheln.get(ks);
       if (!liste) kacheln.set(ks, (liste = { art, baeume: [] }));
-      liste.baeume.push({ x: px, y, z: pz, groesse, dreh: r4 * Math.PI * 2, ton: 0.82 + r4 * 0.36 });
+      const baum = { x: px, y, z: pz, groesse, dreh: r4 * Math.PI * 2, ton: 0.82 + r4 * 0.36, art, sorte: sorteFuer(W, gelaende, rauschen, px, pz, art === 1, wert) };
+      liste.baeume.push(baum); baeume.push(baum);
       physik.zylinder({ x: px, z: pz, r: 0.3 * groesse, y0: y - 1, y1: y + 4 * groesse });
       anzahl++;
     }
+  }
+  // Einzelbäume aus den Dorfdaten (die Dorflinde): fester Standort, eigener Stammradius
+  for (const e of DORF.baeume || []) {
+    const px = DORF.mitte.x + e.x, pz = DORF.mitte.z + e.z, y = gelaende.hoehe(px, pz) - 0.15;
+    const ks = `${Math.floor((px + halb) / KACHEL)}:${Math.floor((pz + halb) / KACHEL)}:0`;
+    let liste = kacheln.get(ks);
+    if (!liste) kacheln.set(ks, (liste = { art: 0, baeume: [] }));
+    const baum = { x: px, y, z: pz, groesse: e.groesse, dreh: e.dreh || 0, ton: 1, art: 0, sorte: e.sorte, fest: true };
+    liste.baeume.push(baum); baeume.push(baum);
+    physik.zylinder({ x: px, z: pz, r: e.stamm, y0: y - 1, y1: y + 4 * e.groesse });
+    anzahl++;
   }
 
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
@@ -103,7 +159,9 @@ export function erzeugeWald(W, gelaende, physik) {
       netz.visible = bs.center.distanceTo(kameraPos) - bs.radius < sichtweite;
     }
   }
-  return { gruppe, anzahl, aktualisiere };
+  // Nahbereich der ausgearbeiteten Bäume: Die einfachen Bäume dieser Arten (0 Laub, 1 Nadel) entfallen dort
+  function setzeNahbereich(art, x, z, radius) { mats[art].userData.nah.value.set(x, z, radius); }
+  return { gruppe, anzahl, aktualisiere, baeume, netze, setzeNahbereich, kachel: KACHEL };
 }
 
 export function erzeugeGras(W, gelaende) {

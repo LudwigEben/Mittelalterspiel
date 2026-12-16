@@ -88,6 +88,9 @@ export const DORF = {
     { art: 'zaun', x: 17.5, z: 20, l: 6, dreh: 0 },
     { art: 'zaun', x: -16.5, z: 26, l: 5, dreh: 0 },
   ],
+  // Einzelbäume (relativ zur Dorfmitte): die Dorflinde am Platz zwischen Brunnen und Schmiede.
+  // stamm: Radius der Kollision; groesse: Maßstab gegenüber der Grundform der Art (src/daten/baeume.js)
+  baeume: [{ id: 'dorflinde', sorte: 'linde', x: -5.6, z: 10.2, groesse: 1.25, stamm: 0.5, dreh: 0.6 }],
   // Wege im Dorf (Weltkoordinaten, wie in den Weltdaten)
   wege: [
     { id: 'dorfweg', breite: 2.4, punkte: [[4, 26], [-8, 46], [-20, 60], [-25, 70], [-25, 128]] },

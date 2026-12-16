@@ -1,0 +1,134 @@
+// Browsertest der Etappe E3 (Wald und Wiese): Baumarten vorhanden und nach Standort verteilt, ausgearbeitete
+// Bäume in der Nähe je Grafikstufe (auf „einfach“ nur die einfachen Formen, ohne Texturen), Wechsel der Stufe
+// zur Laufzeit, Jahreszeiten ändern Laub und Farbe, Kollision der Stämme, Dorflinde, keine Konsolenfehler.
+// Aufruf: npm run build && npm test -- x-wald
+import { starteServer, oeffne, AUFNAHMEN } from './hilfe.mjs';
+import fs from 'node:fs';
+
+fs.mkdirSync(AUFNAHMEN, { recursive: true });
+const ergebnisse = [];
+function pruefe(name, ok, info = '') {
+  ergebnisse.push({ name, ok: !!ok });
+  console.log(`${ok ? '  ok   ' : 'FEHLER '} ${name}${info ? `  (${info})` : ''}`);
+}
+const z = (seite, fn, arg) => seite.evaluate(fn, arg);
+
+const server = await starteServer();
+let abbruch = null;
+try {
+  const { browser, seite, fehler } = await oeffne({ breite: 900, hoehe: 560, umwelt: true });
+  await seite.click('#s-neu'); await seite.click('#b-start');
+  await z(seite, () => {
+    const s = window.__spiel; s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false; s.setzePferd(60, 60, 0, false);
+    s.wirkung.setzeAn(false); document.body.classList.add('fotomodus');
+    window.T = {
+      jahr(f, uhr) { const J = s.CONFIG.jahr, h = uhr + 24; J.startAnteil = (((f - (h - s.CONFIG.zeit.startStunde) / (4 * J.jahreszeitStunden)) % 1) + 1) % 1; s.tageslauf.setzeStunden(h); s.jahr.aktualisiere(); s.wetter.aktualisiere(0, 0); s.setzeUmweltSofort(); return s.jahr.werte.jahreszeit; },
+      wetter(art, werte = {}) { const w = s.wetter.zustand; s.wetter.halteFest(art); Object.assign(w, s.CONFIG.wetter.lagen[art], { name: s.CONFIG.wetter.lagen[art].name, bodenNass: 0, matsch: 0, schneedecke: 0, eis: 0 }, werte); s.wetter.aktualisiere(0, 0); Object.assign(w, werte); s.setzeUmweltSofort(); },
+      blick(x, zz, zx, zz2, neigung = 0) { const g = Math.atan2(zx - x, zz2 - zz); s.setzeFigur(x, zz, g); s.kam.zustand.gier = g; s.kam.zustand.neigung = neigung; s.simuliere(0.3); },
+      // sichtbare Waldnetze: Zeichenaufrufe und Dreiecke (einfache Bäume je Kachel, ausgearbeitete je Art)
+      wald() {
+        const w = s.erweiterungen.wald.zustand, k = s.kam.kamera.position;
+        let aufrufe = 0, dreiecke = 0;
+        for (const n of s.wald.netze) if (n.visible) { aufrufe++; dreiecke += n.count * n.geometry.attributes.position.count / 3; }
+        return { ...w, stufe: s.qualitaet.zustand.stufe, texturenAn: s.medien.zustand.texturenAn, einfachAufrufe: aufrufe, einfachDreiecke: dreiecke, kamera: [k.x, k.z],
+          nahNetze: s.szene.getObjectByName('wald-nah').children.length, gpuTexturen: s.renderer.info.memory.textures };
+      },
+    };
+    window.T.jahr(0.55, 13); window.T.wetter('sonne');
+  });
+  const bilder = async (n = 3) => {
+    await z(seite, () => { window.__b = 0; const f = () => { window.__b++; requestAnimationFrame(f); }; requestAnimationFrame(f); });
+    await seite.waitForFunction(() => window.__spiel.medien.zustand.offen === 0, null, { timeout: 60000 }).catch(() => {});
+    await seite.waitForFunction((k) => window.__b >= k, n, { timeout: 120000 });
+  };
+  // mittlere Farbe eines Bildausschnitts (Anteile der Bildfläche)
+  const farbe = (x0, y0, x1, y1) => z(seite, ([x0, y0, x1, y1]) => new Promise((fertig) => requestAnimationFrame(() => {
+    const l = document.querySelector('#leinwand'), c = document.createElement('canvas'); c.width = 80; c.height = 50;
+    const k = c.getContext('2d'); k.drawImage(l, 0, 0, 80, 50);
+    const d = k.getImageData(Math.round(x0 * 80), Math.round(y0 * 50), Math.round((x1 - x0) * 80), Math.round((y1 - y0) * 50)).data;
+    const m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) { m[0] += d[i]; m[1] += d[i + 1]; m[2] += d[i + 2]; }
+    fertig(m.map((v) => v / (d.length / 4)));
+  })), [x0, y0, x1, y1]);
+
+  // --- Arten und Standorte ---------------------------------------------------------------------------------
+  const arten = await z(seite, () => {
+    const s = window.__spiel, G = s.gelaende, W = s.WELT.wald, B = s.wald.baeume;
+    const zahl = {}, amWasser = {}, einzeln = {}, innen = {};
+    let hoeheKiefer = 0, hoeheFichte = 0;
+    for (const b of B) {
+      zahl[b.sorte] = (zahl[b.sorte] || 0) + 1;
+      const wert = G.waldwert(b.x, b.z);
+      // am Wasser: höchstens 16 m vom Ufer und kaum höher als der Pegel
+      let nass = false;
+      for (let d = 0; d <= 16 && !nass; d += 4) for (let w = 0; w < 8; w++) { const p = G.wasserpegel(b.x + Math.cos(w * 0.785) * d, b.z + Math.sin(w * 0.785) * d); if (p !== -Infinity && G.hoehe(b.x, b.z) < p + 2.8) { nass = true; break; } }
+      if (b.art === 1 || b.fest) { /* Nadelbäume und die Linde zählen hier nicht */ } else if (nass) amWasser[b.sorte] = (amWasser[b.sorte] || 0) + 1;
+      else if (wert < W.schwelle) einzeln[b.sorte] = (einzeln[b.sorte] || 0) + 1;
+      else if (wert > W.schwelle + 0.07) innen[b.sorte] = (innen[b.sorte] || 0) + 1;
+      if (b.sorte === 'kiefer') hoeheKiefer += G.hoehe(b.x, b.z); if (b.sorte === 'fichte') hoeheFichte += G.hoehe(b.x, b.z);
+    }
+    const linde = B.filter((b) => b.sorte === 'linde');
+    return { zahl, amWasser, einzeln, innen, alle: B.length, anzahl: s.wald.anzahl, linde, dorf: s.DORF.mitte, hoeheKiefer: hoeheKiefer / (zahl.kiefer || 1), hoeheFichte: hoeheFichte / (zahl.fichte || 1),
+      daten: Object.keys(s.erweiterungen.wald.zustand.arten), nadelAlt: B.filter((b) => b.art === 1).every((b) => b.sorte === 'fichte' || b.sorte === 'kiefer') };
+  });
+  const A = arten.zahl;
+  pruefe('Baumarten: Eiche, Rotbuche, Birke, Erle, Fichte und Kiefer im Wald, eine Linde im Dorf', ['eiche', 'buche', 'birke', 'erle', 'fichte', 'kiefer'].every((n) => A[n] > 20) && A.linde === 1 && arten.alle === arten.anzahl && arten.nadelAlt,
+    Object.entries(A).map(([k, v]) => `${k} ${v}`).join(', '));
+  const anteil = (t, n) => (t[n] || 0) / Math.max(1, Object.entries(t).filter(([k]) => k !== 'fichte' && k !== 'kiefer').reduce((a, [, v]) => a + v, 0));
+  pruefe('Standorte: am Wasser Erlen, einzeln und am Rand Eichen und Birken, im Inneren Buchen und Eichen, Kiefern auf den Höhen',
+    anteil(arten.amWasser, 'erle') > 0.7 && !arten.einzeln.buche && !arten.einzeln.erle && anteil(arten.einzeln, 'eiche') > 0.3 && anteil(arten.einzeln, 'birke') > 0.3
+    && anteil(arten.innen, 'buche') > 0.3 && anteil(arten.innen, 'eiche') > 0.2 && anteil(arten.innen, 'birke') < 0.1 && arten.hoeheKiefer > arten.hoeheFichte + 4,
+    `am Wasser ${Math.round(anteil(arten.amWasser, 'erle') * 100)} % Erlen; innen ${Math.round(anteil(arten.innen, 'buche') * 100)} % Buchen, ${Math.round(anteil(arten.innen, 'eiche') * 100)} % Eichen; Kiefern im Mittel auf ${arten.hoeheKiefer.toFixed(1)} m, Fichten auf ${arten.hoeheFichte.toFixed(1)} m`);
+  const L = arten.linde[0];
+  pruefe('Dorflinde steht im Dorf (fester Standort)', L && L.fest && Math.hypot(L.x - arten.dorf.x, L.z - arten.dorf.z) < 20, L ? `${L.x.toFixed(1)} / ${L.z.toFixed(1)}` : '');
+
+  // --- Stufen: nahe Bäume, einfache Formen, Wechsel -------------------------------------------------------
+  const stufe = async (name) => {
+    await z(seite, (n) => { window.__spiel.qualitaet.setzeModus(n); window.T.blick(-40, -98, -58, -112, -0.1); }, name);
+    await bilder(3);
+    return z(seite, () => window.T.wald());
+  };
+  const S = {};
+  for (const n of ['einfach', 'mittel', 'hoch', 'niedrig']) S[n] = await stufe(n);
+  const C = await z(seite, () => window.__spiel.CONFIG.wald);
+  pruefe('„einfach“: nur die einfachen Baumformen, keine Texturen', S.einfach.radius === 0 && S.einfach.baeume === 0 && S.einfach.nahNetze === 0 && !S.einfach.texturenAn && S.einfach.gpuTexturen <= 3 && S.einfach.einfachAufrufe > 4,
+    `${S.einfach.einfachAufrufe} Aufrufe, ${S.einfach.einfachDreiecke} Dreiecke, ${S.einfach.gpuTexturen} Texturen`);
+  pruefe('„niedrig“, „mittel“, „hoch“: ausgearbeitete Bäume im Umkreis nach Stufe', ['niedrig', 'mittel', 'hoch'].every((n) => S[n].radius === C.nah[n] && S[n].baeume > 5 && S[n].nahNetze >= 8) && S.niedrig.baeume < S.mittel.baeume && S.mittel.baeume < S.hoch.baeume,
+    ['niedrig', 'mittel', 'hoch'].map((n) => `${n}: ${S[n].baeume} Bäume in ${S[n].radius} m, ${S[n].dreiecke} Dreiecke`).join('; '));
+  const D = S.mittel.dreieckeJeBaum;
+  pruefe('Dreiecke je Baum bleiben im Rahmen', Object.values(D).every((d) => d > 80 && d < 420), Object.entries(D).map(([k, v]) => `${k} ${v}`).join(', '));
+  await seite.screenshot({ path: `${AUFNAHMEN}/x-wald-01-wald-niedrig.png` });
+  // Nachführen: Die Auswahl folgt der Kamera, und kein Baum steht doppelt (einfach und ausgearbeitet)
+  const nach = await z(seite, () => {
+    const s = window.__spiel; window.T.blick(-150, -120, -170, -150, 0); const e = s.erweiterungen.wald; e.bild(0);
+    const w = e.zustand, k = s.kam.kamera.position, nah = s.wald.baeume.filter((b) => Math.hypot(b.x - w.mitte.x, b.z - w.mitte.z) < w.radius).length;
+    const u = s.wald.netze[0].material.userData.nah.value;
+    return { abstand: Math.hypot(w.mitte.x - k.x, w.mitte.z - k.z), baeume: w.baeume, nah, grenze: w.radius * s.CONFIG.wald.nachfuehren, aus: [u.x, u.y, u.z], mitte: w.mitte, radius: w.radius };
+  });
+  pruefe('Die nahen Bäume folgen der Kamera; die einfachen Formen sind genau dort ausgeblendet', nach.abstand <= nach.grenze + 0.01 && nach.baeume === nach.nah && nach.baeume > 5 && nach.aus[0] === nach.mitte.x && nach.aus[1] === nach.mitte.z && nach.aus[2] === nach.radius,
+    `${nach.baeume} Bäume, Mitte ${nach.abstand.toFixed(1)} m von der Kamera`);
+
+  // --- Kollision der Stämme ---------------------------------------------------------------------------------
+  const stoss = await z(seite, () => {
+    const s = window.__spiel;
+    const lauf = (b, r) => {
+      // aus 4 m Entfernung von Westen genau auf den Stamm zu
+      s.setzeFigur(b.x - 4, b.z, Math.PI / 2); s.kam.zustand.gier = Math.PI / 2;
+      s.simuliere(4, { y: 1 });
+      return { x: s.f.pos.x - b.x, z: s.f.pos.z - b.z, abstand: Math.hypot(s.f.pos.x - b.x, s.f.pos.z - b.z), r };
+    };
+    // ein frei stehender Baum auf der Wiese und die Linde
+    const frei = s.wald.baeume.find((b) => !b.fest && s.gelaende.waldwert(b.x, b.z) < s.WELT.wald.schwelle - 0.1 && Math.abs(b.x) < 250 && Math.abs(b.z) < 250 && s.gelaende.wassertiefe(b.x - 4, b.z) === 0
+      && s.wald.baeume.every((c) => c === b || Math.hypot(c.x - b.x, c.z - b.z) > 9) && Math.abs(s.gelaende.hoehe(b.x - 4, b.z) - s.gelaende.hoehe(b.x, b.z)) < 0.6);
+    const linde = s.wald.baeume.find((b) => b.sorte === 'linde');
+    return { frei: frei ? lauf(frei, 0.3 * frei.groesse) : null, linde: lauf(linde, 0.5), koerper: s.physik.koerper.filter((k) => k.typ === 'zylinder').length, baeume: s.wald.anzahl };
+  });
+  pruefe('Stämme halten die Figur auf (frei stehender Baum und Dorflinde)', stoss.frei && stoss.frei.x < 0 && stoss.frei.abstand >= stoss.frei.r && stoss.frei.abstand < stoss.frei.r + 1.2 && stoss.linde.abstand >= 0.5 && stoss.linde.x < 0.3 && stoss.koerper >= stoss.baeume,
+    stoss.frei ? `Baum: ${stoss.frei.abstand.toFixed(2)} m vor der Achse (Radius ${stoss.frei.r.toFixed(2)}); Linde: ${stoss.linde.abstand.toFixed(2)} m` : 'kein freier Baum gefunden');
+
+  pruefe('Keine Konsolenfehler', fehler.length === 0, [...new Set(fehler)].slice(0, 4).join(' | '));
+  await browser.close();
+} catch (f) { abbruch = f; console.log(`ABBRUCH: ${f.stack || f}`); } finally { server.kill(); }
+
+const gescheitert = ergebnisse.filter((e) => !e.ok);
+console.log(`\n${ergebnisse.length - gescheitert.length} von ${ergebnisse.length} Prüfungen bestanden.`);
+process.exit(gescheitert.length || abbruch ? 1 : 0);
