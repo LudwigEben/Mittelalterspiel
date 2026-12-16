@@ -29,7 +29,8 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
   const sattel = new THREE.Vector3(), seitlich = new THREE.Vector3(), v = new THREE.Vector3(), L3 = new THREE.Vector3();
   const buegel = [new THREE.Vector3(), new THREE.Vector3()], zwiesel = [new THREE.Vector3(), new THREE.Vector3()], kruppe = new THREE.Vector3();
   const ZWIESEL = [new THREE.Vector3(0, 0.5 * k, 0.2 * k), new THREE.Vector3(0, 0.52 * k, -0.28 * k)];   // vorn, hinten
-  const KRUPPE = new THREE.Vector3(0, 0.86 * k, -0.6 * k);      // über der Kruppe: dort schwingt das Bein hinüber
+  const KRUPPE = new THREE.Vector3(0, 1.04 * k, -0.74 * k);     // über der Kruppe: dort schwingt das Bein hinüber (mit Abstand zu Sattel und Pferderücken)
+  const SEITE_HOCH = 0.54 * k;                                  // so weit neben der Pferdemitte steht das Becken im Steigbügel
   const stand = [new THREE.Vector3(), new THREE.Vector3()], haenge = new THREE.Vector3(), p0 = new THREE.Vector3();
   const sitz = {
     x: 0, y: 0, z: 0, gier: 0, neigung: 0, spreiz: 1, arm: 0, wippen: 0,
@@ -46,8 +47,10 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     aus.y = physik.bodenhoehe(aus.x, aus.z, pz.pos.y + 0.5);
     return aus;
   }
+  // größte Wassertiefe, in der die Figur auf- und absteigen kann
+  const watTiefe = () => CONFIG.wasser.schwimmTiefe - AU.wasserRand;
   function standFrei(p) {
-    return !physik.blockiert(p.x, p.z, p.y, 0.25) && gelaende.wassertiefe(p.x, p.z) < CONFIG.wasser.schwimmTiefe - 0.2
+    return !physik.blockiert(p.x, p.z, p.y, 0.25) && gelaende.wassertiefe(p.x, p.z) < watTiefe()
       && Math.abs(p.y - pz.pos.y) < 0.6 && Math.abs(p.x) < gelaende.daten.begehbar && Math.abs(p.z) < gelaende.daten.begehbar;
   }
 
@@ -56,7 +59,8 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
   function pruefeAufsitzen() {
     const nah = z.zustand === 'frei' && Math.hypot(f.pos.x - pz.pos.x, f.pos.z - pz.pos.z) <= AU.abstand && Math.abs(f.pos.y - pz.pos.y) < 1.2;
     if (!nah) return { nah: false, ok: false, grund: null };
-    if (f.schwimmt || f.sinkt || gelaende.wassertiefe(pz.pos.x, pz.pos.z) > AU.wasserMax || gelaende.wassertiefe(f.pos.x, f.pos.z) > AU.wasserMax + 0.2) return { nah, ok: false, grund: 'wasser' };
+    // Im Wasser ist es möglich, solange die Figur dort waten kann (nicht, wo sie schwimmen würde)
+    if (f.schwimmt || f.sinkt || pz.schwimmt || gelaende.wassertiefe(pz.pos.x, pz.pos.z) > watTiefe() || gelaende.wassertiefe(f.pos.x, f.pos.z) > watTiefe()) return { nah, ok: false, grund: 'wasser' };
     gelaende.gefaelle(pz.pos.x, pz.pos.z, g);
     if (Math.hypot(g.x, g.z) > AU.neigungMax) return { nah, ok: false, grund: 'steil' };
     if (!f.amBoden || f.klettert || pz.tempo > AU.tempoMax || pz.springt) return { nah, ok: false, grund: null };
@@ -93,7 +97,7 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     for (const u of [0.5, 1]) {
       const x = pz.pos.x + (fx * vf + L3.x * seite * AB.seitTempo) * AB.flugDauer * u, zz = pz.pos.z + (fz * vf + L3.z * seite * AB.seitTempo) * AB.flugDauer * u;
       if (Math.abs(x) > gelaende.daten.begehbar - 1 || Math.abs(zz) > gelaende.daten.begehbar - 1) return false;
-      if (physik.blockiert(x, zz, gelaende.hoehe(x, zz), AB.radius) || gelaende.wassertiefe(x, zz) > CONFIG.wasser.schwimmTiefe - 0.2) return false;
+      if (physik.blockiert(x, zz, gelaende.hoehe(x, zz), AB.radius) || gelaende.wassertiefe(x, zz) > AB.wasserMax) return false;
     }
     return true;
   }
@@ -101,12 +105,12 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
   // Absteigen: 'ok' (im Stand) | 'sprung' (Abspringen aus der Bewegung) | 'haelt' (das Pferd hält erst an) | 'wasser' | 'eng'
   function steigeAb() {
     if (z.zustand !== 'reitet') return null;
-    if (pz.schwimmt) return 'wasser';
+    if (pz.schwimmt || gelaende.wassertiefe(pz.pos.x, pz.pos.z) > watTiefe()) return 'wasser';
     if (pz.springt) { z.nachSprung = true; return 'haelt'; }
     z.nachSprung = false;
     if (pz.tempo > AB.tempoAb) {
       // In Bewegung: seitlich abspringen und abrollen. Im Wasser und ohne Platz hält das Pferd zuerst an.
-      if (pz.wattiefe <= AU.wasserMax) for (const seite of [1, -1]) if (absprungFrei(seite)) { springeAb(seite); return 'sprung'; }
+      if (pz.wattiefe <= AB.wasserMax) for (const seite of [1, -1]) if (absprungFrei(seite)) { springeAb(seite); return 'sprung'; }
       z.willAbsteigen = true; return 'haelt';
     }
     if (pz.tempo > AU.tempoMax) { z.willAbsteigen = true; return 'haelt'; }
@@ -135,7 +139,7 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     sitz.spreiz = 1.9; sitz.arm = 1;
     sitz.handGewicht[0] = 0; sitz.handGewicht[1] = 0;
     sitz.wippen = klemme(pferd.animation.wippen * 2.2, -0.2, 0.2);
-    for (let i = 0; i < 2; i++) { sitz.fuss[i].x = buegel[i].x; sitz.fuss[i].y = buegel[i].y + MF.knoechel; sitz.fuss[i].z = buegel[i].z; sitz.fuss[i].neigung = -0.12; }
+    for (let i = 0; i < 2; i++) { sitz.fuss[i].x = buegel[i].x; sitz.fuss[i].y = buegel[i].y + MF.knoechel; sitz.fuss[i].z = buegel[i].z; sitz.fuss[i].neigung = -0.12; sitz.fuss[i].knieHoch = 0; }
   }
 
   // Haltung beim Aufsitzen zum Zeitpunkt tt (0 … T5). Das Absteigen im Stand läuft rückwärts ab.
@@ -159,10 +163,12 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
 
     // Becken: neben dem Pferd stehend, leicht zum Pferd geneigt, im Steigbügel stehend, im Sattel
     const stehY = seitlich.y + MF.huefte;
-    const quer = mische(mische(mische(AU.seitenAbstand, AU.seitenAbstand - 0.1, w2), 0.45 * k, w3), 0, w4);
+    // (das Becken senkt sich erst in den Sattel, wenn das Schwungbein den Pferderücken überquert hat)
+    const senken = weich(klemme((u4 - 0.45) / 0.55, 0, 1));
+    const quer = mische(mische(mische(AU.seitenAbstand, AU.seitenAbstand - 0.1, w2), SEITE_HOCH, w3), 0, w4);
     const laengs = mische(0, MP.sattel.z, w3);
     let bx = pz.pos.x + L3.x * s * quer + fx * laengs, bz = pz.pos.z + L3.z * s * quer + fz * laengs;
-    let by = mische(mische(mische(stehY, stehY - 0.07, w2), sattel.y + 0.15, w3), sattel.y, w4) + 0.08 * Math.sin(Math.PI * u4);
+    let by = mische(mische(mische(stehY, stehY - 0.07, w2), sattel.y + 0.24, w3), sattel.y, senken) + 0.06 * Math.sin(Math.PI * u4);
     let gier = gierF + s * (Math.PI / 2) * w4;
     if (mitStart && u1 < 1) {
       bx = mische(start.x, bx, w1); bz = mische(start.z, bz, w1);
@@ -170,7 +176,7 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     }
     sitz.x = bx; sitz.y = by; sitz.z = bz; sitz.gier = gier;
     sitz.neigung = mische(mische(mische(mische(0, 0.16, w1), 0.28, w2), 0.52, w3), 0.14, w4) * (1 - 0.7 * w5);
-    sitz.spreiz = mische(1, 1.9, w4); sitz.arm = w5; sitz.wippen = 0;
+    sitz.spreiz = mische(1, 1.9, weich(klemme(u4 * 1.7, 0, 1))); sitz.arm = w5; sitz.wippen = 0;
     // Hände: beide an den Sattel (die Hand zum Pferdekopf hin an den vorderen, die andere an den hinteren
     // Zwiesel); die hintere Hand löst sich, bevor das Bein hinüberschwingt
     const vorn = s > 0 ? 0 : 1;
@@ -203,7 +209,7 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
       fs.x = mische(stand[iS].x, haenge.x, a); fs.y = mische(stand[iS].y, haenge.y, a); fs.z = mische(stand[iS].z, haenge.z, a);
     } else {
       // Bogen vom Hängen (Ende des Hochziehens) über die Kruppe in den Steigbügel der anderen Seite
-      haengeBei(pz.pos.x + L3.x * s * 0.45 * k + fx * MP.sattel.z, sattel.y + 0.15, pz.pos.z + L3.z * s * 0.45 * k + fz * MP.sattel.z, gierF, p0);
+      haengeBei(pz.pos.x + L3.x * s * SEITE_HOCH + fx * MP.sattel.z, sattel.y + 0.24, pz.pos.z + L3.z * s * SEITE_HOCH + fz * MP.sattel.z, gierF, p0);
       const a = mische(u4, w4, 0.6), q0 = (1 - a) * (1 - a), q1 = 2 * a * (1 - a), q2 = a * a;
       const zy = buegel[iS].y + MF.knoechel;
       fs.x = q0 * p0.x + q1 * (2 * kruppe.x - (p0.x + buegel[iS].x) / 2) + q2 * buegel[iS].x;
@@ -211,6 +217,8 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
       fs.z = q0 * p0.z + q1 * (2 * kruppe.z - (p0.z + buegel[iS].z) / 2) + q2 * buegel[iS].z;
     }
     fs.neigung = -0.12 * w4;
+    // (das Knie des Schwungbeins zeigt beim Überqueren nach oben, das des Bügelbeins bleibt außen am Pferdeleib)
+    fs.knieHoch = 1.6 * Math.sin(Math.PI * u4); fb.knieHoch = 0.5 * w3 * (1 - w5);
     z.sitzY = by;
     z.anteil = glattstufe(T2, T5, tt);
     beine.sitze(dt, sitz);
@@ -222,7 +230,7 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
   // Figur dem Pferd nachführen (für Kamera, Speichern und Anzeige)
   function folgePferd() {
     f.pos.set(pz.pos.x, pz.pos.y, pz.pos.z);
-    f.sichtY = pz.pos.y + pz.sprungY;
+    f.sichtY = (pz.sichtY !== undefined ? pz.sichtY : pz.pos.y) + pz.sprungY;
     f.gier = pz.gier; f.tempo = pz.tempo; f.rx = Math.sin(pz.gier); f.rz = Math.cos(pz.gier);
     f.geschw.set(0, 0, 0);
     f.amBoden = !pz.springt && !pz.schwimmt; f.schwimmt = false; f.sinkt = false; f.duck = 0; f.schwimmAnteil = 0; f.hocke = 0;
@@ -367,9 +375,35 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     return uC >= 1;
   }
 
+  // Zügel: vom Gebiss des Pferdes zu den Händen des Reiters; ohne Reiter liegen sie am Sattel.
+  // Sie folgen dem Kopf des Pferdes.
+  const zA = new THREE.Vector3(), zB = new THREE.Vector3(), zH = new THREE.Vector3(), UNTEN = new THREE.Vector3(0, -1, 0);
+  function zeichneZuegel() {
+    const mo = pferd.modell;
+    mo.kopf.updateWorldMatrix(true, false);
+    const inHand = z.zustand === 'reitet' ? 1 : z.zustand === 'aufsitzen' || z.zustand === 'absitzen' ? sitz.arm : 0;
+    for (let i = 0; i < 2; i++) {
+      zA.copy(MP.gebiss[i]).applyMatrix4(mo.kopf.matrixWorld);
+      pferd.animation.punkt(MP.zuegelRuhe[i], zB);
+      if (inHand > 0) {
+        const e = figur.arme[i].ellbogen;
+        e.updateWorldMatrix(true, false);
+        zB.lerp(zH.set(0, -0.165 * GR, 0).applyMatrix4(e.matrixWorld), inHand);
+      }
+      const m = mo.zuegel[i], lang = zA.distanceTo(zB);
+      m.position.copy(zA); m.scale.y = lang;
+      m.quaternion.setFromUnitVectors(UNTEN, zB.sub(zA).multiplyScalar(1 / Math.max(lang, 1e-4)));
+    }
+  }
+
   // Aufruf je Bild nach der Bewegung des Pferdes und (zu Fuß) der Figur. Liefert ein Ereignis oder null:
   // 'aufgesessen' | 'abgestiegen' | 'absprung' (Beginn) | 'abgesprungen' (Figur steht wieder) | 'absteigen-eng' | 'absteigen-wasser'
   function aktualisiere(dt) {
+    const ereignis = schritt(dt);
+    zeichneZuegel();
+    return ereignis;
+  }
+  function schritt(dt) {
     let ereignis = null;
     if (z.zustand === 'heran') {
       // Herantreten: Die Figur geht selbst (mit Schritten und Kollision) zu den Wegpunkten

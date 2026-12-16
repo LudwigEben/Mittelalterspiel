@@ -3,6 +3,12 @@ import * as THREE from 'three';
 import { CONFIG, VERSION } from './config.js';
 import { WELT } from './daten/welt.js';
 import { HINWEISE, MELDUNGEN } from './daten/hinweise.js';
+import { DORF } from './daten/dorf.js';
+import { SACHEN } from './daten/gegenstaende.js';
+import { erzeugeDorf } from './dorf/dorf.js';
+import { erzeugeInteraktion } from './dorf/interaktion.js';
+import { erzeugeBewohner } from './dorf/bewohner.js';
+import { erzeugeDorfton } from './ton/dorfton.js';
 import { erzeugeGelaende } from './welt/gelaende.js';
 import { erzeugeHindernisse } from './welt/hindernisse.js';
 import { erzeugeWald, erzeugeGras } from './welt/vegetation.js';
@@ -49,7 +55,7 @@ const einstellungen = {
   qualitaet: 'auto', lautstaerke: CONFIG.ton.lautstaerke, stumm: false, empfindlichkeit: 1,
   stundenDauer: CONFIG.zeit.echtSekundenProSpielstunde / 60,   // Echtminuten je Spielstunde
   nachtHelligkeit: CONFIG.nacht.helligkeit,
-  hinweise: true, gesehen: {}, diagnose: false,
+  hinweise: true, gesehen: {}, diagnose: false, kameraFolgt: false,
   ...speicher.ladeEinstellungen(),
 };
 if (!CONFIG.zeit.stundenDauerWahl.includes(einstellungen.stundenDauer)) einstellungen.stundenDauer = CONFIG.zeit.echtSekundenProSpielstunde / 60;
@@ -76,6 +82,12 @@ function baue() {
   const wald = erzeugeWald(WELT, gelaende, physik);
   const gras = erzeugeGras(WELT, gelaende);
   szene.add(gelaende.gruppe, hindernisse.gruppe, wald.gruppe, gras.netz);
+  // Dorf (erfundener Weiler): Gebäude, Feuerstellen, Gegenstände, Bewohner und ihre Geräusche
+  const dorfton = erzeugeDorfton(ton);
+  const naeheZu = (p, weite) => Math.max(0, 1 - Math.hypot(p.x - f.pos.x, p.z - f.pos.z) / weite);
+  const dorf = erzeugeDorf(DORF, gelaende, physik, (art, d) => dorfton.spiele(art, naeheZu(d, 16), d.auf));
+  const bewohner = erzeugeBewohner(DORF, dorf, gelaende, physik, (art, d) => dorfton.spiele(art, naeheZu(d, 30)));
+  szene.add(dorf.gruppe, bewohner.gruppe);
 
   // Umwelt
   const tageslauf = erzeugeTageslauf();
@@ -98,6 +110,27 @@ function baue() {
   const inventar = erzeugeInventar();
   let merkmale = { ...AUSSEHEN_STANDARD }, traglast = inventar.werte();
   let figur = null, beine = null, fackel = null, reiten = null, rz = { zustand: 'frei', anteil: 0 };
+  // Interaktion mit Dingen und Dorfbewohnern (Abläufe mit Ankerpunkten)
+  let egoVor = null, drinnen = null, feuerWaerme = 0, feuerAbstand = Infinity;
+  const interaktion = erzeugeInteraktion({
+    dorf, bewegung, physik, inventar, figur: () => figur, beine: () => beine, fackelAn: () => fackel.zustand.an,
+    rufe: (name, d) => interaktionsEreignis(name, d),
+  });
+  interaktion.setzeZiele(bewohner.ziele);
+  function interaktionsEreignis(name, d) {
+    if (name === 'fackel') ui.setzeFackel(fackel.setze(true));
+    else if (name === 'schlafen') { if (fackel.zustand.an) ui.setzeFackel(fackel.setze(false)); tageslauf.warteBis(6); }
+    else if (name === 'ego') {
+      // Blick aus dem Fenster: vorübergehend Ego-Sicht in Richtung der Öffnung
+      if (d.an) { egoVor = kam.zustand.modus; kam.zustand.modus = 'ego'; kam.zustand.gier = d.gier; kam.zustand.neigung = -0.05; }
+      else if (egoVor) { kam.zustand.modus = egoVor; egoVor = null; }
+      figur.setzeEgo(kam.zustand.modus === 'ego');
+    } else if (name === 'aufgehoben') ui.meldung(`${SACHEN[d.art].name} aufgenommen.`, 'gut', 2500);
+    else if (name === 'halte') bewohner.halte(d);
+    else if (name === 'sprich') bewohner.sprich(d);
+    else if (name === 'gereicht') { bewohner.danke(d.bewohner); ui.meldung(`${SACHEN[d.art].name} überreicht.`, '', 2500); }
+    else if (name === 'ton') dorfton.spiele(d.art, naeheZu(d, 16));
+  }
 
   // Pferd: Modell, Bewegung, Animation, Töne, Spuren und Wasserspritzer
   const P = CONFIG.pferd;
@@ -110,9 +143,11 @@ function baue() {
     if (name !== 'tritt') return;
     const tiefe = gelaende.wassertiefe(d.x, d.z);
     // Tritt: Geräusch je Untergrund; auf weichem Boden bleibt ein Abdruck
-    const art = tiefe > 0.03 ? 'flachwasser' : d.y > gelaende.hoehe(d.x, d.z) + 0.06 ? 'hindernis' : gelaende.untergrund(d.x, d.z);
+    // (im Haus: Holzboden, keine Abdrücke)
+    const imHaus = !!dorf.innen(d.x, d.z);
+    const art = tiefe > 0.03 ? 'flachwasser' : imHaus || d.y > gelaende.hoehe(d.x, d.z) + 0.06 ? 'hindernis' : gelaende.untergrund(d.x, d.z);
     umweltton.schritt(art, f.schleicht ? 0.12 : d.staerke);
-    if (tiefe <= 0.03) spuren.melde({ art: 'fuss', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.seite, untergrund: art, gewicht: bewegung.last().kg, zeit: tageslauf.zustand.stunden });
+    if (tiefe <= 0.03 && !imHaus) spuren.melde({ art: 'fuss', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.seite, untergrund: art, gewicht: bewegung.last().kg, zeit: tageslauf.zustand.stunden });
     if (tiefe <= WE.ringAb) return;
     const pegel = gelaende.wasserpegel(d.x, d.z);
     ringe.ring(d.x, pegel, d.z, 0.4 + 0.6 * d.staerke, 0.6 + 0.5 * d.staerke);
@@ -234,6 +269,10 @@ function baue() {
   eingabe.taste(ui.tasten.springen, () => eingabe.springe());
   eingabe.taste(ui.tasten.sprint, () => eingabe.schalteSprint());
   eingabe.bindeStick(ui.stick);
+  eingabe.taste(ui.tasten.pferd, () => aktion('pferd', 'taste'));
+  eingabe.taste(ui.tasten.aktion, () => aktion('aktion'));
+  eingabe.taste(ui.tasten.fackel, () => aktion('fackel'));
+  eingabe.taste(ui.tasten.sicht, () => aktion('perspektive'));
   eingabe.taste(ui.tasten.schleichen, () => eingabe.schalteSchleichen());
 
   // Qualität
@@ -246,6 +285,7 @@ function baue() {
     himmel.setzeQualitaet(q);
     niederschlag.setzeQualitaet(q);
     gras.setzeAnzahl(q.pflanzen);
+    dorf.setzeQualitaet(q.name); bewohner.setzeQualitaet(dorf.stufe);
   }, () => eingabe.zustand.geraet === 'touch');
 
   function passeGroesseAn() {
@@ -271,7 +311,7 @@ function baue() {
     pferd: { gang: pz.gang, tempo: pz.tempo, ausdauer: pz.ausdauer, reitet: rz.zustand === 'reitet', abstand: Math.hypot(f.pos.x - pz.pos.x, f.pos.z - pz.pos.z), spuren: spuren.anzahl },
     ausdauer: f.ausdauer, amBoden: f.amBoden, schwimmt: f.schwimmt, zeit: tageslauf.text(),
     umwelt: { jahreszeit: jahr.werte.name, wetter: wz.name, temperatur: wz.temperatur, wind: wz.windStaerke, nass: wz.bodenNass, matsch: wz.matsch, schnee: wz.schneedecke, eis: wz.eis,
-      figurNass: wirkung.zustand.nass, kaelte: wirkung.zustand.kaelte, hitze: wirkung.zustand.hitze, griff: rz.zustand === 'reitet' ? pz.griff : f.griff, spuren: spuren.sichtbar, sterne: himmel.sternzahl },
+      figurNass: wirkung.zustand.nass, kaelte: wirkung.zustand.kaelte, griff: rz.zustand === 'reitet' ? pz.griff : f.griff, spuren: spuren.sichtbar, sterne: himmel.sternzahl },
     lastKg: f.lastKg, fackel: fackel.zustand.an, stundenDauer: einstellungen.stundenDauer,
     perspektive: kam.zustand.modus, geraet: eingabe.zustand.geraet,
     speicher: speicher.status, grafik,
@@ -300,21 +340,24 @@ function baue() {
   function standDaten() {
     return {
       welt: WELT.id,
-      spieler: { x: f.pos.x, z: f.pos.z, gier: f.gier, ausdauer: f.ausdauer, ausdauerMax: f.ausdauerMax, fackel: fackel.zustand.an },
+      spieler: { x: f.pos.x, y: f.pos.y, z: f.pos.z, gier: f.gier, ausdauer: f.ausdauer, ausdauerMax: f.ausdauerMax, fackel: fackel.zustand.an },
       figur: { ...merkmale }, inventar: inventar.lies(),
       pferd: {
         vorhanden: true, x: pz.pos.x, z: pz.pos.z, gier: pz.gier, aufgesessen: rz.zustand === 'reitet',
         ausdauer: pz.ausdauer, ausdauerMax: pz.ausdauerMax, fell: pferd.farbe.fell, maehne: pferd.farbe.maehne,
       },
-      kamera: { modus: kam.zustand.modus, gier: kam.zustand.gier, neigung: kam.zustand.neigung },
+      dorf: dorf.lies(),
+      kamera: { modus: egoVor || kam.zustand.modus, gier: kam.zustand.gier, neigung: kam.zustand.neigung },
       zeit: { stunden: tageslauf.zustand.stunden },
       wetter: wetter.lies(), umwelt: wirkung.lies(), spuren: spuren.lies(),
       spielzeit: spiel.spielzeit,
     };
   }
-  function setzeFigur(x, z, gier) {
+  // y (optional): Höhe des Standorts (Obergeschoss)
+  function setzeFigur(x, z, gier, y = null) {
+    interaktion.abbrechen();
     if (rz.zustand !== 'frei') { reiten.setze(false); ui.setzeReiten(false); }
-    bewegung.setze(x, z, gier);
+    bewegung.setze(x, z, gier, y);
     beine.setzeZurueck(f);
     figur.setzeEgo(kam.zustand.modus === 'ego');
   }
@@ -340,6 +383,9 @@ function baue() {
   function wendeStandAn(s) {
     if (s.welt && s.welt !== WELT.id) throw new Error('Der Spielstand gehört zu einem anderen Gelände.');
     const sp = s.spieler || {};
+    interaktion.abbrechen();
+    // Dorf: geöffnete Türen, Läden und Truhen, aufgehobene und abgelegte Gegenstände (fehlen in älteren Ständen)
+    dorf.wende(s.dorf || {});
     kam.zustand.modus = s.kamera && s.kamera.modus === 'ego' ? 'ego' : 'schulter';
     kam.zustand.gier = (s.kamera && Number(s.kamera.gier)) || 0;
     kam.zustand.neigung = (s.kamera && Number(s.kamera.neigung)) || 0;
@@ -348,7 +394,7 @@ function baue() {
     merkmale = pruefeMerkmale(s.figur || {}); inventar.wende(s.inventar || {});
     baueFigur();
     const g = WELT.begehbar;
-    setzeFigur(Math.max(-g, Math.min(g, Number(sp.x) || 0)), Math.max(-g, Math.min(g, Number(sp.z) || 0)), Number(sp.gier) || 0);
+    setzeFigur(Math.max(-g, Math.min(g, Number(sp.x) || 0)), Math.max(-g, Math.min(g, Number(sp.z) || 0)), Number(sp.gier) || 0, sp.y !== null && sp.y !== undefined && Number.isFinite(Number(sp.y)) ? Number(sp.y) : null);
     f.ausdauerMax = Math.max(1, Number(sp.ausdauerMax) || CONFIG.ausdauer.max);
     // (ein Stand mit leerer Ausdauer bleibt leer; fehlt die Angabe, ist sie voll)
     f.ausdauer = Math.max(0, Math.min(f.ausdauerMax, Number.isFinite(Number(sp.ausdauer)) && sp.ausdauer !== null && sp.ausdauer !== undefined ? Number(sp.ausdauer) : f.ausdauerMax));
@@ -363,6 +409,7 @@ function baue() {
   }
   // d (optional): { merkmale, kleidung } aus dem Figurenbaukasten
   function neuesSpiel(d = null) {
+    interaktion.abbrechen(); dorf.wende({});
     kam.zustand.modus = 'schulter';
     kam.zustand.gier = WELT.start.blick; kam.zustand.neigung = -0.1;
     if (rz.zustand !== 'frei') { reiten.setze(false); ui.setzeReiten(false); }
@@ -408,10 +455,12 @@ function baue() {
     wetter.aktualisiere(dStunden, dt);
     wendeBodenAn();
     const reitet = rz.zustand === 'reitet';
-    wirkung.aktualisiere(dt, f, { lastKg: Math.max(0, f.lastKg - (traglast.kg - traglast.kgAusruestung)), kleidungWaerme: traglast.waerme, regenschutz: traglast.regenschutz, fackel: fackel.zustand.an, reitet, rastet: raffer });
+    // Im Haus weder Regen noch Wind; ein Feuer in der Nähe wärmt und trocknet
+    drinnen = reitet ? null : dorf.innen(f.pos.x, f.pos.z);
+    const fn = dorf.feuerBei(f.pos.x, f.pos.y, f.pos.z);
+    feuerWaerme = reitet ? 0 : fn.waerme; feuerAbstand = fn.abstand;
+    wirkung.aktualisiere(dt, f, { kleidungWaerme: traglast.waerme, regenschutz: traglast.regenschutz, fackel: fackel.zustand.an, reitet, rastet: raffer, innen: !!drinnen, feuer: feuerWaerme });
     spuren.aktualisiere(dt, wz);
-    // Regen löscht offene Flammen
-    if (fackel.zustand.an && wz.regenfall > UM.regenLoeschtAb && wirkung.zustand.an) { ui.setzeFackel(fackel.setze(false)); ui.meldung(MELDUNGEN.fackelRegen); }
     if (jahr.werte.jahreszeit !== jahreszeitAlt) {
       if (jahreszeitAlt !== null) ui.meldung(`Der ${jahr.werte.name} beginnt.`, '', 5000);
       jahreszeitAlt = jahr.werte.jahreszeit;
@@ -419,7 +468,6 @@ function baue() {
     if (!raffer) {
       if (wirkung.zustand.kaelte > UM.kaelteMeldungAb) zeigeHinweis('kalt');
       else if ((reitet ? pz.griff : f.griff) < 0.62 && (reitet ? pz.tempo : f.tempo) > 1) zeigeHinweis('rutschig');
-      else if (wirkung.zustand.hitze > 0.4 && f.sprintet) zeigeHinweis('hitze');
     }
   }
   // Anzeige und Darstellung je Bild: Himmel, Pflanzen, Schnee, Niederschlag, Geräusche
@@ -435,7 +483,8 @@ function baue() {
     NATUR.uHerbst.value = j.herbst; NATUR.uKahl.value = 1 - Math.min(1, j.laub * 1.4 + j.herbst * 0 + (j.jahreszeit === 'herbst' ? j.laub : 0));
     NATUR.uWind.value.set(Math.sin(wz.windRichtung), wz.windStaerke, Math.cos(wz.windRichtung));
     NATUR.uZeit.value += dt;
-    niederschlag.aktualisiere(dt, kam.kamera, wz.regenfall, wz.schneefall, wz.windStaerke, wz.windRichtung, himmel.werte.tag);
+    const frei = dorf.innen(kam.kamera.position.x, kam.kamera.position.z) ? 0 : 1, daempf = drinnen ? CONFIG.dorf.innenTon : 1;
+    niederschlag.aktualisiere(dt, kam.kamera, wz.regenfall * frei, wz.schneefall * frei, wz.windStaerke, wz.windRichtung, himmel.werte.tag);
     // Wasserrauschen: Nähe zum offenen Wasser (gelegentlich neu bestimmt)
     wasserUhrTon -= dt;
     if (wasserUhrTon <= 0) {
@@ -450,7 +499,8 @@ function baue() {
       } else wasserNaehe = 0;
     }
     const voegel = himmel.werte.tag * (j.jahreszeit === 'fruehling' || j.jahreszeit === 'sommer' ? 1 : j.jahreszeit === 'herbst' ? 0.3 : 0.05) * (1 - wz.niederschlag) * (1 - 0.5 * wz.nebel);
-    umweltton.aktualisiere(dt, { wind: wz.windStaerke, regen: wz.regenfall, wasserNaehe, voegel: spiel.laeuft && !spiel.pausiert ? voegel : 0 });
+    umweltton.aktualisiere(dt, { wind: wz.windStaerke * daempf, regen: wz.regenfall * daempf, wasserNaehe, voegel: spiel.laeuft && !spiel.pausiert ? voegel * daempf : 0 });
+    dorfton.knistern(dt, spiel.laeuft && !spiel.pausiert ? Math.max(0, 1 - feuerAbstand / CONFIG.dorf.feuer.knisternWeite) : 0);
   }
 
   // --- Hinweise ---
@@ -484,6 +534,7 @@ function baue() {
 
   // --- Hauptschleife ---
   const leer = { x: 0, y: 0, laufen: false, sprint: false, schleichen: false, springen: false, tempoMax: 0 };
+  let seitBlick = 9, stillSeit = 0, folgeGewicht = 0;
   let letzte = performance.now(), warRaffer = false;
 
   // Ein Simulationsschritt: Bewegung von Figur und Pferd, Animation, Zeit, Hinweise, Speichern
@@ -516,8 +567,9 @@ function baue() {
       if (mitteOffen && pz.tempo === 0) { mitteOffen = false; verhalten.setzeMitte(pz.pos.x, pz.pos.z); }
       pBewegung.aktualisiere(dt, mitteOffen ? null : verhalten.aktualisiere(dt, f.pos, rz.zustand === 'frei' && !raffer), 0);
       if (rz.zustand === 'frei') {
-        bewegung.aktualisiere(dt, ein, kam.zustand.gier, ego);
-        reiten.stossAb();
+        // Während eines Ablaufs (hinsetzen, aufheben, Tür …) führt die Interaktion die Figur
+        if (interaktion.aktiv) { interaktion.schritt(dt, ein, raffer); e.springen = false; }
+        else { bewegung.aktualisiere(dt, ein, kam.zustand.gier, ego); bewohner.stosse(f.pos, f.pos.y); reiten.stossAb(); }
         if (f.sprintLeer) eingabe.sprintErschoepft();
         if (f.gerettet) {
           // Im tiefen Wasser untergegangen: zurück am letzten sicheren Uferpunkt
@@ -536,7 +588,7 @@ function baue() {
     else if (ereignis === 'absprung') { ui.setzeReiten(false); eingabe.beendeSprint(); mitteOffen = true; }
     else if (ereignis === 'absteigen-eng') ui.meldung(MELDUNGEN.absteigenEng, 'schlecht');
     else if (ereignis === 'absteigen-wasser') ui.meldung(MELDUNGEN.absteigenWasser, 'schlecht');
-    if (rz.zustand === 'frei') beine.aktualisiere(dt, f);
+    if (rz.zustand === 'frei' && !interaktion.zustand.pose) beine.aktualisiere(dt, f);
     fackel.aktualisiere(dt, ego);
     if (rz.zustand === 'frei') wasserFigur(dt);
     wasserPferd(dt);
@@ -544,7 +596,13 @@ function baue() {
     ringe.aktualisiere(dt, 0.12 + 0.88 * himmel.werte.tag);
     // Bedienelement zum Auf- und Absitzen
     const auf = reiten.pruefeAufsitzen();
-    ui.setzePferdTaste(rz.zustand === 'reitet' ? 'ab' : auf.nah && auf.ok ? 'auf' : null);
+    ui.setzePferdTaste(rz.zustand === 'reitet' ? 'ab' : auf.nah && auf.ok && !interaktion.aktiv ? 'auf' : null);
+    // Dorf: Türen, Feuer und Bewohner; Bedienelement der Interaktion
+    dorf.aktualisiere(dt, { kamera: f.pos, figur: f.pos, windRichtung: wz.windRichtung, windStaerke: wz.windStaerke });
+    bewohner.aktualisiere(dt, f.pos, f.pos);
+    if (rz.zustand === 'frei' && !raffer) interaktion.suche();
+    ui.setzeAktionTaste(rz.zustand === 'frei' && (!raffer || interaktion.aktiv) ? interaktion.zustand.text : null);
+    if (rz.zustand === 'frei' && interaktion.zustand.kandidat && !raffer) zeigeHinweis('interaktion');
     if (auf.nah && !auf.ok && auf.grund) zeigeHinweis(auf.grund === 'wasser' ? 'aufsitzenWasser' : 'aufsitzenSteil');
 
     tageslauf.aktualisiere(dt);
@@ -574,7 +632,7 @@ function baue() {
       reitet ? { anteil: pz.ausdauer / pz.ausdauerMax, knapp: pz.erschoepft || pz.ausdauer < 15 } : null);
     const wu = wirkung.zustand;
     ui.setzeUmwelt(jahr.werte.name, wz.art === 'schnee' || wz.schneefall > 0.2 ? 'Schneefall' : wz.name,
-      wu.nass > 0.6 ? 'durchnässt' : null, wu.kaelte > UM.kaelteMeldungAb ? 'friert' : null, wu.hitze > 0.3 ? 'Hitze' : null);
+      wu.nass > 0.6 ? 'durchnässt' : null, wu.kaelte > UM.kaelteMeldungAb ? 'friert' : null);
   }
 
   // Für Tests: die Simulation mit festem Zeitschritt und vorgegebener Eingabe vorspulen.
@@ -589,6 +647,7 @@ function baue() {
     }
   }
 
+  const blase = new THREE.Vector3();
   function bild(jetzt) {
     requestAnimationFrame(bild);
     const echtDt = Math.min(0.25, Math.max(0.0001, (jetzt - letzte) / 1000));
@@ -599,6 +658,18 @@ function baue() {
 
     if (aktiv) {
       const e = eingabe.lies();
+      // Kamera folgt der Blickrichtung (wahlweise): nur bei Stick nach vorn oder im Stand, nie beim Wischen
+      if (e.blickX !== 0 || e.blickY !== 0) seitBlick = 0; else seitBlick += echtDt;
+      if (einstellungen.kameraFolgt && !tageslauf.imZeitraffer && (rz.zustand === 'frei' || rz.zustand === 'reitet')) {
+        const KF = CONFIG.kamera.folgen, reitet = rz.zustand === 'reitet', st = Math.hypot(e.x, e.y), tempo = reitet ? pz.tempo : f.tempo;
+        stillSeit = st < 0.01 && tempo < 0.3 ? stillSeit + echtDt : 0;
+        let gewicht = 0;
+        if (st >= 0.01) gewicht = Math.max(0, Math.min(1, (e.y / st - KF.vornAb) / (1 - KF.vornAb)));
+        else gewicht = tempo >= 0.3 || stillSeit > KF.ruheNachSek ? 1 : 0;
+        if (seitBlick < KF.pauseSek || (kam.zustand.modus === 'ego' && !reitet)) gewicht = 0;
+        kam.folge(echtDt, reitet ? pz.gier : f.gier, gewicht);
+        folgeGewicht = gewicht;
+      } else folgeGewicht = 0;
       kam.drehe(e.blickX, e.blickY);
       e.blickX = 0; e.blickY = 0;
       simSchritt(dt, e);
@@ -614,6 +685,12 @@ function baue() {
     gras.aktualisiere(dt, f.pos);
     wald.aktualisiere(kam.kamera.position, stufe.sichtweite);
     renderer.render(szene, kam.kamera);
+    // Sprechblase über dem Dorfbewohner, der gerade spricht
+    const sp = bewohner.sprech;
+    if (aktiv && sp.bewohner) {
+      blase.copy(sp.bewohner.pos); blase.y += 1.95; blase.project(kam.kamera);
+      ui.setzeSprechblase(blase.z < 1 ? sp.text : null, (blase.x * 0.5 + 0.5) * innerWidth, (0.5 - blase.y * 0.5) * innerHeight);
+    } else ui.setzeSprechblase(null);
     diagnose.aktualisiere(echtDt);
   }
 
@@ -631,12 +708,12 @@ function baue() {
     beine.aktualisiere(0.016, f);
     return 'ok';
   }
-  ui.setzeInventarQuelle(() => ({ kleidung: inventar.zustand.kleidung, ausruestung: inventar.zustand.ausruestung, werte: inventar.werte(), last: bewegung.last() }));
+  ui.setzeInventarQuelle(() => ({ kleidung: inventar.zustand.kleidung, ausruestung: inventar.zustand.ausruestung, sachen: inventar.zustand.sachen, werte: inventar.werte(), last: bewegung.last() }));
 
   return {
-    renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, bewegung, inventar, aendereInventar,
+    renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, bewegung, inventar, aendereInventar, dorf, bewohner, interaktion, dorfton,
     get figur() { return figur; }, get beine() { return beine; }, get fackel() { return fackel; }, get reiten() { return reiten; }, get merkmale() { return merkmale; },
-    pferd, pferdeton, spuren, spritzer, ringe, jahr, wetter, wirkung, niederschlag, umweltton, natur: NATUR, setzeUmweltSofort, umweltBild, setzePferd, faerbePferd, zeigeHinweis,
+    pferd, pferdeton, spuren, spritzer, ringe, jahr, wetter, wirkung, niederschlag, umweltton, natur: NATUR, setzeUmweltSofort, umweltBild, get folgeGewicht() { return folgeGewicht; }, setzePferd, faerbePferd, zeigeHinweis,
     absprung() { ui.setzeReiten(false); eingabe.beendeSprint(); mitteOffen = true; },
     kam, eingabe, qualitaet, f, standDaten, wendeStandAn, neuesSpiel, speichere, wendeEinstellungenAn, simuliere, setzeFigur,
   };
@@ -675,7 +752,7 @@ function aktion(name, wert) {
       const e = S.aendereInventar(wert);
       if (e === 'reitet') ui.meldung('Die Ausrüstung lässt sich nur zu Fuß ändern.', 'schlecht');
       S.speichere('auto');
-      ui.zeigeMenue('inventar');
+      ui.aktualisiereInventar();
       break;
     }
     case 'menue':
@@ -708,6 +785,8 @@ function aktion(name, wert) {
       // Aufsitzen am Pferd, Absteigen im Sattel (das Pferd hält dafür zuerst an)
       if (!spiel.laeuft || spiel.pausiert || S.tageslauf.imZeitraffer) break;
       const r = S.reiten;
+      // Taste E: Liegt ein Ziel der Interaktion in Reichweite, gilt sie diesem (das Pferd hat seine eigene Bildschirmtaste)
+      if (r.zustand.zustand === 'frei' && (S.interaktion.aktiv || (wert !== 'taste' && S.interaktion.zustand.kandidat))) { if (wert !== 'taste') aktion('aktion'); break; }
       if (r.zustand.zustand === 'frei') {
         const p = r.pruefeAufsitzen();
         if (p.nah && !p.ok && p.grund) S.zeigeHinweis(p.grund === 'wasser' ? 'aufsitzenWasser' : 'aufsitzenSteil');
@@ -720,10 +799,27 @@ function aktion(name, wert) {
       }
       break;
     }
+    case 'aktion':
+      // Bedienelement der Interaktion: Ablauf beginnen bzw. im laufenden Ablauf weiterschalten (aufstehen, umkehren)
+      if (!spiel.laeuft || spiel.pausiert || S.reiten.zustand.zustand !== 'frei') break;
+      if (S.tageslauf.imZeitraffer && !S.interaktion.aktiv) break;
+      S.interaktion.starte();
+      break;
+    case 'ablegen':
+      if (S.reiten.zustand.zustand !== 'frei' || S.interaktion.aktiv || !S.f.amBoden || S.f.schwimmt) { ui.meldung('Ablegen ist nur im Stand zu Fuß möglich.', 'schlecht'); break; }
+      if (S.interaktion.lege(String(wert))) { S.speichere('auto'); ui.aktualisiereInventar(); }
+      break;
+    case 'zumDorf': {
+      // Testhilfe: Figur (oder Pferd und Reiter) an den Dorfrand setzen
+      const a = S.dorf.ankunft, zr = S.reiten.zustand.zustand;
+      if (zr === 'reitet') S.setzePferd(a.x, a.z, a.gier, true); else if (zr === 'frei') S.setzeFigur(a.x, a.z, a.gier); else break;
+      S.kam.zustand.gier = a.gier;
+      if (ui.menueOffen) { ui.schliesseMenue(); pausiere(false); }
+      break;
+    }
     case 'fackel':
       if (!spiel.laeuft || spiel.pausiert) break;
       if (S.f.schwimmt || S.f.sinkt) { ui.meldung('Im Wasser lässt sich keine Fackel halten.'); break; }
-      if (!S.fackel.zustand.an && S.wetter.zustand.regenfall > CONFIG.umwelt.regenLoeschtAb && S.wirkung.zustand.an) { ui.meldung(MELDUNGEN.fackelRegen); break; }
       ui.setzeFackel(S.fackel.schalte());
       break;
     case 'jahreszeitWeiter':
@@ -764,6 +860,7 @@ function aktion(name, wert) {
       else if (n === 'wetter') { S.wetter.halteFest(w === 'auto' ? null : String(w)); break; }
       else if (n === 'fell') { S.faerbePferd(String(w), S.pferd.farbe.maehne); S.speichere('auto'); break; }
       else if (n === 'maehne') { S.faerbePferd(S.pferd.farbe.fell, String(w)); S.speichere('auto'); break; }
+      else if (n === 'kamerafolgt') einstellungen.kameraFolgt = !!w;
       else if (n === 'hinweise') { einstellungen.hinweise = !!w; if (!w) ui.verbergeHinweis(); }
       S.wendeEinstellungenAn();
       if (n === 'laut' || n === 'stumm') ton.pruefton();

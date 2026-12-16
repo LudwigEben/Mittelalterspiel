@@ -37,7 +37,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
   let phase = 0, warBewegt = false, warAmBoden = true, warImWasser = false;
   let hueftY = 0, armSchwung = 0, bereit = false, stillSeit = 0, schwimmPhase = 0;
   let letzteGier = 0, drehrate = 0, rumpfGier = 0, ausWasser = 0, laufAnteil = 0;
-  let z = null, lx = 1, lz = 0, schrittlaenge = 0.6, hockeNach = 0;
+  let z = null, lx = 1, lz = 0, schrittlaenge = 0.6, hockeNach = 0, sprintAnteil = 0;
   const H = new THREE.Vector3(), K = new THREE.Vector3(), A = new THREE.Vector3(), T = new THREE.Vector3();
   const n = new THREE.Vector3(), beuge = new THREE.Vector3(), r = new THREE.Vector3();
 
@@ -493,10 +493,11 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
     figur.kopf.rotation.set(-figur.rumpf.rotation.x * (imWasser ? 0.85 : 0.6), -rollen * 0.8, 0);
     const schwungZiel = bewegt ? G.arm : z.amBoden || imWasser ? 0 : 0.3;
     armSchwung += (schwungZiel - armSchwung) * (1 - Math.exp(-dt * 8));
+    sprintAnteil += ((bewegt ? klemme((z.tempo - B.laufen) / (B.sprint - B.laufen), 0, 1) : 0) - sprintAnteil) * (1 - Math.exp(-dt * 8));
     for (const a of figur.arme) {
       // (in der Hocke vor dem Sprung holen beide Arme nach hinten aus und schwingen beim Absprung nach vorn)
       const gehX = a.seite * Math.sin(2 * Math.PI * phase) * armSchwung * (1 - hockeNach) - z.duck * 0.25 + hocke * 0.9 - (hockeNach - hocke) * 0.9;
-      const gehE = -(0.18 + laufAnteil * 1.0 * Math.min(1, armSchwung * 2)) - z.duck * 0.5;
+      const gehE = -(0.18 + laufAnteil * 1.0 * Math.min(1, armSchwung * 2) + S.sprintEllbogen * sprintAnteil) - z.duck * 0.5;
       // Kraul: Zug unter Wasser (Arm von vorn nach unten und hinten), Rückführung über Wasser
       // (angewinkelt von hinten nach oben und vorn); die Arme arbeiten im Wechsel
       const ph = (((schwimmPhase + (a.seite > 0 ? 0 : 0.5)) % 1) + 1) % 1;
@@ -506,7 +507,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
       const kraulE = imZug ? -0.25 - 0.55 * Math.sin(Math.PI * u) : -1.35 * Math.sin(Math.PI * u);
       a.schulter.rotation.y = 0;
       a.schulter.rotation.x = mische(gehX, kraulX, sw);
-      a.schulter.rotation.z = a.seite * mische(0.09, 0.2, sw);
+      a.schulter.rotation.z = a.seite * mische(mische(0.09, S.sprintArmEng, sprintAnteil), 0.2, sw);
       a.ellbogen.rotation.x = mische(gehE, kraulE, sw);
     }
     for (const f of fuesse) f.knieEigen = false;
@@ -540,7 +541,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
     fuesse.forEach((f, i) => {
       const q = s.fuss[i];
       f.pos.set(q.x, q.y, q.z);
-      f.schwingt = false; f.gier = s.gier + f.seite * 0.25 * s.arm; f.neigung = q.neigung || 0; f.hang = 0; f.abroll = 0; f.abrollRest = 0; f.knieY = 0.1;
+      f.schwingt = false; f.gier = s.gier + f.seite * 0.25 * s.arm; f.neigung = q.neigung || 0; f.hang = 0; f.abroll = 0; f.abrollRest = 0; f.knieY = 0.1 + (q.knieHoch || 0);
       // Knie nach vorn und außen (um den Pferdeleib)
       f.knieEigen = true;
       f.knieX = sinG + lx * f.seite * 0.9 * s.arm; f.knieZ = cosG + lz * f.seite * 0.9 * s.arm;

@@ -1,9 +1,9 @@
 // Zentrale Konfiguration: alle Stellschrauben des Spiels an einer Stelle.
 // Spielinhalte (Orte, Hindernisse, Texte) stehen in src/daten/.
 
-export const VERSION = '0.3.0';
-export const STUFE = '2';
-export const SPIELSTAND_VERSION = 3;
+export const VERSION = '0.4.0';
+export const STUFE = '4a';
+export const SPIELSTAND_VERSION = 5;
 // Baustand: wird beim Build automatisch gesetzt (Datum, Uhrzeit, Kurzkennung des Commits)
 export const BAUSTAND = typeof __BAUSTAND__ === 'string' ? __BAUSTAND__ : 'Entwicklung';
 
@@ -134,7 +134,7 @@ export const CONFIG = {
       schleichen: { schritt: 0.24, stand: 0.60, hub: 0.03,  arm: 0.08, neigung: 0.0,  wippen: 0.006, versatz: 0.0 },
       gehen:      { schritt: 0.38, stand: 0.50, hub: 0.035, arm: 0.26, neigung: 0.03, wippen: 0.010, versatz: 0.04 },
       laufen:     { schritt: 0.76, stand: 0.24, hub: 0.13,  arm: 0.5,  neigung: 0.11, wippen: 0.018, versatz: 0.1 },
-      sprint:     { schritt: 1.08, stand: 0.24, hub: 0.21,  arm: 0.75, neigung: 0.19, wippen: 0.02,  versatz: 0.27 },
+      sprint:     { schritt: 1.17, stand: 0.225, hub: 0.23, arm: 1.05, neigung: 0.31, wippen: 0.02,  versatz: 0.27 },
     },
     gangRate: 9,            // 1/s, wie schnell die Gangwerte dem Tempo folgen
     bewegtAb: 0.35,         // m/s, ab diesem Tempo beginnt der Schrittzyklus …
@@ -169,6 +169,9 @@ export const CONFIG = {
     duckTiefe: 0.14,        // Anteil der Körpergröße, um den das Becken sinkt
     duckNeigung: 0.42,      // rad, Rumpf nach vorn
     duckRate: 7,            // 1/s, Tempo des Duckens
+    // Sprint: Arme eng angewinkelt am Körper, kräftiger Schwung
+    sprintEllbogen: 0.62,   // rad, zusätzliche Beugung der Ellbogen im Sprint (über die Laufhaltung hinaus)
+    sprintArmEng: 0.01,     // rad, Abspreizen der Arme im Sprint (Laufen: 0,09)
     // Sprung: kurze, tiefe Hocke vor dem Absprung
     sprungHockeTiefe: 0.2,  // Anteil der Körpergröße, um den das Becken in der Hocke sinkt
     sprungHockeNeigung: 0.4,// rad, Rumpf nach vorn
@@ -243,6 +246,13 @@ export const CONFIG = {
       spritzerAb: 0.04,     // m Wassertiefe, ab der die Hufe Wasser aufspritzen
       spritzerJeHuf: 7,     // Tropfen je Hufschlag (im Galopp mehr)
     },
+    // Treppen und Stufen: Das Pferd geht sie Schritt für Schritt wie die Figur
+    treppe: {
+      stufeMax: 0.3,        // m, höchste Stufe, die es hinaufsteigt
+      abstiegMax: 0.32,     // m, höchste Stufe, die es hinabsteigt (höhere Kanten betritt es nicht)
+      tempo: 1.5,           // m/s, Höchsttempo auf Stufen
+      glaetten: 12,         // 1/s, Glätten der Körperhöhe über die Stufen
+    },
     sprung: {
       stufe: 0.3,           // m, bis zu dieser Höhe steigt das Pferd ohne Sprung darüber
       hoeheMax: 1.05,       // m, höchstes Hindernis, das es überspringt; höhere blocken
@@ -266,12 +276,13 @@ export const CONFIG = {
       heranMaxSek: 7,       // s, danach bricht das Herantreten ab
       seitenAbstand: 0.85,  // m neben dem Pferd steht die Figur vor dem Aufsitzen und nach dem Absteigen
       neigungMax: 0.3,      // steilere Hänge: kein Aufsitzen
-      wasserMax: 0.15,      // m, tieferes Wasser: kein Aufsitzen
+      wasserRand: 0.1,      // m: Aufsitzen und Absteigen sind im Wasser möglich, solange es so viel flacher ist als die Schwimmtiefe der Figur
       tempoMax: 0.35,       // m/s, das Pferd muss stehen
     },
     // Abspringen aus der Bewegung mit Sturzrolle (gesteuerter Ablauf, ohne Schaden)
     abspringen: {
       tempoAb: 0.6,         // m/s, ab diesem Tempo des Pferdes springt die Figur ab, statt abzusteigen
+      wasserMax: 0.15,      // m, die Sturzrolle gibt es nur an Land: in tieferem Wasser hält das Pferd zuerst an
       tempoMax: 7.5,        // m/s, höchstens so viel Tempo des Pferdes nimmt die Figur mit
       tempoAnteil: 0.8,     // Anteil des Tempos, den sie mitnimmt
       seitTempo: 2.2,       // m/s zur Seite
@@ -319,7 +330,7 @@ export const CONFIG = {
       zielAnteil: 0.7,      // Anteil des Radius, in dem es seine Ziele wählt
       rand: 1.0,            // m, so viel Abstand hält es zum Rand des Areals
       ankunft: 0.9,         // m, so nah am Ziel bleibt es stehen
-      traenkeAbstand: 1.5,  // m, so nah an der Wasserstelle bleibt es stehen und trinkt
+      traenkeAbstand: 1.0,  // m, so nah an der Wasserstelle bleibt es stehen und trinkt (das Maul reicht dann ins Wasser)
       auslenkung: 0.5,      // gedachte Stickauslenkung beim Wandern
       schrittTempo: 1.0,    // m/s, gemächlicher Schritt
       trabTempo: 3.7,       // m/s, kurzer ruhiger Trab
@@ -328,13 +339,16 @@ export const CONFIG = {
       wendeAb: 0.9,         // rad Abweichung vom Ziel, ab der es nahezu auf der Stelle wendet
       wendeTempo: 0.3,      // m/s dabei
       voraus: 1.3,          // m, so weit voraus prüft es den Boden
-      wasserMax: 0.35,      // m, tieferes Wasser betritt es nicht
-      trinkTiefe: [0.04, 0.3], // m, Wassertiefe einer Stelle zum Trinken
+      wasserMax: 0.45,      // m, tieferes Wasser betritt es nicht
+      trinkTiefe: [0.03, 0.4], // m, Wassertiefe einer Stelle zum Trinken
+      trinkenAmWasser: 0.75,  // Anteil: Steht es am oder im flachen Wasser, trinkt es meist
+      trinkenPause: 45,       // s, so lange trinkt es danach nicht wieder
+      trinkenNachAbsteigen: 15, // s nach dem Absteigen, bis es zur Wasserstelle geht (falls eine im Areal liegt)
       stehen: [5, 12], grasen: [9, 20], umsehen: [6, 12], trinken: [5, 9],
       wandernMax: 16,       // s, danach bricht es eine Wanderung ab
-      trinkenSpaetestens: 150, // s, nach dieser Zeit ohne Trinken geht es zur Wasserstelle (falls eine im Areal liegt)
+      trinkenSpaetestens: 90, // s, nach dieser Zeit ohne Trinken geht es zur Wasserstelle (falls eine im Areal liegt)
       blickWechsel: [1.4, 3.2],
-      anteile: { trinken: 0.12, grasen: 0.5, wandern: 0.2 },     // auf Wiese und Weide; Rest: stehen
+      anteile: { trinken: 0.2, grasen: 0.45, wandern: 0.2 },     // auf Wiese und Weide; Rest: stehen
       wald: { umsehen: 0.5, wandern: 0.2 },                      // im Wald; Rest: stehen
     },
     // Kopf und Hals: Nicken im Takt des Gangs, Wendung in die Kurve, Ausgleich beim Anhalten
@@ -430,6 +444,16 @@ export const CONFIG = {
       schwankenMax: 0.07,   // m, größte Auslenkung der Kamera
       sichtfeldGalopp: 7,   // Grad, um die sich der Blickwinkel im vollen Galopp weitet
     },
+    // „Kamera folgt der Blickrichtung“ (Einstellungen, Standard aus): Die Kamera schwenkt gedämpft hinter die
+    // Figur bzw. das Pferd. Sie folgt nur, wenn der Stick nach vorn zeigt oder die Figur steht: Stick zur Seite
+    // oder nach hinten dreht die Kamera nicht (sonst liefe die Figur endlos im Kreis).
+    folgen: {
+      rate: 2.2,            // 1/s, Dämpfung des Schwenks
+      tempoMax: 1.6,        // rad/s, höchstes Drehtempo
+      vornAb: 0.5,          // Anteil der Stickrichtung nach vorn (Kosinus), unter dem die Kamera nicht folgt (0,5 = 60°)
+      pauseSek: 1.5,        // s nach dem Wischen, in denen die Kamera nicht folgt
+      ruheNachSek: 0.8,     // s Stillstand, nach denen sie hinter die stehende Figur schwenkt
+    },
     empfindlichkeitMaus: 0.0024,
     empfindlichkeitTouch: 0.0052,
     neigungMin: -1.25,
@@ -515,11 +539,6 @@ export const CONFIG = {
     schneeAb: 0.2,          // ab dieser Schneedecke gilt der Boden als Schnee (schwieriger Untergrund)
     matschAb: 0.45,         // ab diesem Wert gilt weicher Boden als Matsch
     matschBoden: ['gras', 'waldboden', 'weg', 'ufer'],   // Untergründe, die matschig werden
-    // Hitze: verteuert den Sprint und verlangsamt die Erholung
-    hitzeAb: 24, hitzeVoll: 32,   // °C
-    hitzeSprint: 0.6,       // Mehrverbrauch im Sprint bei voller Hitze (Anteil)
-    hitzeErholung: 0.5,     // Minderung der Erholung bei voller Hitze (Anteil)
-    hitzeLastProKg: 0.02,   // je kg Ausrüstung verschärft sich die Hitze um diesen Anteil
     // Auskühlen der Figur: Kälte, Nässe und Wind kühlen aus, Kleidung schützt
     kaelteAb: 9,            // °C gefühlte Temperatur, unter der die Figur auskühlt
     kaelteProGradSek: 0.0006, // Auskühlen je Sekunde und Grad darunter
@@ -528,13 +547,15 @@ export const CONFIG = {
     nassKaelte: 9,          // °C gefühlte Abkühlung, wenn die Figur durchnässt ist
     bewegungWaerme: 4,      // °C gefühlte Erwärmung im Sprint (Laufen die Hälfte)
     fackelWaerme: 3,        // °C mit brennender Fackel
+    feuerWaerme: 16,        // °C dicht an einer Feuerstelle (nimmt mit dem Abstand ab)
+    feuerTrocknen: 0.03,    // Trocknen je Sekunde dicht am Feuer
+    feuerAufwaermen: 0.05,  // Erholung von der Kälte je Sekunde dicht am Feuer
     kleidungWaerme: 4,      // °C Schutz der einfachen Kleidung des Knappen (ab Stufe 3 je Kleidungsstück)
     nassProSekRegen: 0.02,  // Durchnässen der Figur je Sekunde bei vollem Regen
     trocknenProSek: 0.004,  // Trocknen je Sekunde (in Sonne und Wärme schneller)
     kaelteErholung: 0.6,    // Minderung der Erholung der Ausdauer bei voller Auskühlung (Anteil)
     kaelteTempo: 0.1,       // Tempoverlust bei voller Auskühlung (Anteil)
     kaelteMeldungAb: 0.5,   // ab diesem Wert erscheint „Sie frieren“
-    regenLoeschtAb: 0.35,   // ab dieser Regenstärke erlischt die Fackel
     nebelSicht: 0.16,       // Anteil der Sichtweite im dichten Nebel
     regenSicht: 0.55,       // Anteil der Sichtweite im starken Regen
   },
@@ -579,6 +600,61 @@ export const CONFIG = {
     armEgo: { schulter: -0.95, ellbogen: -0.55, aussen: 0.5 },
   },
 
+  // Dorf (Stufe 4a): Gebäude, Feuerstellen, Türen, Läden, Truhen. Obergrenzen mit Blick auf das Tablet.
+  dorf: {
+    aktivRadius: 110,       // m um die Dorfmitte: nur hier werden Feuer, Rauch und Innenräume berechnet
+    innenSicht: 30,         // m, bis hierhin ist ein Innenraum sichtbar
+    lichterMax: 3,          // Punktlichter der Feuer im Vorrat (die nächsten Feuer leuchten)
+    rauchJeFeuerMax: 8,
+    // je Qualitätsstufe: Lichter der Feuer, Rauchwolken je Feuer, Zahl der Dorfbewohner, ihre Sichtweite (m)
+    stufen: {
+      niedrig: { lichter: 1, rauch: 3, bewohner: 6, bewohnerSicht: 60 },
+      mittel:  { lichter: 2, rauch: 5, bewohner: 8, bewohnerSicht: 90 },
+      hoch:    { lichter: 3, rauch: 8, bewohner: 8, bewohnerSicht: 130 },
+    },
+    abgelegtMax: 24,        // so viele abgelegte Gegenstände bleiben liegen (der älteste verschwindet)
+    tuer: { breite: 0.9, hoehe: 2.05, winkel: 1.62, dauer: 0.6 },   // m, m, rad, s
+    ladenWinkel: 1.9, ladenDauer: 0.5, truheWinkel: 1.25, truheDauer: 0.5,
+    feuer: {
+      staerke: 15, reichweite: 13, abfall: 1.5, farbe: 0xff9a45, flackern: 0.2, flackerTempo: 9,
+      waermeRadius: 3.6,    // m, bis hierhin wärmt und trocknet ein Feuer (volle Wirkung bis 1 m)
+      knisternWeite: 14,    // m, bis hierhin ist das Knistern zu hören
+    },
+    rauchHoehe: 5.5, rauchTempo: 0.16, rauchWind: 7,   // m, Umläufe je Sekunde, m Abdrift bei vollem Wind
+    innenTon: 0.3,          // Anteil von Regen- und Windgeräusch im Haus
+  },
+
+  // Interaktion (Stufe 4a): Bedienelement an Dingen und Figuren, Abläufe mit festen Ankerpunkten
+  interaktion: {
+    reichweite: 1.25,       // m, Grundwert (einzelne Ziele haben eigene Werte)
+    stockwerk: 1.2,         // m, größter Höhenunterschied zwischen Figur und Ziel
+    hinTempo: 1.9,          // m/s, Tempo auf dem Weg zum Ankerpunkt
+    hinMaxSek: 2.6,         // s, danach gilt der Ankerpunkt als nicht erreichbar
+    ankerNah: 0.1,          // m, so nah gilt der Ankerpunkt als erreicht
+    ankerWeit: 0.6,         // m, aus dieser Nähe wird die Figur notfalls weich an den Punkt geführt
+    drehSek: 0.22,
+    dauer: {                // s, Abschnitte der Abläufe
+      buecken: 0.42, aufrichten: 0.36, setzen: 0.62, aufstehen: 0.55, greifen: 0.28, loslassen: 0.25,
+      hinlegen: 1.1, aufwachen: 1.0, herantreten: 0.35, ziehen: 2.4, trinken: 1.3, anzuenden: 0.6, reichen: 0.9, obenSteigen: 0.6,
+    },
+    leiterTempo: 0.85,      // m/s entlang der Leiter
+    sprosse: 0.3,           // m, Abstand der Sprossen
+    freiSuche: 2.5,         // m, so weit wird nach einem freien Platz gesucht, wenn die Figur festsitzt
+  },
+
+  // Dorfbewohner (Stufe 4a): einfache Platzhalterfiguren mit festen Abläufen
+  bewohner: {
+    tempo: 1.15,            // m/s
+    radius: 0.3,            // m
+    blickAb: 4.5,           // m, ab hier wendet ein Bewohner den Kopf zur Figur
+    ausweichAb: 0.95,       // m, ab hier tritt er zur Seite
+    ausweichWeg: 0.7,       // m
+    sprechSek: 4.5,         // s, Dauer der Sprechblase
+    ansprechWeite: 2.0,     // m
+    pauseSek: [3, 8],       // s, Pause an den Wegpunkten
+    hammerSek: 0.95,        // s je Hammerschlag
+  },
+
   qualitaet: {
     stufen: {
       niedrig: { name: 'niedrig', sichtweite: 190, schatten: 0,    schattenRadius: 0,  pixel: 1.0,  pflanzen: 1200, partikel: 500 },
@@ -606,6 +682,7 @@ export const CONFIG = {
   ton: { lautstaerke: 0.7 },
   // Geräusche der Umwelt (Pegel 0 … 1)
   umweltton: { schritt: 0.5, donner: 0.9, wind: 0.5, regen: 0.35, bach: 0.22, vogel: 0.08, vogelAlleSek: [3, 12], bachWeite: 26 },
+  dorfton: { tuer: 0.5, truhe: 0.4, laden: 0.35, feuer: 0.3, hammer: 0.5, brunnen: 0.4 },
 
   graswelt: { kachel: 64 },   // m, Kantenlänge des mitwandernden Grasfelds
 };
