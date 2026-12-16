@@ -1,6 +1,7 @@
 // Testläufer: prüft zuerst die Nachweise der externen Dateien und führt dann alle Browsertests nacheinander aus
 // (tests/stufe*.mjs, danach tests/x-*.mjs). Jede Datei läuft als eigener Prozess; scheitert eine, laufen die
-// übrigen trotzdem. Aufruf: npm test [-- <Namensteil>]   (vorher bauen: npm run build)
+// übrigen trotzdem. Vorher wird gebaut (die Tests laufen gegen dist), außer mit TEST_OHNE_BAU=1.
+// Aufruf: npm test [-- <Namensteil>]
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +16,12 @@ const ergebnis = [];
 if (!filter) {
   const n = spawnSync(process.execPath, [path.join(HIER, '..', 'werkzeuge', 'nachweise.mjs'), '--pruefe'], { stdio: 'inherit' });
   ergebnis.push(['Nachweise', n.status === 0]);
+}
+if (!process.env.TEST_OHNE_BAU) {
+  // (ein veralteter Build ließe die Tests gegen den Stand von gestern laufen)
+  const bau = spawnSync(process.execPath, [path.join(HIER, '..', 'node_modules', 'vite', 'bin', 'vite.js'), 'build'], { cwd: path.join(HIER, '..'), stdio: ['ignore', 'ignore', 'inherit'] });
+  if (bau.status !== 0) { console.log('ABBRUCH: Der Build ist gescheitert.'); process.exit(1); }
+  console.log('Build: ok');
 }
 for (const name of dateien) {
   console.log(`\n=================== ${name} ===================`);

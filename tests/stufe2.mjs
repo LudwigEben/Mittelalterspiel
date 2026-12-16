@@ -276,7 +276,7 @@ try {
     T.jahr(0.3, 10); T.wetter('sonne'); T.start(fu.x - 6, fu.z, OST); await new Promise((r) => setTimeout(r, 700)); await bilder(2); aus.bach = s.umweltton.zaehler.bach;
     T.start(-200, 200, OST); await new Promise((r) => setTimeout(r, 700)); await bilder(2); aus.bachFern = s.umweltton.zaehler.bach;
     const alt = s.CONFIG.umweltton.vogelAlleSek; s.CONFIG.umweltton.vogelAlleSek = [0.2, 0.4]; const v0 = s.umweltton.zaehler.vogel, tv = performance.now(); while (performance.now() - tv < 12000 && s.umweltton.zaehler.vogel < v0 + 2) await bilder(2); aus.voegel = s.umweltton.zaehler.vogel - v0;
-    T.jahr(0.3, 1); const v1 = s.umweltton.zaehler.vogel; await new Promise((r) => setTimeout(r, 1500)); aus.voegelNachts = s.umweltton.zaehler.vogel - v1; s.CONFIG.umweltton.vogelAlleSek = alt;
+    T.jahr(0.3, 1); await bilder(3); const v1 = s.umweltton.zaehler.vogel; await new Promise((r) => setTimeout(r, 1500)); aus.voegelNachts = s.umweltton.zaehler.vogel - v1; s.CONFIG.umweltton.vogelAlleSek = alt;
     return aus;
   });
   pruefe('Schritte klingen je Untergrund verschieden', gt.klang.gras === 'gras' && gt.klang.hof === 'erde' && gt.klang.sand === 'sand' && gt.klang.wasser === 'wasser' && gt.klang.schnee === 'schnee' && gt.klang.wald === 'laub', Object.entries(gt.klang).map(([k, v]) => `${k}: ${v}`).join(', '));
