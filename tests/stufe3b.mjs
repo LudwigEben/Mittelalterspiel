@@ -217,12 +217,12 @@ try {
   let finger = 1;
   const tippe = async (sel) => { const p = await mitte(sel); finger++; await touch('touchStart', [STICK, [p[0], p[1], finger]]); await warte(50); await touch('touchMove', [STICK]); };
   await tippe('#k-sprint');
-  await seite.waitForFunction(() => window.__spiel.pferd.zustand.tempo > 11, null, { timeout: 20000 });
+  await seite.waitForFunction(() => window.__spiel.pferd.zustand.tempo > 11, null, { timeout: 100000 });
   const vor = await z(seite, () => ({ tempo: window.__spiel.pferd.zustand.tempo, finger: window.__spiel.eingabe.stickFinger }));
   await tippe('#k-pferd');
   const sprung = await z(seite, async () => { const s = window.__spiel; for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); return { zustand: s.reiten.zustand.zustand, tempoRolle: s.reiten.zustand.rolle ? s.reiten.zustand.rolle.tempo : 0, finger: s.eingabe.stickFinger }; });
   pruefe('Im vollen Galopp mit gehaltenem Stick: „Absteigen“ löst sofort das Abspringen aus (das Pferd bremst nicht vorher)', vor.tempo > 11 && vor.finger !== null && sprung.zustand === 'abspringen' && sprung.tempoRolle > 11 && sprung.finger !== null, `bei ${f2(sprung.tempoRolle)} m/s`);
-  const frei = await seite.waitForFunction(() => window.__spiel.reiten.zustand.zustand === 'frei', null, { timeout: 15000 }).then(() => true, () => false);
+  const frei = await seite.waitForFunction(() => window.__spiel.reiten.zustand.zustand === 'frei', null, { timeout: 75000 }).then(() => true, () => false);
   // Fackel und Sicht bei gehaltenem Stick
   await tippe('#k-fackel'); await tippe('#k-sicht');
   pruefe('Auch „Fackel“ und „Sicht“ reagieren bei gehaltenem Stick', frei && await z(seite, () => window.__spiel.fackel.zustand.an && window.__spiel.kam.zustand.modus === 'ego'));

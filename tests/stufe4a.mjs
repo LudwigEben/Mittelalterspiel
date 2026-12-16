@@ -447,7 +447,7 @@ try {
   // Ein Finger ruht auf dem Stick (ohne Auslenkung), ein zweiter tippt auf das Bedienelement
   await touch('touchStart', [[st[0], st[1], 1]]);
   await touch('touchStart', [[st[0], st[1], 1], [ak[0], ak[1], 2]]); await warte(60); await touch('touchMove', [[st[0], st[1], 1]]);
-  await seite.waitForFunction(() => !window.__spiel.interaktion.aktiv && window.__spiel.inventar.zustand.sachen.holzscheit === 1, null, { timeout: 8000 }).catch(() => {});
+  await seite.waitForFunction(() => !window.__spiel.interaktion.aktiv && window.__spiel.inventar.zustand.sachen.holzscheit === 1, null, { timeout: 40000 }).catch(() => {});
   const tab = await z(seite, () => { const s = window.__spiel; return { inv: { ...s.inventar.zustand.sachen }, finger: s.eingabe.stickFinger }; });
   await touch('touchEnd', []);
   pruefe('Tablet: Das Bedienelement „Holzscheit aufheben“ reagiert, während ein Finger den Stick hält', knopf.sichtbar && knopf.text === 'Holzscheit aufheben' && tab.inv.holzscheit === 1 && tab.finger !== null, knopf.text);

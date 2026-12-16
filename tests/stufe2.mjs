@@ -64,7 +64,7 @@ try {
   // Zeitraffer zur nächsten Jahreszeit (Einstellungen, zum Testen)
   await z(seite, () => { window.T.jahr(0.3, 10); window.T.wetter('sonne'); window.__spiel.wetter.halteFest(null); });
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="einstellungen"]'); await seite.click('button[data-a="jahreszeitWeiter"]');
-  const gewechselt = await seite.waitForFunction(() => window.__spiel.jahr.werte.jahreszeit === 'sommer' && !window.__spiel.tageslauf.imZeitraffer, null, { timeout: 30000 }).then(() => true, () => false);
+  const gewechselt = await seite.waitForFunction(() => window.__spiel.jahr.werte.jahreszeit === 'sommer' && !window.__spiel.tageslauf.imZeitraffer, null, { timeout: 150000 }).then(() => true, () => false);
   pruefe('„Zur nächsten Jahreszeit“ führt im Zeitraffer in den Sommer, Wetter und Welt laufen weiter', gewechselt && await z(seite, () => /Sommer/.test(document.querySelector('#umwelt').textContent)), await z(seite, () => document.querySelector('#umwelt').textContent));
 
   // ======================= Wetter =======================

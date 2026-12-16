@@ -35,6 +35,9 @@ und `experiment/notizen/quellen.md` (erreichbare Quellen, Beschaffungswege). Die
   Ende warten, nicht abbrechen). Die vorhandenen Tests müssen weiter bestehen. Passe eine vorhandene Prüfung nur an,
   wenn die Etappe das geprüfte Verhalten ausdrücklich ändert, und nenne das in der Etappennotiz. Neue Prüfungen in
   `tests/x-<name>.mjs` (Muster: `tests/x-grundlage.mjs`, Hilfen in `tests/hilfe.mjs`).
+- Der Headless-Browser dieser Umgebung zeichnet nur etwa vier Bilder pro Sekunde (Software-Grafik). Prüfe Abläufe
+  deshalb über `window.__spiel.simuliere(sekunden, eingabe)` (fester Zeitschritt, unabhängig von der Bildrate) und
+  bemiss Wartezeiten in echter Zeit großzügig (`waitForFunction` mit langer Frist statt fester Pausen).
 - Optik: Bildschirmaufnahmen im Headless-Browser (Playwright ist global installiert; `deviceScaleFactor: 1`) nach
   `/tmp/claude-0/s/338938882480/scratchpad/exp/bilder/<Kennung>/`, mit dem Read-Werkzeug ansehen und nachbessern, bis es
   stimmt: Tag, Abend, Nacht, Regen, Schnee, nah und fern, Ego- und Schulterperspektive, dazu die Stufen „einfach“ und

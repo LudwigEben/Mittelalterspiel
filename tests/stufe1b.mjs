@@ -11,8 +11,9 @@ function pruefe(name, ok, info = '') {
   console.log(`${ok ? '  ok   ' : 'FEHLER '} ${name}${info ? `  (${info})` : ''}`);
 }
 const z = (seite, fn, arg) => seite.evaluate(fn, arg);
+// (die Fristen sind großzügig: Auf langsamen Rechnern zeichnet der Headless-Browser nur wenige Bilder pro Sekunde)
 async function bis(seite, fn, arg, ms = 15000) {
-  try { await seite.waitForFunction(fn, arg, { timeout: ms, polling: 50 }); return true; } catch { return false; }
+  try { await seite.waitForFunction(fn, arg, { timeout: ms * 5, polling: 50 }); return true; } catch { return false; }
 }
 const f2 = (v) => Number(v).toFixed(2);
 

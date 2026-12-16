@@ -14,7 +14,7 @@ function pruefe(name, ok, info = '') {
 const z = (seite, fn, arg) => seite.evaluate(fn, arg);
 // Wartet, bis eine Bedingung im Spiel erfüllt ist (Echtzeit im Headless-Browser ist langsam)
 async function bis(seite, fn, arg, ms = 15000) {
-  try { await seite.waitForFunction(fn, arg, { timeout: ms, polling: 50 }); return true; } catch { return false; }
+  try { await seite.waitForFunction(fn, arg, { timeout: ms * 5, polling: 50 }); return true; } catch { return false; }
 }
 const f2 = (v) => Number(v).toFixed(2);
 
