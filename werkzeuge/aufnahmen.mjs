@@ -41,6 +41,11 @@ const LAGEN = {
   gewitter: { f: 0.55, uhr: 16, wetter: 'gewitter', werte: { bodenNass: 0.95, matsch: 0.8 } },
   schnee: { f: 0.03, uhr: 12, wetter: 'schnee', werte: { schneedecke: 0.9, eis: 0.9 } },
   winter: { f: 0.03, uhr: 12, wetter: 'sonne', werte: { schneedecke: 0.85, eis: 0.9 } },
+  // (Eis auf den Gewässern gibt es nur mit eingeschalteter Wirkung der Umwelt)
+  eis: { f: 0.03, uhr: 12, wetter: 'sonne', wirkung: true, werte: { schneedecke: 0.3, eis: 0.95 } },
+  eisrand: { f: 0.97, uhr: 12, wetter: 'wolken', wirkung: true, werte: { eis: 0.32 } },
+  wind: { f: 0.55, uhr: 13, wetter: 'wolken', werte: { windStaerke: 0.95, wind: 0.95 } },
+  mond: { f: 0.55, uhr: 24, wetter: 'sonne', mond: true },
   tauen: { f: 0.03, uhr: 12, wetter: 'wolken', werte: { schneedecke: 0.42, bodenNass: 0.6, matsch: 0.5 } },
   fruehling: { f: 0.3, uhr: 11, wetter: 'sonne' },
   herbst: { f: 0.8, uhr: 14, wetter: 'sonne' },
@@ -92,6 +97,9 @@ try {
       const info = await seite.evaluate((L) => {
         const s = window.__spiel; let uhr = L.uhr;
         if (L.sonne !== undefined) { for (uhr = 16; uhr < 23; uhr += 0.05) { window.T.jahr(L.f, uhr); if (s.tageslauf.sonne.y < L.sonne) break; } }
+        // (mond: die Nachtstunde mit dem höchsten Mondstand suchen)
+        if (L.mond) { let best = -1; for (let u = 21; u < 28; u += 0.25) { window.T.jahr(L.f, u); if (s.tageslauf.sonne.y < -0.3 && s.tageslauf.mond.y > best) { best = s.tageslauf.mond.y; uhr = u; } } }
+        s.wirkung.setzeAn(!!L.wirkung);
         const jz = window.T.jahr(L.f, uhr); window.T.wetter(L.wetter, L.werte || {});
         return `${jz} ${uhr.toFixed(2)} Uhr`;
       }, L);
