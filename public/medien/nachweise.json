@@ -172,6 +172,24 @@
   "bearbeitung": "großflächige Helligkeit ausgeglichen, Farbton angepasst, neu komprimiert (1024 und 512 Bildpunkte)"
  },
  {
+  "datei": "texturen/dorf_flaechen.webp",
+  "titel": "Oberflächen des Dorfs: Lehmputz, Bohlen, Balken, Bruchstein, Strohdach, Schindeln, Bohlentür, Flechtwerk, Lehmboden, Heu, Ackererde, Kalkputz (zwölf Felder)",
+  "urheber": "dieses Projekt",
+  "quelle": "per Skript gezeichnet (werkzeuge/dorf/baue.py)",
+  "lizenz": "eigenes Werk",
+  "abruf": "2026-12-16",
+  "nennung": false
+ },
+ {
+  "datei": "texturen/dorf_getreide.webp",
+  "titel": "Getreidehalme mit Ähren",
+  "urheber": "dieses Projekt",
+  "quelle": "per Skript gezeichnet (werkzeuge/dorf/baue.py)",
+  "lizenz": "eigenes Werk",
+  "abruf": "2026-12-16",
+  "nennung": false
+ },
+ {
   "datei": "texturen/pflanzen*",
   "titel": "Unterwuchs: Hasel, Holunder, Farn, kahler Strauch, Ziest, Löwenzahn (Fotovorlagen); Wiesenblumen, Buschwindröschen, Pilze und Grasbüschel (gezeichnet)",
   "urheber": "yughues / Nobiax (Büsche „Bushes“ und Pflanzen „Plants textures pack“: CC0; Farn „Fern pack“: CC BY 3.0), Rico Cilliers (Löwenzahn, Poly Haven „dandelion_01“: CC0), übernommen aus Stunt Rally; Zeichnungen: dieses Projekt",
