@@ -76,10 +76,8 @@ export function erzeugeMedien({ ton, ereignisse, renderer }) {
 
   // Tondatei: Die Bytes werden sofort geholt, entschlüsselt wird erst, wenn der Audio-Kontext besteht
   // (er startet nach der ersten Berührung). Liefert ein Promise auf einen AudioBuffer oder null.
-  function ton_(id) {
-    if (toene.has(id)) return Promise.resolve(toene.get(id));
-    const e = eintrag(id);
-    if (!e) return Promise.resolve(null);
+  // Bytes einer Tondatei holen (einmal je Datei; sie bleiben für das Entschlüsseln liegen)
+  function rohtonVon(id, e) {
     if (!rohton.has(id)) {
       zustand.offen++;
       rohton.set(id, fetch(adresse(e.datei)).then((a) => {
@@ -88,7 +86,20 @@ export function erzeugeMedien({ ton, ereignisse, renderer }) {
       }).then((b) => { zustand.offen = Math.max(0, zustand.offen - 1); zustand.geladen++; zustand.bytes += b.byteLength; return b; })
         .catch((f) => { scheitert(id, f.message); return null; }));
     }
-    return rohton.get(id).then((bytes) => {
+    return rohton.get(id);
+  }
+  // Tondatei vorab holen, ohne sie zu entschlüsseln (Promise auf true, wenn die Bytes vorliegen)
+  function tonVorab(id) {
+    const e = eintrag(id);
+    return e ? rohtonVon(id, e).then((b) => !!b) : Promise.resolve(false);
+  }
+  // Entschlüsselten Ton wieder freigeben (die Bytes bleiben; bei Bedarf wird neu entschlüsselt)
+  function vergissTon(id) { return toene.delete(id); }
+  function ton_(id) {
+    if (toene.has(id)) return Promise.resolve(toene.get(id));
+    const e = eintrag(id);
+    if (!e) return Promise.resolve(null);
+    return rohtonVon(id, e).then((bytes) => {
       const k = ton.kontext;
       if (!bytes || !k) return null;
       if (toene.has(id)) return toene.get(id);
@@ -147,5 +158,5 @@ export function erzeugeMedien({ ton, ereignisse, renderer }) {
     if (an !== vorher) ereignisse.melde('texturen', { an });
   }
 
-  return { verzeichnis, zustand, textur, ton: ton_, tonFertig, modell, bild, lade, setzeStufe, adresse };
+  return { verzeichnis, zustand, textur, ton: ton_, tonFertig, tonVorab, vergissTon, modell, bild, lade, setzeStufe, adresse };
 }

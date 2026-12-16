@@ -11,7 +11,7 @@ Hauptverzeichnis `/home/user/Mittelalterspiel`. Dort änderst du nichts. Erste S
 ```bash
 git fetch origin experiment && git reset --hard FETCH_HEAD     # auf den neuesten Stand des Branches
 ln -sfn /home/user/Mittelalterspiel/node_modules node_modules   # Abhängigkeiten mitbenutzen (nicht neu installieren)
-export TEST_PORT=4190                                          # eigener Port für die Tests (bei jedem Testaufruf setzen)
+export TEST_PORT=4180                                          # eigener Port für die Tests (bei jedem Testaufruf setzen; nicht 4190: von Browsern gesperrt)
 ```
 
 Sichern: `git push origin HEAD:experiment`. Wird der Push abgelehnt, weil der Branch weiter ist:
@@ -49,7 +49,7 @@ und `experiment/notizen/quellen.md` (erreichbare Quellen, Beschaffungswege). Die
 ## Bauen, Testen, Ansehen
 
 - Bauen: `npm run build`. Die Tests laufen gegen `dist`: vor jedem Testlauf bauen.
-- Tests: einzelne Datei `TEST_PORT=4190 node tests/<datei>.mjs`; alle `TEST_PORT=4190 npm test` (etwa 12 Minuten: im Hintergrund starten, auf das
+- Tests: einzelne Datei `TEST_PORT=4180 node tests/<datei>.mjs`; alle `TEST_PORT=4180 npm test` (etwa 12 Minuten: im Hintergrund starten, auf das
   Ende warten, nicht abbrechen). Die vorhandenen Tests müssen weiter bestehen. Passe eine vorhandene Prüfung nur an,
   wenn die Etappe das geprüfte Verhalten ausdrücklich ändert, und nenne das in der Etappennotiz. Neue Prüfungen in
   `tests/x-<name>.mjs` (Muster: `tests/x-grundlage.mjs`, Hilfen in `tests/hilfe.mjs`).

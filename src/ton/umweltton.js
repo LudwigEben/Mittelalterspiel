@@ -1,6 +1,9 @@
 // Prozedurale Geräusche der Umwelt: Schritte der Figur je Untergrund, Wind, Regen, Donner, das Rauschen
 // von Bach und Teichufer sowie Vogelstimmen. Alles entsteht aus Rauschen und einfachen Tönen (Web-Audio)
 // und läuft über die Gesamtlautstärke des Spiels.
+// Experiment (Etappe E1): Über setzeAufnahme() hängen sich echte Aufnahmen ein (src/erweiterungen/klang.js). Die
+// prozeduralen Klänge hier bleiben der Rückfall, solange eine Datei noch nicht geladen ist oder fehlt; die Zähler
+// zählen in beiden Fällen dieselben Ereignisse.
 import { CONFIG } from '../config.js';
 
 // Klang der Schritte je Untergrundart
@@ -13,6 +16,9 @@ export function erzeugeUmweltton(ton) {
   const T = CONFIG.umweltton;
   const zaehler = { schritt: 0, donner: 0, vogel: 0, letzterKlang: null, wind: 0, regen: 0, bach: 0 };
   let rauschen = null, dauer = null, vogelUhr = 4;
+  // Aufnahmen: { schritt(klang, staerke, untergrund), donner(naehe), vogel() → true, wenn die Aufnahme gespielt hat;
+  //   dauer() → { wind, regen, bach: Anteil 0 … 1, den die Aufnahmen übernehmen; anteil: Regler „Umgebung“ } }
+  let aufnahme = null;
 
   function kontext() {
     const k = ton.kontext;
@@ -46,6 +52,7 @@ export function erzeugeUmweltton(ton) {
   // Schritt der Figur; staerke 0 … 1 (Schleichen leise, Sprint kräftig)
   function schritt(untergrund, staerke = 0.5) {
     zaehler.schritt++; zaehler.letzterKlang = KLANG[untergrund] || 'erde';
+    if (aufnahme && aufnahme.schritt && aufnahme.schritt(zaehler.letzterKlang, staerke, untergrund)) return;
     const k = kontext();
     if (!k || ton.zustand.stumm) return;
     const t = k.currentTime, p = T.schritt * (0.35 + 0.65 * staerke), art = zaehler.letzterKlang;
@@ -62,6 +69,7 @@ export function erzeugeUmweltton(ton) {
 
   function donner(naehe = 0.5) {
     zaehler.donner++;
+    if (aufnahme && aufnahme.donner && aufnahme.donner(naehe)) return;
     const k = kontext();
     if (!k || ton.zustand.stumm) return;
     const t = k.currentTime, p = T.donner * (0.35 + 0.65 * naehe);
@@ -72,6 +80,7 @@ export function erzeugeUmweltton(ton) {
 
   function vogel() {
     zaehler.vogel++;
+    if (aufnahme && aufnahme.vogel && aufnahme.vogel()) return;
     const k = kontext();
     if (!k || ton.zustand.stumm) return;
     const t = k.currentTime, grund = 2200 + Math.random() * 1800, zahl = 2 + Math.floor(Math.random() * 4);
@@ -96,11 +105,14 @@ export function erzeugeUmweltton(ton) {
     const k = kontext();
     if (k && (!dauer || dauer.kontext !== k)) starteDauer(k);
     if (k && dauer) {
-      const t = k.currentTime, an = ton.zustand.stumm ? 0 : 1;
-      dauer.wind.g.gain.setTargetAtTime(an * T.wind * wind * wind, t, 0.4);
+      // (was die Aufnahmen übernehmen, entfällt hier; der Regler „Umgebung“ gilt auch für den Rückfall)
+      const d = aufnahme && aufnahme.dauer ? aufnahme.dauer() : null;
+      const t = k.currentTime, an = (ton.zustand.stumm ? 0 : 1) * (d ? d.anteil : 1), rest = (v) => Math.max(0, 1 - (v || 0));
+      dauer.wind.soll = an * T.wind * wind * wind * rest(d && d.wind); dauer.regen.soll = an * T.regen * regen * rest(d && d.regen); dauer.bach.soll = an * T.bach * wasserNaehe * rest(d && d.bach);
+      dauer.wind.g.gain.setTargetAtTime(dauer.wind.soll, t, 0.4);
       dauer.wind.filter.frequency.setTargetAtTime(300 + 500 * wind, t, 0.6);
-      dauer.regen.g.gain.setTargetAtTime(an * T.regen * regen, t, 0.5);
-      dauer.bach.g.gain.setTargetAtTime(an * T.bach * wasserNaehe, t, 0.5);
+      dauer.regen.g.gain.setTargetAtTime(dauer.regen.soll, t, 0.5);
+      dauer.bach.g.gain.setTargetAtTime(dauer.bach.soll, t, 0.5);
     }
     if (voegel > 0.05) {
       vogelUhr -= dt * voegel;
@@ -108,5 +120,9 @@ export function erzeugeUmweltton(ton) {
     }
   }
 
-  return { schritt, donner, vogel, aktualisiere, zaehler, klang: (u) => KLANG[u] || 'erde' };
+  return {
+    schritt, donner, vogel, aktualisiere, zaehler, klang: (u) => KLANG[u] || 'erde', setzeAufnahme(a) { aufnahme = a || null; },
+    // Sollpegel der prozeduralen Dauergeräusche (für Tests: zeigt, ob der Rückfall klingt)
+    dauerPegel: () => (dauer ? { wind: dauer.wind.soll || 0, regen: dauer.regen.soll || 0, bach: dauer.bach.soll || 0 } : null),
+  };
 }

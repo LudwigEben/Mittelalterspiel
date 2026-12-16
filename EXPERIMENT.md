@@ -38,3 +38,6 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
   (`quellen/nachweise/` → `CREDITS.md` und Seite „Über das Spiel“). Es gibt die Grafikstufe „einfach“ für schwache
   Geräte und einen Fotomodus. Abweichung von der `CLAUDE.md`: Konfiguration zusätzlich in Fragmenten unter
   `src/config/`; externe Dateien erlaubt.
+- **Klang (E1):** Echte Aufnahmen für Umgebung, Schritte, Pferd, Dorf und Hoftiere, räumlich und nach Wetter,
+  Tages- und Jahreszeit; Glocke der Kapelle; Regler „Umgebung“. 108 Tondateien (5 MB) aus freien Quellen, einzeln
+  nachgewiesen. Einzelheiten: `experiment/etappen/E1-klang.md`.

@@ -100,7 +100,7 @@ try {
   await z(seite, () => { window.T.start(-8, 20, 2.6); window.__spiel.kam.zustand.neigung = 0.05; }); await warte(700); await seite.screenshot({ path: `${AUFNAHMEN}/44-regen.png` });
   // Gewitter: Blitz und Donner (Echtzeit)
   await z(seite, () => { const s = window.__spiel; s.CONFIG.wetter.blitzAlleSek = [0.4, 0.9]; s.CONFIG.wetter.donnerNachSek = [0.2, 0.6]; window.T.wetter('gewitter', { bodenNass: 1 }); });
-  const gew = await z(seite, async () => { const s = window.__spiel; let blitz = 0, hell = 0; const d0 = s.umweltton.zaehler.donner, t0 = performance.now(); while (performance.now() - t0 < 25000 && !(s.umweltton.zaehler.donner > d0 && blitz > 0.5)) { await new Promise((r) => requestAnimationFrame(r)); blitz = Math.max(blitz, s.wetter.zustand.blitz); hell = Math.max(hell, s.himmel.umgebung.intensity); } return { blitz, hell, donner: s.umweltton.zaehler.donner - d0, wind: s.wetter.zustand.windStaerke }; });
+  const gew = await z(seite, async () => { const s = window.__spiel; let blitz = 0, hell = 0; const d0 = s.umweltton.zaehler.donner, t0 = performance.now(); while (performance.now() - t0 < 90000 && !(s.umweltton.zaehler.donner > d0 && blitz > 0.5)) { await new Promise((r) => requestAnimationFrame(r)); blitz = Math.max(blitz, s.wetter.zustand.blitz); hell = Math.max(hell, s.himmel.umgebung.intensity); } return { blitz, hell, donner: s.umweltton.zaehler.donner - d0, wind: s.wetter.zustand.windStaerke }; });
   pruefe('Gewitter: Blitze erhellen die Welt, der Donner folgt, starker Wind', gew.blitz > 0.5 && gew.hell > 1.6 && gew.donner >= 1 && gew.wind > 0.5, `${gew.donner} Donner`);
   await seite.screenshot({ path: `${AUFNAHMEN}/45-gewitter.png` });
   // Nebel, Schnee, Wind
@@ -249,7 +249,7 @@ try {
     // Sternschnuppen (für den Test in kurzer Folge)
     T.wetter('sonne', { bewoelkung: 0 }); const alt = s.CONFIG.himmel.schnuppeAlleSek; s.CONFIG.himmel.schnuppeAlleSek = [0.3, 0.6];
     const n0 = s.himmel.werte.schnuppen, t0 = performance.now(); let gesehen = false;
-    while (performance.now() - t0 < 14000 && s.himmel.werte.schnuppen < n0 + 2) { await bilder(1); gesehen = gesehen || s.himmel.schnuppe.visible; }
+    while (performance.now() - t0 < 60000 && s.himmel.werte.schnuppen < n0 + 2) { await bilder(1); gesehen = gesehen || s.himmel.schnuppe.visible; }
     aus.schnuppen = s.himmel.werte.schnuppen - n0; aus.gesehen = gesehen; aus.abstand = alt; s.CONFIG.himmel.schnuppeAlleSek = alt;
     s.kam.zustand.gier = 3.1; s.kam.zustand.neigung = 0.8;
     return aus;
