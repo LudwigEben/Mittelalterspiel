@@ -1,7 +1,25 @@
 # Arbeitsweise für Umsetzer und Prüfer im Experiment
 
-Repository `/home/user/Mittelalterspiel`, Branch `experiment` (bleib auf diesem Branch; fasse keine anderen Branches
-an; kein Rebase, kein Force-Push). 3D-Browserspiel (Vite, three.js 0.187, cannon-es), Stauferzeit, Hauptgerät iPad.
+3D-Browserspiel (Vite, three.js 0.187, cannon-es), Stauferzeit, Hauptgerät iPad. Gearbeitet wird am Branch
+`experiment` des Repositorys; andere Branches werden nicht angefasst (kein Rebase, kein Force-Push).
+
+## Eigenes Arbeitsverzeichnis
+
+Du arbeitest in einem eigenen Arbeitsverzeichnis (git worktree: dein Startverzeichnis, siehe `pwd`), nicht im
+Hauptverzeichnis `/home/user/Mittelalterspiel`. Dort änderst du nichts. Erste Schritte:
+
+```bash
+git fetch origin experiment && git reset --hard FETCH_HEAD     # auf den neuesten Stand des Branches
+ln -sfn /home/user/Mittelalterspiel/node_modules node_modules   # Abhängigkeiten mitbenutzen (nicht neu installieren)
+export TEST_PORT=4190                                          # eigener Port für die Tests (bei jedem Testaufruf setzen)
+```
+
+Sichern: `git push origin HEAD:experiment`. Wird der Push abgelehnt, weil der Branch weiter ist:
+`git pull --no-rebase origin experiment`, bauen, Tests, erneut pushen. Braucht die Etappe ein neues npm-Paket,
+installiere es im Hauptverzeichnis (`npm install --prefix /home/user/Mittelalterspiel <paket>`), übernimm
+`package.json` und `package-lock.json` in dein Arbeitsverzeichnis und nenne es in der Etappennotiz.
+
+## Grundlagen
 
 Zuerst lesen: `EXPERIMENT.md` (Regeln: Für diesen Branch sind die Freigabe je Stufe, die Sparsamkeit, das Verbot
 externer Dateien und der Schutz abgenommener Teile aus der `CLAUDE.md` aufgehoben; es bleiben Unterhaltung statt
@@ -31,7 +49,7 @@ und `experiment/notizen/quellen.md` (erreichbare Quellen, Beschaffungswege). Die
 ## Bauen, Testen, Ansehen
 
 - Bauen: `npm run build`. Die Tests laufen gegen `dist`: vor jedem Testlauf bauen.
-- Tests: einzelne Datei `node tests/<datei>.mjs`; alle `npm test` (etwa 12 Minuten: im Hintergrund starten, auf das
+- Tests: einzelne Datei `TEST_PORT=4190 node tests/<datei>.mjs`; alle `TEST_PORT=4190 npm test` (etwa 12 Minuten: im Hintergrund starten, auf das
   Ende warten, nicht abbrechen). Die vorhandenen Tests müssen weiter bestehen. Passe eine vorhandene Prüfung nur an,
   wenn die Etappe das geprüfte Verhalten ausdrücklich ändert, und nenne das in der Etappennotiz. Neue Prüfungen in
   `tests/x-<name>.mjs` (Muster: `tests/x-grundlage.mjs`, Hilfen in `tests/hilfe.mjs`).
@@ -50,7 +68,7 @@ und `experiment/notizen/quellen.md` (erreichbare Quellen, Beschaffungswege). Die
 ## Sichern (das Nutzungskontingent kann die Arbeit jederzeit abbrechen)
 
 - Arbeite in kleinen Schritten. Sobald ein Teil baut und seine Tests bestehen: committen und `git push origin
-  experiment` (bei Netzfehlern bis zu viermal mit wachsender Pause wiederholen). Lieber drei kleine Commits als ein
+  HEAD:experiment` (bei Netzfehlern bis zu viermal mit wachsender Pause wiederholen). Lieber drei kleine Commits als ein
   großer. Hinterlasse nie einen Stand, der nicht baut oder dessen Tests scheitern.
 - Commit-Nachricht deutsch und sprechend; sie endet mit einer Leerzeile und genau diesen beiden Zeilen:
   `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`
