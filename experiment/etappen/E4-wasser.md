@@ -29,8 +29,7 @@
   statt rund 500 (Teich 1632, Bach 4776).
 - „mittel“: nur Wasser-Shader 81 / 338 980; mit Ufer und Libellen 83 / 344 556. „hoch“: 99 / 403 007 → 102 / 410 733.
 - Uferpflanzen: 1 Aufruf; niedrig 420, mittel 900, hoch 1149 Büschel (je 6 Dreiecke). Libellen: 1 Aufruf, 44 Dreiecke je Tier.
-- Texturen: +1 Pflanzenbild (512 px, auf „niedrig“ 256), auf „hoch“ +1 Wellen-Normalen (256 px). Das Wassermaterial
-  nutzt höchstens 1 eigene Textur (dazu die Schattenkarte).
+- Texturen: +1 Pflanzenbild (512 px, auf „niedrig“ 256), auf „hoch“ +1 Wellen-Normalen (256 px, einzige Textur des Wassers).
 
 **Abweichungen und Grenzen**
 - Schwimmen, Waten, Furt, Trinken des Pferdes, Ringe und Spritzer sind unverändert; Uferpflanzen haben keine Kollision.
