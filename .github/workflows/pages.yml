@@ -1,8 +1,15 @@
 name: Veröffentlichung auf GitHub Pages
 
+# Baut das Hauptspiel (Branch main) und das Experiment (Branch experiment) gemeinsam und veröffentlicht beide:
+#   https://<konto>.github.io/<repository>/              Hauptspiel
+#   https://<konto>.github.io/<repository>/experiment/   Experiment
+# Veröffentlicht wird immer vom Branch main aus (die Umgebung „github-pages“ lässt nur ihn zu).
+# Ein Push auf den Branch experiment stößt deshalb nur diesen Ablauf auf main an.
+# Diese Datei muss auf beiden Branches gleich lauten.
+
 on:
   push:
-    branches: [main]
+    branches: [main, experiment]
   workflow_dispatch:
 
 permissions:
@@ -11,11 +18,23 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
+  anstossen:
+    # Push auf experiment: den Ablauf auf main starten; dort werden beide Fassungen gebaut
+    if: github.ref_name == 'experiment'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   bauen:
+    if: github.ref_name == 'main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +44,26 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # Experiment: eigener Branch, eigener Basispfad. Fehlt der Branch oder scheitert sein Build,
+      # wird das Hauptspiel trotzdem veröffentlicht.
+      - name: Experiment holen
+        id: experiment
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: experiment
+          path: .experiment
+      - name: Experiment bauen
+        if: steps.experiment.outcome == 'success'
+        continue-on-error: true
+        working-directory: .experiment
+        env:
+          BASIS: /${{ github.event.repository.name }}/experiment/
+        run: |
+          npm ci
+          npm run build
+          rm -rf ../dist/experiment
+          cp -r dist ../dist/experiment
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -32,6 +71,7 @@ jobs:
 
   veroeffentlichen:
     needs: bauen
+    if: github.ref_name == 'main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
