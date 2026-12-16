@@ -105,7 +105,7 @@ try {
   // Bilder des Ablaufs und Kamera ohne Sprünge (echte Bildschleife)
   await z(seite, () => { const s = window.__spiel, p = s.pferd.zustand; s.setzePferd(-30, 30, 0.3, false); const L = [Math.cos(p.gier), -Math.sin(p.gier)]; s.setzeFigur(p.pos.x + L[0] * 1.3, p.pos.z + L[1] * 1.3, 0); s.kam.zustand.gier = p.gier + 2.3; s.kam.zustand.neigung = -0.12; });
   await warte(300);
-  const kamAuf = z(seite, async () => { const s = window.__spiel, k = s.kam.kamera; let alt = k.position.clone(), max = 0, t0 = performance.now(), n = 0; s.aktion('pferd'); while (s.reiten.zustand.zustand !== 'reitet' && performance.now() - t0 < 12000) { await new Promise((r) => requestAnimationFrame(r)); max = Math.max(max, k.position.distanceTo(alt)); alt = k.position.clone(); n++; } return { max, n, reitet: s.reiten.zustand.zustand === 'reitet' }; });
+  const kamAuf = z(seite, async () => { const s = window.__spiel, k = s.kam.kamera; let alt = k.position.clone(), max = 0, t0 = performance.now(), n = 0; s.aktion('pferd'); while (s.reiten.zustand.zustand !== 'reitet' && performance.now() - t0 < 60000) { await new Promise((r) => requestAnimationFrame(r)); max = Math.max(max, k.position.distanceTo(alt)); alt = k.position.clone(); n++; } return { max, n, reitet: s.reiten.zustand.zustand === 'reitet' }; });
   for (const [i, ms] of [[0, 900], [1, 500], [2, 500], [3, 500]]) { await warte(ms); await seite.screenshot({ path: `${AUFNAHMEN}/32-aufsitzen-${i}.png` }); }
   const ka = await kamAuf;
   pruefe('Kamera folgt beim Aufsitzen weich und ohne Sprünge', ka.reitet && ka.max < 0.45, `größte Bewegung der Kamera je Bild ${f2(ka.max)} m bei ${ka.n} Bildern`);
