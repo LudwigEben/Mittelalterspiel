@@ -2,3 +2,4 @@ node_modules
 dist/
 tests/aufnahmen/
 *.log
+__pycache__/

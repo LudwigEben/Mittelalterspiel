@@ -25,7 +25,7 @@ const ORTE = {
   bach: { x: 112, z: 18, zu: [124, 20], neigung: -0.3 },
   sand: { x: -1, z: 27, zu: [-10, 20], neigung: -0.3 },
   fern: { x: -150, z: -150, zu: [0, 0], neigung: -0.05 },
-  linde: { x: -27, z: 95, zu: [-30.6, 110.2], neigung: 0.16 },
+  linde: { x: -23, z: 100.5, zu: [-30.6, 110.2], neigung: 0.2 },
   wiese: { x: -62, z: 30, zu: [-80, 60], neigung: -0.16 },
   buchen: { x: -150, z: -120, zu: [-170, -150], neigung: 0.05 },
   ego: { x: 44, z: 7.5, zu: [80, 14], neigung: -0.35, ego: true },

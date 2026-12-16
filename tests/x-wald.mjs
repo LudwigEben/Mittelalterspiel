@@ -107,6 +107,54 @@ try {
   pruefe('Die nahen Bäume folgen der Kamera; die einfachen Formen sind genau dort ausgeblendet', nach.abstand <= nach.grenze + 0.01 && nach.baeume === nach.nah && nach.baeume > 5 && nach.aus[0] === nach.mitte.x && nach.aus[1] === nach.mitte.z && nach.aus[2] === nach.radius,
     `${nach.baeume} Bäume, Mitte ${nach.abstand.toFixed(1)} m von der Kamera`);
 
+  // --- Fernstufe: Bildtafeln statt der einfachen Formen, weniger Dreiecke und Aufrufe als zuvor --------------
+  const fernBei = async (name) => {
+    await z(seite, (n) => { window.__spiel.qualitaet.setzeModus(n); window.T.blick(-40, -98, -58, -112, -0.1); }, name);
+    await bilder(4);
+    return z(seite, () => { const s = window.__spiel, w = window.T.wald(); return { ...w, einfachSichtbar: s.wald.gruppe.visible, tafelSichtbar: s.szene.getObjectByName('wald-fern').visible, nahAufrufe: s.szene.getObjectByName('wald-nah').children.filter((n) => n.visible).length }; });
+  };
+  const F = { mittel: await fernBei('mittel') };
+  const vorher = { aufrufe: F.mittel.einfachAufrufe, dreiecke: F.mittel.einfachDreiecke }, nachher = { aufrufe: F.mittel.fern.sichtbar + F.mittel.nahAufrufe, dreiecke: F.mittel.fern.dreiecke + F.mittel.dreiecke };
+  pruefe('Fernstufe greift: jenseits des Umkreises Bildtafeln, die einfachen Formen sind ausgeblendet', F.mittel.fern.aktiv && F.mittel.tafelSichtbar && !F.mittel.einfachSichtbar && F.mittel.fern.kante === C.tafel.mittel && F.mittel.fern.baeume > 500 && F.mittel.fern.kacheln > 20 && Object.keys(F.mittel.fern.masse).length === 7,
+    `${F.mittel.fern.baeume} Bäume als Tafeln in ${F.mittel.fern.sichtbar} Kacheln, ${F.mittel.baeume} ausgearbeitet`);
+  pruefe('Wald auf „mittel“: Dreiecke und Zeichenaufrufe höchstens das Anderthalbfache von vorher', nachher.dreiecke <= vorher.dreiecke * 1.5 && nachher.aufrufe <= vorher.aufrufe * 1.5,
+    `vorher ${vorher.aufrufe} Aufrufe und ${vorher.dreiecke} Dreiecke, jetzt ${nachher.aufrufe} Aufrufe und ${nachher.dreiecke} Dreiecke`);
+  await seite.screenshot({ path: `${AUFNAHMEN}/x-wald-02-wald-mittel.png` });
+  F.einfach = await fernBei('einfach');
+  F.hoch = await fernBei('hoch');
+  pruefe('Wechsel der Stufe: „einfach“ zeigt wieder die einfachen Formen, „hoch“ danach wieder Tafeln und nahe Bäume', F.einfach.einfachSichtbar && !F.einfach.tafelSichtbar && !F.einfach.fern.aktiv && F.einfach.baeume === 0
+    && F.hoch.fern.aktiv && !F.hoch.einfachSichtbar && F.hoch.baeume > F.mittel.baeume, `hoch: ${F.hoch.baeume} nahe Bäume, ${F.hoch.fern.baeume} Tafeln`);
+
+  // --- Jahreszeiten: Laub und Farbe -------------------------------------------------------------------------
+  await z(seite, () => window.__spiel.qualitaet.setzeModus('mittel'));
+  const zeit = async (f, wetter, werte) => {
+    await z(seite, ([f, wetter, werte]) => { window.T.jahr(f, 13); window.T.wetter(wetter, werte || {}); window.T.blick(-20, -70, -45, -100, 0.3); }, [f, wetter, werte]);
+    await bilder(4);
+    // (die Werte der Umwelt werden je Bild gesetzt: erst nach den Bildern lesen)
+    const w = await z(seite, () => {
+      const s = window.__spiel;
+      return { name: s.jahr.werte.jahreszeit, herbst: s.natur.uHerbst.value, kahl: s.natur.uKahl.value, schnee: s.natur.uSchnee.value, frisch: s.erweiterungen.wald.zustand.frisch, laubSchatten: s.erweiterungen.wald.arten.buche.laub.castShadow };
+    });
+    w.farbe = await farbe(0.05, 0.02, 0.95, 0.42);      // oberer Bildteil: Kronen
+    return w;
+  };
+  const G = await z(seite, () => window.__spiel.CONFIG.jahr.grenzen);
+  const J = { fruehling: await zeit(G.fruehling + 0.1, 'sonne'), sommer: await zeit(0.55, 'sonne') };
+  await seite.screenshot({ path: `${AUFNAHMEN}/x-wald-03-sommer.png` });
+  J.herbst = await zeit(G.herbst + 0.13, 'sonne');
+  await seite.screenshot({ path: `${AUFNAHMEN}/x-wald-04-herbst.png` });
+  J.winter = await zeit(0.03, 'sonne', { schneedecke: 0.85, eis: 0.9 });
+  await seite.screenshot({ path: `${AUFNAHMEN}/x-wald-05-winter.png` });
+  const rg = (w) => w.farbe[0] / Math.max(1, w.farbe[1]), hell = (w) => (w.farbe[0] + w.farbe[1] + w.farbe[2]) / 3;
+  const f1 = (v) => v.toFixed(2);
+  pruefe('Frühling: frisches, helleres Laub; Sommer: sattes Grün', J.fruehling.name === 'fruehling' && J.fruehling.frisch > 0.2 && J.sommer.frisch === 0 && J.sommer.kahl === 0 && J.sommer.farbe[1] > J.sommer.farbe[0] * 1.03 && J.sommer.laubSchatten,
+    `frisch ${f1(J.fruehling.frisch)}; Sommer Rot/Grün ${f1(rg(J.sommer))}`);
+  pruefe('Herbst: Die Kronen färben sich (deutlich mehr Rot im Verhältnis zum Grün)', J.herbst.name === 'herbst' && J.herbst.herbst > 0.9 && rg(J.herbst) > rg(J.sommer) + 0.15,
+    `Rot/Grün ${f1(rg(J.sommer))} → ${f1(rg(J.herbst))}`);
+  pruefe('Winter: kahle Laubbäume (kein Laubschatten), Schnee auf den Kronen macht das Bild heller und farbloser', J.winter.kahl > 0.95 && J.winter.schnee > 0.8 && !J.winter.laubSchatten && hell(J.winter) > hell(J.sommer) + 12 && J.winter.farbe[1] < J.winter.farbe[2],
+    `Helligkeit ${hell(J.sommer).toFixed(0)} → ${hell(J.winter).toFixed(0)}, Farbe ${J.winter.farbe.map((v) => v.toFixed(0)).join('/')}`);
+  await z(seite, () => { window.T.jahr(0.55, 13); window.T.wetter('sonne'); });
+
   // --- Kollision der Stämme ---------------------------------------------------------------------------------
   const stoss = await z(seite, () => {
     const s = window.__spiel;

@@ -172,6 +172,17 @@
   "bearbeitung": "großflächige Helligkeit ausgeglichen, Farbton angepasst, neu komprimiert (1024 und 512 Bildpunkte)"
  },
  {
+  "datei": "texturen/pflanzen*",
+  "titel": "Unterwuchs: Hasel, Holunder, Farn, kahler Strauch, Ziest, Löwenzahn (Fotovorlagen); Wiesenblumen, Buschwindröschen, Pilze und Grasbüschel (gezeichnet)",
+  "urheber": "yughues / Nobiax (Büsche „Bushes“ und Pflanzen „Plants textures pack“: CC0; Farn „Fern pack“: CC BY 3.0), Rico Cilliers (Löwenzahn, Poly Haven „dandelion_01“: CC0), übernommen aus Stunt Rally; Zeichnungen: dieses Projekt",
+  "quelle": "https://github.com/stuntrally/stuntrally3/tree/667daf3bb18706104b9b4a4280b994bea701e9ef/data (models/bush/bush01.png, bush05.png, fern.png mit Lizenzangabe in models/bush/_bush.txt; textures/grass/grass10.png, flower02.png mit Lizenzangabe in textures/grass/_grass.txt; Ursprung des Farns: https://opengameart.org/content/fern-pack)",
+  "lizenz": "CC BY 3.0 (Farn), übrige Vorlagen CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/licenses/by/3.0/",
+  "abruf": "2026-12-16",
+  "nennung": true,
+  "bearbeitung": "Zweige und Wedel zu Strauch- und Staudenformen zusammengesetzt, Farbton angepasst, Holunderblüten und vier Felder gezeichnet (werkzeuge/wald/pflanzen.py), zwölf Felder in einem Bild"
+ },
+ {
   "datei": "ton/aeste.mp3",
   "titel": "Winterwind in kahlen Ästen (Schleife)",
   "urheber": "kyles",

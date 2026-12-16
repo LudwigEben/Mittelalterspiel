@@ -7,7 +7,7 @@ export default {
     schatten: { einfach: 0, niedrig: 0, mittel: 1, hoch: 1 },   // werfen die Laubkarten Schatten?
     alphaTest: 0.4,
     // Fernstufe: Kantenlänge eines Baumbilds in Bildpunkten (0 = keine Tafeln, einfache Formen in der Ferne)
-    tafel: { einfach: 0, niedrig: 0, mittel: 0, hoch: 0 },
+    tafel: { einfach: 0, niedrig: 128, mittel: 256, hoch: 256 },
     tafelAlpha: 0.3,
     wind: 0.42,             // m, Ausschlag der Kronenspitze bei voller Windstärke
     flattern: 0.16,         // m, Bewegung einzelner Laubkarten
