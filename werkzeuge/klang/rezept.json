@@ -1,0 +1,142 @@
+{
+  "hinweis": "Rezept der Tondateien (Etappe E1). werkzeuge/klang/baue.py lädt die Quellen in genau diesen Fassungen (Commit), schneidet, gleicht die Lautheit an und wandelt nach MP3. Daraus entstehen public/medien/ton/*.mp3, quellen/nachweise/klang.json und src/daten/medien/klang.js. Zeiten in Sekunden der Quelldatei.",
+  "abruf": "2026-12-16",
+  "quellen": {
+    "0ad": {
+      "repo": "0ad/0ad", "commit": "61a3b9507d974084e6badb88a0826bd89a6d5b8b", "basis": "binaries/data/mods/public/audio/",
+      "urheber": "Wildfire Games (0 A.D., https://www.wildfiregames.com/)", "lizenz": "CC BY-SA 3.0", "lizenzAdresse": "https://creativecommons.org/licenses/by-sa/3.0/", "nennung": true,
+      "beleg": "binaries/data/mods/public/audio/LICENSE.txt", "zusatz": "die bearbeitete Fassung steht ebenfalls unter CC BY-SA 3.0"
+    },
+    "oculus": {
+      "repo": "facebookincubator/Meta-open-sound", "commit": "514c926efecdb3c7812bf00eedf8e5c8d61dd681", "basis": "corpora/oculus-audio-pack/ogg/",
+      "urheber": "Oculus VR, LLC („Oculus Audio Pack 01“, https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/)", "lizenz": "CC BY 4.0", "lizenzAdresse": "https://creativecommons.org/licenses/by/4.0/", "nennung": true,
+      "beleg": "corpora/oculus-audio-pack/ATTRIBUTION.md", "zusatz": "Quelle: Ogg-Fassung des Pakets (Dateien nach UCS benannt)"
+    },
+    "steppe": {
+      "repo": "dinamika-games/steppe-rescue", "commit": "c6929fe79bb871fa438aab1b971036eb7be1846d", "basis": "assets/sounds/", "lfs": true,
+      "lizenz": "CC0 1.0", "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/", "nennung": false,
+      "beleg": "THIRD_PARTY_NOTICES.md"
+    },
+    "nowhere": {
+      "repo": "jarkovsky/nowhere-to-be", "commit": "01c72df80d47c36013181e5dde638a533133e1bf", "basis": "public/sounds/",
+      "lizenz": "CC0 1.0", "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/", "nennung": false,
+      "beleg": "public/sounds/CREDITS.md"
+    },
+    "serotonin": {
+      "repo": "cyberced21/project-serotonin", "commit": "659a84dff95cfaf63f94557754f2ff658eab606f", "basis": "audio/country/",
+      "lizenz": "CC0 1.0", "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/", "nennung": false,
+      "beleg": "audio/country/SOURCES.md"
+    },
+    "blanket": {
+      "repo": "rafaelmardojai/blanket", "commit": "0555c2f8df2c3e250279703e79cecf9c349fd7db", "basis": "data/resources/sounds/",
+      "lizenz": "gemeinfrei (Public Domain)", "nennung": false,
+      "beleg": "SOUNDS_LICENSING.md"
+    },
+    "kenney": {
+      "repo": "Boyquotes/kenney-rpg-audio-for-godot", "commit": "22eb79bb843bbcadcaa6ed119353a33265ffad11", "basis": "addons/kenney rpg audio/",
+      "urheber": "Kenney (kenney.nl, „RPG Audio“)", "lizenz": "CC0 1.0", "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/", "nennung": false,
+      "beleg": "LICENSE"
+    },
+    "valley": {
+      "repo": "StarKnightt/valley-ride", "commit": "56541674830faf9a453c8fb81406330b8a923116", "basis": "public/assets/audio/",
+      "lizenz": "CC0 1.0", "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/", "nennung": false,
+      "beleg": "CREDITS.md"
+    }
+  },
+
+  "schleifen": [
+    { "id": "voegel", "titel": "Amselgesang im Wald (Schleife)", "quelle": "serotonin", "pfad": "blackbird.mp3", "von": 1.0, "bis": 31.0, "stereo": true, "hochpass": 150,
+      "urheber": "Sacha.Julien", "original": "https://freesound.org/people/Sacha.Julien/sounds/725332/", "originalTitel": "Blackbird song, solo, Good quality, Forest South of France" },
+    { "id": "grillen", "titel": "Grillen in der Nacht (Schleife)", "quelle": "nowhere", "pfad": "crickets.mp3", "hochpass": 400,
+      "urheber": "Defelozedd94", "original": "https://freesound.org/people/Defelozedd94/sounds/522299/", "originalTitel": "Crickets At Night - Raw sound" },
+    { "id": "wind", "titel": "Wind über freiem Land (Schleife)", "quelle": "0ad", "pfad": "ambient/weather/windstorm_11.ogg", "von": 36.0, "bis": 66.0, "stereo": true },
+    { "id": "laub", "titel": "Wind in Laub und Gebüsch (Schleife)", "quelle": "steppe", "pfad": "wind.ogg",
+      "urheber": "Kinoton", "original": "https://freesound.org/people/Kinoton/sounds/656680/", "originalTitel": "Heavy Wind, Through Grass & Bushes" },
+    { "id": "aeste", "titel": "Winterwind in kahlen Ästen (Schleife)", "quelle": "nowhere", "pfad": "cold.mp3",
+      "urheber": "kyles", "original": "https://freesound.org/people/kyles/sounds/454365/", "originalTitel": "wind medium gusty cold winter wind swirly blustery" },
+    { "id": "regen_leicht", "titel": "Leichter Regen (Schleife)", "quelle": "0ad", "pfad": "ambient/weather/rain_12.ogg", "von": 12.0, "bis": 37.0, "stereo": true, "tiefpass": 10500 },
+    { "id": "regen_stark", "titel": "Starker Regen (Schleife)", "quelle": "0ad", "pfad": "ambient/weather/rain_11.ogg", "von": 12.0, "bis": 37.0, "stereo": true, "tiefpass": 10500 },
+    { "id": "bach", "titel": "Bach im Wald (Schleife)", "quelle": "oculus", "pfad": "WATRFlow_CreekInWoods_LOOP_01.ogg", "von": 4.0, "bis": 29.0 },
+    { "id": "teich", "titel": "Wasser schwappt ans Ufer (Schleife)", "quelle": "oculus", "pfad": "WATRLap_WaterLapping_LOOP_01.ogg", "von": 19.0, "bis": 44.0, "lufs": -27 },
+    { "id": "feuer", "titel": "Knisterndes Feuer (Schleife)", "quelle": "blanket", "pfad": "fireplace.ogg", "lufs": -25,
+      "urheber": "ezwa (soundbible.com)", "original": "https://soundbible.com/1543-Fireplace.html", "originalTitel": "Fireplace" }
+  ],
+
+  "einzel": [
+    { "id": "schritt_gras", "titel": "Schritte auf Gras", "quelle": "oculus", "max": 0.6,
+      "varianten": ["FEETHmn_ShoeGrassWalk_OS_01.ogg", "FEETHmn_ShoeGrassWalk_OS_02.ogg", "FEETHmn_ShoeGrassWalk_OS_03.ogg", "FEETHmn_ShoeGrassWalk_OS_04.ogg", "FEETHmn_ShoeGrassWalk_OS_05.ogg"] },
+    { "id": "schritt_erde", "titel": "Schritte auf Erde und Weg", "quelle": "oculus", "max": 0.5,
+      "varianten": ["FEETHmn_ShoeDirtWalk_OS_01.ogg", "FEETHmn_ShoeDirtWalk_OS_02.ogg", "FEETHmn_ShoeDirtWalk_OS_03.ogg", "FEETHmn_ShoeDirtWalk_OS_04.ogg", "FEETHmn_ShoeDirtWalk_OS_05.ogg"] },
+    { "id": "schritt_holz", "titel": "Schritte auf Holz", "quelle": "oculus", "max": 0.4,
+      "varianten": ["FEETHmn_ShoeWoodWalk_OS_01.ogg", "FEETHmn_ShoeWoodWalk_OS_02.ogg", "FEETHmn_ShoeWoodWalk_OS_03.ogg", "FEETHmn_ShoeWoodWalk_OS_04.ogg", "FEETHmn_ShoeWoodWalk_OS_05.ogg"] },
+    { "id": "schritt_schnee", "titel": "Schritte im Schnee", "quelle": "oculus", "max": 0.62, "aus": 0.2,
+      "varianten": ["FEETHmn_ShoeSnowWalk_OS_01.ogg", "FEETHmn_ShoeSnowWalk_OS_02.ogg", "FEETHmn_ShoeSnowWalk_OS_03.ogg", "FEETHmn_ShoeSnowWalk_OS_04.ogg", "FEETHmn_ShoeSnowWalk_OS_05.ogg"] },
+    { "id": "schritt_stein", "titel": "Schritte auf Stein", "quelle": "oculus", "max": 0.4,
+      "varianten": ["FEETHmn_ShoeConcreteWalk_OS_01.ogg", "FEETHmn_ShoeConcreteWalk_OS_02.ogg", "FEETHmn_ShoeConcreteWalk_OS_03.ogg", "FEETHmn_ShoeConcreteWalk_OS_04.ogg", "FEETHmn_ShoeConcreteWalk_OS_05.ogg"] },
+    { "id": "schritt_kies", "titel": "Schritte auf Kies und Geröll", "quelle": "0ad", "max": 0.42,
+      "varianten": ["actor/singlesteps/fs_gravel1.ogg", "actor/singlesteps/fs_gravel2.ogg", "actor/singlesteps/fs_gravel3.ogg", "actor/singlesteps/fs_gravel4.ogg"] },
+    { "id": "schritt_sand", "titel": "Schritte auf Sand", "quelle": "0ad", "max": 0.45,
+      "varianten": ["actor/singlesteps/fs_sand2.ogg", "actor/singlesteps/fs_sand3.ogg", "actor/singlesteps/fs_sand4.ogg", "actor/singlesteps/fs_sand7.ogg"] },
+    { "id": "schritt_matsch", "titel": "Schritte im Matsch", "quelle": "nowhere", "pfad": "mud.mp3", "ein": 0.008, "aus": 0.14, "roh": true,
+      "urheber": "walthamstow_walker", "original": "https://freesound.org/people/walthamstow_walker/sounds/543775/", "originalTitel": "walking through thick wet mud.wav",
+      "schnitte": [[0.70, 1.28], [1.44, 2.00], [2.58, 3.14], [4.40, 4.97]] },
+    { "id": "schritt_laub", "titel": "Schritte im Laub des Waldbodens", "quelle": "0ad", "ein": 0.012, "aus": 0.16, "roh": true,
+      "varianten": [["resource/foraging/leaves_02.ogg", 0.10, 0.52], ["resource/foraging/leaves_02.ogg", 0.50, 0.96], ["resource/foraging/leaves_01.ogg", 0.10, 0.50], ["resource/foraging/leaves_01.ogg", 1.05, 1.47]] },
+
+    { "id": "huf_weich", "titel": "Hufschlag auf weichem Boden", "quelle": "0ad", "ein": 0.002, "aus": 0.06, "roh": true,
+      "varianten": [["actor/mounted/movement/mstep110.ogg", 0.449, 0.75], ["actor/mounted/movement/mstep111.ogg", 1.033, 1.33], ["actor/mounted/movement/mstep112.ogg", 1.013, 1.31], ["actor/mounted/movement/mstep113.ogg", 0.454, 0.75], ["actor/mounted/movement/mstep114.ogg", 1.043, 1.34], ["actor/mounted/movement/mstep115.ogg", 1.018, 1.31]] },
+    { "id": "huf_hart_1", "titel": "Hufschlag auf hartem Boden (1)", "quelle": "steppe", "pfad": "hoof.ogg",
+      "urheber": "gbnelso", "original": "https://freesound.org/people/gbnelso/sounds/684446/", "originalTitel": "HorseGallop1.wav" },
+    { "id": "huf_hart", "ab": 2, "titel": "Hufschlag auf hartem Boden (2 bis 4)", "quelle": "0ad", "ein": 0.002, "aus": 0.025, "roh": true,
+      "varianten": [["actor/mounted/movement/mstep113.ogg", 0.923, 1.022], ["actor/mounted/movement/mstep114.ogg", 0.858, 0.952], ["actor/mounted/movement/mstep115.ogg", 0.334, 0.428]] },
+    { "id": "schnauben", "titel": "Pferd schnaubt", "quelle": "0ad",
+      "varianten": ["actor/fauna/animal/horse_idle1.ogg", "actor/fauna/animal/horse_idle2.ogg", "actor/fauna/animal/horse_idle3.ogg"] },
+    { "id": "wiehern_1", "titel": "Pferd wiehert (1)", "quelle": "0ad", "pfad": "actor/fauna/animal/horse_select2.ogg" },
+    { "id": "wiehern_2", "titel": "Pferd wiehert (2)", "quelle": "steppe", "pfad": "whinny.ogg",
+      "urheber": "craigsmith", "original": "https://freesound.org/people/craigsmith/sounds/437110/", "originalTitel": "G38-15-Perfect Horse Whinny.wav" },
+    { "id": "wiehern_3", "titel": "Pferd wiehert (3)", "quelle": "oculus", "pfad": "ANMLHors_HorseNeigh_OS_01.ogg" },
+
+    { "id": "hammer_1", "titel": "Hammer auf Amboss (1)", "quelle": "oculus", "pfad": "METLImpt_HammerAnvil_OS_01.ogg", "max": 1.2, "aus": 0.3 },
+    { "id": "hammer", "ab": 2, "titel": "Hammer auf Amboss (2 bis 4)", "quelle": "oculus", "ein": 0.002, "aus": 0.12, "roh": true,
+      "varianten": [["METLImpt_HammerAnvilAmbient_OS_01.ogg", 5.515, 6.05], ["METLImpt_HammerAnvilAmbient_OS_01.ogg", 13.765, 14.62], ["METLImpt_HammerAnvilAmbient_OS_01.ogg", 1.985, 2.47]] },
+    { "id": "tuer_auf", "titel": "Holztür öffnet sich", "quelle": "kenney", "varianten": ["door_open_1.ogg", "door_open_2.ogg"] },
+    { "id": "tuer_zu", "titel": "Holztür fällt zu", "quelle": "kenney", "varianten": ["door_close_2.ogg", "door_close_3.ogg", "door_close_1.ogg", "door_close_4.ogg"] },
+    { "id": "knarren", "titel": "Holz knarrt (Truhe, Fensterladen)", "quelle": "kenney", "varianten": ["creak_1.ogg", "creak_2.ogg", "creak_3.ogg"] },
+    { "id": "winde", "titel": "Brunnenwinde knarrt", "quelle": "oculus", "max": 2.6, "aus": 0.5,
+      "varianten": ["WOODFric_CreaksCreepy_OS_01.ogg", "WOODFric_CreaksCreepy_OS_02.ogg"] },
+    { "id": "platsch", "titel": "Eimer trifft das Wasser", "quelle": "valley", "pfad": "splash_small.ogg", "max": 1.2, "aus": 0.4,
+      "urheber": "jc144940", "original": "https://freesound.org/people/jc144940/sounds/178732/", "originalTitel": "Rock In Water Splash-Plop 3.aif" },
+
+    { "id": "huhn", "titel": "Hühner gackern", "quelle": "0ad",
+      "varianten": ["actor/fauna/animal/chicken_11.ogg", "actor/fauna/animal/chicken_12.ogg", "actor/fauna/animal/chicken_13.ogg"] },
+    { "id": "rind", "titel": "Rind muht", "quelle": "0ad",
+      "varianten": ["actor/fauna/animal/cattle_02.ogg", "actor/fauna/animal/cattle_04.ogg", "actor/fauna/animal/cattle_05.ogg"] },
+    { "id": "schwein_1", "titel": "Schwein grunzt (1)", "quelle": "0ad", "pfad": "actor/fauna/animal/pig_10.ogg" },
+    { "id": "schwein_2", "titel": "Schwein grunzt (2)", "quelle": "nowhere", "pfad": "oink1.mp3",
+      "urheber": "qubodup", "original": "https://freesound.org/people/qubodup/sounds/442906/", "originalTitel": "Pig Oink" },
+    { "id": "schwein_3", "titel": "Schwein grunzt (3)", "quelle": "nowhere", "pfad": "oink2.mp3",
+      "urheber": "qubodup", "original": "https://freesound.org/people/qubodup/sounds/442905/", "originalTitel": "Pig Sound" },
+    { "id": "schaf_1", "titel": "Schaf blökt (1)", "quelle": "0ad", "pfad": "actor/fauna/animal/sheep_10.ogg" },
+    { "id": "schaf", "ab": 2, "titel": "Schaf blökt (2 und 3)", "quelle": "oculus", "varianten": ["ANMLFarm_Sheep_OS_01.ogg", "ANMLFarm_Sheep_OS_02.ogg"] },
+    { "id": "hahn", "titel": "Hahn kräht", "quelle": "serotonin", "pfad": "rooster.mp3", "ein": 0.03, "aus": 0.1,
+      "urheber": "JoMungus", "original": "https://freesound.org/people/JoMungus/sounds/719773/", "originalTitel": "Morning rooster crow" },
+
+    { "id": "donner_nah", "titel": "Naher Donner", "quelle": "0ad", "pfad": "ambient/weather/thunder_10.ogg", "max": 9.5, "aus": 3.0, "roh": true, "dba": -20 },
+    { "id": "donner_fern", "titel": "Ferner Donner", "quelle": "0ad", "pfad": "ambient/weather/thunder_11.ogg", "max": 10.0, "aus": 3.5, "roh": true, "dba": -20 },
+
+    { "id": "vogel_wald", "titel": "Waldvögel (Mönchsgrasmücke, Nachtigall, Rotkehlchen, Buchfink)", "quelle": "nowhere", "ein": 0.12, "aus": 0.3, "roh": true, "hochpass": 900,
+      "urheber": "hoshisato", "original": "https://freesound.org/people/hoshisato/sounds/853112/", "originalTitel": "Birdsong with Blackcap, Nightingale, Robin, Chaffinch and Woodland Birds Ambience",
+      "varianten": ["bird1.mp3", "bird2.mp3", "bird3.mp3"] },
+    { "id": "vogel_lerche", "titel": "Feldlerche", "quelle": "steppe", "pfad": "lark.ogg", "ein": 0.05, "aus": 0.4, "roh": true,
+      "urheber": "Kinoton", "original": "https://freesound.org/people/Kinoton/sounds/387426/", "originalTitel": "Single Skylark",
+      "schnitte": [[0.0, 3.42], [3.44, 7.0]] },
+    { "id": "vogel_schwalbe", "titel": "Schwalbe", "quelle": "steppe", "pfad": "swallow.ogg",
+      "urheber": "eduardogon", "original": "https://freesound.org/people/eduardogon/sounds/502948/", "originalTitel": "Swallow_Zoom_H4.wav" },
+    { "id": "vogel_taube", "titel": "Ringeltaube", "quelle": "serotonin", "pfad": "wood_pigeon.mp3", "hochpass": 200, "ein": 0.1, "aus": 0.25, "roh": true,
+      "urheber": "D4XX", "original": "https://freesound.org/people/D4XX/sounds/607224/", "originalTitel": "Wood Pigeon Call" },
+    { "id": "vogel_kraehe", "titel": "Krähe", "quelle": "nowhere", "pfad": "crow.mp3",
+      "urheber": "qubodup", "original": "https://freesound.org/people/qubodup/sounds/813114/", "originalTitel": "Crow Call" },
+    { "id": "kauz", "titel": "Waldkauz", "quelle": "nowhere", "pfad": "owl.mp3", "ein": 0.1, "aus": 0.3, "roh": true, "hochpass": 300,
+      "urheber": "Patrick_Corra", "original": "https://freesound.org/people/Patrick_Corra/sounds/745208/", "originalTitel": "Tawny owl hooting" }
+  ]
+}
