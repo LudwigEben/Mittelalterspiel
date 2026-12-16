@@ -34,19 +34,44 @@ function HILFEN() {
     // Sollwerte in kurzer Form
     soll() { const q = k.sollwerte(), aus = {}; for (const [n, v] of Object.entries(q)) aus[n] = v && typeof v === 'object' ? { ...v } : v; return aus; },
   };
-  // Messung am Ausgang des Spiels: Leistung links und rechts sowie Anteil der Höhen (über 3 kHz)
-  const ak = s.ton.kontext, teiler = ak.createChannelSplitter(2), aL = ak.createAnalyser(), aR = ak.createAnalyser();
-  aL.fftSize = aR.fftSize = 2048; aL.smoothingTimeConstant = 0; s.ton.ausgang.connect(teiler); teiler.connect(aL, 0); teiler.connect(aR, 1);
-  const pL = new Float32Array(2048), pR = new Float32Array(2048), sp = new Float32Array(1024);
-  window.T.messe = async (ms = 450) => {
-    let l = 0, r = 0, hoch = 0, tief = 0, n = 0; const ende = performance.now() + ms, ab = Math.round(3000 / (ak.sampleRate / 2048));
-    while (performance.now() < ende) {
-      aL.getFloatTimeDomainData(pL); aR.getFloatTimeDomainData(pR); aL.getFloatFrequencyData(sp);
-      for (let i = 0; i < 2048; i++) { l += pL[i] * pL[i]; r += pR[i] * pR[i]; }
-      for (let i = 2; i < 1024; i++) { const p = 10 ** (sp[i] / 10); if (i >= ab) hoch += p; else tief += p; }
-      n++; await new Promise((q) => setTimeout(q, 12));
+  // Messung am Ausgang des Spiels: Leistung links und rechts sowie Anteil der Höhen (über 3 kHz). Gezählt wird im
+  // Tonfaden (AudioWorklet), lückenlos und unabhängig davon, wie lange ein Bild dauert: Ein Abtasten aus der
+  // Bildschleife verpasst auf einem langsamen Rechner die kurzen Klänge.
+  const ak = s.ton.kontext;
+  const MESS = `class Mess extends AudioWorkletProcessor {
+    constructor() {
+      super(); this.null();
+      const w = 2 * Math.PI * 3000 / sampleRate, c = Math.cos(w), al = Math.sin(w) / (2 * 0.7071), a0 = 1 + al;
+      this.b0 = (1 + c) / 2 / a0; this.b1 = -(1 + c) / a0; this.b2 = this.b0; this.a1 = -2 * c / a0; this.a2 = (1 - al) / a0;
+      this.port.onmessage = (e) => { if (e.data === 'null') this.null(); else this.port.postMessage({ l: this.l, r: this.r, hoch: this.hoch, n: this.n }); };
     }
-    return { links: Math.sqrt(l / (n * 2048)), rechts: Math.sqrt(r / (n * 2048)), hoehen: hoch / (hoch + tief + 1e-30) };
+    null() { this.l = 0; this.r = 0; this.hoch = 0; this.n = 0; this.x1 = 0; this.x2 = 0; this.y1 = 0; this.y2 = 0; }
+    process(ein) {
+      const e = ein[0]; if (!e || !e[0]) return true;
+      const a = e[0], b = e[1] || e[0];
+      for (let i = 0; i < a.length; i++) {
+        this.l += a[i] * a[i]; this.r += b[i] * b[i];
+        const x = (a[i] + b[i]) * 0.5, y = this.b0 * x + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2;
+        this.x2 = this.x1; this.x1 = x; this.y2 = this.y1; this.y1 = y; this.hoch += y * y;
+      }
+      this.n += a.length; return true;
+    }
+  }
+  registerProcessor('mess', Mess);`;
+  // (der Zähler wird gleich hier angelegt: Bis zur ersten Messung ist er bereit)
+  let mess = null;
+  const bereit = ak.audioWorklet.addModule(URL.createObjectURL(new Blob([MESS], { type: 'application/javascript' }))).then(() => {
+    mess = new AudioWorkletNode(ak, 'mess', { numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit', channelInterpretation: 'discrete' });
+    s.ton.ausgang.connect(mess);
+  });
+  window.T.messe = async (ms = 450) => {
+    if (!mess) await bereit;
+    mess.port.postMessage('null');
+    await new Promise((q) => setTimeout(q, ms));
+    const w = await new Promise((q) => { mess.port.onmessage = (e) => q(e.data); mess.port.postMessage('lies'); });
+    // (auf die Soll-Dauer bezogen: Dauert das Warten auf einem langsamen Rechner länger, kommt nur Stille hinzu)
+    const soll = ms / 1000 * ak.sampleRate;
+    return { links: Math.sqrt(w.l / soll), rechts: Math.sqrt(w.r / soll), hoehen: w.hoch / ((w.l + w.r) * 0.5 + 1e-30), proben: w.n };
   };
   s.setzePferd(60, 60, 0, false);
   // (Für die Tonprüfung wird der Boden nicht gezeichnet: Ohne Grafikkarte dauert ein Bild mit Bodentexturen so lange,
@@ -249,7 +274,7 @@ try {
     // am Tonausgang gemessen: Hammer rechts bzw. links, nah bzw. fern (Dauergeräusche dafür stumm)
     m.setzeUmgebung(0); await T.schlaf(400);
     const S = s.CONFIG.klang.streuung, alt = { ...S }; S.pegel = 0; S.ton = 0;
-    const schlag = async (dx, dz) => { await T.schlaf(350); m.setzeHoerer(p.x, y, p.z, 0); const q = m.spiele('hammer', { pegel: 0.9, ort: { x: p.x + dx, y, z: p.z + dz }, weite: 40, rang: 9 }); const w = await T.messe(420); return { ...w, pan: q.pan, pegel: q.pegel, hoerbar: q.hoerbar }; };
+    const schlag = async (dx, dz) => { await T.schlaf(350); m.setzeHoerer(p.x, y, p.z, 0); const q = m.spiele('hammer', { pegel: 0.9, ort: { x: p.x + dx, y, z: p.z + dz }, weite: 40, rang: 9 }); const w = await T.messe(650); return { ...w, pan: q.pan, pegel: q.pegel, hoerbar: q.hoerbar }; };
     aus.mRechts = await schlag(-12, 0); aus.mLinks = await schlag(12, 0); aus.mNah = await schlag(0, 4); aus.mFern = await schlag(0, 30);
     Object.assign(S, alt);
     return aus;
@@ -259,7 +284,7 @@ try {
   pruefe('Die Seite stimmt: rechts von der Kamera nach rechts, links nach links, voraus in der Mitte; nahe Quellen rücken zur Mitte; nach einer Kehrtwende vertauscht', raum.rechts > 0.5 && raum.links < -0.5 && Math.abs(raum.vorn) < 0.01 && raum.nahRechts > 0 && raum.nahRechts < 0.4 * raum.rechts && raum.rechtsGedreht < -0.5,
     `rechts ${f2(raum.rechts)}, links ${f2(raum.links)}, voraus ${f2(raum.vorn)}, nah rechts ${f2(raum.nahRechts)}`);
   pruefe('Am Tonausgang gemessen: Eine Quelle rechts klingt rechts lauter, eine links links; die ferne ist leiser als die nahe',
-    !(raum.mRechts.links + raum.mRechts.rechts > 3e-4 && raum.mLinks.links + raum.mLinks.rechts > 3e-4 && raum.mNah.links + raum.mNah.rechts > 3e-4 && raum.mFern.links + raum.mFern.rechts > 3e-4) || (raum.mRechts.rechts > 1.8 * raum.mRechts.links && raum.mLinks.links > 1.8 * raum.mLinks.rechts && raum.mNah.links + raum.mNah.rechts > raum.mFern.links + raum.mFern.rechts),
+    raum.mRechts.rechts > 3e-4 && raum.mLinks.links > 3e-4 && raum.mNah.links + raum.mNah.rechts > 3e-4 && raum.mRechts.rechts > 1.8 * raum.mRechts.links && raum.mLinks.links > 1.8 * raum.mLinks.rechts && raum.mNah.links + raum.mNah.rechts > 1.5 * (raum.mFern.links + raum.mFern.rechts),
     `rechts L/R ${raum.mRechts.links.toFixed(4)}/${raum.mRechts.rechts.toFixed(4)}, links ${raum.mLinks.links.toFixed(4)}/${raum.mLinks.rechts.toFixed(4)}, nah ${(raum.mNah.links + raum.mNah.rechts).toFixed(4)}, fern ${(raum.mFern.links + raum.mFern.rechts).toFixed(4)}`);
 
   // ----- Tiefpass im Haus -----
@@ -270,16 +295,16 @@ try {
       const s = window.__spiel, T = window.T, m = s.erweiterungen.klang.maschine, q = m.lies();
       // derselbe Klang über die Außenschiene: Anteil der Höhen am Ausgang
       const S = s.CONFIG.klang.streuung, alt = { ...S }; S.pegel = 0; S.ton = 0; await T.schlaf(300);
-      m.spiele('schritt_kies_1', { pegel: 1, bus: 'aussen', rang: 9 }); const w = await T.messe(380); Object.assign(S, alt);
+      m.spiele('schritt_kies_1', { pegel: 1, bus: 'aussen', rang: 9 }); const w = await T.messe(500); Object.assign(S, alt);
       return { innen: q.innen, offen: q.offen, frequenz: q.frequenz, pegel: q.aussenPegel, hoehen: w.hoehen, laut: w.links };
     });
   };
   const draussen = await innenSoll(null), drin = await innenSoll('wohnhaus1', 2.0, 1.7, false), drinOffen = await innenSoll('wohnhaus1', 2.0, 1.7, true);
-  const drinNah = await z(seite, async () => { const s = window.__spiel, T = window.T, m = s.erweiterungen.klang.maschine; await T.schlaf(300); m.spiele('schritt_kies_1', { pegel: 1, bus: 'nah', rang: 9, streuPegel: 0, streuTon: 0 }); const w = await T.messe(380); s.dorf.setzeOffen('wohnhaus1-tuer', 0, true); return w.hoehen; });
+  const drinNah = await z(seite, async () => { const s = window.__spiel, T = window.T, m = s.erweiterungen.klang.maschine; await T.schlaf(300); m.spiele('schritt_kies_1', { pegel: 1, bus: 'nah', rang: 9, streuPegel: 0, streuTon: 0 }); const w = await T.messe(500); s.dorf.setzeOffen('wohnhaus1-tuer', 0, true); return w.hoehen; });
   pruefe('Im Haus greift der gemeinsame Tiefpass für Außengeräusche (Grenzfrequenz und Pegel sinken); draußen ist er offen', draussen.innen === 0 && draussen.frequenz > 15000 && draussen.pegel === 1 && drin.innen === 1 && drin.frequenz < 1000 && drin.pegel < 0.7,
     `draußen ${Math.round(draussen.frequenz)} Hz, im Haus ${Math.round(drin.frequenz)} Hz bei Pegel ${f2(drin.pegel)}`);
   pruefe('Eine offene Tür lässt mehr herein', drinOffen.frequenz > 2 * drin.frequenz && drinOffen.pegel > drin.pegel && drinOffen.offen > 0.9, `${Math.round(drinOffen.frequenz)} Hz bei Pegel ${f2(drinOffen.pegel)}`);
-  pruefe('Am Tonausgang gemessen: Im Haus fehlen einem Außengeräusch die Höhen; Klänge im selben Raum bleiben ungedämpft', draussen.hoehen <= 0.05 || (drin.hoehen < 0.25 * draussen.hoehen && drinNah > 3 * drin.hoehen && drin.laut < draussen.laut),
+  pruefe('Am Tonausgang gemessen: Im Haus fehlen einem Außengeräusch die Höhen; Klänge im selben Raum bleiben ungedämpft', draussen.hoehen > 0.005 && drin.hoehen < 0.25 * draussen.hoehen && drinNah > 3 * drin.hoehen && drin.laut < draussen.laut,
     `Anteil über 3 kHz: draußen ${(draussen.hoehen * 100).toFixed(1)} %, im Haus ${(drin.hoehen * 100).toFixed(2)} %, im selben Raum ${(drinNah * 100).toFixed(1)} %`);
 
   // ======================= Dorf =======================
