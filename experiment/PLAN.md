@@ -13,7 +13,7 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | Nr. | Etappe | Inhalt | Stand |
 | --- | --- | --- | --- |
 | G0 | Getrennte Fassung | Basispfad, eigener Speicher, Veröffentlichung | fertig |
-| G1 | Grundlage | Erweiterungs-Schnittstelle, Ereignisbus, Konfigurationsfragmente, Testläufer, Medien-Verwaltung, Nachweise, Seite „Über das Spiel“, Grafikstufe „einfach“ | in Arbeit |
+| G1 | Grundlage | Erweiterungs-Schnittstelle, Ereignisbus, Konfigurationsfragmente, Testläufer, Medien-Verwaltung, Nachweise, Seite „Über das Spiel“, Grafikstufe „einfach“ | fertig |
 | E1 | Klang | echte Aufnahmen für Umgebung (Wald, Nacht, Regen, Wind, Bach), Schritte, Pferd, Dorf und Tiere; räumliche Quellen; Regler | offen |
 | E2 | Gelände und Licht | Fototexturen mit Mischung nach Untergrund und Hang, Nässe und Schnee, weiche Schatten, Tonwertabstimmung | offen |
 | E3 | Wald und Wiese | Baumarten mit Rinde und Laub, Büsche, Farn, Gras- und Blumenbüschel, Jahreszeiten, Fernstufe | offen |
