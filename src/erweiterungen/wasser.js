@@ -60,7 +60,9 @@ export default {
       // Ufer und Bäume im Spiegelbild: dunkel, nach dem Tageslicht
       WASSER.uWasserUfer.value.copy(uferTag).multiplyScalar(0.04 + 0.96 * h.tag * (1 - 0.35 * glatt(0.5, 1, wz.bewoelkung))).lerp(K.himmel.uniformen.uHorizont.value, 0.12 + 0.5 * Math.max(wz.nebel, wz.schneedecke * 0.5));
       // Glitzern: das schwache Mondlicht anheben
-      if (stufe > 0 && materialien[stufe]) materialien[stufe].specular.copy(glanz.setScalar(1 + (C.glanzNacht - 1) * (1 - h.tag)));
+      const nachts = 1 + (C.glanzNacht - 1) * (1 - h.tag);
+      WASSER.uWasserGlanz.value = C.glanzMax + (C.glanzMaxNacht - C.glanzMax) * (1 - h.tag);
+      if (stufe > 0 && materialien[stufe]) materialien[stufe].specular.copy(glanz.setScalar(nachts));
     }
 
     return {

@@ -54,6 +54,13 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
   braucht auf den Stufen mit Texturen weniger Dreiecke und Zeichenaufrufe als zuvor; „einfach“ bleibt bei den
   einfachen Formen. Neu ist der Stamm der Linde am Dorfplatz als Hindernis. Einzelheiten:
   `experiment/etappen/E3-wald-wiese.md`.
+- **Wasser (E4):** Teich und Bach haben ab „niedrig“ einen eigenen Wasser-Shader: Farbe und Durchsicht nach der
+  Wassertiefe, laufende Wellen, Spiegelung der Himmelsfarbe nach dem Blickwinkel (Abendrot auf dem Teich), Glitzern
+  von Sonne und Mond, Schaumsaum; der Bach fließt und ist an den Furten schneller. Regen zeichnet Tropfenringe, Wind
+  macht die Fläche kabbelig, Eis wächst vom Ufer her zu. Am Ufer stehen Schilf, Rohrkolben und Binsen, auf dem Teich
+  liegen im Sommer Seerosen; in der Dämmerung springen Fische (Ringe), an Sommertagen fliegen Libellen. Keine
+  fremden Dateien, zwei Zeichenaufrufe mehr; „einfach“ behält die bisherige Fläche. Schwimmen, Waten und Furt sind
+  unverändert. Einzelheiten: `experiment/etappen/E4-wasser.md`.
 - **Dorf-Optik (E5):** Die Häuser tragen Lehmputz, Bohlen, Bruchstein, Stroh und Schindeln (zwölf selbst gezeichnete
   Oberflächen in einer Feldtextur, das Dorf bleibt ein Netz); Dächer mit Dicke und Überstand, Rauchloch statt
   Schornstein, Schnee auf den Dächern, nasse Wände. Die Kapelle ist eine kleine Saalkirche mit Apsis und

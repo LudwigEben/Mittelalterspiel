@@ -17,6 +17,7 @@ export const WASSER = {
   uWasserFlach: { value: new THREE.Color() }, uWasserTief: { value: new THREE.Color() }, uWasserBach: { value: new THREE.Color() },
   uWasserUfer: { value: new THREE.Color() },                  // Spiegelbild der Ufer bei flachem Blick
   uWasserEisFarbe: { value: new THREE.Color() }, uWasserEisDuenn: { value: new THREE.Color() },
+  uWasserGlanz: { value: 1 },                                 // Obergrenze des Glanzlichts (nachts angehoben)
 };
 
 const f = (x) => Number(x).toFixed(4);
@@ -133,7 +134,7 @@ const KOPF_V = /* glsl */ `
 attribute vec4 aWasser; varying vec4 vWasser; varying vec3 vWasserWelt;`;
 const KOPF_F = /* glsl */ `
 uniform vec3 uZenit, uHorizont, uSonne, uGlut; uniform float uDaemmerung, uAbendrot, uSchnee;
-uniform vec3 uWasserZug, uWasserEis, uWasserFlach, uWasserTief, uWasserBach, uWasserUfer, uWasserEisFarbe, uWasserEisDuenn; uniform vec4 uWasserWelle;
+uniform vec3 uWasserZug, uWasserEis, uWasserFlach, uWasserTief, uWasserBach, uWasserUfer, uWasserEisFarbe, uWasserEisDuenn; uniform vec4 uWasserWelle; uniform float uWasserGlanz;
 #if WASSER_STUFE > 1
   uniform sampler2D tWasserWelle;
 #endif
@@ -221,7 +222,8 @@ export function erzeugeWasserMaterial(C, stufe, himmel, textur) {
         wSaum *= 1.0 - wEis;
         // Glitzern: Nahe der Kamera zerfällt der Glanz von Sonne und Mond in einzelne Lichtpunkte
         float wFunkel = wasserRausch(wP * 6.0 + vec2(wZ * 0.9, wZ * 0.5)) * wasserRausch(wQ * 9.0 - vec2(wZ * 0.7, wZ * 1.1));
-        wFunkel = mix(0.06 + 1.3 * smoothstep(0.18, 0.55, wFunkel), 1.0, smoothstep(0.015, 0.1, wPix));
+        // (in der Ferne bricht ihn das Wellenmuster: Er liegt auf den Kämmen statt als geschlossene weiße Fläche)
+        wFunkel = mix(0.06 + 1.3 * smoothstep(0.18, 0.55, wFunkel), 0.25 + 1.0 * smoothstep(0.4, 0.68, wMuster), smoothstep(0.015, 0.1, wPix));
         diffuseColor = vec4(mix(wFarbe, vec3(0.86, 0.88, 0.86), wSaum), max(wDicht, wSaum) * wRand);
         // Eisdecke: am Rand zur offenen Fläche dünn und dunkel, verschneit weiß
         float wDick = smoothstep(0.0, 0.9, uWasserEis.x - wTiefe);
@@ -244,7 +246,7 @@ export function erzeugeWasserMaterial(C, stufe, himmel, textur) {
           wHimmel = mix(wHimmel, uWasserUfer, ${f(C.uferSpiegel)} * (1.0 - smoothstep(0.04, 0.2 + 0.3 * wBach, wH + (wMuster - 0.5) * 0.08)));
           float wFres = (0.02 + 0.98 * pow(1.0 - clamp(dot(wN, wBlick), 0.0, 1.0), 5.0)) * ${f(C.spiegel)} * (1.0 - 0.6 * wEis) * (1.0 - wSaum);
           // (der Glanz wird begrenzt und nahe der Kamera in Lichtpunkte zerlegt: sonst steht dort ein weißer Fleck)
-          vec3 wGlanz = min(reflectedLight.directSpecular, vec3(${f(C.glanzMax)})) * mix(wFunkel, 1.0, wEis);
+          vec3 wGlanz = min(reflectedLight.directSpecular, vec3(uWasserGlanz)) * mix(wFunkel, 1.0, wEis);
           outgoingLight = mix(outgoingLight - reflectedLight.directSpecular, wHimmel, wFres) + wGlanz;
           diffuseColor.a = clamp(mix(diffuseColor.a, wRand, wFres) + dot(wGlanz, vec3(0.3)) * wRand, 0.0, 1.0);
         }

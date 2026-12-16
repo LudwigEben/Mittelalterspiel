@@ -18,8 +18,8 @@ export default {
     uferFarbe: 0x1b2613,    // Farbe dieser Spiegelung bei Tag (Bäume, Böschung)
     glanz: 240,             // Schärfe des Glitzerns von Sonne und Mond
     glanzStaerke: 0.85,
-    glanzMax: 1.1,          // Obergrenze des Glanzlichts (vor der Tonwertabstimmung)
-    glanzNacht: 2.4,        // das Mondlicht ist schwach: sein Glitzern wird angehoben
+    glanzMax: 1.1, glanzMaxNacht: 6,   // Obergrenze des Glanzlichts bei Tag und bei Nacht (vor der Tonwertabstimmung)
+    glanzNacht: 2.4,        // das Mondlicht ist schwach: sein Glitzern (und dessen Obergrenze) wird angehoben
     // Wellen: Steilheit bei Windstille und Zuwachs bei vollem Wind (Teich), Grundwert im Bach
     wellenRuhe: 0.05, wellenWind: 0.5, wellenBach: 0.22, wellenRegen: 0.1,
     wellenTempo: [0.45, 1.6],   // Tempo der Wellenbewegung bei Windstille und bei vollem Wind
