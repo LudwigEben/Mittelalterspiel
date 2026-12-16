@@ -31,7 +31,10 @@ export const WELT = {
 
   // Flächen mit eigener Untergrundart (Widerstandswerte: CONFIG.untergrund)
   // (die Flur des Dorfs zählt als weiche Erde: keine Grashalme, Spuren wie am Ufer; ihr Aussehen: Erweiterung dorfflur)
-  flaechen: [{ id: 'sandbahn', art: 'sand', x: -10, z: 20, radius: 5 }, { id: 'flur', art: 'ufer', x: FLUR.x, z: FLUR.z, halb: [FLUR.breite / 2, FLUR.laenge / 2] }],
+  // „senke“ (Experiment, Etappe E8): feuchte Senke links des Wegs nach Norden; im Schlamm bleibt die Fährte des
+  // Auftrags „Der verlorene Beutel“ auf jeder Grafikstufe sichtbar (im hohen Gras verschwinden Tritte).
+  flaechen: [{ id: 'sandbahn', art: 'sand', x: -10, z: 20, radius: 5 }, { id: 'flur', art: 'ufer', x: FLUR.x, z: FLUR.z, halb: [FLUR.breite / 2, FLUR.laenge / 2] },
+    { id: 'senke', art: 'matsch', x: -21.6, z: 46.5, radius: 6.5 }],
 
   // baumAbstand: baumfreier Streifen neben dem Weg (ohne Angabe gilt wald.wegAbstand)
   wege: [

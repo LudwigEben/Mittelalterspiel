@@ -58,6 +58,8 @@ wendeStandAn, neuesSpiel`.
 | `spiel` | `{ art: 'neu' \| 'geladen', hauptspiel }` |
 | `einstellung`, `qualitaet` | `{ name, wert }` bzw. die Stufe |
 | `medium`, `texturen` | Datei geladen `{ id, art }`; Texturen an/aus `{ an }` |
+| `auftrag` | Etappe E8: `{ art: 'angenommen' \| 'schritt' \| 'erledigt', id }` |
+| `ruf`, `handel`, `gegessen` | Etappe E8: `{ ruf, stufe }`, `{ art: 'kauf' \| 'verkauf', sache, preis }`, `{ art }` |
 
 ## Eigene Interaktionen (`K.interaktion`)
 
@@ -72,6 +74,11 @@ K.interaktion.registriere('angeln', {
 const ziel = K.interaktion.fuegeZielHinzu({ art: 'angeln', id: 'teich1', x, y, z, r: 1.5 });   // x/y/z dürfen sich ändern
 K.interaktion.entferneZiel(ziel);
 ```
+
+Ein Ziel mit `vorrang: 1` schiebt sich vor benachbarte Ziele (z. B. vor Sitze am selben Feuer). `K.bewohner.sage(b,
+text)` zeigt einen eigenen Satz in der Sprechblase; `K.bewohner.baueFigur(daten)` baut eine weitere Platzhalterfigur.
+Gegenstände (`src/daten/gegenstaende.js`): `essbar` (Knopf „Essen“ im Inventar), `fest` (lässt sich nicht ablegen).
+Aufträge, Leute, Preise und Rufstufen: `src/daten/auftraege.js`; Zustand über `K.erweiterungen.auftraege.zustand`.
 
 `c`: `ziel, f, dt, t` (Zeit in der Phase), `phase, weiter(name), gedrueckt` (Bedienelement gedrückt), `stick {x, y},
 raffer, pose` (Becken `x/y/z`, `gier`, `neigung`, `fuss[2]`, `hand[2]`, `handGewicht[2]`; vor jedem Aufruf steht die

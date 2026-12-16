@@ -13,7 +13,7 @@ function inventarSachen(q) {
   const liste = Object.entries(q.sachen || {});
   if (!liste.length) return '<p class="klein">Nichts aufgehoben. Brot, Krug, Apfel und anderes liegen im Dorf und in der Natur.</p>';
   const kg = (v) => `${v.toFixed(1).replace('.', ',')} kg`;
-  return liste.map(([art, n]) => `<div class="zeile"><label>${SACHEN[art].name}${n > 1 ? ` × ${n}` : ''}<small>${kg(SACHEN[art].kg * n)}</small></label>${SACHEN[art].essbar ? `<button data-a="essen" data-w="${art}" type="button">Essen</button>` : ''}<button data-a="ablegen" data-w="${art}" type="button">Ablegen</button></div>`).join('')
+  return liste.map(([art, n]) => `<div class="zeile"><label>${SACHEN[art].name}${n > 1 ? ` × ${n}` : ''}<small>${kg(SACHEN[art].kg * n)}</small></label>${SACHEN[art].essbar ? `<button data-a="essen" data-w="${art}" type="button">Essen</button>` : ''}${SACHEN[art].fest ? '' : `<button data-a="ablegen" data-w="${art}" type="button">Ablegen</button>`}</div>`).join('')
     + `<p class="klein" id="i-sachen-summe">Mitgeführt: ${kg(q.werte.kgSachen)} (vorerst ohne Wirkung)</p>`;
 }
 

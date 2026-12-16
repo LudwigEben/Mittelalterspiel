@@ -1,6 +1,11 @@
 // Kurzhinweise im Spiel, je nach Eingabegerät. Jeder Hinweis erscheint einmal;
 // die Sperrhinweise (einmalig: false) erscheinen bei Bedarf erneut.
 export const HINWEISE = {
+  // Experiment (Etappe E8): beim ersten Gespräch mit Antwortauswahl
+  gespraech: {
+    touch: 'Eine Antwort antippen. Offene Aufträge stehen im Journal (Menü oder die Anzeige oben links antippen).',
+    tastatur: 'Antwort wählen: anklicken oder Tasten 1 bis 4. J: Journal mit den Aufträgen.',
+  },
   interaktion: {
     touch: 'Die Taste über den Bewegungstasten erscheint an Dingen, Türen, Sitzen und Leuten: antippen.',
     tastatur: 'E: aufheben, setzen, Türen öffnen, Leute ansprechen.',

@@ -69,3 +69,12 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
   aus Türritzen und Rauchlöchern. Keine fremden Dateien. Neu sind einige Hindernisse (Apsis, Gartenzaun, Haufen,
   Karren); die Flur zählt als weiche Erde ohne Gras und Bäume. „einfach“ zeigt die neuen Formen ohne Texturen.
   Einzelheiten: `experiment/etappen/E5-dorf-optik.md`.
+- **Aufträge, Ruf und Pfennige (E8):** Die Dorfbewohner haben Namen und geben sieben kleine Aufträge (Holz für die
+  Esse, Wasser für den Kessel, der verlorene Beutel mit Fährte, Nachricht für den Hirten an der Furt, Äpfel im
+  Herbst, das Pferd tränken, Feuerwache bei Nacht). Vergabe und Abgabe laufen im Gespräch mit zwei bis vier
+  Antworten über der Sprechblase. Ein Journal (Menü, Taste J) und eine abschaltbare Anzeige im Spielbild nennen den
+  nächsten Schritt. Wer hilft oder etwas schenkt, gewinnt Ruf und Pfennige; wer vor Zeugen etwas aus den Häusern
+  nimmt, verliert Ansehen. Beim Schmied und bei Mechthild lässt sich kaufen und verkaufen; Brot und Äpfel lassen die
+  Ausdauer eine Weile schneller zurückkehren. Abweichung von der `CLAUDE.md`: Die Stufe 4a sah für die Bewohner weder
+  Dialogsystem noch Handel vor. Neu im Gelände: eine feuchte Senke am Weg nach Norden, zwei Apfelbäume am Dorfrand.
+  Keine fremden Dateien. Einzelheiten: `experiment/etappen/E8-auftraege.md`.

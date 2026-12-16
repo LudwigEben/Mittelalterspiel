@@ -73,9 +73,10 @@ export const SACHEN = {
   seil:       { name: 'Seil',       kg: 1.1 },
   beutel:     { name: 'Beutel',     kg: 0.3 },
   // Experiment (Etappe E8, Aufträge): essbar = lässt sich im Inventar essen; die drei folgenden gehören zu Aufträgen
-  eimer:       { name: 'Eimer (leer)',         kg: 1.4 },
-  wassereimer: { name: 'Eimer voll Wasser',    kg: 9.5 },
-  fundbeutel:  { name: 'Beutel der Mechthild', kg: 0.4 },
+  // (fest: lässt sich nicht ablegen, damit ein Auftrag nicht an einem liegengelassenen Eimer hängt)
+  eimer:       { name: 'Eimer (leer)',         kg: 1.4, fest: true },
+  wassereimer: { name: 'Eimer voll Wasser',    kg: 9.5, fest: true },
+  fundbeutel:  { name: 'Beutel der Mechthild', kg: 0.4, fest: true },
 };
 
 // Ausstattung des Knappen zu Spielbeginn: einfache Kleidung und Übungswaffe
