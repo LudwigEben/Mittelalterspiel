@@ -93,8 +93,8 @@ function baue() {
   // Dorf (erfundener Weiler): Gebäude, Feuerstellen, Gegenstände, Bewohner und ihre Geräusche
   const dorfton = erzeugeDorfton(ton);
   const naeheZu = (p, weite) => Math.max(0, 1 - Math.hypot(p.x - f.pos.x, p.z - f.pos.z) / weite);
-  const dorf = erzeugeDorf(DORF, gelaende, physik, (art, d) => { dorfton.spiele(art, naeheZu(d, 16), d.auf); ereignisse.melde(art, d); });
-  const bewohner = erzeugeBewohner(DORF, dorf, gelaende, physik, (art, d) => dorfton.spiele(art, naeheZu(d, 30)));
+  const dorf = erzeugeDorf(DORF, gelaende, physik, (art, d) => { dorfton.spiele(art, naeheZu(d, 16), d.auf, d); ereignisse.melde(art, d); });
+  const bewohner = erzeugeBewohner(DORF, dorf, gelaende, physik, (art, d) => dorfton.spiele(art, naeheZu(d, 30), true, d));
   szene.add(dorf.gruppe, bewohner.gruppe);
 
   // Umwelt
@@ -143,7 +143,7 @@ function baue() {
     else if (name === 'halte') bewohner.halte(d);
     else if (name === 'sprich') bewohner.sprich(d);
     else if (name === 'gereicht') { bewohner.danke(d.bewohner); ui.meldung(`${SACHEN[d.art].name} überreicht.`, '', 2500); }
-    else if (name === 'ton') dorfton.spiele(d.art, naeheZu(d, 16));
+    else if (name === 'ton') dorfton.spiele(d.art, naeheZu(d, 16), true, d);
   }
 
   // Pferd: Modell, Bewegung, Animation, Töne, Spuren und Wasserspritzer
