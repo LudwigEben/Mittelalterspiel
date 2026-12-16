@@ -3,7 +3,11 @@
 // Untergrund und Gewicht abhängt. Die Zahl ist begrenzt (Ringpuffer). Neuschnee deckt die Spuren zu,
 // Regen verwischt sie, Tauwetter weicht sie auf. Auf hartem Untergrund gibt es keinen Abdruck (dort
 // ist stattdessen der Tritt zu hören). Dargestellt werden alle Abdrücke mit zwei Zeichenaufrufen.
+// Experiment (Etappe E6): Fährten der Tiere als eigene Arten „paarhufer“ (zwei Schalen) und „pfote“ (Ballen mit
+// vier Zehen) in einem eigenen Ringpuffer, damit sie die Spuren von Figur und Pferd nicht verdrängen. Sie altern
+// wie alle Spuren, stehen aber nicht im Spielstand (der Zustand der Tiere wird nicht gespeichert).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
 
 // Abdunklung des Bodens je Untergrund (Farbe, mit der der Boden im Abdruck multipliziert wird)
@@ -13,6 +17,9 @@ export function erzeugeSpuren(szene = null, gelaende = null) {
   const S = CONFIG.spuren, N = S.max;
   const puffer = new Array(N).fill(null);
   let naechster = 0, anzahl = 0, gesamt = 0, geaendert = true, uhr = 0;
+  // Fährten der Tiere: eigener Ringpuffer
+  const NT = (CONFIG.tiere && CONFIG.tiere.spurenMax) || 300, tierPuffer = new Array(NT).fill(null), TIERARTEN = ['paarhufer', 'pfote'];
+  let tierNaechster = 0, tierGesamt = 0;
   const wetter = { bodenNass: 0 };
 
   // Hinterlässt dieser Untergrund einen Abdruck? Liefert die Eindrücktiefe (m) oder 0.
@@ -28,12 +35,17 @@ export function erzeugeSpuren(szene = null, gelaende = null) {
   const istHart = (untergrund) => S.hart.includes(untergrund);
 
   // art: 'huf' | 'fuss'; seite: +1 links, −1 rechts; gewicht: kg Ausrüstung (drückt tiefer ein)
-  function melde({ art, x, y, z, gier = 0, seite = 1, untergrund, gewicht = 0, zeit = 0 }) {
+  // groesse: Maßstab des Abdrucks (nur Tiere); tier: Kennung des Tiers (um einer Fährte folgen zu können)
+  function melde({ art, x, y, z, gier = 0, seite = 1, untergrund, gewicht = 0, zeit = 0, groesse = 1, tier = null }) {
     let t = tiefe(untergrund);
     if (t <= 0) return null;
     t *= (1 + gewicht * S.gewichtProKg) * (art === 'huf' ? S.pferdFaktor : 1);
-    const eintrag = { art, x, y, z, gier, seite, untergrund, tiefe: t, gewicht, zeit, staerke: Math.min(1, t / S.tiefeVoll), nx: 0, nz: 0 };
+    const eintrag = { art, x, y, z, gier, seite, untergrund, tiefe: t, gewicht, zeit, staerke: Math.min(1, t / S.tiefeVoll), nx: 0, nz: 0, groesse, tier };
     if (gelaende) { const g = { x: 0, z: 0 }; gelaende.gefaelle(x, z, g); eintrag.nx = -g.x; eintrag.nz = -g.z; }
+    if (TIERARTEN.includes(art)) {
+      tierPuffer[tierNaechster] = eintrag; tierNaechster = (tierNaechster + 1) % NT; tierGesamt++; geaendert = true;
+      return eintrag;
+    }
     puffer[naechster] = eintrag;
     naechster = (naechster + 1) % N;
     anzahl = Math.min(N, anzahl + 1); gesamt++; geaendert = true;
@@ -45,10 +57,16 @@ export function erzeugeSpuren(szene = null, gelaende = null) {
     for (let i = 0; i < anzahl; i++) { const e = puffer[(naechster - anzahl + i + N) % N]; if (e) aus.push(e); }
     return aus;
   }
-  function leere() { puffer.fill(null); naechster = 0; anzahl = 0; geaendert = true; }
+  function leere() { puffer.fill(null); naechster = 0; anzahl = 0; tierPuffer.fill(null); tierNaechster = 0; geaendert = true; }
+  // Fährten der Tiere, älteste zuerst
+  function listeTiere() {
+    const aus = [];
+    for (let i = 0; i < NT; i++) { const e = tierPuffer[(tierNaechster + i) % NT]; if (e) aus.push(e); }
+    return aus;
+  }
 
   // --- Darstellung ---
-  let fuss = null, huf = null;
+  let fuss = null, huf = null, schale = null, pfote = null;
   if (szene) {
     // Schuhsohle (Wendeschuh, leicht spitz) und Huf (offener Bogen), flach auf dem Boden
     const sohle = new THREE.Shape();
@@ -61,7 +79,12 @@ export function erzeugeSpuren(szene = null, gelaende = null) {
       depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
     });
     fuss = new THREE.InstancedMesh(sohlenGeo, mat(), N); huf = new THREE.InstancedMesh(hufGeo, mat(), N);
-    for (const m of [fuss, huf]) { m.count = 0; m.frustumCulled = false; m.renderOrder = 3; m.name = 'spuren'; szene.add(m); }
+    // Paarhufer: zwei längliche Schalen nebeneinander; Pfote: Ballen mit vier Zehen (Spitze jeweils nach +Z)
+    const oval = (rx, rz, x, z0) => new THREE.CircleGeometry(1, 8).rotateX(-Math.PI / 2).scale(rx, 1, rz).translate(x, 0, z0);
+    const schalenGeo = mergeGeometries([oval(0.017, 0.042, 0.021, 0), oval(0.017, 0.042, -0.021, 0)]);
+    const pfotenGeo = mergeGeometries([oval(0.022, 0.019, 0, -0.016), oval(0.0095, 0.013, -0.026, 0.012), oval(0.0095, 0.014, -0.0095, 0.027), oval(0.0095, 0.014, 0.0095, 0.027), oval(0.0095, 0.013, 0.026, 0.012)]);
+    schale = new THREE.InstancedMesh(schalenGeo, mat(), NT); pfote = new THREE.InstancedMesh(pfotenGeo, mat(), NT);
+    for (const m of [fuss, huf, schale, pfote]) { m.count = 0; m.frustumCulled = false; m.renderOrder = 3; m.name = 'spuren'; szene.add(m); }
   }
   const mm = new THREE.Matrix4(), q = new THREE.Quaternion(), qy = new THREE.Quaternion(), p = new THREE.Vector3(), s1 = new THREE.Vector3(1, 1, 1);
   const hoch = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), farbe = new THREE.Color();
@@ -82,7 +105,21 @@ export function erzeugeSpuren(szene = null, gelaende = null) {
       if (e.art === 'huf') { huf.setMatrixAt(nh, mm); huf.setColorAt(nh, farbe); nh++; } else { fuss.setMatrixAt(nf, mm); fuss.setColorAt(nf, farbe); nf++; }
     }
     fuss.count = nf; huf.count = nh;
-    for (const m of [fuss, huf]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    let ns = 0, np = 0;
+    for (let i = 0; i < NT; i++) {
+      const e = tierPuffer[i];
+      if (!e || e.staerke <= 0.02) continue;
+      nrm.set(e.nx, 1, e.nz).normalize();
+      q.setFromUnitVectors(hoch, nrm).multiply(qy.setFromAxisAngle(hoch, e.gier));
+      p.set(e.x, e.y + 0.015, e.z);
+      s1.set(e.groesse, 1, e.groesse);
+      mm.compose(p, q, s1);
+      const t = TON[e.untergrund] || TON.feucht, k = e.staerke * S.dunkel / 0.5;
+      farbe.setRGB(1 - (1 - t[0]) * k, 1 - (1 - t[1]) * k, 1 - (1 - t[2]) * k);
+      if (e.art === 'pfote') { pfote.setMatrixAt(np, mm); pfote.setColorAt(np, farbe); np++; } else { schale.setMatrixAt(ns, mm); schale.setColorAt(ns, farbe); ns++; }
+    }
+    schale.count = ns; pfote.count = np;
+    for (const m of [fuss, huf, schale, pfote]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
 
   // Altern der Spuren: Neuschnee deckt zu, Regen verwischt, Tauwetter weicht auf.
@@ -102,6 +139,13 @@ export function erzeugeSpuren(szene = null, gelaende = null) {
           e.staerke -= r * d; geaendert = true;
           if (e.staerke <= 0) { puffer[i] = null; }
         }
+      }
+      for (let i = 0; i < NT; i++) {
+        const e = tierPuffer[i];
+        if (!e) continue;
+        e.staerke -= (rate + (e.untergrund === 'schnee' ? tau : 0)) * d;
+        if (e.staerke <= 0) tierPuffer[i] = null;
+        if (rate > V.zeit || e.staerke <= 0.5) geaendert = true;
       }
     }
     if (geaendert) { geaendert = false; zeichne(); }
@@ -124,8 +168,10 @@ export function erzeugeSpuren(szene = null, gelaende = null) {
   }
 
   return {
-    melde, liste, leere, tiefe, istHart, aktualisiere, lies, wende, fuss, huf,
+    melde, liste, listeTiere, leere, tiefe, istHart, aktualisiere, lies, wende, fuss, huf, schale, pfote,
+    get gesamtTiere() { return tierGesamt; },
     get anzahl() { return anzahl; }, get gesamt() { return gesamt; },
     get sichtbar() { return (fuss ? fuss.count : 0) + (huf ? huf.count : 0); },
+    get sichtbarTiere() { return (schale ? schale.count : 0) + (pfote ? pfote.count : 0); },
   };
 }

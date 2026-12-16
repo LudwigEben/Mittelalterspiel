@@ -1,0 +1,54 @@
+// Tiere (Experiment, Etappe E6): Hoftiere, Wild und Vögel. Arten und Orte: src/daten/tiere.js
+export default {
+  tiere: {
+    // Zahl der Tiere je Grafikstufe (jedes Tier mit Skelett kostet eigene Zeichenaufrufe)
+    anzahl: {
+      huhn: { einfach: 3, niedrig: 4, mittel: 6, hoch: 7 },
+      schaf: { einfach: 3, niedrig: 4, mittel: 5, hoch: 6 },
+      rind: { einfach: 1, niedrig: 1, mittel: 2, hoch: 2 },
+      schwein: { einfach: 1, niedrig: 1, mittel: 2, hoch: 2 },
+      hund: { einfach: 1, niedrig: 1, mittel: 1, hoch: 1 },
+      hirsch: { einfach: 2, niedrig: 2, mittel: 3, hoch: 4 },
+      hase: { einfach: 1, niedrig: 2, mittel: 3, hoch: 4 },
+      fuchs: { einfach: 1, niedrig: 1, mittel: 1, hoch: 1 },
+      ente: { einfach: 2, niedrig: 3, mittel: 4, hoch: 5 },
+      kraehe: { einfach: 2, niedrig: 3, mittel: 5, hoch: 7 },
+      greif: { einfach: 1, niedrig: 1, mittel: 1, hoch: 1 },
+      schwalbe: { einfach: 0, niedrig: 4, mittel: 7, hoch: 10 },
+      schwarm: { einfach: 0, niedrig: 14, mittel: 28, hoch: 44 },
+    },
+    // Modelle mit Skelett (Rind, Hirsch, Fuchs) statt der einfachen Formen: 0 = nie („einfach“)
+    modelle: { einfach: 0, niedrig: 1, mittel: 1, hoch: 1 },
+    schatten: { einfach: 0, niedrig: 0, mittel: 1, hoch: 1 },
+    rechenWeite: 170,        // m: Tiere jenseits davon ruhen (weder Verhalten noch Bewegung)
+    sichtWeite: { einfach: 80, niedrig: 105, mittel: 140, hoch: 180 },   // m: jenseits davon werden sie nicht gezeichnet
+    skelettWeite: 60,        // m: jenseits davon steht die Animation eines Modells still
+    // Tag und Nacht nach der Sonnenhöhe: Darunter gehen Stalltiere heim, darüber kommen sie heraus
+    stallAb: -0.03, hofAb: 0.03,
+    regenStall: 0.45,        // ab dieser Regenstärke suchen die Hühner den Stall auf
+    // Wie weit die Figur als Störung wirkt (Faktor auf die Abstände der Art)
+    scheu: { schleichen: 0.45, stehen: 0.8, laufen: 1, sprint: 1.35, reiten: 1.5 },
+    dreh: 2.6,               // rad/s, Wendigkeit beim Gehen
+    beschleunigung: 3.2,     // m/s² beim Antritt
+    hangMax: 0.85,           // steileres Gelände betreten Tiere nicht
+    spurenMax: 320,          // Ringpuffer der Fährten
+    spurMass: 1.5,           // Fährten sind zum Erkennen etwas vergrößert
+    lautWeite: 70,           // m, Hörweite der Laute
+    // Hofhund
+    hund: {
+      kommtAb: 13, bleibtBei: 1.7, folgtSek: 22, leine: 46,   // m, m, s, m (weiter folgt er vom Hof nicht)
+      bellAb: 24, bellSek: [1.1, 2.4], bellDauer: 11, bellPegel: 0.6, bellWeite: 150,
+      wedeln: 9, wedelWeite: 0.55,     // rad/s, rad
+    },
+    // Vögel am Himmel
+    himmel: {
+      kraehenHoehe: [22, 48], kraehenRadius: [50, 130], kraehenTempo: [8, 11],
+      greifHoehe: [70, 95], greifRadius: [38, 60], greifTempo: 9,
+      schwalbenHoehe: [3, 13], schwalbenRadius: 30, schwalbenTempo: [9, 13],
+      schwarmHoehe: [55, 85], schwarmTempo: 13, schwarmAlleSek: [50, 110], schwarmBreite: 16,
+      dorfWeite: 170,        // m: Schwalben nur, wenn die Figur so nah am Dorf ist
+    },
+    // Füttern und Streicheln
+    zuwendung: { naehe: 1.15, dauer: 2.2, bekanntSek: 600 },
+  },
+};
