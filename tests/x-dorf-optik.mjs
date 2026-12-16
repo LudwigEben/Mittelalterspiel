@@ -128,7 +128,60 @@ try {
     await z(seite, () => window.T.wetter('sonne'));
   }
   await z(seite, () => { const s = window.__spiel; if (s.kam.zustand.modus === 'ego') s.aktion('perspektive'); });
-  /*WEITER*/
+  // --- Hof und Flur ---------------------------------------------------------------------------------------
+  const hof = await z(seite, () => {
+    const s = window.__spiel, arten = s.DORF.aussen.reduce((m, o) => { m[o.art] = (m[o.art] || 0) + 1; return m; }, {});
+    const F = s.erweiterungen.dorfflur.zustand, G = s.gelaende, fl = s.WELT.flaechen.find((f) => f.id === 'flur');
+    const baeume = s.wald.baeume.filter((b) => Math.abs(b.x - fl.x) < fl.halb[0] && Math.abs(b.z - fl.z) < fl.halb[1]).length;
+    return { arten, F, untergrund: G.untergrund(fl.x, fl.z), daneben: G.untergrund(fl.x, fl.z - fl.halb[1] - 3), baeume, netze: s.szene.getObjectByName('dorf-flur').children.map((n) => n.name).join(',') };
+  });
+  pruefe('Hof: Krautgarten, Bienenkörbe, Heu- und Dunghaufen, Backofen, Karren, Trog, Anbindebalken', ['garten', 'bienen', 'dung', 'backofen', 'karren', 'trog', 'anbinde'].every((a) => hof.arten[a] === 1) && hof.arten.heuhaufen === 2, JSON.stringify(hof.arten));
+  pruefe('Flur: elf Streifen (Winterfrucht, Sommerfrucht, Brache), weiche Erde ohne Bäume, daneben Wiese',
+    hof.F.streifen.length === 11 && ['winterung', 'sommerung', 'brache'].every((a) => hof.F.streifen.includes(a)) && hof.untergrund === 'ufer' && hof.daneben === 'gras' && hof.baeume === 0, `${hof.F.streifen.join(' ')}; ${hof.untergrund}/${hof.daneben}; ${hof.baeume} Bäume`);
+  pruefe('Flur: ein Netz für den Boden, eines für die Halme (auf „mittel“ 1300 Karten)', hof.netze === 'flur-boden,flur-halme' && hof.F.halme === 1300 && hof.F.textur, `${hof.netze}; ${hof.F.halme}`);
+  const rot = (h) => (h >> 16) & 255, gruen = (h) => (h >> 8) & 255, blau = (h) => h & 255;
+  const lauf = {}, bild = {};
+  await z(seite, () => { const s = window.__spiel; if (s.kam.zustand.modus !== 'ego') s.aktion('perspektive'); window.T.blick(-40, 165, -10, 185, -0.2); });
+  for (const [name, f] of [['fruehling', 0.3], ['sommer', 0.55], ['herbst', 0.72], ['winter', 0.03]]) {
+    await z(seite, (f) => window.T.jahr(f, 13), f); await bilder(3);
+    lauf[name] = await z(seite, () => window.__spiel.erweiterungen.dorfflur.zustand.arten);
+    bild[name] = await farbe([0.3, 0.85], 0.05);
+    if (name === 'sommer') await seite.screenshot({ path: `${AUFNAHMEN}/x-dorf-flur-sommer.png` });
+  }
+  const so = lauf.sommer.sommerung, fr = lauf.fruehling.sommerung, he = lauf.herbst.sommerung;
+  pruefe('Äcker im Jahreslauf: im Frühjahr niedrige grüne Saat', fr.hoehe > 0.05 && fr.hoehe < 0.6 && gruen(fr.halm) > rot(fr.halm), JSON.stringify(fr));
+  pruefe('… im Sommer hohes gelbes Korn', so.hoehe > 0.8 && rot(so.halm) > gruen(so.halm) && rot(so.halm) > blau(so.halm) * 2 && lauf.sommer.winterung.hoehe > 0.9, JSON.stringify(so));
+  pruefe('… im Herbst Stoppeln', he.hoehe > 0.05 && he.hoehe < 0.2 && he.deckung > 0.3, JSON.stringify(he));
+  pruefe('… im Winter liegt die Sommerfrucht kahl, die Wintersaat steht niedrig; die Brache trägt nie Halme',
+    lauf.winter.sommerung.hoehe === 0 && lauf.winter.winterung.hoehe > 0.02 && lauf.winter.winterung.hoehe < 0.15 && Object.values(lauf).every((l) => l.brache.hoehe === 0), JSON.stringify(lauf.winter));
+  pruefe('Das Bild folgt: im Frühjahr grün, im Sommer gelb', bild.fruehling[1] > bild.fruehling[0] && bild.sommer[0] > bild.sommer[2] + 50 && bild.sommer[0] >= bild.sommer[1], `Frühjahr ${bild.fruehling.map(Math.round)}, Sommer ${bild.sommer.map(Math.round)}, Herbst ${bild.herbst.map(Math.round)}`);
+  await z(seite, () => { const s = window.__spiel; if (s.kam.zustand.modus === 'ego') s.aktion('perspektive'); window.T.jahr(0.55, 13); });
+  await stufe('einfach');
+  const flurEinfach = await z(seite, () => window.__spiel.erweiterungen.dorfflur.zustand);
+  pruefe('„einfach“: Äcker ohne Halme und ohne Textur', flurEinfach.halme === 0 && !flurEinfach.textur, `${flurEinfach.halme}`);
+  await stufe('mittel');
+  // --- Innenräume und nächtlicher Schein -----------------------------------------------------------------
+  const innen = await z(seite, () => {
+    const s = window.__spiel, arten = {};
+    for (const g of s.DORF.gebaeude) for (const m of g.moebel || []) arten[m.art] = (arten[m.art] || 0) + 1;
+    const netze = []; s.dorf.gruppe.traverse((o) => { if (o.name === 'dorf-innen') netze.push(o.geometry.attributes.position.count); });
+    const tags = window.T.optik();
+    window.T.jahr(0.55, 24);
+    return { arten, netze, tags };
+  });
+  pruefe('Innenräume: Regalbrett, Kienspanhalter und Kräuter in den drei begehbaren Häusern, je ein Netz', innen.arten.regal === 3 && innen.arten.kienspan === 3 && innen.arten.kraeuter === 3 && innen.netze.length === 3 && innen.netze.every((n) => n > 1500), `${JSON.stringify(innen.arten)}; ${innen.netze}`);
+  await bilder(3);
+  const nacht = await z(seite, () => ({ ...window.T.optik(), aufrufe: window.T.aufrufe() }));
+  pruefe('Nachts scheint es aus Türritzen und Rauchlöchern, am Tag nicht', !innen.tags.scheinSichtbar && innen.tags.schein === 0 && nacht.scheinSichtbar && nacht.schein > 0.9, `Tag ${innen.tags.schein}, Nacht ${nacht.schein}`);
+  pruefe('Zeichenaufrufe im Dorf bleiben auch nachts im Rahmen', nacht.aufrufe <= AUFRUFE_VORHER * 1.2, `${nacht.aufrufe}`);
+  await z(seite, () => window.T.blick(-25, 78, -14, 82, 0.02)); await bilder(3);
+  await seite.screenshot({ path: `${AUFNAHMEN}/x-dorf-nacht.png` });
+  await stufe('einfach');
+  const nachtEinfach = await z(seite, () => window.T.optik());
+  pruefe('„einfach“: kein nächtlicher Schein', !nachtEinfach.scheinSichtbar && nachtEinfach.schein === 0);
+  await stufe('mittel');
+  await z(seite, () => window.T.jahr(0.55, 13));
+
 
   pruefe('keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();

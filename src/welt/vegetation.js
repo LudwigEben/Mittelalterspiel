@@ -106,7 +106,7 @@ export function erzeugeWald(W, gelaende, physik) {
       if (r1 > chance) continue;
       if (gelaende.wegBaumfrei(px, pz)) continue;
       if (gelaende.wasserpegel(px, pz) !== -Infinity && gelaende.hoehe(px, pz) < gelaende.wasserpegel(px, pz) + 0.6) continue;
-      if (gelaende.inEbene(px, pz)) continue;
+      if (gelaende.inEbene(px, pz) || gelaende.flaechenart(px, pz)) continue;     // (auch keine Bäume auf Sandbahn und Äckern)
       const art = r2 < W.wald.nadelAnteil ? 1 : 0;
       const groesse = 0.8 + r3 * 0.75;
       const y = gelaende.hoehe(px, pz) - 0.15;

@@ -4,6 +4,7 @@
 // Koordinaten: x nach Osten, z nach Süden, Angaben in Metern.
 
 import { DORF } from './dorf.js';
+import { FLUR } from './dorfflur.js';
 
 export const WELT = {
   id: 'uebungsgelaende',
@@ -29,7 +30,8 @@ export const WELT = {
   ebenen: [{ id: 'uebungsplatz', x: 0, z: 0, radius: 27, rand: 16 }, { id: 'dorf', x: DORF.mitte.x, z: DORF.mitte.z, radius: DORF.radius, rand: DORF.rand }],
 
   // Flächen mit eigener Untergrundart (Widerstandswerte: CONFIG.untergrund)
-  flaechen: [{ id: 'sandbahn', art: 'sand', x: -10, z: 20, radius: 5 }],
+  // (die Flur des Dorfs zählt als weiche Erde: keine Grashalme, Spuren wie am Ufer; ihr Aussehen: Erweiterung dorfflur)
+  flaechen: [{ id: 'sandbahn', art: 'sand', x: -10, z: 20, radius: 5 }, { id: 'flur', art: 'ufer', x: FLUR.x, z: FLUR.z, halb: [FLUR.breite / 2, FLUR.laenge / 2] }],
 
   // baumAbstand: baumfreier Streifen neben dem Weg (ohne Angabe gilt wald.wegAbstand)
   wege: [

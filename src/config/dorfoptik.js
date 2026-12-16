@@ -15,5 +15,25 @@ export default {
     nassDach: 0.4,          // Abdunklung nasser Dächer und anderer Flächen unter freiem Himmel
     schneeAb: 0.3,          // Neigung (Normale nach oben), ab der Schnee liegen bleibt …
     schneeVoll: 0.6,        // … und ab der er deckt
+    // Nächtlicher Schein aus Türritzen, Läden und Rauchlöchern der Wohnhäuser
+    schein: {
+      stufen: { einfach: 0, niedrig: 1, mittel: 1, hoch: 1 },
+      ab: 0.05,             // Sonnenhöhe (Sinus), unter der der Schein beginnt …
+      voll: -0.1,           // … und bei der er voll ist
+      staerke: 1.0,
+      flackern: 0.07,
+    },
+    // Flur: Ackerstreifen (Lage und Fruchtfolge in src/daten/dorfflur.js)
+    flur: {
+      woelbung: 0.2,        // m, Höhe der Streifenmitte über dem Gelände (Wölbacker; flach gehalten, weil die Füße dem Gelände folgen)
+      rand: -0.05,          // m, Rand des Streifens (knapp unter dem Gelände)
+      schritt: 2,           // m, Teilung des Bodennetzes längs
+      spalten: 6,           // Teilung quer
+      halme: { einfach: 0, niedrig: 700, mittel: 1300, hoch: 2000 },   // Karten mit Halmen (0 = keine)
+      halmBreite: 2.2,      // m, Breite einer Karte
+      halmKachel: 2.0,      // m, Breite des Halmbilds
+      alphaTest: 0.4,
+      wind: 0.2,            // Ausschlag je Meter Halmhöhe bei voller Windstärke
+    },
   },
 };

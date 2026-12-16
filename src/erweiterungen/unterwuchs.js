@@ -95,7 +95,7 @@ export default {
         const px = x + rnd() * R, pz = z + rnd() * R, r1 = rnd(), r2 = rnd(), r3 = rnd(), r4 = rnd();
         const rand = G.waldwert(px, pz) - W.wald.schwelle;
         const chance = rand > -0.05 && rand < 0.1 ? C.buschRand : rand >= 0.1 ? C.buschWald : C.buschWiese;
-        if (r1 > chance || G.wegBaumfrei(px, pz) || G.inEbene(px, pz) || G.untergrund(px, pz) === 'wasser' || G.wasserpegel(px, pz) !== -Infinity) continue;
+        if (r1 > chance || G.wegBaumfrei(px, pz) || G.inEbene(px, pz) || G.flaechenart(px, pz) || G.untergrund(px, pz) === 'wasser' || G.wasserpegel(px, pz) !== -Infinity) continue;
         const sorte = r2 < C.holunder ? 'holunder' : 'hasel', P = PFLANZEN[sorte];
         buesche.push({ x: px, z: pz, y: G.hoehe(px, pz) - 0.08, sorte, hoehe: P.hoehe[0] + r3 * (P.hoehe[1] - P.hoehe[0]), dreh: r4 * Math.PI, zufall: r4 });
       }
