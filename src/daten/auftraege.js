@@ -31,11 +31,11 @@ export const AUFTRAEGE = [
     frage: 'Kann ich helfen?',
     angebot: 'Die Esse frisst Holz, und ich komme nicht vom Amboss weg. Bringt mir drei Scheite.',
     lohnText: 'Vier Pfennige. Und im Dorf spricht sich herum, wer anpackt.',
-    annahme: 'Gut. Bruchholz liegt am Waldrand. Berthold am Feuer hat auch einen Vorrat.',
+    annahme: 'Gut. Bruchholz liegt am Waldrand hinter den Äckern, im Südwesten. Berthold am Feuer hat auch einen Vorrat.',
     lohn: { pf: 4, ruf: 3 },
     schritte: [
-      { art: 'besitz', sache: 'holzscheit', zahl: 3, ziel: 'Drei Holzscheite besorgen: Bruchholz am Waldrand, lose Scheite im Dorf oder Berthold am Feuer fragen.',
-        weg: 'Bruchholz liegt am Waldrand rings um das Dorf. Berthold sitzt am Feuer im Norden des Dorfplatzes.' },
+      { art: 'besitz', sache: 'holzscheit', zahl: 3, ziel: 'Drei Holzscheite besorgen: Bruchholz am Waldrand südwestlich des Dorfs, lose Scheite im Dorf oder Berthold am Feuer fragen.',
+        weg: 'Bruchholz liegt am Waldrand westlich der Äcker, im Südwesten. Berthold sitzt am Feuer im Norden des Dorfplatzes.', ort: 'holz' },
       { art: 'rede', bei: 'schmied', zaehlt: true, sage: 'Hier ist das Holz.', nimmt: { holzscheit: 3 }, fehlt: 'Das sind noch keine drei Scheite.',
         antwort: 'Trocken und gut gespalten. Das reicht für heute. Hier ist Euer Lohn.',
         ziel: 'Die Scheite zu Wernher in die Schmiede bringen.', weg: 'Die Schmiede steht im Südwesten des Dorfs. Man hört den Hammer.', ort: 'schmied' },
@@ -61,11 +61,11 @@ export const AUFTRAEGE = [
     frage: 'Fehlt Euch etwas?',
     angebot: 'Mir ist der Beutel vom Gürtel gefallen, als ich am Weg nach Norden Kräuter gesucht habe. Noch einmal hinaus schaffe ich es heute nicht.',
     lohnText: 'Viel habe ich nicht. Aber Euer Schaden soll es nicht sein.',
-    annahme: 'Hinter den letzten Häusern bin ich vom Weg in die Wiese gegangen. Der Boden war weich, meine Tritte sieht man sicher noch.',
+    annahme: 'Auf halbem Weg zum Übungsplatz liegt links eine feuchte Senke. Dort bin ich hineingeraten. Meine Tritte sieht man im Schlamm sicher noch.',
     lohn: { pf: 2, ruf: 5 }, sachen: ['fundbeutel'],
     schritte: [
-      { art: 'ereignis', warte: 'fund', ziel: 'Am Weg nördlich des Dorfs nach Tritten suchen, die in die Wiese führen, und ihnen folgen.',
-        weg: 'Mechthild sammelt ihre Kräuter am Weg nach Norden, gleich hinter den letzten Häusern.', ort: 'faehrte' },
+      { art: 'ereignis', warte: 'fund', ziel: 'Am Weg nördlich des Dorfs liegt links eine feuchte Senke. Dort nach Tritten suchen und ihnen folgen.',
+        weg: 'Die Senke liegt am Weg nach Norden, auf halbem Weg zum Übungsplatz, auf der linken Seite.', ort: 'faehrte' },
       { art: 'rede', bei: 'alte', ziel: 'Den Beutel zu Mechthild vor der Kapelle bringen.', weg: 'Mechthild steht meist vor der Kapelle, im Süden des Dorfs.', ort: 'alte',
         wahl: [
           { sage: 'Hier ist Euer Beutel.', nimmt: { fundbeutel: 1 }, antwort: 'Es ist noch alles darin. Ihr seid ein ehrlicher Mensch. Nehmt das.', ende: 'Beutel zurückgegeben' },
@@ -157,7 +157,7 @@ export const TEXTE = {
   bett: 'Das Bett gehört den Leuten im Holzhaus. Wer im Dorf bekannt ist, darf hier schlafen.',
   verschuettet: 'Das Wasser ist verschüttet. Der Eimer muss am Brunnen neu gefüllt werden.',
   eimerVoll: 'Der Eimer ist voll. Ruhig gehen, sonst schwappt das Wasser heraus.',
-  fund: 'Ein Beutel im Gras. Münzen klimpern darin.',
+  fund: 'Ein Beutel im Schlamm. Münzen klimpern darin.',
   wacheHolz: 'Zum Nachlegen fehlt ein Holzscheit.', wacheFrueh: 'Die Wache ist noch nicht vorbei.', wacheFertig: 'Der Morgen graut, das Feuer brennt.',
   pferdTrinkt: 'Das Pferd säuft.',
   // Grüße je nach Ruf (bei „fremd“ gelten die Sätze aus den Dorfdaten)

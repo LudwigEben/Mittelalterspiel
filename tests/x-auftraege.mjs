@@ -47,6 +47,17 @@ const HILFEN = () => {
       T.lauf(4); return true;
     },
     hat: (art) => s.inventar.zustand.sachen[art] || 0,
+    // an den Brunnen stellen, bis „Wasser schöpfen“ das nächste Ziel ist
+    zumBrunnen() {
+      const q = s.dorf.ziele.find((t) => t.art === 'brunnen');
+      for (let i = 0; i < 8; i++) {
+        const w = i * 0.8, x = q.x + Math.sin(w) * 1.3, zz = q.z + Math.cos(w) * 1.3;
+        if (s.physik.blockiert(x, zz, s.gelaende.hoehe(x, zz), 0.3)) continue;
+        s.setzeFigur(x, zz, w + Math.PI); s.kam.zustand.gier = w + Math.PI;
+        if (T.warteAuf(q.id, 1.5)) return true;
+      }
+      return false;
+    },
   };
   s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false; s.wetter.halteFest('sonne'); s.qualitaet.setzeModus('einfach');
   s.setzePferd(60, 60, 0, false);
@@ -149,6 +160,135 @@ try {
   await warte(300);
   const zu = await z(seite, () => ({ menue: window.__spiel.ui.menueOffen, pausiert: window.__spiel.spiel.pausiert, ziel: !document.querySelector('#ziel').classList.contains('versteckt') }));
   pruefe('Jeder Auftrag lässt sich im Journal abbrechen und später wieder annehmen; J schließt das Journal', abbrechen.stand === undefined && abbrechen.verfolgt === null && !zu.menue && !zu.pausiert && !zu.ziel, JSON.stringify({ abbrechen, zu }));
+
+  // ----- Die übrigen Aufträge -----
+  console.log('\n— Die übrigen Aufträge —');
+  const wasser = await z(seite, () => {
+    const s = window.__spiel, T = window.T, zz = T.e.zustand, aus = {};
+    aus.frage = T.sprich('baeuerin1'); T.waehle('Kann ich helfen?'); aus.angebot = T.blase(); T.waehle('Das übernehme ich.'); aus.eimer = T.hat('eimer');
+    aus.fest = !!s.inventar.zustand.sachen.eimer && !s.ui.tafel.querySelector('button[data-a="ablegen"][data-w="eimer"]');
+    aus.brunnen = T.zumBrunnen(); aus.text = T.text();
+    T.lauf(20); aus.voll = T.hat('wassereimer'); aus.leer = T.hat('eimer'); aus.schritt = zz.auftraege.wasser.schritt;
+    // Rennen verschüttet das Wasser: zurück zum Brunnen
+    s.simuliere(0.6, { x: 0, y: 1, sprint: true }); aus.verschuettet = [T.hat('wassereimer'), T.hat('eimer'), zz.auftraege.wasser.schritt].join();
+    T.zumBrunnen(); T.lauf(20); s.simuliere(2, { x: 0, y: 1 }); aus.gehen = T.hat('wassereimer');
+    return aus;
+  });
+  await warte(700);
+  const eimerBild = await z(seite, () => { const s = window.__spiel; let da = false; s.figur.hand.traverse((o) => { if (o.isMesh && o.visible && o.geometry.attributes.position.count > 60) da = true; }); return da; });
+  await seite.screenshot({ path: `${AUFNAHMEN}/x8-05-eimer.png` });
+  const wasser2 = await z(seite, () => {
+    const T = window.T, zz = T.e.zustand, aus = {};
+    aus.optionen = T.sprich('baeuerin1'); const pf = zz.pf, ruf = zz.ruf; T.waehle('Hier ist das Wasser.');
+    aus.lohn = [zz.pf - pf, zz.ruf - ruf, T.hat('brot'), T.hat('wassereimer') + T.hat('eimer'), zz.auftraege.wasser.stand].join();
+    return aus;
+  });
+  pruefe('Wasser für den Kessel: Gertrud gibt einen Eimer mit; am Brunnen wird er beim Schöpfen voll', wasser.frage.includes('Kann ich helfen?') && wasser.eimer === 1 && wasser.brunnen && wasser.voll === 1 && wasser.leer === 0 && wasser.schritt === 1, wasser.text);
+  pruefe('Der volle Eimer verträgt kein Rennen (verschüttet, zurück zum Brunnen); im Gehen bleibt er voll; die Figur trägt ihn sichtbar in der Hand', wasser.verschuettet === '0,1,0' && wasser.gehen === 1 && eimerBild, wasser.verschuettet);
+  pruefe('Abgabe bei Gertrud: zwei Pfennige, ein Brot, Ruf; der Eimer ist wieder fort', wasser2.optionen.includes('Hier ist das Wasser.') && wasser2.lohn === '2,3,1,0,fertig', wasser2.lohn);
+
+  const beutel = await z(seite, () => {
+    const s = window.__spiel, T = window.T, e = T.e, zz = e.zustand, F = s.CONFIG.auftraege.faehrte, aus = {};
+    aus.frage = T.sprich('alte'); T.waehle('Fehlt Euch etwas?'); T.waehle('Das übernehme ich.'); aus.annahme = T.blase();
+    // Wegweisung durch andere Bewohner
+    aus.weg = T.sprich('schmied'); T.waehle('Ich suche den Weg.'); aus.wegText = T.blase();
+    const vor = s.spuren.anzahl;
+    const blick = Math.atan2(-7.5, -7.7); s.setzeFigur(F.x - 0.5, F.z + 1.2, blick); s.kam.zustand.gier = blick; s.kam.zustand.neigung = -0.36; s.simuliere(1);
+    aus.mulden = !!e.mulden && e.mulden.visible; aus.senke = s.gelaende.untergrund(e.fund.x, e.fund.z);
+    aus.tritte = s.spuren.anzahl - vor; aus.weit = Math.hypot(e.fund.x - F.x, e.fund.z - F.z);
+    const l = s.spuren.liste().slice(-aus.tritte); aus.letzter = Math.hypot(l[l.length - 1].x - e.fund.x, l[l.length - 1].z - e.fund.z); aus.erster = Math.hypot(l[0].x - F.x, l[0].z - F.z);
+    return aus;
+  });
+  await z(seite, () => window.__spiel.qualitaet.setzeModus('mittel'));
+  await warte(4000);
+  await seite.screenshot({ path: `${AUFNAHMEN}/x8-06-faehrte.png` });
+  await z(seite, () => window.__spiel.qualitaet.setzeModus('einfach'));
+  const beutel2 = await z(seite, () => {
+    const s = window.__spiel, T = window.T, e = T.e, zz = e.zustand, aus = {};
+    s.setzeFigur(e.fund.x + 0.8, e.fund.z, -Math.PI / 2); s.kam.zustand.gier = -Math.PI / 2; aus.kandidat = T.warteAuf('fundbeutel', 3); aus.text = T.text();
+    T.lauf(5); aus.beutel = T.hat('fundbeutel'); aus.schritt = zz.auftraege.beutel.schritt; s.simuliere(0.5); aus.weg = T.kandidat(); aus.mulden = e.mulden.visible;
+    aus.wahl = T.sprich('alte'); const pf = zz.pf, ruf = zz.ruf; T.waehle('Hier ist Euer Beutel.');
+    aus.lohn = [zz.pf - pf, zz.ruf - ruf, T.hat('fundbeutel'), zz.auftraege.beutel.stand, zz.enden.beutel].join(); aus.stufe = e.rufStufe().id;
+    return aus;
+  });
+  pruefe('Der verlorene Beutel: Mechthild beschreibt die Stelle; andere Bewohner weisen auf Nachfrage den Weg', beutel.frage.includes('Fehlt Euch etwas?') && /Tritte/.test(beutel.annahme) && beutel.weg.includes('Ich suche den Weg.') && /Norden/.test(beutel.wegText), `„${beutel.wegText}“`);
+  pruefe('Fährte: Tritte führen vom Weg durch die feuchte Senke bis zum Beutel (im Schlamm mit stehendem Wasser, auf jeder Stufe sichtbar)', beutel.tritte >= 20 && beutel.weit > 12 && beutel.erster < 1.5 && beutel.letzter < 1.5 && beutel.mulden && beutel.senke === 'matsch' && !beutel2.mulden, `${beutel.tritte} Tritte über ${beutel.weit.toFixed(0)} m, Fundort auf „${beutel.senke}“`);
+  pruefe('Beutel aufheben und zurückgeben: zwei Wege im Gespräch (ehrlich: Ruf; behalten: mehr Pfennige); der Ruf erreicht „bekannt“', beutel2.kandidat && beutel2.text === 'Beutel aufheben' && beutel2.beutel === 1 && beutel2.schritt === 1 && beutel2.weg !== 'fundbeutel' && beutel2.wahl.includes('Hier ist Euer Beutel.') && beutel2.wahl.includes('Ich habe nichts gefunden.') && beutel2.lohn === '2,5,0,fertig,Beutel zurückgegeben' && beutel2.stufe === 'bekannt', beutel2.lohn);
+
+  const bote = await z(seite, () => {
+    const s = window.__spiel, T = window.T, e = T.e, zz = e.zustand, aus = {};
+    aus.vorher = T.sprich('hirte'); aus.satz = T.blase();
+    T.sprich('bauer1'); aus.wieder = T.waehle('Kann ich etwas für Euch tun?'); T.waehle('Das übernehme ich.');
+    aus.furt = s.WELT.gewaesser ? 1 : 0; aus.ort = [Math.round(e.hirte.pos.x), Math.round(e.hirte.pos.z)].join(); aus.trocken = s.gelaende.wassertiefe(e.hirte.pos.x, e.hirte.pos.z) <= 0;
+    aus.beimHirten = T.sprich('hirte'); s.kam.zustand.gier = s.f.gier + 0.9; s.kam.zustand.neigung = -0.1; T.waehle(/Berthold lässt ausrichten/); aus.antwort = T.blase(); aus.schritt = zz.auftraege.bote.schritt;
+    return aus;
+  });
+  await warte(700);
+  await seite.screenshot({ path: `${AUFNAHMEN}/x8-07-hirte.png` });
+  const bote2 = await z(seite, () => { const T = window.T, zz = T.e.zustand; T.sprich('bauer1'); const pf = zz.pf; T.waehle(/Ulrich kommt/); return [zz.pf - pf, zz.auftraege.bote.stand].join(); });
+  pruefe('Nachricht für den Hirten: Der abgebrochene Auftrag lässt sich wieder annehmen; der Hirte steht an der Furt, lässt sich ansprechen und antwortet', bote.vorher && bote.vorher.length === 0 && /Herde|Bach|Fuß/.test(bote.satz) && bote.wieder && bote.trocken && bote.beimHirten.length === 2 && /Lämmer/.test(bote.antwort) && bote.schritt === 1 && bote2 === '3,fertig', `Hirte bei ${bote.ort}; „${bote.antwort}“`);
+
+  const pferd = await z(seite, () => {
+    const s = window.__spiel, T = window.T, zz = T.e.zustand, C = s.CONFIG.auftraege, M = s.DORF.mitte, aus = {};
+    T.sprich('knecht'); T.waehle('Kann ich helfen?'); T.waehle('Das übernehme ich.');
+    const tx = M.x + C.trog.x, tz = M.z + C.trog.z;
+    s.pferd.verhalten.zustand.an = true; s.setzePferd(tx + 3, tz + 0.5, -Math.PI / 2, false); s.pferd.verhalten.setzeMitte(tx + 3, tz + 0.5); s.setzeFigur(tx + 6, tz + 3.5, -2);
+    s.kam.zustand.gier = -2;
+    let t = 0; for (; t < 300 && zz.auftraege.pferd.schritt === 0; t += 0.5) s.simuliere(0.5);
+    aus.t = t; aus.art = s.pferd.verhalten.zustand.art; aus.schritt = zz.auftraege.pferd.schritt; aus.amTrog = Math.hypot(s.pferd.zustand.pos.x - (M.x - 12), s.pferd.zustand.pos.z - (M.z + 12.5));
+    return aus;
+  });
+  await warte(700);
+  await seite.screenshot({ path: `${AUFNAHMEN}/x8-08-traenke.png` });
+  const pferd2 = await z(seite, () => { const s = window.__spiel, T = window.T, zz = T.e.zustand; s.pferd.verhalten.zustand.an = false; s.setzePferd(60, 60, 0, false); T.sprich('knecht'); const a = T.hat('apfel'); T.waehle('Das Pferd hat gesoffen.'); return [T.hat('apfel') - a, zz.auftraege.pferd.stand].join(); });
+  pruefe('Das Pferd tränken: An der Tränke im Dorf geht das Pferd von selbst zum Trog und säuft; Dietrich gibt einen Apfel', pferd.schritt === 1 && pferd.art === 'trinken' && pferd.amTrog < 3 && pferd2 === '1,fertig', `nach ${pferd.t} s, ${pferd.amTrog.toFixed(1)} m vom Trog`);
+
+  const feuer = await z(seite, () => {
+    const s = window.__spiel, T = window.T, zz = T.e.zustand, C = s.CONFIG.auftraege, M = s.DORF.mitte, aus = {};
+    aus.frage = T.sprich('knecht'); T.waehle('Gibt es noch etwas zu tun?'); T.waehle('Das übernehme ich.');
+    const fx = M.x + C.feuerwache.feuer.x, fz = M.z + C.feuerwache.feuer.z;
+    while (T.hat('holzscheit')) s.inventar.gib('holzscheit');
+    s.setzeFigur(fx, fz - 1.7, 0); s.kam.zustand.gier = 0; s.simuliere(0.5); aus.tags = T.text();
+    s.tageslauf.setzeStunden(Math.floor(s.tageslauf.zustand.stunden / 24) * 24 + 21.5); s.simuliere(0.5); aus.nachts = T.text();
+    T.lauf(3); aus.ohneHolz = !s.tageslauf.imZeitraffer && zz.auftraege.feuer.schritt === 0;
+    s.inventar.nimm('holzscheit'); s.simuliere(0.3);
+    s.aktion('aktion'); for (let n = 0; n < 200 && s.interaktion.zustand.phase !== 'wache'; n++) s.simuliere(0.05);
+    s.simuliere(0.3); aus.phase = s.interaktion.zustand.phase; aus.raffer = s.tageslauf.imZeitraffer; aus.holz = T.hat('holzscheit');
+    return aus;
+  });
+  await warte(700);
+  await seite.screenshot({ path: `${AUFNAHMEN}/x8-09-feuerwache.png` });
+  const feuer2 = await z(seite, () => {
+    const s = window.__spiel, T = window.T, zz = T.e.zustand, aus = {};
+    for (let n = 0; n < 4000 && s.interaktion.aktiv; n++) s.simuliere(0.25);
+    aus.uhr = s.tageslauf.zustand.stunden % 24; aus.schritt = zz.auftraege.feuer.schritt; aus.frei = !s.physik.blockiert(s.f.pos.x, s.f.pos.z, s.f.pos.y, 0.1);
+    T.sprich('knecht'); const pf = zz.pf; T.waehle('Das Feuer hat die ganze Nacht gebrannt.'); aus.lohn = [zz.pf - pf, zz.auftraege.feuer.stand].join();
+    return aus;
+  });
+  pruefe('Feuerwache: „Feuer hüten“ gibt es nur nachts und nur mit einem Holzscheit; die Figur legt nach und wacht im Zeitraffer', feuer.frage.includes('Gibt es noch etwas zu tun?') && feuer.tags !== 'Feuer hüten' && feuer.nachts === 'Feuer hüten' && feuer.ohneHolz && feuer.phase === 'wache' && feuer.raffer && feuer.holz === 0, `tags „${feuer.tags}“, nachts „${feuer.nachts}“`);
+  pruefe('Feuerwache: Am Morgen ist die Wache vorbei; Dietrich zahlt drei Pfennige', Math.abs(feuer2.uhr - 6) < 0.1 && feuer2.schritt === 1 && feuer2.frei && feuer2.lohn === '3,fertig', `${feuer2.uhr.toFixed(2)} Uhr`);
+
+  const aepfel = await z(seite, () => {
+    const s = window.__spiel, T = window.T, e = T.e, zz = e.zustand, aus = {};
+    aus.jz0 = s.jahr.werte.jahreszeit; aus.fruehling = T.sprich('baeuerin1'); aus.fallobst0 = e.stellen.filter((q) => q.sache === 'apfel' && q.netz.visible).length;
+    // (zum Herbst, und zwar am Tag: für die Aufnahme)
+    for (let h = s.tageslauf.zustand.stunden; h < 400; h += 0.5) { s.tageslauf.setzeStunden(h); s.jahr.aktualisiere(); if (s.jahr.werte.jahreszeit === 'herbst' && s.jahr.werte.fortschritt < 0.4 && h % 24 > 9 && h % 24 < 15) break; }
+    aus.jz = s.jahr.werte.jahreszeit; s.simuliere(0.5);
+    aus.fallobst = e.stellen.filter((q) => q.sache === 'apfel' && q.netz.visible).length; aus.fruechte = e.baeume.every((b) => b.aepfel.visible);
+    aus.herbst = T.sprich('baeuerin1'); T.waehle('Kann ich helfen?'); aus.angebot = T.blase(); T.waehle('Das übernehme ich.');
+    while (T.hat('apfel')) s.inventar.gib('apfel');
+    aus.gesammelt = ['apfel0-0', 'apfel0-1', 'apfel1-0', 'apfel1-1'].map((id) => T.sammle(id)).join(); aus.aepfel = T.hat('apfel'); s.simuliere(0.5); aus.schritt = zz.auftraege.aepfel.schritt;
+    const b = e.baeume[0]; s.setzeFigur(b.x + 3.5, b.z + 5, Math.atan2(-3.5, -5)); s.kam.zustand.gier = s.f.gier; s.kam.zustand.neigung = 0.12; s.simuliere(0.3);
+    return aus;
+  });
+  await z(seite, () => window.__spiel.qualitaet.setzeModus('mittel'));
+  await warte(4000);
+  await seite.screenshot({ path: `${AUFNAHMEN}/x8-10-apfelbaum.png` });
+  await z(seite, () => window.__spiel.qualitaet.setzeModus('einfach'));
+  const aepfel2 = await z(seite, () => { const T = window.T, zz = T.e.zustand; T.sprich('baeuerin1'); const pf = zz.pf; T.waehle('Hier sind vier Äpfel.'); return { lohn: [zz.pf - pf, T.hat('apfel'), zz.auftraege.aepfel.stand].join(), ruf: zz.ruf, stufe: T.e.rufStufe().id, fertig: Object.values(zz.auftraege).filter((a) => a.stand === 'fertig').length }; });
+  pruefe('Äpfel auflesen gibt es nur im Herbst: Dann liegen Äpfel unter den beiden Bäumen', aepfel.jz0 !== 'herbst' && aepfel.fruehling.length === 0 && aepfel.fallobst0 === 0 && aepfel.jz === 'herbst' && aepfel.fallobst === 6 && aepfel.fruechte && aepfel.herbst.includes('Kann ich helfen?'), `${aepfel.jz0}: ${aepfel.fallobst0}, ${aepfel.jz}: ${aepfel.fallobst} Stellen`);
+  pruefe('Vier Äpfel auflesen und bei Gertrud abgeben: zwei Pfennige, ein Apfel bleibt', aepfel.gesammelt === 'true,true,true,true' && aepfel.aepfel === 4 && aepfel.schritt === 1 && aepfel2.lohn === '2,1,fertig', aepfel2.lohn);
+  pruefe('Alle sieben Aufträge sind erledigt; der Ruf steht bei „geachtet“', aepfel2.fertig === 7 && aepfel2.stufe === 'geachtet', `Ruf ${aepfel2.ruf}`);
 
   const unerwartet = fehler.filter((t) => !/favicon/.test(t));
   pruefe('Keine unerwarteten Konsolenfehler', unerwartet.length === 0, unerwartet.slice(0, 3).join(' | '));

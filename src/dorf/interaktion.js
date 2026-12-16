@@ -102,6 +102,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
         if (eigene[t.art] && eigene[t.art].text(t) == null) continue;
         let wert = d - 0.45 * (d > 0.05 ? (dx * fx + dz * fz) / d : 1);
         if (t.art === 'sache') wert -= 0.35; else if (t.art === 'bewohner') wert -= 0.2;
+        if (t.vorrang) wert -= t.vorrang;   // (Experiment: eigene Ziele dürfen sich vor benachbarte schieben)
         if (wert < bw) { bw = wert; best = t; }
       }
     }

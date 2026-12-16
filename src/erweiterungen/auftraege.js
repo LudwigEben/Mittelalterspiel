@@ -322,46 +322,39 @@ export default {
       return t;
     }
     const ast = (l, r, x, y, zz, gier, neig, hex = 0x6b4f34) => farbig(new THREE.CylinderGeometry(r * 0.7, r, l, 5).rotateZ(Math.PI / 2 - neig).rotateY(gier).translate(x, y, zz), hex);
-    // Bruchholz: Stellen auf Waldboden rings um das Dorf (fest nach der Geländeform, kein Zufall)
+    // Bruchholz: Stellen auf Waldboden am Waldrand (fest nach der Geländeform, kein Zufall)
     (() => {
       const H = C.holz, gefunden = [];
-      for (let r = H.von; r <= H.bis && gefunden.length < H.stellen; r += 6) for (let i = 0; i < 28 && gefunden.length < H.stellen; i++) {
-        const w = (i / 28) * Math.PI * 2 + r * 0.37, x = M.x + Math.sin(w) * r, zz = M.z + Math.cos(w) * r;
-        if (gel.untergrund(x, zz) !== 'waldboden' || gel.wassertiefe(x, zz) > 0 || K.physik.blockiert(x, zz, gel.hoehe(x, zz), 0.6)) continue;
+      for (let r = 0; r <= H.bis && gefunden.length < H.stellen; r += 5) for (let i = 0; i < 24 && gefunden.length < H.stellen; i++) {
+        const w = (i / 24) * Math.PI * 2 + r * 0.37, x = H.x + Math.sin(w) * r, zz = H.z + Math.cos(w) * r;
+        if (gel.untergrund(x, zz) !== 'waldboden' || gel.wassertiefe(x, zz) > 0 || K.physik.blockiert(x, zz, gel.hoehe(x, zz), 0.8)) continue;
         if (gefunden.some((p) => Math.hypot(p.x - x, p.z - zz) < H.abstand)) continue;
         gefunden.push({ x, z: zz });
+        if (!r) break;
       }
+      // (ein Haufen abgebrochener Äste, die Bruchstellen hell: so fällt er im Unterwuchs auf)
+      const HOLZ = 0x8a6b48, HELL = 0xd2b78a;
+      const bruch = (l, r, x, y, zz, gier, neig) => [ast(l, r, x, y, zz, gier, neig, HOLZ),
+        farbig(new THREE.CylinderGeometry(r * 1.02, r * 1.02, 0.05, 5).translate(0, -l / 2, 0).rotateZ(Math.PI / 2 - neig).rotateY(gier).translate(x, y, zz), HELL)];
       gefunden.forEach((p, i) => sammelstelle(`holz${i}`, 'holzscheit', 'Bruchholz auflesen', p.x, p.z,
-        [ast(0.7, 0.05, 0, 0.05, 0, 0.2, 0), ast(0.55, 0.04, 0.05, 0.1, 0.08, 1.3, 0.12), ast(0.6, 0.035, -0.1, 0.07, -0.12, 2.4, 0.05), ast(0.4, 0.03, 0.12, 0.13, -0.05, 0.9, 0.3)]));
+        [...bruch(1.3, 0.07, 0, 0.09, 0, 0.2, 0.04), ...bruch(1.0, 0.06, 0.1, 0.2, 0.12, 1.3, 0.14), ...bruch(1.15, 0.055, -0.15, 0.16, -0.18, 2.4, 0.08), ...bruch(0.8, 0.05, 0.2, 0.3, -0.05, 0.9, 0.3), ...bruch(0.9, 0.045, -0.05, 0.36, 0.1, 3.5, 0.22)]));
     })();
-    // Apfelbäume am Dorfrand: einfache Formen; Laub und Früchte folgen der Jahreszeit
-    const baeume = C.apfelbaeume.map((p, nr) => {
-      const o = rel(p.x, p.z), y = gel.hoehe(o.x, o.z);
-      const stamm = netz([farbig(new THREE.CylinderGeometry(0.15, 0.22, 1.7, 7).translate(0, 0.85, 0), 0x5a4634),
-        ast(1.5, 0.09, 0.45, 2.1, 0.1, 0.2, 0.9, 0x5a4634), ast(1.4, 0.08, -0.4, 2.1, -0.2, 3.3, 0.95, 0x5a4634), ast(1.3, 0.08, 0.0, 2.15, 0.45, 1.7, 1.0, 0x5a4634), ast(1.2, 0.07, -0.1, 2.1, -0.45, 4.9, 1.0, 0x5a4634)], o.x, o.z, nr * 1.9);
-      const krone = new THREE.Mesh(mergeGeometries([[0, 3.0, 0, 1.25], [0.95, 2.75, 0.2, 0.95], [-0.9, 2.8, -0.3, 1.0], [0.1, 2.7, 0.95, 0.9], [-0.2, 2.75, -0.95, 0.9], [0.2, 3.65, -0.1, 0.85]]
-        .map(([x, yy, zz, r], i) => farbig(new THREE.IcosahedronGeometry(r, 1).scale(1, 0.78, 1).translate(x, yy, zz), i % 2 ? 0xffffff : 0xe9efe2))), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-      krone.position.copy(stamm.position); krone.castShadow = true; gruppe.add(krone);
-      const frucht = [];
-      for (let i = 0; i < 16; i++) { const w = i * 2.4, r = 0.75 + (i % 4) * 0.2; frucht.push(farbig(new THREE.SphereGeometry(0.055, 5, 4).translate(Math.sin(w) * r, 2.25 + ((i * 7) % 10) * 0.07, Math.cos(w) * r), i % 3 ? 0xb03a2a : 0xc8a03a)); }
+    // Apfelbäume am Dorfrand (Einzelbäume der Dorfdaten, gebaut vom Wald): Hier kommen nur die Früchte im Herbst und
+    // das Fallobst darunter hinzu.
+    const baeume = (K.DORF.baeume || []).filter((b) => /^apfelbaum/.test(b.id)).map((p, nr) => {
+      const o = rel(p.x, p.z), y = gel.hoehe(o.x, o.z), frucht = [], g = p.groesse / 0.5;
+      for (let i = 0; i < 18; i++) { const w = i * 2.4, r = (0.75 + (i % 4) * 0.22) * g; frucht.push(farbig(new THREE.SphereGeometry(0.06, 5, 4).translate(Math.sin(w) * r, (1.75 + ((i * 7) % 10) * 0.1) * g, Math.cos(w) * r), i % 3 ? 0xb03a2a : 0xc8a03a)); }
       const aepfel = new THREE.Mesh(mergeGeometries(frucht), material);
-      aepfel.position.copy(stamm.position); gruppe.add(aepfel);
-      K.physik.zylinder({ x: o.x, z: o.z, r: 0.24, y0: y - 0.3, y1: y + 2.2 });
+      aepfel.position.set(o.x, y, o.z); gruppe.add(aepfel);
       for (let i = 0; i < C.aepfelJeBaum; i++) {
         const w = nr * 2 + i * 2.2, x = o.x + Math.sin(w) * 1.5, zz = o.z + Math.cos(w) * 1.5;
-        sammelstelle(`apfel${nr}-${i}`, 'apfel', 'Äpfel auflesen', x, zz, [[0, 0], [0.11, 0.05], [-0.06, 0.1]].map(([ax, az], j) => farbig(new THREE.SphereGeometry(0.05, 6, 4).translate(ax, 0.045, az), j === 1 ? 0xc8a03a : 0xb03a2a)));
+        sammelstelle(`apfel${nr}-${i}`, 'apfel', 'Äpfel auflesen', x, zz, [[0, 0], [0.13, 0.05], [-0.07, 0.12], [0.04, -0.13]].map(([ax, az], j) => farbig(new THREE.SphereGeometry(0.06, 6, 4).translate(ax, 0.055, az), j === 1 ? 0xc8a03a : 0xb03a2a)));
       }
-      return { x: o.x, z: o.z, krone, aepfel };
+      return { x: o.x, z: o.z, aepfel };
     });
-    const GRUEN = new THREE.Color(0x4f7a35), GELB = new THREE.Color(0xb39a3c);
     function faerbeBaeume() {
-      const w = K.jahr.werte;
-      for (const b of baeume) {
-        b.krone.visible = w.laub > 0.12;
-        b.krone.material.color.copy(GRUEN).lerp(GELB, klemme(w.herbst * 0.8, 0, 1));
-        b.krone.scale.setScalar(0.8 + 0.2 * klemme(w.laub * 2, 0, 1));
-        b.aepfel.visible = w.jahreszeit === 'herbst' && b.krone.visible;
-      }
+      const herbst = K.jahr.werte.jahreszeit === 'herbst';
+      for (const b of baeume) b.aepfel.visible = herbst;
       for (const t of stellen) t.netz.visible = stelleFrei(t);
     }
 
@@ -381,15 +374,39 @@ export default {
       text: () => (beutelDa() ? 'Beutel aufheben' : null), naehe: 0.5,
       ablauf: (c) => bueckAblauf(c, () => { nimm('fundbeutel'); melde(TEXTE.fund, 'gut'); ereignis('fund'); }),
     });
-    // Tritte im weichen Boden vom Weg bis zum Beutel (über das Spurensystem; nach Regen werden sie neu gelegt)
+    // Tritte im weichen Boden vom Weg bis zum Beutel: Abdrücke über das Spurensystem (nach Regen werden sie neu gelegt),
+    // dazu im Schlamm je Tritt eine dunkle Mulde mit stehendem Wasser, damit die Fährte auf dem strukturierten Boden
+    // der höheren Grafikstufen zu erkennen ist.
+    const trittStellen = (() => {
+      const n = Math.floor(fund.laenge / F.schritt), qx = -F.richtung[1], qz = F.richtung[0], aus = [];
+      for (let i = 0; i < n; i++) {
+        const s = (i + 0.5) * F.schritt, bogen = Math.sin((s / fund.laenge) * Math.PI) * F.bogen, seite = i % 2 ? 1 : -1;
+        const x = F.x + F.richtung[0] * s + qx * (bogen + seite * 0.09), zz = F.z + F.richtung[1] * s + qz * (bogen + seite * 0.09);
+        aus.push({ x, z: zz, y: gel.hoehe(x, zz), seite, gier: Math.atan2(F.richtung[0], F.richtung[1]) + Math.cos((s / fund.laenge) * Math.PI) * 0.25 });
+      }
+      return aus;
+    })();
+    const mulden = (() => {
+      const teile = [], g = { x: 0, z: 0 }, hoch = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), kipp = new THREE.Quaternion(), m = new THREE.Matrix4(), dreh = new THREE.Quaternion(), eins = new THREE.Vector3(1, 1, 1);
+      for (const t of trittStellen) {
+        if (gel.untergrund(t.x, t.z) !== 'matsch') continue;
+        gel.gefaelle(t.x, t.z, g); n.set(-g.x, 1, -g.z).normalize(); kipp.setFromUnitVectors(hoch, n);
+        dreh.setFromAxisAngle(hoch, t.gier).premultiply(kipp);
+        for (const [b, l, y, hex, vor] of [[0.075, 0.16, 0.018, 0x1d1711, 0], [0.04, 0.085, 0.026, 0x66717a, -0.04]]) {
+          m.compose(new THREE.Vector3(t.x, t.y, t.z).addScaledVector(n, y), dreh, eins);
+          teile.push(farbig(new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2).scale(b, 1, l).translate(0, 0, vor).applyMatrix4(m), hex));
+        }
+      }
+      if (!teile.length) return null;
+      const netzM = new THREE.Mesh(mergeGeometries(teile), new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      netzM.visible = false; gruppe.add(netzM);
+      return netzM;
+    })();
     let tritte = [];
     function legeFaehrte() {
-      const n = Math.floor(fund.laenge / F.schritt), qx = -F.richtung[1], qz = F.richtung[0];
       tritte = [];
-      for (let i = 0; i < n; i++) {
-        const s = (i + 0.5) * F.schritt, bogen = Math.sin((s / fund.laenge) * Math.PI) * 1.6, seite = i % 2 ? 1 : -1;
-        const x = F.x + F.richtung[0] * s + qx * (bogen + seite * 0.09), zz = F.z + F.richtung[1] * s + qz * (bogen + seite * 0.09);
-        const e = K.spuren.melde({ art: 'fuss', x, y: gel.hoehe(x, zz), z: zz, gier: Math.atan2(F.richtung[0], F.richtung[1]) + Math.cos((s / fund.laenge) * Math.PI) * 0.25, seite, untergrund: 'matsch', zeit: K.tageslauf.zustand.stunden });
+      for (const t of trittStellen) {
+        const e = K.spuren.melde({ art: 'fuss', x: t.x, y: t.y, z: t.z, gier: t.gier, seite: t.seite, untergrund: 'matsch', zeit: K.tageslauf.zustand.stunden });
         if (e) { e.staerke = 1; tritte.push(e); }
       }
     }
@@ -399,16 +416,17 @@ export default {
     }
 
     // --- Feuerwache: nachts ein Scheit nachlegen und bis zum Morgen beim Feuer bleiben ---
-    const FW = C.feuerwache, feuerOrt = rel(-3.5, -6), wachOrt = rel(-3.5, -4.95);
+    // (Standplatz an der Nordseite des Feuers: Die anderen drei Seiten belegen die Baumstämme zum Sitzen)
+    const FW = C.feuerwache, feuerOrt = rel(C.feuerwache.feuer.x, C.feuerwache.feuer.z), wachOrt = rel(C.feuerwache.feuer.x, C.feuerwache.feuer.z - C.feuerwache.abstand);
     const nachts = () => { const u = uhrzeit(); return u >= FW.ab || u < FW.bis; };
-    K.interaktion.fuegeZielHinzu({ art: 'feuerwache', id: 'feuerwache', x: wachOrt.x, y: gel.hoehe(wachOrt.x, wachOrt.z), z: wachOrt.z, r: 1.7 });
+    K.interaktion.fuegeZielHinzu({ art: 'feuerwache', id: 'feuerwache', x: feuerOrt.x, y: gel.hoehe(feuerOrt.x, feuerOrt.z), z: feuerOrt.z, r: 2.0, vorrang: 1.2 });
     K.interaktion.registriere('feuerwache', {
       text: () => (wartetAuf('feuerGehuetet') && nachts() ? 'Feuer hüten' : null),
-      anker: () => ({ x: wachOrt.x, z: wachOrt.z + 0.25, gier: Math.PI }),
+      anker: () => ({ x: wachOrt.x, z: wachOrt.z, gier: 0 }),
       ablauf(c) {
-        const S = c.pose, ziel = { x: feuerOrt.x, y: gel.hoehe(feuerOrt.x, feuerOrt.z) + 0.25, z: feuerOrt.z + 0.45 };
+        const S = c.pose, ziel = { x: feuerOrt.x, y: gel.hoehe(feuerOrt.x, feuerOrt.z) + 0.25, z: feuerOrt.z - 0.45 };
         if (c.phase === 'beginn') {
-          if (!hat('holzscheit')) { melde(TEXTE.wacheHolz, 'schlecht'); return true; }
+          if (!c.daten.gelegt && !hat('holzscheit')) { melde(TEXTE.wacheHolz, 'schlecht'); return true; }
           buecke(c, Math.sin(Math.PI * klemme(c.t / 1.1, 0, 1)) * 0.8, ziel);
           if (c.t >= 0.55 && !c.daten.gelegt) { c.daten.gelegt = true; gib('holzscheit'); }
           if (c.t >= 1.1) { K.tageslauf.warteBis(FW.morgen); c.daten.lief = false; c.weiter('wache'); }
@@ -416,7 +434,7 @@ export default {
         }
         // Wache: in der Hocke am Feuer, bis der Zeitraffer endet (oder abgebrochen wird)
         S.y -= 0.42; S.neigung = 0.32;
-        for (let i = 0; i < 2; i++) { S.hand[i].set(c.f.pos.x + Math.cos(c.f.gier) * c.seite(i) * 0.2, S.y + 0.02, c.f.pos.z - 0.42); S.handGewicht[i] = 0.8; }
+        for (let i = 0; i < 2; i++) { S.hand[i].set(c.f.pos.x + Math.cos(c.f.gier) * c.seite(i) * 0.2 + Math.sin(c.f.gier) * 0.42, S.y + 0.02, c.f.pos.z - Math.sin(c.f.gier) * c.seite(i) * 0.2 + Math.cos(c.f.gier) * 0.42); S.handGewicht[i] = 0.8; }
         if (c.raffer) c.daten.lief = true;
         if (c.raffer || (!c.daten.lief && c.t < 1)) return false;
         const u = uhrzeit();
@@ -511,6 +529,7 @@ export default {
       if (kennung === 'feuer1') return feuerOrt;
       if (kennung === 'trog') return rel(-12, 12.5);
       if (kennung === 'faehrte') return F;
+      if (kennung === 'holz') { const frei = stellen.filter((t) => t.sache === 'holzscheit' && stelleFrei(t)); return frei.length ? frei.reduce((a, b) => (Math.hypot(b.x - f.pos.x, b.z - f.pos.z) < Math.hypot(a.x - f.pos.x, a.z - f.pos.z) ? b : a)) : null; }
       if (kennung === 'apfelbaum') return baeume.reduce((a, b) => (Math.hypot(b.x - f.pos.x, b.z - f.pos.z) < Math.hypot(a.x - f.pos.x, a.z - f.pos.z) ? b : a));
       return null;
     }
@@ -558,7 +577,7 @@ export default {
 
     faerbeBaeume();
     return {
-      get zustand() { return z; }, gespraech: g, feld, waehle, rufStufe, zeugeVon, aendereRuf, ereignis, hirte, fund, stellen, baeume, liste,
+      get zustand() { return z; }, gespraech: g, feld, waehle, rufStufe, zeugeVon, aendereRuf, ereignis, hirte, fund, stellen, baeume, liste, mulden,
       schritt(dt, lage) {
         while (spaeter.length) spaeter.shift()();
         if (anstehend) { const b = anstehend; anstehend = null; beginne(b); }
@@ -589,7 +608,7 @@ export default {
         uhr = 0.25;
         for (const a of offene()) { const s = schrittVon(a); if (s.art === 'besitz' && hat(s.sache) + zs(a).zahl >= s.zahl) { zs(a).schritt++; hudAlt = null; blinke(); } }
         for (const t of stellen) { const frei = stelleFrei(t); if (t.netz.visible !== frei) t.netz.visible = frei; }
-        beutelNetz.visible = beutelDa(); fundZiel.aktiv = beutelNetz.visible;
+        beutelNetz.visible = beutelDa(); fundZiel.aktiv = beutelNetz.visible; if (mulden) mulden.visible = beutelNetz.visible;
         pflegeFaehrte();
       },
       bild(dt, lage) {
