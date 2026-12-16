@@ -11,12 +11,14 @@ export default {
     rand: 0.045,            // m Wassertiefe, über die der Uferrand weich ausläuft
     saum: 0.07,             // m Wassertiefe, bis zu der der Schaumsaum reicht
     saumTeich: 0.3,         // Deckkraft des Saums am Teich …
-    saumBach: 0.6,          // … und am Bach
+    saumBach: 0.45,         // … und am Bach
+    schnellen: 0.4,         // Deckkraft der Schaumstreifen, wo der Bach schnell und flach fließt (Furten)
     spiegel: 0.92,          // Anteil der Himmelsspiegelung bei flachem Blick
     uferSpiegel: 0.85,      // so stark spiegeln sich bei flachem Blick die dunklen Ufer statt des Horizonts
     uferFarbe: 0x1b2613,    // Farbe dieser Spiegelung bei Tag (Bäume, Böschung)
     glanz: 240,             // Schärfe des Glitzerns von Sonne und Mond
     glanzStaerke: 0.85,
+    glanzMax: 1.1,          // Obergrenze des Glanzlichts (vor der Tonwertabstimmung)
     glanzNacht: 2.4,        // das Mondlicht ist schwach: sein Glitzern wird angehoben
     // Wellen: Steilheit bei Windstille und Zuwachs bei vollem Wind (Teich), Grundwert im Bach
     wellenRuhe: 0.05, wellenWind: 0.5, wellenBach: 0.22, wellenRegen: 0.1,
@@ -30,5 +32,25 @@ export default {
     eisFarbe: 0xc9d9e1, eisDuenn: 0x6f8d96,
     textur: 256,            // Kantenlänge der berechneten Normalen-Textur (Detailgrad 2)
     schatten: { einfach: 0, niedrig: 0, mittel: 1, hoch: 1 },   // fallen Schatten auf das Wasser?
+  },
+  // Ufer (Erweiterung „ufer“): Schilf, Rohrkolben und Binsen in Büscheln, Seerosenblätter auf dem Teich,
+  // springende Fische in der Dämmerung, Libellen im Sommer. Auf „einfach“ entfällt alles.
+  ufer: {
+    anzahl: { einfach: 0, niedrig: 420, mittel: 900, hoch: 1500 },   // Büschel und Blattgruppen insgesamt (ein Zeichenaufruf)
+    textur: { einfach: 0, niedrig: 256, mittel: 512, hoch: 512 },    // Kantenlänge des gezeichneten Pflanzenbilds
+    alphaTest: 0.4,
+    // Wuchszonen nach Wassertiefe in m (negativ = über dem Wasserspiegel)
+    schilf: { tiefe: [-0.12, 0.6], hoehe: [1.9, 2.9], breite: 0.62 },
+    rohrkolben: { tiefe: [-0.05, 0.45], hoehe: [1.5, 2.1], breite: 0.6, anteil: 0.22 },   // Anteil unter dem Röhricht
+    binsen: { tiefe: [-0.3, 0.15], hoehe: [0.6, 1.05], breite: 1.1 },
+    seerosen: { tiefe: [0.55, 1.9], groesse: [1.3, 2.3] },
+    fleck: 13,              // m, Größe der Röhricht-Bestände (dazwischen bleibt das Ufer frei)
+    roehricht: 0.42,        // Anteil des Teichufers mit Röhricht
+    bachBinsen: 0.3,        // Anteil der Bachufer mit Binsen
+    wegFrei: 3.5,           // m, an Wegen und Furten wächst nichts
+    wind: 0.55,             // m, so weit schwingen die Halmspitzen bei vollem Wind
+    fische: { je: [3, 11], naehe: 70, staerke: 0.75 },   // Ringe springender Fische: Sekunden Abstand, nur im Umkreis der Figur
+    libellen: { einfach: 0, niedrig: 0, mittel: 4, hoch: 7 },
+    libelle: { revier: 4.5, hoehe: [0.35, 1.5], tempo: [3.5, 7], rast: [0.4, 2.4], naehe: 55, groesse: 1.6 },
   },
 };

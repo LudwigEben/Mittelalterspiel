@@ -214,9 +214,14 @@ export function erzeugeWasserMaterial(C, stufe, himmel, textur) {
         float wRand = smoothstep(0.0, ${f(C.rand)}, vWasser.x);
         // Schaumsaum am Ufer; im Bach Schaumstreifen, wo er schnell und flach fließt
         float wSaum = (1.0 - smoothstep(${f(C.saum * 0.3)}, ${f(C.saum)}, vWasser.x + (wMuster - 0.5) * ${f(C.saum * 0.9)})) * mix(${f(C.saumTeich)}, ${f(C.saumBach)}, wBach);
+        // (der Saum ist lückig und wandert langsam, sonst zeichnet er die Uferlinie als harten Strich nach)
+        wSaum *= smoothstep(0.3, 0.62, wasserRausch(vWasserWelt.xz * 2.6 + vec2(wZ * 0.12, -wZ * 0.09)));
         float wSchnell = wBach * smoothstep(1.25, 2.1, wStrom);
-        if (wSchnell > 0.01) wSaum = max(wSaum, wSchnell * smoothstep(0.6, 0.82, wasserRausch(vec2(vWasser.z * 1.9, (vWasser.w - uWasserZug.z) * 0.5)) * 0.7 + wMuster * 0.3) * 0.55);
+        if (wSchnell > 0.01) wSaum = max(wSaum, wSchnell * smoothstep(0.62, 0.84, wasserRausch(vec2(vWasser.z * 3.1, (vWasser.w - uWasserZug.z) * 2.4)) * 0.65 + wMuster * 0.35) * ${f(C.schnellen)});
         wSaum *= 1.0 - wEis;
+        // Glitzern: Nahe der Kamera zerfällt der Glanz von Sonne und Mond in einzelne Lichtpunkte
+        float wFunkel = wasserRausch(wP * 6.0 + vec2(wZ * 0.9, wZ * 0.5)) * wasserRausch(wQ * 9.0 - vec2(wZ * 0.7, wZ * 1.1));
+        wFunkel = mix(0.06 + 1.3 * smoothstep(0.18, 0.55, wFunkel), 1.0, smoothstep(0.015, 0.1, wPix));
         diffuseColor = vec4(mix(wFarbe, vec3(0.86, 0.88, 0.86), wSaum), max(wDicht, wSaum) * wRand);
         // Eisdecke: am Rand zur offenen Fläche dünn und dunkel, verschneit weiß
         float wDick = smoothstep(0.0, 0.9, uWasserEis.x - wTiefe);
@@ -238,8 +243,9 @@ export function erzeugeWasserMaterial(C, stufe, himmel, textur) {
           wHimmel += vec3(0.42, 0.16, 0.34) * (uDaemmerung * uAbendrot * pow(wHb, 2.2) * (0.35 + 0.65 * wZur) * 0.3);
           wHimmel = mix(wHimmel, uWasserUfer, ${f(C.uferSpiegel)} * (1.0 - smoothstep(0.04, 0.2 + 0.3 * wBach, wH + (wMuster - 0.5) * 0.08)));
           float wFres = (0.02 + 0.98 * pow(1.0 - clamp(dot(wN, wBlick), 0.0, 1.0), 5.0)) * ${f(C.spiegel)} * (1.0 - 0.6 * wEis) * (1.0 - wSaum);
-          vec3 wGlanz = reflectedLight.directSpecular;
-          outgoingLight = mix(outgoingLight - wGlanz, wHimmel, wFres) + wGlanz;
+          // (der Glanz wird begrenzt und nahe der Kamera in Lichtpunkte zerlegt: sonst steht dort ein weißer Fleck)
+          vec3 wGlanz = min(reflectedLight.directSpecular, vec3(${f(C.glanzMax)})) * mix(wFunkel, 1.0, wEis);
+          outgoingLight = mix(outgoingLight - reflectedLight.directSpecular, wHimmel, wFres) + wGlanz;
           diffuseColor.a = clamp(mix(diffuseColor.a, wRand, wFres) + dot(wGlanz, vec3(0.3)) * wRand, 0.0, 1.0);
         }
         #include <opaque_fragment>`);

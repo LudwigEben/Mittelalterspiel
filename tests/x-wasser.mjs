@@ -129,6 +129,58 @@ try {
   pruefe('Die Eisdecke ist im Bild deutlich heller als das offene Wasser', hell(fEis) > hell(fOffen) + 25, `Helligkeit ${hell(fOffen).toFixed(0)} → ${hell(fEis).toFixed(0)}`);
   await z(seite, () => { const s = window.__spiel; s.wirkung.setzeAn(false); window.T.jahr(0.55, 13); window.T.wetter('sonne'); });
 
+  console.log('\n— Ufer: Schilf, Binsen, Seerosen, Fische, Libellen —');
+  const uferEinfach = await z(seite, () => { const s = window.__spiel; s.qualitaet.setzeModus('einfach'); return { ...s.erweiterungen.ufer.zustand, netz: !!s.szene.getObjectByName('uferpflanzen') }; });
+  pruefe('„einfach“: keine Uferpflanzen, kein Pflanzenbild, keine Libellen', uferEinfach.anzahl === 0 && !uferEinfach.netz && uferEinfach.textur === 0 && uferEinfach.libellenMax === 0);
+  await setze('hoch');
+  const ufer = await z(seite, () => {
+    const s = window.__spiel, E = s.erweiterungen.ufer, G = s.gelaende, C = s.CONFIG.ufer, W = s.WELT, zs = E.zustand, aus = { ...zs, falsch: 0, weg: 0, furt: 0, bachSeerosen: 0 };
+    const netz = s.szene.getObjectByName('uferpflanzen');
+    aus.netze = s.szene.getObjectByName('ufer').children.length; aus.instanzen = netz.count; aus.alphaTest = netz.material.alphaTest; aus.durchsichtig = netz.material.transparent;
+    E.bestand.slice(0, zs.anzahl).forEach((b) => {
+      const g = G.gewaesser(b.x, b.z, 4), tiefe = g.pegel - G.grundhoehe(b.x, b.z), Z = C[b.sorte].tiefe;
+      if (tiefe < Z[0] - 0.01 || tiefe > Z[1] + 0.01) aus.falsch++;
+      if (G.wegAbstand(b.x, b.z) < C.wegFrei) aus.weg++;
+      if (W.baeche.some((ba) => ba.furten.some((f) => Math.hypot(b.x - f.x, b.z - f.z) < f.radius))) aus.furt++;
+      if (b.sorte === 'seerosen' && g.art !== 'teich') aus.bachSeerosen++;
+    });
+    return aus;
+  });
+  pruefe('„hoch“: Schilf, Rohrkolben, Binsen und Seerosen in einem Zeichenaufruf (Alpha-Test, kein Blending)', ufer.netze >= 1 && ufer.instanzen === ufer.anzahl && ufer.anzahl > 400 && ufer.arten.schilf > 100 && ufer.arten.rohrkolben > 10 && ufer.arten.binsen > 80 && ufer.arten.seerosen > 20 && ufer.alphaTest > 0.2 && !ufer.durchsichtig,
+    `${ufer.anzahl} Büschel (${Object.entries(ufer.arten).map(([k, v]) => `${k} ${v}`).join(', ')}), ${ufer.dreiecke} Dreiecke, Bild ${ufer.textur} px`);
+  pruefe('Jede Pflanze steht in ihrer Wuchszone (Wassertiefe); Wege und Furten bleiben frei; Seerosen nur auf dem Teich', ufer.falsch === 0 && ufer.weg === 0 && ufer.furt === 0 && ufer.bachSeerosen === 0, `${ufer.falsch} falsch, ${ufer.weg} am Weg, ${ufer.furt} in Furten`);
+  const saison = await z(seite, () => {
+    const s = window.__spiel, E = s.erweiterungen.ufer, L = { aktiv: true }, aus = {};
+    const lies = () => { E.bild(0.016, L); return E.zustand.saison; };
+    window.T.jahr(0.55, 13); window.T.wetter('sonne'); aus.sommer = lies();
+    window.T.jahr(0.03, 12); window.T.wetter('wolken'); aus.winter = lies();
+    window.T.jahr(0.55, 13); window.T.wetter('sonne'); window.T.blick();
+    return aus;
+  });
+  pruefe('Jahreszeit: im Sommer grün mit Seerosen, im Winter steht das Röhricht dürr, die Seerosen sind fort', saison.sommer[1] === 0 && saison.sommer[2] === 1 && saison.winter[1] === 1 && saison.winter[2] === 0);
+  await bilder(3);
+  const libellen = await z(seite, () => {
+    const s = window.__spiel, E = s.erweiterungen.ufer, L = { aktiv: true }, C = s.CONFIG.ufer.libelle, aus = {};
+    for (let i = 0; i < 240; i++) E.bild(0.05, L);
+    const zs = E.zustand; aus.sommer = zs.libellen; aus.max = zs.libellenMax; aus.reviere = zs.reviere;
+    aus.hoch = zs.tiere.every((t) => t.ueber > C.hoehe[0] - 0.36 && t.ueber < C.hoehe[1] + 1.2); aus.imRevier = zs.tiere.every((t) => t.abstand <= C.revier + 0.01);
+    const vor = zs.tiere.map((t) => [t.x, t.z]); for (let i = 0; i < 80; i++) E.bild(0.05, L);
+    aus.bewegt = E.zustand.tiere.filter((t, i) => Math.hypot(t.x - vor[i][0], t.z - vor[i][1]) > 0.3).length;
+    window.T.wetter('regen', { regenfall: 0.9 }); E.bild(0.05, L); aus.regen = E.zustand.libellen;
+    window.T.jahr(0.03, 12); window.T.wetter('wolken'); E.bild(0.05, L); aus.winter = E.zustand.libellen;
+    window.T.jahr(0.55, 13); window.T.wetter('sonne');
+    return aus;
+  });
+  // Fische: mittags keine Ringe, in der Abenddämmerung springen sie, unter Eis nicht (der Himmel braucht je ein Bild)
+  const fischeIn = async (vor) => { await z(seite, vor); await bilder(2); return z(seite, () => { const s = window.__spiel, r0 = s.ringe.gesamt; for (let i = 0; i < 12; i++) s.erweiterungen.ufer.bild(4, { aktiv: true }); return { ringe: s.ringe.gesamt - r0, daemmerung: s.himmel.werte.daemmerung }; }); };
+  const fMittag = await fischeIn(() => { window.T.jahr(0.55, 13); window.T.wetter('sonne'); });
+  const fAbendrot = await fischeIn(() => { const s = window.__spiel; for (let u = 16; u < 23; u += 0.05) { window.T.jahr(0.55, u); if (s.tageslauf.sonne.y < 0.02) break; } });
+  const fEisdecke = await fischeIn(() => { const s = window.__spiel; s.wirkung.setzeAn(true); for (let u = 14; u < 20; u += 0.05) { window.T.jahr(0.03, u); if (s.tageslauf.sonne.y < 0.02) break; } window.T.wetter('wolken', { eis: 0.9 }); });
+  await z(seite, () => { const s = window.__spiel; s.wirkung.setzeAn(false); window.T.jahr(0.55, 13); window.T.wetter('sonne'); });
+  pruefe('Libellen: an Sommertagen einige über dem Ufer, sie fliegen in ihrem Revier; bei Regen und im Winter keine', libellen.sommer > 0 && libellen.sommer <= libellen.max && libellen.hoch && libellen.imRevier && libellen.bewegt > 0 && libellen.regen === 0 && libellen.winter === 0,
+    `${libellen.sommer} von ${libellen.max}, ${libellen.reviere} Reviere, ${libellen.bewegt} in Bewegung`);
+  pruefe('Fische: Ringe auf dem Teich in der Dämmerung, mittags und unter Eis keine', fMittag.ringe === 0 && fAbendrot.ringe >= 3 && fAbendrot.daemmerung > 0.3 && fEisdecke.ringe === 0 && fEisdecke.daemmerung > 0.3, `${fAbendrot.ringe} Ringe in 48 s Dämmerung (${f2(fAbendrot.daemmerung)})`);
+
   console.log('\n— Wechsel der Stufe —');
   const zurueck = await setze('einfach');
   pruefe('Zurück auf „einfach“: einfache Fläche sichtbar, Netze ausgeblendet, Textur freigegeben', zurueck.stufe === 0 && zurueck.einfachSichtbar && !zurueck.netze.some((n) => n.sichtbar) && !zurueck.textur && Math.abs(zurueck.dreiecke - einfach.dreiecke) < 3000, `${zurueck.aufrufe} Aufrufe, ${zurueck.dreiecke} Dreiecke`);
