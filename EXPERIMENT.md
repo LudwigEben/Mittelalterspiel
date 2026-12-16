@@ -54,3 +54,11 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
   braucht auf den Stufen mit Texturen weniger Dreiecke und Zeichenaufrufe als zuvor; „einfach“ bleibt bei den
   einfachen Formen. Neu ist der Stamm der Linde am Dorfplatz als Hindernis. Einzelheiten:
   `experiment/etappen/E3-wald-wiese.md`.
+- **Dorf-Optik (E5):** Die Häuser tragen Lehmputz, Bohlen, Bruchstein, Stroh und Schindeln (zwölf selbst gezeichnete
+  Oberflächen in einer Feldtextur, das Dorf bleibt ein Netz); Dächer mit Dicke und Überstand, Rauchloch statt
+  Schornstein, Schnee auf den Dächern, nasse Wände. Die Kapelle ist eine kleine Saalkirche mit Apsis und
+  Glockenträger, die Schmiede hat Esse und Blasebalg. Dazu Flechtzäune, Krautgarten, Bienenkörbe, Heu- und
+  Dunghaufen, Backofen, Karren, Ackerstreifen mit Getreide im Jahreslauf, ausgestattete Innenräume und nachts Schein
+  aus Türritzen und Rauchlöchern. Keine fremden Dateien. Neu sind einige Hindernisse (Apsis, Gartenzaun, Haufen,
+  Karren); die Flur zählt als weiche Erde ohne Gras und Bäume. „einfach“ zeigt die neuen Formen ohne Texturen.
+  Einzelheiten: `experiment/etappen/E5-dorf-optik.md`.

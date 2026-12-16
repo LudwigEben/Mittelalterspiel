@@ -18,7 +18,7 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | E2 | Gelände und Licht | Fototexturen mit Mischung nach Untergrund und Hang, Nässe und Schnee, weiche Schatten, Tonwertabstimmung | fertig |
 | E3 | Wald und Wiese | Baumarten mit Rinde und Laub, Büsche, Farn, Gras- und Blumenbüschel, Jahreszeiten, Fernstufe | fertig |
 | E4 | Wasser | Tiefe, laufende Wellen, Himmelsspiegelung, Uferschaum, Schilf | offen |
-| E5 | Dorf-Optik | Lehmputz, Strohdach, Holz, Stein, Flechtzaun, Schnee auf Dächern, Gärten, Äcker | offen |
+| E5 | Dorf-Optik | Lehmputz, Strohdach, Holz, Stein, Flechtzaun, Schnee auf Dächern, Gärten, Äcker | fertig |
 | E6 | Tiere | Hoftiere und Wild mit Verhalten und Fährten, Vogelschwärme | offen |
 | E7 | Kodex | Einträge durch Entdecken, mit Quellenstatus | offen |
 | E8 | Aufträge und Ruf | kleine Aufträge im Dorf, Journal, Belohnung, Eigentum | offen |

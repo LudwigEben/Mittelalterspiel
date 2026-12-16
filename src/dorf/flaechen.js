@@ -89,7 +89,7 @@ export function erzeugeDorfMaterial(art) {
   m.defines = {};
   if (art === 'aussen') m.defines.DORF_WETTER = 1;
   m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, DORFOPTIK, { uSchnee: NATUR.uSchnee, uNass: NATUR.uNass });
+    Object.assign(shader.uniforms, DORFOPTIK, { uSchnee: NATUR.uSchnee, uNass: NATUR.uNass, uTon: NATUR.uTon });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', /* glsl */ `#include <common>
         attribute vec4 dorfUv;
@@ -101,7 +101,7 @@ export function erzeugeDorfMaterial(art) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
         uniform highp sampler2DArray uDorfKarte; uniform vec3 uDorfInv[${LAGEN}];
-        uniform vec4 uDorfWetter; uniform vec2 uDorfSockel; uniform float uSchnee; uniform float uNass;
+        uniform vec4 uDorfWetter; uniform vec2 uDorfSockel; uniform float uSchnee; uniform float uNass; uniform vec3 uTon;
         varying vec4 vDorf; varying vec3 vDorfWelt; varying float vDorfOben;
         float dorfHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float dorfRausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -120,6 +120,9 @@ export function erzeugeDorfMaterial(art) {
           diffuseColor.rgb *= 1.0 - uDorfSockel.x * dorfSteil * (1.0 - smoothstep(0.0, uDorfSockel.y, dorfHoch + 0.25 * dorfRausch(vDorfWelt.xz * 2.3)));
         #endif
         #ifdef DORF_WETTER
+          // Grünes ohne Textur (Gartenpflanzen) folgt dem Farbton der Jahreszeit wie Wiese und Laub
+          float dorfGruen = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 7.0, 0.0, 1.0) * step(vDorf.z, -0.5);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uTon, dorfGruen);
           // Nässe: Dächer ganz, Wände unten und in Schlieren
           float dorfDach = smoothstep(0.25, 0.6, vDorfOben);
           float dorfSchliere = 0.55 + 0.9 * dorfRausch(vec2((vDorfWelt.x + vDorfWelt.z) * 3.1, vDorfWelt.y * 0.35));
