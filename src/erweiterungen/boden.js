@@ -18,9 +18,16 @@ export default {
     const glatt = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
     // Anisotrope Filterung der Bodentexturen je Stufe (eigener, sparsamer Wert statt des allgemeinen)
-    let filter = 1;
+    // (ohne Grafikkarte, also bei Berechnung auf dem Prozessor, ist sie unverhältnismäßig teuer: dort aus)
+    let filter = 1, software = false;
+    try {
+      const gl = K.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+      software = /swiftshader|llvmpipe|software/i.test(String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)));
+    } catch { /* ohne Belang */ }
+    // Das Gelände nach den übrigen festen Dingen zeichnen: Was Bäume, Häuser und Figuren verdecken, wird nicht berechnet
+    G.netz.renderOrder = 1;
     function setzeFilter(name) {
-      if (name) filter = Math.max(1, Math.min(C.anisotropie[name] || 1, K.renderer.capabilities.getMaxAnisotropy()));
+      if (name) filter = software ? 1 : Math.max(1, Math.min(C.anisotropie[name] || 1, K.renderer.capabilities.getMaxAnisotropy()));
       for (const n of [...BODEN_TEXTUREN, 'fels_n', 'erde_n']) {
         if ((n === 'laub' && !laubDa) || (n.endsWith('_n') && !(aktiv && aktiv.userData.boden.normalen))) continue;
         const t = K.medien.textur(`boden_${n}`);

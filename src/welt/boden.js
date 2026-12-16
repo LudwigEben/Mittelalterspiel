@@ -50,10 +50,14 @@ const GLANZ_F = /* glsl */ `
     vec3 bBlick = normalize(vViewPosition);
     vec3 bN = normalize(mix(normal, normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0)), bPfuetze));
     float bFres = pow(1.0 - clamp(dot(bN, bBlick), 0.0, 1.0), 4.0);
-    outgoingLight = mix(outgoingLight, uBodenHimmel, clamp(bGlanz * (0.03 + 0.4 * bFres) + bPfuetze * (0.22 + 0.7 * bFres), 0.0, 0.92));
+    // (Pfützen sind trüb: Sie spiegeln den Himmel gedämpft)
+    outgoingLight = mix(outgoingLight, uBodenHimmel * (1.0 - 0.5 * bPfuetze), clamp(bGlanz * (0.02 + 0.2 * bFres) + bPfuetze * (0.08 + 0.4 * bFres), 0.0, 0.7));
     #if NUM_DIR_LIGHTS > 0
       vec3 bHalb = normalize(directLight.direction + bBlick);
-      outgoingLight += directLight.color * (pow(max(dot(bN, bHalb), 0.0), 140.0) * (bPfuetze * 1.2 + bGlanz * 0.1));
+      outgoingLight += directLight.color * (pow(max(dot(bN, bHalb), 0.0), 140.0) * (bPfuetze * 0.9 + bGlanz * 0.08));
+      // Streiflicht: Halme und rauer Boden fangen das Licht der tief stehenden Sonne stärker als eine glatte Fläche
+      float bNL = dot(normal, directLight.direction);
+      outgoingLight += diffuseColor.rgb * directLight.color * (RECIPROCAL_PI * BODEN_STREIF * clamp(0.3 - bNL, 0.0, 0.3) * smoothstep(-0.15, 0.05, bNL));
     #endif
   }
   #include <opaque_fragment>`;
@@ -134,7 +138,7 @@ export function erzeugeBodenMaterial(medien, C, o) {
         bFarbe = mix(bFarbe, vec3(0.035, 0.06, 0.05), smoothstep(0.15, 2.2, bTiefe) * 0.75);
         // Pfützen auf Hof und Wegsaum, nur auf ebenem Boden
         float bPfuetze = uBodenPfuetze * max(aPlatz, aSaum) * (1.0 - aFels) * smoothstep(0.985, 0.997, bOben) * (1.0 - aSchnee);
-        if (bPfuetze > 0.01) bPfuetze *= smoothstep(0.6, 0.68, bR1 * 0.55 + bodenRausch(bXZ * 0.31 + 3.1) * 0.45);
+        if (bPfuetze > 0.01) bPfuetze *= smoothstep(0.66, 0.72, bR1 * 0.4 + bodenRausch(bXZ * 0.37 + 3.1) * 0.45 + bR2 * 0.15);
         bFarbe *= 1.0 - 0.45 * bPfuetze;
         if (aSchnee > 0.01) bFarbe = mix(bFarbe, textureGrad(tSchnee, bXZ * ${sk('schnee')}, bDx * ${sk('schnee')}, bDy * ${sk('schnee')}).rgb * (0.89 + 0.08 * bR1 + 0.07 * bR2), aSchnee);
         float bGlanz = bNass * (1.0 - 0.6 * bGruen) * (1.0 - aSchnee) * (1.0 - smoothstep(0.0, 0.3, bTiefe));
@@ -150,7 +154,7 @@ export function erzeugeBodenMaterial(medien, C, o) {
         }` : '')
       .replace('#include <opaque_fragment>', GLANZ_F);
   };
-  material.defines = { BODEN_MAX: o.lagen, BODEN_AB: f(o.lagen <= 3 ? C.lageAbKnapp : C.lageAb) };
+  material.defines = { BODEN_MAX: o.lagen, BODEN_AB: f(o.lagen <= 3 ? C.lageAbKnapp : C.lageAb), BODEN_STREIF: f(C.streiflicht) };
   material.customProgramCacheKey = () => `boden-${o.lagen}-${o.makro ? 1 : 0}-${o.normalen ? 1 : 0}`;
   material.userData.boden = { ...o, laub, abrufe: o.lagen + (o.makro ? 1 : 0) + (o.normalen ? 2 : 0) };
   return material;
@@ -199,8 +203,8 @@ export function erzeugeWegMaterial(medien, C) {
         float bNass = uNass;
         bFarbe *= 1.0 - bNass * (${f(C.nassDunkel[0])} + ${f(C.nassDunkel[1] - C.nassDunkel[0])} * (1.0 - bGruen));
         // Pfützen: längliche Lachen in den Spuren
-        float bPfuetze = uBodenPfuetze * smoothstep(0.35, 0.8, bSpur + 0.35 * (1.0 - bBreit)) * smoothstep(0.985, 0.997, bOben);
-        if (bPfuetze > 0.01) bPfuetze *= smoothstep(0.5, 0.6, bodenRausch(vec2(vWeg.y * 0.13 + 11.0, bQuer * 0.5 + bHalb * 3.0)));
+        float bPfuetze = uBodenPfuetze * smoothstep(0.985, 0.997, bOben);
+        if (bPfuetze > 0.01) bPfuetze *= smoothstep(0.6, 0.72, bodenRausch(vec2(vWeg.y * 0.47 + 11.0, bQuer * 0.6 + bHalb * 3.0)) * 0.5 + bR4 * 0.25 + bR2 * 0.15 + bodenRausch(bXZ * 2.9) * 0.1) * smoothstep(0.45, 0.95, bSpur + 0.4 * (1.0 - bBreit) + (bR2 - 0.5) * 0.45 + (bodenRausch(bXZ * 2.9 + 5.7) - 0.5) * 0.3);
         bFarbe *= 1.0 - 0.45 * bPfuetze;
         // Unter Schnee verschwindet der Weg bis auf eine Ahnung
         float aSchnee = bodenSchnee(bXZ, bOben, 0.0);
@@ -209,6 +213,7 @@ export function erzeugeWegMaterial(medien, C) {
         diffuseColor = vec4(bFarbe, bDeck * (1.0 - ${f(C.wegUnterSchnee)} * aSchnee));`)
       .replace('#include <opaque_fragment>', GLANZ_F);
   };
+  material.defines = { BODEN_STREIF: f(C.streiflicht) };
   material.customProgramCacheKey = () => 'boden-weg';
   return material;
 }

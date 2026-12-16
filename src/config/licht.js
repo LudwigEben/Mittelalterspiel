@@ -12,10 +12,11 @@ export default {
       trueb: 0.2,           // Zuschlag unter geschlossener Wolkendecke
     },
     schattenWeich: { einfach: 0, niedrig: 0, mittel: 1.5, hoch: 1.6 },  // Unschärfe der Schattenkanten (Bildpunkte der Karte)
-    himmelAnteil: 0.55,     // so weit folgt das Himmelslicht der Farbe des Himmels (0 … 1)
+    himmelAnteil: 0.55,     // so weit folgt das Himmelslicht der Farbe des Himmels (0 … 1) …
+    himmelTrueb: 0.8,       // … und unter geschlossener Wolkendecke fast ganz (graues statt bläuliches Licht)
     himmelHorizont: 0.4,    // Mischung aus Zenit und Horizont für das Himmelslicht …
     himmelHorizontAbend: 0.35, // … und Zuschlag in der Dämmerung (mehr vom warmen Horizont)
-    sonneMinHoehe: 0.24,    // das Licht der tief stehenden Sonne fällt nie flacher ein (Sinus): Der Boden bekommt Abendlicht
+    sonneMinHoehe: 0.05,    // das Licht fällt nie flacher ein (Sinus); lange Schatten bei tief stehender Sonne bleiben
     bodenWarm: 0.8,         // so weit färbt das Sonnenlicht das vom Boden zurückgeworfene Licht
     schneeRueckstrahlung: 0.8,
   },

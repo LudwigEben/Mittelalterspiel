@@ -122,7 +122,8 @@ try {
 
   // ----- Medien und Grafikstufen -----
   console.log('\n— Medien, Nachweise, Grafikstufen —');
-  await z(seite, () => { window.T1 = window.__spiel.medien.textur('probeBild'); });
+  // (die Einstellungsseite oben hat die Automatik wieder eingeschaltet: für die Medien eine Stufe mit Texturen festlegen)
+  await z(seite, () => { window.__spiel.qualitaet.setzeModus('mittel'); window.T1 = window.__spiel.medien.textur('probeBild'); });
   await seite.waitForFunction(() => window.T1 && window.T1.userData.geladen, null, { timeout: 30000 }).catch(() => {});
   const med = await z(seite, async () => {
     const s = window.__spiel, m = s.medien, aus = {};

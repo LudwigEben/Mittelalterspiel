@@ -41,3 +41,9 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
 - **Klang (E1):** Echte Aufnahmen für Umgebung, Schritte, Pferd, Dorf und Hoftiere, räumlich und nach Wetter,
   Tages- und Jahreszeit; Glocke der Kapelle; Regler „Umgebung“. 108 Tondateien (5 MB) aus freien Quellen, einzeln
   nachgewiesen. Einzelheiten: `experiment/etappen/E1-klang.md`.
+- **Gelände und Licht (E2):** Boden mit Fototexturen (Wiese, Waldboden, Weg mit Fahrspuren, Matsch, Fels, Sand,
+  Schnee, Hof), im Shader nach Untergrund, Hang und Rauschen gemischt; Nässe, Pfützen, Herbstlaub und Schnee nach
+  Wetter und Jahreszeit. Tonwertabstimmung mit Belichtung nach Tageszeit, Himmelslicht in der Farbe des Himmels,
+  weichere Schatten, Dunst in der Ferne. 22 Bilddateien (4,1 MB, alle CC0). Auf „einfach“ bleibt der Boden ohne
+  Texturen. Die Automatik stuft bei sehr langsamen Geräten sofort ab. Einzelheiten:
+  `experiment/etappen/E2-gelaende-licht.md`.

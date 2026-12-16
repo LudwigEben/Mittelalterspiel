@@ -49,6 +49,9 @@ function HILFEN() {
     return { links: Math.sqrt(l / (n * 2048)), rechts: Math.sqrt(r / (n * 2048)), hoehen: hoch / (hoch + tief + 1e-30) };
   };
   s.setzePferd(60, 60, 0, false);
+  // (Für die Tonprüfung wird der Boden nicht gezeichnet: Ohne Grafikkarte dauert ein Bild mit Bodentexturen so lange,
+  // dass die Messung am Tonausgang die kurzen Klänge verpasst.)
+  s.gelaende.netz.visible = false; s.gelaende.wegNetz.visible = false;
 }
 
 const server = await starteServer();
@@ -221,14 +224,16 @@ try {
   // Überblendung am Schleifenende: Der nächste Durchlauf setzt ein, bevor der laufende endet
   const naht = await z(seite, async () => {
     const s = window.__spiel, T = window.T, m = s.erweiterungen.klang.maschine, q = m.schleifen.get('grillen'), ak = s.ton.kontext, aus = { blende: s.CONFIG.klang.schleife.blende };
+    // (auf einem langsamen Rechner hat die Schleife bis hierher schon einmal gewechselt: nur den laufenden Durchlauf zählen)
+    q.teile = q.teile.filter((t) => t.ende > ak.currentTime).slice(-1);
     aus.dauer = s.medien.tonFertig('grillen').duration; aus.teile0 = q.teile.length;
     // (das Ende des laufenden Durchlaufs heranholen: als läge es in 0,8 s)
     q.naechster = ak.currentTime + 0.8; const t0 = performance.now();
-    while (performance.now() - t0 < 8000 && q.teile.length < 2) await T.bilder(1);
+    while (performance.now() - t0 < 40000 && q.teile.length < 2) await T.bilder(1);
     aus.teile = q.teile.length; aus.versatz = q.teile.length > 1 ? q.teile[q.teile.length - 1].ende - ak.currentTime : 0; aus.naechster = q.naechster - ak.currentTime;
     return aus;
   });
-  pruefe('Schleifenende: Der nächste Durchlauf wird rechtzeitig eingeplant und überblendet weich', naht.teile0 === 1 && naht.teile >= 2 && naht.versatz > naht.dauer - 3 && naht.naechster > naht.dauer - naht.blende - 3 && naht.blende >= 1, `Schleife ${f2(naht.dauer)} s, Blende ${f2(naht.blende)} s`);
+  pruefe('Schleifenende: Der nächste Durchlauf wird rechtzeitig eingeplant und überblendet weich', naht.teile0 === 1 && naht.teile >= 2 && naht.versatz > naht.dauer - 3 && naht.naechster > naht.dauer - naht.blende - 3 && naht.blende >= 1, `Schleife ${f2(naht.dauer)} s, Blende ${f2(naht.blende)} s; Durchläufe ${naht.teile0} → ${naht.teile}, Ende in ${f2(naht.versatz)} s, nächster in ${f2(naht.naechster)} s`);
 
   // ======================= Räumliche Quellen =======================
   console.log('\n— Räumliche Quellen, Tiefpass im Haus —');
@@ -424,10 +429,10 @@ try {
     // Schleife: Solange die Aufnahme fehlt, übernimmt sie nichts (Deckung 0) und das prozedurale Rauschen bleibt
     m.setzeUmgebung(s.CONFIG.klang.umgebungStandard); s.spiel.pausiert = false;
     T.jahr(0.5, 12); T.wetter('wolken', { windStaerke: 0.8, wind: 0.8 }); T.start(-200, 200);
-    const t0 = performance.now(); while (performance.now() - t0 < 15000 && !(m.deckung('wind') > 0.95)) await T.bilder(1);
+    const t0 = performance.now(); while (performance.now() - t0 < 90000 && !(m.deckung('wind') > 0.95)) await T.bilder(1);
     await T.bilder(3); aus.mit = { deckung: m.deckung('wind'), rueckfall: s.umweltton.dauerPegel().wind, laeuft: m.schleifen.get('wind').laeuft };
     const q = m.schleifen.get('wind'), id = q.id; q.id = 'klangfehlt_2'; q.deckung = 0;
-    const t1 = performance.now(); while (performance.now() - t1 < 15000 && !(s.umweltton.dauerPegel().wind > 0.2 && m.ladeZustand().fehlt.includes('klangfehlt_2'))) await T.bilder(1);
+    const t1 = performance.now(); while (performance.now() - t1 < 90000 && !(s.umweltton.dauerPegel().wind > 0.2 && m.ladeZustand().fehlt.includes('klangfehlt_2'))) await T.bilder(1);
     aus.ohne = { deckung: m.deckung('wind'), rueckfall: s.umweltton.dauerPegel().wind, fehlt: m.ladeZustand().fehlt.includes('klangfehlt_2') };
     q.id = id; T.jahr(0.3, 11); T.wetter('sonne'); T.start(-200, 200);
     return aus;

@@ -119,7 +119,7 @@ const DAEMMER = { zenit: F(0x2b3170), horizont: F(0xd98a5e) };
 const NACHT = { zenit: F(0x04070f), horizont: F(0x0b1422), licht: F(0x8fa5d8) };
 const TRUEB = { zenit: F(0x6f7a88), horizont: F(0xa6adb4) };
 const ABENDLICHT = F(0xff9a55), GLUT = F(0xff7a2a), GLUT_TIEF = F(0xff4a2e);
-const UMGEBUNG_TAG = F(0xc6d8ff), BODEN_NACHT = F(0x2a2c24), BODEN_TAG = F(0x74694a), BODEN_SCHNEE = F(0xaab6c8);
+const UMGEBUNG_TAG = F(0xc6d8ff), BODEN_NACHT = F(0x2a2c24), BODEN_TAG = F(0x74694a), BODEN_SCHNEE = F(0xc2c6ce);
 const WOLKE_TAG = F(0xf4f6f8), WOLKE_SCHATTEN = F(0x8e9aaa), WOLKE_REGEN = F(0x4a5260), WOLKE_NACHT = F(0x0d1118);
 
 // Einige helle Sterne und Sternbilder (Rektaszension in Stunden, Deklination in Grad): Großer Wagen,
@@ -364,7 +364,7 @@ export function erzeugeHimmel(szene, tageslauf) {
     // unter Wolken, warm und violett am Abend
     himmelslicht.copy(zenit).lerp(horizont, L.himmelHorizont + L.himmelHorizontAbend * dz);
     const hell = himmelslicht.r * 0.3 + himmelslicht.g * 0.55 + himmelslicht.b * 0.15, soll = umgebung.color.r * 0.3 + umgebung.color.g * 0.55 + umgebung.color.b * 0.15;
-    if (hell > 1e-4) umgebung.color.lerp(himmelslicht.multiplyScalar(Math.min(4, soll / hell)), L.himmelAnteil * glattstufe(0.02, 0.3, tag));
+    if (hell > 1e-4) umgebung.color.lerp(himmelslicht.multiplyScalar(Math.min(4, soll / hell)), (L.himmelAnteil + (1 - L.himmelAnteil) * L.himmelTrueb * trueb) * glattstufe(0.02, 0.3, tag));
     // Licht von unten: Boden im Ton des Sonnenlichts (abends warm), über Schnee hell und kühl
     umgebung.groundColor.copy(BODEN_NACHT).lerp(grau.copy(BODEN_TAG).lerp(BODEN_SCHNEE, wetter.schnee * L.schneeRueckstrahlung), tag);
     grau.copy(lichtfarbe).lerp(TAG.licht, 1 - L.bodenWarm * sonneStark);

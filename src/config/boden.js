@@ -20,6 +20,7 @@ export default {
     schneeHang: 0.3,        // an Felshängen bleibt der Schnee später liegen
     nassDunkel: [0.12, 0.34], // Abdunklung bei voller Nässe: Bewuchs, Erde
     pfuetzeNass: [0.4, 0.85], // Bodennässe, ab der Pfützen entstehen, und bei der sie voll sind
+    streiflicht: 0.8,       // tief stehende Sonne: so viel Licht fangen Gras und rauer Boden zusätzlich (0 = keins)
     spurweite: 1.4,         // m, Abstand der Fahrspuren auf breiten Wegen
     spurDunkel: 0.24,
     wegGras: 0.8,           // Bewuchs zwischen den Spuren und am Rand (0 … 1)
