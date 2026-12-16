@@ -6,9 +6,10 @@
   "description": "3D-Abenteuer- und Rollenspiel in der Stauferzeit (Browser, Einzelspieler)",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node werkzeuge/nachweise.mjs && vite build",
     "preview": "vite preview --port 4173 --strictPort",
-    "test": "node tests/stufe1.mjs && node tests/stufe1b.mjs && node tests/stufe1c.mjs && node tests/stufe2.mjs && node tests/stufe3.mjs && node tests/stufe3b.mjs && node tests/stufe4a.mjs"
+    "test": "node tests/alle.mjs",
+    "nachweise": "node werkzeuge/nachweise.mjs"
   },
   "dependencies": {
     "cannon-es": "^0.20.0",

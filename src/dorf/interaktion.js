@@ -37,6 +37,8 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
   const rechts = () => figur().arme.indexOf(figur().armRechts);
   const seite = (i) => beine().fuesse[i].seite;
   const weiter = (phase) => { z.phase = phase; z.t = 0; };
+  // Experiment: eigene Interaktionsarten und Ziele der Erweiterungen (siehe registriere unten)
+  const eigene = {}, eigeneZiele = [];
 
   // --- Grundhaltung: Stand an einem Punkt ---
   function fuesseStand(x, y, zz, gier, k = 1) {
@@ -81,7 +83,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
       case 'brunnen': return 'Wasser schöpfen';
       case 'feuer': return 'Fackel entzünden';
       case 'bewohner': { const a = t.bewohner.angesprochen > 0 ? reichbares() : null; return a ? `${SACHEN[a].name} reichen` : 'Ansprechen'; }
-      default: return null;
+      default: return eigene[t.art] ? eigene[t.art].text(t) : null;
     }
   }
   function suche() {
@@ -89,14 +91,15 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     let best = null, bw = Infinity;
     if (f.amBoden && !f.schwimmt && !f.klettert && f.wattiefe < 0.4) {
       const fx = Math.sin(f.gier), fz = Math.cos(f.gier);
-      for (const liste of [dorf.ziele, extra]) for (const t of liste) {
-        if (!t.aktiv || t.besetzt) continue;
+      for (const liste of [dorf.ziele, extra, eigeneZiele]) for (const t of liste) {
+        if (!t.aktiv || t.besetzt || (!ABLAUF[t.art] && !eigene[t.art])) continue;
         const dx = t.x - f.pos.x, dz = t.z - f.pos.z;
         if (Math.abs(dx) > 2 || Math.abs(dz) > 2) continue;
         const dy = t.y - f.pos.y;
         if (dy < -0.7 || dy > (t.art === 'sache' ? 1.3 : I.stockwerk)) continue;
         const d = Math.hypot(dx, dz);
         if (d > (t.r || I.reichweite) || (t.art === 'feuer' && fackelAn())) continue;
+        if (eigene[t.art] && eigene[t.art].text(t) == null) continue;
         let wert = d - 0.45 * (d > 0.05 ? (dx * fx + dz * fz) / d : 1);
         if (t.art === 'sache') wert -= 0.35; else if (t.art === 'bewohner') wert -= 0.2;
         if (wert < bw) { bw = wert; best = t; }
@@ -112,6 +115,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     const t = z.kandidat;
     if (!t) return false;
     z.ziel = t; z.ablauf = t.art; z.pose = false; z.text = null; gedrueckt = false; still = 0; gleit = null; weg = [];
+    ctx.daten = {};
     weiter('hin');
     if (t.art === 'tuer') {
       const [a, b] = t.anker, da = (a.x - f.pos.x) ** 2 + (a.z - f.pos.z) ** 2, db = (b.x - f.pos.x) ** 2 + (b.z - f.pos.z) ** 2;
@@ -127,13 +131,15 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
         if (rx * fx + rz * fz < 0.3) { const s = rx * qx + rz * qz >= 0 ? 1 : -1, a = t.halb + 0.5; weg.push({ x: t.mx + qx * s * a + fx * 0.3, z: t.mz + qz * s * a + fz * 0.3 }); }
       }
     }
+    else if (eigene[t.art] && eigene[t.art].anker && eigene[t.art].anker(t, f)) anker = eigene[t.art].anker(t, f);
     else {
-      // Gegenstand, Feuer, Bewohner: zum Ziel drehen, bei Bedarf bis auf Armlänge herangehen
-      const dx = t.x - f.pos.x, dz = t.z - f.pos.z, d = Math.hypot(dx, dz) || 1, soll = t.art === 'sache' ? 0.5 : t.art === 'feuer' ? 1.1 : 0.95;
+      // Gegenstand, Feuer, Bewohner, eigene Arten ohne Anker: zum Ziel drehen, bei Bedarf bis auf Armlänge herangehen
+      const dx = t.x - f.pos.x, dz = t.z - f.pos.z, d = Math.hypot(dx, dz) || 1, soll = t.art === 'sache' ? 0.5 : t.art === 'feuer' ? 1.1 : (eigene[t.art] && eigene[t.art].naehe) || 0.95;
       const weg = d > soll + 0.15 ? d - soll : 0;
       anker = { x: f.pos.x + (dx / d) * weg, z: f.pos.z + (dz / d) * weg, gier: Math.atan2(dx, dz) };
     }
     if (t.art === 'bewohner') { reichArt = t.bewohner.angesprochen > 0 ? reichbares() : null; rufe('halte', t.bewohner); }
+    rufe('start', { art: t.art, ziel: t });
     return true;
   }
 
@@ -148,12 +154,14 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
       return;
     }
   }
-  function beende() {
+  function beende(fertig = false) {
     if (z.ablauf === null) return;
-    const hatte = z.pose;
+    const hatte = z.pose, art = z.ablauf, ziel = z.ziel;
+    if (eigene[art] && eigene[art].ende) { try { eigene[art].ende(ctx, fertig !== true); } catch (f) { console.error(`Interaktion „${art}“, ende:`, f); } }
     if (z.ego) { z.ego = false; rufe('ego', { an: false }); }
     z.ablauf = null; z.phase = null; z.ziel = null; z.pose = false; z.schlaeft = false; z.text = null; gedrueckt = false;
     if (hatte) { bewegung.setze(f.pos.x, f.pos.z, f.gier, f.pos.y); sichere(); beine().setzeZurueck(f); }
+    rufe('ende', { art, ziel, fertig: fertig === true });
     suche();
   }
 
@@ -392,6 +400,31 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
   const koerperpose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), rumpf: 0, kopf: 0, fuss: [new THREE.Vector3(), new THREE.Vector3()], arme: [{ x: 0, z: 0.09, e: -0.18 }, { x: 0, z: 0.09, e: -0.18 }] };
   const qLiege = new THREE.Quaternion(), qRuecken = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 
+  // --- Experiment: eigene Interaktionsarten der Erweiterungen ---
+  // registriere(art, { text(ziel) → Beschriftung oder null (nicht verfügbar), anker(ziel, f) → { x, z, gier } (wahlweise),
+  //   naehe (wahlweise: gewünschter Abstand ohne Anker), ablauf(c) → true, wenn fertig, ende(c, abgebrochen) (wahlweise) })
+  // Der Ablauf beginnt nach dem Weg zum Anker und dem Ausrichten in der Phase 'beginn'. c bietet: ziel, f, dt, t (Zeit in
+  // der Phase), phase, weiter(name), gedrueckt (Bedienelement gedrückt), stick ({ x, y }), raffer, pose (Becken, Füße, Hände
+  // für beine.sitze; vor jedem Aufruf steht die Figur in Grundhaltung), stehpose(), rechts(), seite(i), figur(), beine(),
+  // masse(), setzeText(text oder null), ego(an, gier) und daten (freies Objekt je Ablauf).
+  const ctx = {
+    f, pose: S, dt: 0, raffer: false, daten: {},
+    stick: { get x() { return E.ex || 0; }, get y() { return E.ey || 0; } },
+    get ziel() { return z.ziel; }, get phase() { return z.phase; }, get t() { return z.t; }, get gedrueckt() { return gedrueckt; },
+    weiter, stehpose, rechts, seite, figur, beine, masse: M,
+    setzeText(text) { z.text = text; },
+    ego(an, gier) { if (!!an === !!z.ego) return; z.ego = !!an; rufe('ego', an ? { an: true, gier } : { an: false }); },
+  };
+  function eigenerAblauf(dt, raffer) {
+    ctx.dt = dt; ctx.raffer = raffer;
+    stehpose();
+    return !!eigene[z.ablauf].ablauf(ctx);
+  }
+  const ablaufVon = (art) => ABLAUF[art] || eigenerAblauf;
+  function registriere(art, def) { eigene[art] = def; }
+  function fuegeZielHinzu(ziel) { if (ziel.aktiv === undefined) ziel.aktiv = true; if (!eigeneZiele.includes(ziel)) eigeneZiele.push(ziel); return ziel; }
+  function entferneZiel(ziel) { const k = eigeneZiele.indexOf(ziel); if (k >= 0) eigeneZiele.splice(k, 1); }
+
   // --- Schritt je Bild (nur während eines Ablaufs). e: Eingabe des Spielers, raffer: Zeitraffer läuft ---
   function schritt(dt, e, raffer) {
     zeit += dt;
@@ -417,13 +450,13 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
       f.gier += winkelDiff(f.gier, anker.gier) * (k >= 1 ? 1 : a);
       f.pos.x += (anker.x - f.pos.x) * (k >= 1 ? 1 : a); f.pos.z += (anker.z - f.pos.z) * (k >= 1 ? 1 : a);
       f.geschw.set(0, 0, 0); f.tempo = 0; f.laeuft = false;
-      if (k >= 1) { beginnePose(); weiter('runter'); z.t = 0; if (ABLAUF[z.ablauf](0, raffer)) { beende(); return; } if (z.pose) wendePoseAn(0); }
+      if (k >= 1) { beginnePose(); weiter(ABLAUF[z.ablauf] ? 'runter' : 'beginn'); z.t = 0; if (ablaufVon(z.ablauf)(0, raffer)) { beende(true); return; } if (z.pose) wendePoseAn(0); }
       return;
     }
     const liegtVorher = z.ablauf === 'bett' && (z.phase === 'hinlegen' || z.phase === 'schlaeft' || z.phase === 'aufwachen');
-    const fertig = ABLAUF[z.ablauf](dt, raffer);
+    const fertig = ablaufVon(z.ablauf)(dt, raffer);
     gedrueckt = false;
-    if (fertig) { beende(); return; }
+    if (fertig) { beende(true); return; }
     if (!(z.ablauf === 'bett' && (liegtVorher || z.phase === 'hinlegen'))) wendePoseAn(dt);
   }
 
@@ -437,7 +470,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
   }
 
   return {
-    zustand: z, suche, starte, schritt, lege, abbrechen: beende,
+    zustand: z, suche, starte, schritt, lege, abbrechen: () => beende(false), registriere, fuegeZielHinzu, entferneZiel,
     setzeZiele(liste) { extra = liste; },
     get aktiv() { return z.ablauf !== null; },
   };

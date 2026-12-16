@@ -217,7 +217,7 @@ export function erzeugeHimmel(szene, tageslauf) {
 
   function setzeQualitaet(q) {
     sternGeo.setDrawRange(0, H.sterne[q.name] || q.partikel);
-    const okt = H.wolkenOktaven[q.name] || 3, lichtAn = q.name !== 'niedrig';
+    const okt = H.wolkenOktaven[q.name] || 3, lichtAn = q.name !== 'niedrig' && q.name !== 'einfach';
     if (kuppelMat.defines.OKTAVEN !== okt || (kuppelMat.defines.WOLKENLICHT !== undefined) !== lichtAn) {
       kuppelMat.defines.OKTAVEN = okt;
       if (lichtAn) kuppelMat.defines.WOLKENLICHT = 1; else delete kuppelMat.defines.WOLKENLICHT;

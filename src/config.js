@@ -567,12 +567,12 @@ export const CONFIG = {
   himmel: {
     wolkenTempo: 0.012,     // Zug der Wolken (mit dem Wind schneller)
     abendrot: 1.6,          // Stärke der Farben bei Sonnenauf- und -untergang
-    sterne: { niedrig: 1400, mittel: 3200, hoch: 5200 },   // Zahl der Sterne je Qualitätsstufe
+    sterne: { einfach: 700, niedrig: 1400, mittel: 3200, hoch: 5200 },   // Zahl der Sterne je Qualitätsstufe
     milchstrasse: 0.38,     // Anteil der Sterne im Band der Milchstraße
     schnuppeAlleSek: [7, 26], // Abstand zwischen zwei Sternschnuppen in klarer Nacht (Echtsekunden)
     schnuppeDauer: [0.45, 0.9],
-    wolkenOktaven: { niedrig: 2, mittel: 3, hoch: 4 },
-    niederschlag: { niedrig: 350, mittel: 800, hoch: 1500 }, // Zahl der Tropfen bzw. Flocken
+    wolkenOktaven: { einfach: 2, niedrig: 2, mittel: 3, hoch: 4 },
+    niederschlag: { einfach: 180, niedrig: 350, mittel: 800, hoch: 1500 }, // Zahl der Tropfen bzw. Flocken
   },
 
   // Nacht: Grundhelligkeit ohne Fackel. Die Werte werden mit dem Regler
@@ -611,6 +611,7 @@ export const CONFIG = {
     rauchJeFeuerMax: 8,
     // je Qualitätsstufe: Lichter der Feuer, Rauchwolken je Feuer, Zahl der Dorfbewohner, ihre Sichtweite (m)
     stufen: {
+      einfach: { lichter: 1, rauch: 2, bewohner: 5, bewohnerSicht: 45 },
       niedrig: { lichter: 1, rauch: 3, bewohner: 6, bewohnerSicht: 60 },
       mittel:  { lichter: 2, rauch: 5, bewohner: 8, bewohnerSicht: 90 },
       hoch:    { lichter: 3, rauch: 8, bewohner: 8, bewohnerSicht: 130 },
@@ -660,11 +661,15 @@ export const CONFIG = {
 
   qualitaet: {
     stufen: {
-      niedrig: { name: 'niedrig', sichtweite: 190, schatten: 0,    schattenRadius: 0,  pixel: 1.0,  pflanzen: 1200, partikel: 500 },
-      mittel:  { name: 'mittel',  sichtweite: 300, schatten: 1024, schattenRadius: 36, pixel: 1.5,  pflanzen: 4500, partikel: 1200 },
-      hoch:    { name: 'hoch',    sichtweite: 430, schatten: 2048, schattenRadius: 60, pixel: 2.0,  pflanzen: 9000, partikel: 2200 },
+      // Experiment: Stufe „einfach“ für schwache Geräte (keine Texturen, keine Schatten, verringerte Auflösung).
+      // texturen: größte Kantenlänge der Texturen (0 = keine); anisotropie; nachbearbeitung (0/1);
+      // schattenTakt: jedes wievielte Bild die Schatten neu berechnet werden; wasser, vegetation: Detailgrad 0–2
+      einfach: { name: 'einfach', sichtweite: 150, schatten: 0,    schattenRadius: 0,  pixel: 0.85, pflanzen: 500,  partikel: 250,  texturen: 0,    anisotropie: 1, nachbearbeitung: 0, schattenTakt: 1, wasser: 0, vegetation: 0 },
+      niedrig: { name: 'niedrig', sichtweite: 190, schatten: 0,    schattenRadius: 0,  pixel: 1.0,  pflanzen: 1200, partikel: 500,  texturen: 512,  anisotropie: 2, nachbearbeitung: 0, schattenTakt: 1, wasser: 1, vegetation: 1 },
+      mittel:  { name: 'mittel',  sichtweite: 300, schatten: 1024, schattenRadius: 36, pixel: 1.5,  pflanzen: 4500, partikel: 1200, texturen: 1024, anisotropie: 4, nachbearbeitung: 0, schattenTakt: 2, wasser: 1, vegetation: 1 },
+      hoch:    { name: 'hoch',    sichtweite: 430, schatten: 2048, schattenRadius: 60, pixel: 2.0,  pflanzen: 9000, partikel: 2200, texturen: 1024, anisotropie: 8, nachbearbeitung: 1, schattenTakt: 1, wasser: 2, vegetation: 2 },
     },
-    reihenfolge: ['niedrig', 'mittel', 'hoch'],
+    reihenfolge: ['einfach', 'niedrig', 'mittel', 'hoch'],
     start: 'mittel',
     auto: {
       zielTablet: 30,       // Bilder pro Sekunde
@@ -691,3 +696,14 @@ export const CONFIG = {
 
   graswelt: { kachel: 64 },   // m, Kantenlänge des mitwandernden Grasfelds
 };
+
+// Experiment: Fragmente der Konfiguration. Jede Datei src/config/*.js exportiert als Standard ein Objekt mit
+// eigenen Abschnitten ({ abschnitt: { … } }); sie werden hier in CONFIG eingehängt. CONFIG bleibt das eine zentrale
+// Objekt. Ein Fragment darf nichts aus dieser Datei importieren (Kreisbezug).
+const fragmente = import.meta.glob('./config/*.js', { eager: true });
+for (const [pfad, modul] of Object.entries(fragmente)) {
+  for (const [name, wert] of Object.entries(modul.default || {})) {
+    if (name in CONFIG) throw new Error(`Konfiguration: Den Abschnitt „${name}“ (${pfad}) gibt es schon.`);
+    CONFIG[name] = wert;
+  }
+}

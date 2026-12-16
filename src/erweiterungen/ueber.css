@@ -1,0 +1,6 @@
+/* Seite „Über das Spiel“ */
+.ueber { max-height: 78vh; overflow-y: auto; -webkit-overflow-scrolling: touch; text-align: left; }
+.ueber h3 { margin: 14px 0 4px; font-size: 15px; }
+.ueber .nachweise { margin: 0; padding-left: 18px; }
+.ueber .nachweise li { margin: 4px 0; font-size: 14px; line-height: 1.35; }
+.ueber .nachweise small { display: block; opacity: 0.7; word-break: break-all; }

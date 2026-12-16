@@ -30,4 +30,11 @@ Pull Requests 6 (Korrekturen nach dem vierten Test) und 7 (Stufe 4a: Dorf und In
 
 ## Neuerungen und Abweichungen
 
-(wird je Etappe ergänzt)
+Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheiten je Etappe unter
+`experiment/etappen/`, die Fundstellen externer Quellen in `experiment/notizen/quellen.md`.
+
+- **Grundlage (G1):** Neue Funktionen sind eigenständige Erweiterungen (`src/erweiterungen/`, Beschreibung in
+  `experiment/notizen/erweiterungen.md`). Externe Dateien laufen über eine Medien-Verwaltung und haben einen Nachweis
+  (`quellen/nachweise/` → `CREDITS.md` und Seite „Über das Spiel“). Es gibt die Grafikstufe „einfach“ für schwache
+  Geräte und einen Fotomodus. Abweichung von der `CLAUDE.md`: Konfiguration zusätzlich in Fragmenten unter
+  `src/config/`; externe Dateien erlaubt.

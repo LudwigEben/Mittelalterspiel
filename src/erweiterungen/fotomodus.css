@@ -1,0 +1,4 @@
+/* Fotomodus: alles außer dem Spielbild und der Schaltfläche zum Beenden ausblenden */
+#foto-ende { display: none; position: fixed; right: calc(10px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); z-index: 50; padding: 8px 12px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(20, 16, 12, 0.35); color: rgba(255, 255, 255, 0.75); font: inherit; font-size: 13px; }
+body.fotomodus #foto-ende { display: block; }
+body.fotomodus #ui { visibility: hidden; }

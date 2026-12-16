@@ -178,6 +178,8 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   const kgText = (v) => `${v.toFixed(1).replace('.', ',')} kg`;
   const inventarSumme = (q) => `Gesamtgewicht ${kgText(q.werte.kg)} (Rüstung und Waffen ${kgText(q.werte.kgAusruestung)}) · Schutzwert ${q.werte.schutz.toFixed(1).replace('.', ',')} · Wärme +${q.werte.waerme.toFixed(0)} °C · Regenschutz ${Math.round(q.werte.regenschutz * 100)} %`;
   const inventarLast = (q) => `Das Gewicht wirkt vorerst nur beim Schwimmen: Ausdauerverbrauch ×${q.last.schwimmKosten.toFixed(1).replace('.', ',')}, Tempo ×${q.last.schwimmTempo.toFixed(2).replace('.', ',')}. In dieser Stufe ist die Ausrüstung zum Testen frei wählbar; im Spiel folgt die Wahl nach der Schwertleite.`;
+  // Experiment: Menüseiten, Menüpunkte und Einstellungen der Erweiterungen
+  const eigeneSeiten = {}, eigenePunkte = [], eigeneEinstellungen = [];
   const SEITEN = {
     haupt: () => `<h2>Menü</h2><div class="liste">
         <button class="haupt" data-a="weiter" type="button">Weiterspielen</button>
@@ -186,6 +188,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
         <button data-s="inventar" type="button">Inventar und Ausrüstung</button>
         <button data-s="zeit" type="button">Rasten und warten</button>
         <button data-s="code" type="button">Spielstand-Code sichern oder einlesen</button>
+        ${eigenePunkte.map((p) => `<button ${p.seite ? `data-s="${p.seite}"` : `data-a="${p.aktion}"`} type="button">${p.text}</button>`).join('')}
         <button data-s="einstellungen" type="button">Einstellungen</button>
         <button data-s="steuerung" type="button">Steuerung</button>
         <button data-a="diagnose" type="button">Diagnoseanzeige ein/aus</button>
@@ -227,7 +230,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     },
     einstellungen: () => `<h2>Einstellungen</h2>
       <div class="zeile"><label for="e-qualitaet">Grafikqualität</label><select id="e-qualitaet">
-        <option value="auto">Automatisch</option><option value="niedrig">Niedrig</option><option value="mittel">Mittel</option><option value="hoch">Hoch</option></select></div>
+        <option value="auto">Automatisch</option><option value="einfach">Einfach (schwache Geräte)</option><option value="niedrig">Niedrig</option><option value="mittel">Mittel</option><option value="hoch">Hoch</option></select></div>
       <div class="zeile"><label for="e-laut">Lautstärke</label><input id="e-laut" type="range" min="0" max="1" step="0.05"></div>
       <div class="zeile"><label for="e-stumm">Ton aus</label><input id="e-stumm" type="checkbox"></div>
       <div class="zeile"><label for="e-empf">Kamera-Empfindlichkeit</label><input id="e-empf" type="range" min="0.4" max="2" step="0.1"></div>
@@ -244,6 +247,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       <div class="zeile"><label for="e-maehne">Pferd: Mähne und Schweif</label><select id="e-maehne">
         ${Object.entries(MAEHNENFARBEN).map(([id, f]) => `<option value="${id}">${f.name}</option>`).join('')}</select></div>
       <div class="zeile"><label for="e-hinweise">Hinweise anzeigen</label><input id="e-hinweise" type="checkbox"></div>
+      ${eigeneEinstellungen.map((d) => d.zeile).join('')}
       <div class="knoepfe"><button data-s="haupt" type="button">Zurück</button></div>`,
     steuerung: () => `<h2>Steuerung</h2>
       <p class="klein">iPad / Touch</p>
@@ -284,7 +288,26 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     tafel.innerHTML = SEITEN[seite]();
     menue.classList.remove('versteckt');
     if (seite === 'einstellungen') fuelleEinstellungen();
+    if (eigeneSeiten[seite] && eigeneSeiten[seite].eingerichtet) eigeneSeiten[seite].eingerichtet(tafel);
   }
+  // Eigene Menüseite: { titel, hauptmenue (Beschriftung im Hauptmenü oder null), start (Beschriftung auf dem
+  // Startbildschirm oder null), baue() → HTML, eingerichtet(tafel) (wahlweise, nach dem Aufbau) }
+  function registriereSeite(id, def) {
+    eigeneSeiten[id] = def; SEITEN[id] = def.baue;
+    if (def.hauptmenue) eigenePunkte.push({ text: def.hauptmenue, seite: id });
+    if (def.start) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = def.start; b.id = `s-${id}`;
+      b.addEventListener('click', () => zeigeMenue(id));
+      $('#start-knoepfe').appendChild(b);
+    }
+  }
+  // Eigener Punkt im Hauptmenü, der eine Aktion auslöst: { text, aktion }
+  function registriereMenuepunkt(def) { eigenePunkte.push(def); }
+  // Eigene Einstellung: { name, zeile (HTML einer Zeile mit einem Bedienelement der Kennung e-<name>), standard }
+  function registriereEinstellung(def) { eigeneEinstellungen.push(def); }
+  // Fortschritt beim Laden der Medien auf dem Startbildschirm (0 … 1)
+  function startFortschritt(anteil) { if (anteil < 1) $('#start-text').textContent = `Das Spiel wird geladen … ${Math.round(anteil * 100)} %`; }
   function schliesseMenue() { menue.classList.add('versteckt'); menueSeite = null; }
 
   tafel.addEventListener('click', (e) => {
@@ -307,6 +330,11 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     const pf = pferdFarbe();
     $('#e-fell').value = pf.fell; $('#e-maehne').value = pf.maehne;
     $('#e-hinweise').checked = e.hinweise;
+    for (const d of eigeneEinstellungen) {
+      const el = $(`#e-${d.name}`), wert = e[d.name] ?? d.standard;
+      if (!el) continue;
+      if (el.type === 'checkbox') el.checked = !!wert; else if (wert !== undefined) el.value = String(wert);
+    }
   }
   tafel.addEventListener('change', (e) => {
     const t = e.target;
@@ -331,6 +359,8 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   }
   return {
     setzeGeraet, setzeStick, setzeSchalter, setzeFackel, setzeHud, setzeUmwelt, zeigeZeitraffer, setzeReiten, setzePferdTaste, setzeAktionTaste, setzeSprechblase,
+    registriereSeite, registriereMenuepunkt, registriereEinstellung, startFortschritt, hud, tafel,
+    get seite() { return menueSeite; },
     setzePferdFarbeQuelle(fn) { pferdFarbe = fn; },
     setzeWetterQuelle(fn) { wetterFest = fn; },
     setzeInventarQuelle(fn) { inventarQuelle = fn; }, aktualisiereInventar,

@@ -1,0 +1,126 @@
+# Schnittstellen des Experiments für neue Funktionen
+
+Neue Funktionen kommen als eigene Dateien hinzu und hängen sich über die folgenden Punkte ein. `src/main.js`,
+`src/config.js`, `package.json` und die gemeinsamen Dateien der Oberfläche werden nur geändert, wenn es über die
+Schnittstelle nicht geht.
+
+## Erweiterung
+
+`src/erweiterungen/<id>.js` (wird automatisch eingebunden; Dateien mit „_“ am Anfang nicht):
+
+```js
+import './beispiel.css';                       // eigene CSS-Datei, falls nötig
+export default {
+  id: 'beispiel', reihenfolge: 100,            // kleinere Zahl = früher
+  erzeuge(K) {                                 // K: Kontext mit allen Systemen (siehe unten)
+    const C = K.CONFIG.beispiel;               // eigener Abschnitt aus src/config/beispiel.js
+    let zaehler = 0;
+    K.ereignisse.an('aufgehoben', (d) => { if (d.art === 'apfel') zaehler++; });
+    return {
+      schritt(dt, lage) {},                    // je Simulationsschritt (fest 1/60 s, auch in simuliere() der Tests)
+      bild(dt, lage) {},                       // je gezeichnetem Bild (lage.aktiv: Spiel läuft)
+      qualitaet(q, name) {},                   // Grafikstufe angewendet (q = CONFIG.qualitaet.stufen[name])
+      groesse(b, h) {},
+      neu() { zaehler = 0; },                  // neues Spiel
+      lies: () => ({ zaehler }),               // Spielstand (JSON-fähig)
+      wende(d) { zaehler = d.zaehler || 0; },  // Laden; {} wenn nichts gespeichert ist (auch bei Codes des Hauptspiels)
+      aktion(name, wert) { return false; },    // Aktionen der Oberfläche (data-a), true = behandelt
+    };
+  },
+};
+```
+
+`lage`: `{ raffer, reitet, drinnen (Gebäude oder null), aktiv, pausiert }`. Fehler in einer Erweiterung werden
+abgefangen und einmal gemeldet (die Tests prüfen auf Konsolenfehler). Zugriff in Tests:
+`window.__spiel.erweiterungen.<id>` (das von `erzeuge` gelieferte Objekt), `window.__spiel.erweiterungHinzu(def)`.
+
+Kontext `K` (= `window.__spiel`): `szene, renderer, gelaende, physik, bewegung, f` (Zustand der Figur), `kam,
+tageslauf, jahr, wetter, wirkung, himmel, dorf, bewohner, interaktion, inventar, spuren, pferd, eingabe, qualitaet,
+stufe, wald, gras, hindernisse, niederschlag, umweltton, dorfton, pferdeton, natur` (gemeinsame Shader-Werte),
+`figur, beine, fackel, reiten` (Getter: werden bei Änderungen neu gebaut), `ui, ton, medien, ereignisse, speicher,
+einstellungen, spiel, CONFIG, WELT, DORF, aktion, zeigeHinweis, simuliere, setzeFigur, setzePferd, standDaten,
+wendeStandAn, neuesSpiel`.
+
+## Ereignisse (`K.ereignisse.an(name, fn)` liefert die Funktion zum Abmelden; `melde(name, daten)`)
+
+| Name | Daten |
+| --- | --- |
+| `tritt` | Schritt der Figur: `{ x, y, z, seite, staerke, untergrund, imHaus }` |
+| `stunde` | Wechsel der vollen Spielstunde, auch im Zeitraffer: `{ stunde (0–23), tag, raffer }` |
+| `jahreszeit`, `wetter` | `{ jahreszeit, name }` bzw. `{ art, name }` |
+| `ort` | Betreten/Verlassen eines Hauses: `{ haus (Kennung oder null), vorher }` |
+| `interaktion` | `{ phase: 'start' \| 'ende', art, ziel, fertig }` |
+| `aufgehoben`, `abgelegt`, `gereicht` | `{ art, id }`, `{ art }`, `{ art, bewohner }` |
+| `gesprochen` | `{ bewohner }` |
+| `tuer`, `truhe`, `laden` | `{ x, z, auf }` |
+| `reiten` | `{ art: 'aufgesessen' \| 'abgestiegen' \| 'absprung' }` |
+| `schlafen` | `{ phase: 'beginn' }` |
+| `spiel` | `{ art: 'neu' \| 'geladen', hauptspiel }` |
+| `einstellung`, `qualitaet` | `{ name, wert }` bzw. die Stufe |
+| `medium`, `texturen` | Datei geladen `{ id, art }`; Texturen an/aus `{ an }` |
+
+## Eigene Interaktionen (`K.interaktion`)
+
+```js
+K.interaktion.registriere('angeln', {
+  text: (ziel) => 'Angeln',                    // Beschriftung des Bedienelements; null = gerade nicht verfügbar
+  anker: (ziel, f) => ({ x, z, gier }),        // wahlweise: Standpunkt und Blickrichtung; sonst dreht sich die Figur zum Ziel
+  naehe: 0.95,                                 // wahlweise: gewünschter Abstand ohne Anker
+  ablauf(c) { … return fertig; },              // je Schritt nach Weg und Ausrichten; erste Phase heißt 'beginn'
+  ende(c, abgebrochen) {},                     // wahlweise: aufräumen
+});
+const ziel = K.interaktion.fuegeZielHinzu({ art: 'angeln', id: 'teich1', x, y, z, r: 1.5 });   // x/y/z dürfen sich ändern
+K.interaktion.entferneZiel(ziel);
+```
+
+`c`: `ziel, f, dt, t` (Zeit in der Phase), `phase, weiter(name), gedrueckt` (Bedienelement gedrückt), `stick {x, y},
+raffer, pose` (Becken `x/y/z`, `gier`, `neigung`, `fuss[2]`, `hand[2]`, `handGewicht[2]`; vor jedem Aufruf steht die
+Figur in Grundhaltung), `stehpose(), rechts()` (Index des rechten Arms), `seite(i), figur(), beine(), masse(),
+setzeText(text)` (Beschriftung während des Ablaufs, z. B. „Aufhören“), `ego(an, gier), daten` (frei je Ablauf).
+Vorbilder für Haltungen: die eingebauten Abläufe in `src/dorf/interaktion.js` (aufheben, sitzen, Brunnen).
+Ziele ohne Bewegung (nur Knopfdruck) geben im Ablauf sofort `true` zurück.
+
+## Oberfläche (`K.ui`)
+
+- `registriereSeite(id, { titel, hauptmenue, start, baue(), eingerichtet(tafel) })`: eigene Menüseite; `hauptmenue`
+  und `start` sind Beschriftungen der Knöpfe im Hauptmenü bzw. auf dem Startbildschirm (oder weglassen). Knöpfe mit
+  `data-a="name" data-w="wert"` lösen `aktion(name, wert)` aus, `data-s="seite"` wechselt die Seite
+  (`zurueck` = zurück zum Menü bzw. Startbildschirm). `K.ui.zeigeMenue(id)`, `K.ui.seite`, `K.ui.tafel`.
+- `registriereMenuepunkt({ text, aktion })`: Knopf im Hauptmenü, der eine Aktion auslöst.
+- `registriereEinstellung({ name, zeile, standard })`: Zeile der Einstellungen mit einem Bedienelement `e-<name>`;
+  der Wert steht in `K.einstellungen[name]`, wird gespeichert und als Ereignis `einstellung` gemeldet.
+- `K.ui.hud` (Element für eigene Anzeigen), `K.ui.meldung(text, art, dauer)`, `K.zeigeHinweis(id)`.
+
+## Konfiguration und Daten
+
+- `src/config/<name>.js`: `export default { abschnitt: { … } }` wird in `CONFIG` eingehängt (doppelte Namen sind ein
+  Fehler; nichts aus `src/config.js` importieren). Werte je Grafikstufe als `{ einfach, niedrig, mittel, hoch }`.
+- Inhalte (Texte, Orte, Einträge) in eigenen Dateien unter `src/daten/`.
+
+## Medien und Nachweise
+
+1. Datei unter `public/medien/<art>/` ablegen (`texturen`, `modelle`, `ton`, `bilder`, `schrift`); Texturen höchstens
+   1024 Bildpunkte Kantenlänge (JPG oder WebP, wahlweise eine kleine Fassung mit 512), Ton als MP3 oder m4a (mono,
+   96–128 kbit/s; kein Ogg: Safari), Modelle als GLB.
+2. Eintrag im Medien-Verzeichnis `src/daten/medien/<gruppe>.js`:
+   `export default { wiese: { art: 'textur', datei: 'texturen/wiese.jpg', klein: 'texturen/wiese_512.jpg', farbraum: 'srgb' | 'linear', wiederholen: true, gruppe: 'start' } }`
+3. Nachweis in `quellen/nachweise/<gruppe>.json` (Feld von Einträgen: `datei` (ein `*` am Ende fasst mehrere
+   zusammen), `titel`, `urheber`, `quelle`, `lizenz`, `lizenzAdresse`, `abruf`, `nennung`, `bearbeitung`), dann
+   `npm run nachweise` (erzeugt `public/medien/nachweise.json` und `CREDITS.md`; beide mit einchecken).
+4. Zugriff: `K.medien.textur(id)` (sofort nutzbare `THREE.Texture`, das Bild wird nachgeladen; **null auf der Stufe
+   „einfach“**: dann auf Farben zurückfallen), `K.medien.ton(id)` (Promise auf AudioBuffer, erst nach der ersten
+   Berührung), `K.medien.tonFertig(id)`, `K.medien.modell(id)` (Promise auf glTF), `K.medien.bild(id)` (Adresse),
+   `K.medien.lade(gruppe, fortschritt)`. Die Gruppe `start` wird vor der Freigabe der Startknöpfe geladen.
+
+## Grafikstufen
+
+`einfach < niedrig < mittel < hoch` (`CONFIG.qualitaet.stufen`): `sichtweite, schatten, schattenRadius, pixel, pflanzen,
+partikel, texturen` (größte Kantenlänge, 0 = keine), `anisotropie, nachbearbeitung, schattenTakt, wasser, vegetation`
+(Detailgrad 0–2). Jede Verschönerung muss auf „einfach“ abgeschaltet oder vereinfacht sein und einen Wechsel der
+Stufe zur Laufzeit überstehen (Ereignisse `qualitaet` und `texturen`).
+
+## Tests und Notizen
+
+- Je Etappe eine Testdatei `tests/x-<name>.mjs` (Muster: `tests/x-grundlage.mjs`); `npm test` (`tests/alle.mjs`)
+  findet sie von selbst. Vorher bauen (`npm run build`). `TEST_PORT` wählt den Port.
+- Je Etappe eine Notiz `experiment/etappen/<Kennung>-<name>.md`; Stand in `experiment/PLAN.md` nachführen.

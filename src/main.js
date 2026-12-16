@@ -9,6 +9,9 @@ import { erzeugeDorf } from './dorf/dorf.js';
 import { erzeugeInteraktion } from './dorf/interaktion.js';
 import { erzeugeBewohner } from './dorf/bewohner.js';
 import { erzeugeDorfton } from './ton/dorfton.js';
+import { erzeugeEreignisse } from './kern/ereignisse.js';
+import { erzeugeErweiterungen } from './kern/erweiterungen.js';
+import { erzeugeMedien } from './kern/medien.js';
 import { erzeugeGelaende } from './welt/gelaende.js';
 import { erzeugeHindernisse } from './welt/hindernisse.js';
 import { erzeugeWald, erzeugeGras } from './welt/vegetation.js';
@@ -74,6 +77,11 @@ function baue() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const szene = new THREE.Scene();
+  // Experiment: Ereignisbus, Medien (externe Dateien) und Erweiterungen (src/erweiterungen/)
+  const ereignisse = erzeugeEreignisse();
+  const medien = erzeugeMedien({ ton, ereignisse, renderer });
+  let erweiterungen = null, ortAlt = null, wetterAlt = null, stundeAlt = null;
+  const lage = { raffer: false, reitet: false, drinnen: null, aktiv: false, pausiert: false };
 
   // Welt
   const gelaende = erzeugeGelaende(WELT);
@@ -85,7 +93,7 @@ function baue() {
   // Dorf (erfundener Weiler): Gebäude, Feuerstellen, Gegenstände, Bewohner und ihre Geräusche
   const dorfton = erzeugeDorfton(ton);
   const naeheZu = (p, weite) => Math.max(0, 1 - Math.hypot(p.x - f.pos.x, p.z - f.pos.z) / weite);
-  const dorf = erzeugeDorf(DORF, gelaende, physik, (art, d) => dorfton.spiele(art, naeheZu(d, 16), d.auf));
+  const dorf = erzeugeDorf(DORF, gelaende, physik, (art, d) => { dorfton.spiele(art, naeheZu(d, 16), d.auf); ereignisse.melde(art, d); });
   const bewohner = erzeugeBewohner(DORF, dorf, gelaende, physik, (art, d) => dorfton.spiele(art, naeheZu(d, 30)));
   szene.add(dorf.gruppe, bewohner.gruppe);
 
@@ -118,6 +126,12 @@ function baue() {
   });
   interaktion.setzeZiele(bewohner.ziele);
   function interaktionsEreignis(name, d) {
+    // (Beginn und Ende eines Ablaufs sowie die Ergebnisse gehen auch an die Erweiterungen)
+    if (name === 'start' || name === 'ende') { ereignisse.melde('interaktion', { phase: name, ...d }); return; }
+    if (name === 'aufgehoben') ereignisse.melde('aufgehoben', { art: d.art, id: d.id });
+    else if (name === 'gereicht') ereignisse.melde('gereicht', { art: d.art, bewohner: d.bewohner });
+    else if (name === 'sprich') ereignisse.melde('gesprochen', { bewohner: d });
+    else if (name === 'schlafen') ereignisse.melde('schlafen', { phase: 'beginn' });
     if (name === 'fackel') ui.setzeFackel(fackel.setze(true));
     else if (name === 'schlafen') { if (fackel.zustand.an) ui.setzeFackel(fackel.setze(false)); tageslauf.warteBis(6); }
     else if (name === 'ego') {
@@ -147,6 +161,7 @@ function baue() {
     const imHaus = !!dorf.innen(d.x, d.z);
     const art = tiefe > 0.03 ? 'flachwasser' : imHaus || d.y > gelaende.hoehe(d.x, d.z) + 0.06 ? 'hindernis' : gelaende.untergrund(d.x, d.z);
     umweltton.schritt(art, f.schleicht ? 0.12 : d.staerke);
+    ereignisse.melde('tritt', { x: d.x, y: d.y, z: d.z, seite: d.seite, staerke: d.staerke, untergrund: art, imHaus });
     if (tiefe <= 0.03 && !imHaus) spuren.melde({ art: 'fuss', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.seite, untergrund: art, gewicht: bewegung.last().kg, zeit: tageslauf.zustand.stunden });
     if (tiefe <= WE.ringAb) return;
     const pegel = gelaende.wasserpegel(d.x, d.z);
@@ -286,12 +301,16 @@ function baue() {
     niederschlag.setzeQualitaet(q);
     gras.setzeAnzahl(q.pflanzen);
     dorf.setzeQualitaet(q.name); bewohner.setzeQualitaet(dorf.stufe);
+    medien.setzeStufe(q);
+    if (erweiterungen) erweiterungen.qualitaet(q, q.name);
+    ereignisse.melde('qualitaet', q);
   }, () => eingabe.zustand.geraet === 'touch');
 
   function passeGroesseAn() {
     const b = innerWidth, h = innerHeight;
     renderer.setSize(b, h, false);
     kam.setzeGroesse(b, h);
+    if (erweiterungen) erweiterungen.groesse(b, h);
   }
   addEventListener('resize', passeGroesseAn);
   if (window.visualViewport) visualViewport.addEventListener('resize', passeGroesseAn);
@@ -306,7 +325,7 @@ function baue() {
   diagnose = erzeugeDiagnose(ui.diagnoseElement, () => ({
     fps: qualitaet.zustand.fps, frameMs: qualitaet.zustand.frameMs, ziel: qualitaet.zustand.ziel,
     stufe: qualitaet.zustand.stufe, modus: qualitaet.zustand.modus,
-    aufrufe: renderer.info.render.calls, dreiecke: renderer.info.render.triangles,
+    aufrufe: renderer.info.render.calls, dreiecke: renderer.info.render.triangles, speicherGpu: renderer.info.memory, medien: medien.zustand,
     pos: f.pos, untergrund: rz.zustand === 'reitet' ? pz.untergrund : f.untergrund, tempo: f.tempo, gang: f.gang,
     pferd: { gang: pz.gang, tempo: pz.tempo, ausdauer: pz.ausdauer, reitet: rz.zustand === 'reitet', abstand: Math.hypot(f.pos.x - pz.pos.x, f.pos.z - pz.pos.z), spuren: spuren.anzahl },
     ausdauer: f.ausdauer, amBoden: f.amBoden, schwimmt: f.schwimmt, zeit: tageslauf.text(),
@@ -350,6 +369,7 @@ function baue() {
       kamera: { modus: egoVor || kam.zustand.modus, gier: kam.zustand.gier, neigung: kam.zustand.neigung },
       zeit: { stunden: tageslauf.zustand.stunden },
       wetter: wetter.lies(), umwelt: wirkung.lies(), spuren: spuren.lies(),
+      erweiterungen: erweiterungen.lies(),
       spielzeit: spiel.spielzeit,
     };
   }
@@ -406,6 +426,9 @@ function baue() {
     jahr.aktualisiere(); wetter.wende(s.wetter || {}); wirkung.wende(s.umwelt || {}); spuren.wende(s.spuren);
     setzeUmweltSofort();
     spiel.spielzeit = Number(s.spielzeit) || 0;
+    stundeAlt = null;
+    erweiterungen.wende(s.erweiterungen || {});
+    ereignisse.melde('spiel', { art: 'geladen', hauptspiel: !!s.hauptspiel });
   }
   // d (optional): { merkmale, kleidung } aus dem Figurenbaukasten
   function neuesSpiel(d = null) {
@@ -424,6 +447,8 @@ function baue() {
     jahr.aktualisiere(); wetter.wende({}); wirkung.wende({});
     setzeUmweltSofort();
     spiel.spielzeit = 0;
+    stundeAlt = null;
+    if (erweiterungen) { erweiterungen.neu(); ereignisse.melde('spiel', { art: 'neu' }); }
   }
   function speichere(art) {
     const ok = speicher.speichere(art, standDaten());
@@ -457,6 +482,9 @@ function baue() {
     const reitet = rz.zustand === 'reitet';
     // Im Haus weder Regen noch Wind; ein Feuer in der Nähe wärmt und trocknet
     drinnen = reitet ? null : dorf.innen(f.pos.x, f.pos.z);
+    const ortNeu = drinnen ? drinnen.id : null;
+    if (ortNeu !== ortAlt) { ereignisse.melde('ort', { haus: ortNeu, vorher: ortAlt }); ortAlt = ortNeu; }
+    if (wz.art !== wetterAlt) { wetterAlt = wz.art; ereignisse.melde('wetter', { art: wz.art, name: wz.name }); }
     const fn = dorf.feuerBei(f.pos.x, f.pos.y, f.pos.z);
     feuerWaerme = reitet ? 0 : fn.waerme; feuerAbstand = fn.abstand;
     wirkung.aktualisiere(dt, f, { kleidungWaerme: traglast.waerme, regenschutz: traglast.regenschutz, fackel: fackel.zustand.an, reitet, rastet: raffer, innen: !!drinnen, feuer: feuerWaerme });
@@ -464,6 +492,7 @@ function baue() {
     if (jahr.werte.jahreszeit !== jahreszeitAlt) {
       if (jahreszeitAlt !== null) ui.meldung(`Der ${jahr.werte.name} beginnt.`, '', 5000);
       jahreszeitAlt = jahr.werte.jahreszeit;
+      ereignisse.melde('jahreszeit', { jahreszeit: jahr.werte.jahreszeit, name: jahr.werte.name });
     }
     if (!raffer) {
       if (wirkung.zustand.kaelte > UM.kaelteMeldungAb) zeigeHinweis('kalt');
@@ -582,6 +611,7 @@ function baue() {
     pAnimation.aktualisiere(dt, pz, rz.zustand !== 'frei', rz.zustand === 'frei' && verhalten.zustand.aktiv ? verhalten.zustand : null);
     // Auf- und Absitzen sowie der Sitz im Sattel
     const ereignis = reiten.aktualisiere(dt);
+    if (ereignis === 'aufgesessen' || ereignis === 'abgestiegen' || ereignis === 'absprung') ereignisse.melde('reiten', { art: ereignis });
     if (ereignis === 'aufgesessen') { ui.setzeReiten(true); eingabe.beendeSchleichen(); eingabe.beendeSprint(); pferdeton.schnauben(naehe()); pAnimation.schlageSchweif(); }
     else if (ereignis === 'abgestiegen') { ui.setzeReiten(false); eingabe.beendeSprint(); verhalten.setzeMitte(pz.pos.x, pz.pos.z); }
     // Abspringen: Das Pferd läuft aus und bleibt stehen; dort liegt danach sein Areal
@@ -606,6 +636,10 @@ function baue() {
     if (auf.nah && !auf.ok && auf.grund) zeigeHinweis(auf.grund === 'wasser' ? 'aufsitzenWasser' : 'aufsitzenSteil');
 
     tageslauf.aktualisiere(dt);
+    // Wechsel der vollen Spielstunde melden (auch im Zeitraffer; nach einem Zeitsprung ohne Nachholen)
+    const stundeJetzt = Math.floor(tageslauf.zustand.stunden);
+    if (stundeAlt === null || stundeJetzt < stundeAlt || stundeJetzt - stundeAlt > 30) stundeAlt = stundeJetzt;
+    while (stundeAlt < stundeJetzt) { stundeAlt++; ereignisse.melde('stunde', { stunde: stundeAlt % 24, tag: Math.floor(stundeAlt / 24) + 1, raffer }); }
     umweltSchritt(dt, raffer);
     if (raffer) { f.ausdauer = Math.min(f.ausdauerMax, f.ausdauer + 40 * dt); pz.ausdauer = Math.min(pz.ausdauerMax, pz.ausdauer + 40 * dt); }
     if (raffer !== warRaffer) { ui.zeigeZeitraffer(raffer); warRaffer = raffer; }
@@ -633,6 +667,8 @@ function baue() {
     const wu = wirkung.zustand;
     ui.setzeUmwelt(jahr.werte.name, wz.art === 'schnee' || wz.schneefall > 0.2 ? 'Schneefall' : wz.name,
       wu.nass > 0.6 ? 'durchnässt' : null, wu.kaelte > UM.kaelteMeldungAb ? 'friert' : null);
+    lage.raffer = raffer; lage.reitet = reitet; lage.drinnen = drinnen; lage.aktiv = true; lage.pausiert = false;
+    erweiterungen.schritt(dt, lage);
   }
 
   // Für Tests: die Simulation mit festem Zeitschritt und vorgegebener Eingabe vorspulen.
@@ -681,6 +717,8 @@ function baue() {
     } : null;
     kam.aktualisiere(dt, f, figur.masse.groesse, figur.masse.augen, reit);
     umweltBild(echtDt);
+    lage.aktiv = aktiv; lage.pausiert = spiel.pausiert;
+    erweiterungen.bild(echtDt, lage);
     himmel.aktualisiere(kam.kamera, f.pos);
     gras.aktualisiere(dt, f.pos);
     wald.aktualisiere(kam.kamera.position, stufe.sichtweite);
@@ -693,6 +731,21 @@ function baue() {
     } else ui.setzeSprechblase(null);
     diagnose.aktualisiere(echtDt);
   }
+
+  // Kontext für die Erweiterungen (zugleich der Zugriff für Tests): alle Systeme des Spiels
+  const K = {
+    renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, bewegung, inventar, aendereInventar, dorf, bewohner, interaktion, dorfton,
+    get figur() { return figur; }, get beine() { return beine; }, get fackel() { return fackel; }, get reiten() { return reiten; }, get merkmale() { return merkmale; },
+    pferd, pferdeton, spuren, spritzer, ringe, jahr, wetter, wirkung, niederschlag, umweltton, natur: NATUR, setzeUmweltSofort, umweltBild, get folgeGewicht() { return folgeGewicht; }, setzePferd, faerbePferd, zeigeHinweis,
+    absprung() { ui.setzeReiten(false); eingabe.beendeSprint(); mitteOffen = true; },
+    kam, eingabe, qualitaet, f, standDaten, wendeStandAn, neuesSpiel, speichere, wendeEinstellungenAn, simuliere, setzeFigur,
+    ereignisse, medien, ui, ton, speicher, einstellungen, spiel, CONFIG, WELT, DORF, aktion,
+    get erweiterungen() { return erweiterungen ? erweiterungen.nach : {}; }, get stufe() { return stufe; },
+    erweiterungen_aktion: (name, wert) => (erweiterungen ? erweiterungen.aktion(name, wert) : false),
+    erweiterungHinzu: (d) => erweiterungen.fuegeHinzu(d),
+  };
+  erweiterungen = erzeugeErweiterungen(K);
+  if (stufe) erweiterungen.qualitaet(stufe, stufe.name);
 
   // Startzustand für den Hintergrund des Startbildschirms
   neuesSpiel();
@@ -710,13 +763,7 @@ function baue() {
   }
   ui.setzeInventarQuelle(() => ({ kleidung: inventar.zustand.kleidung, ausruestung: inventar.zustand.ausruestung, sachen: inventar.zustand.sachen, werte: inventar.werte(), last: bewegung.last() }));
 
-  return {
-    renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, bewegung, inventar, aendereInventar, dorf, bewohner, interaktion, dorfton,
-    get figur() { return figur; }, get beine() { return beine; }, get fackel() { return fackel; }, get reiten() { return reiten; }, get merkmale() { return merkmale; },
-    pferd, pferdeton, spuren, spritzer, ringe, jahr, wetter, wirkung, niederschlag, umweltton, natur: NATUR, setzeUmweltSofort, umweltBild, get folgeGewicht() { return folgeGewicht; }, setzePferd, faerbePferd, zeigeHinweis,
-    absprung() { ui.setzeReiten(false); eingabe.beendeSprint(); mitteOffen = true; },
-    kam, eingabe, qualitaet, f, standDaten, wendeStandAn, neuesSpiel, speichere, wendeEinstellungenAn, simuliere, setzeFigur,
-  };
+  return K;
 }
 
 let S = null; // Spielsysteme nach dem Aufbau
@@ -807,7 +854,7 @@ function aktion(name, wert) {
       break;
     case 'ablegen':
       if (S.reiten.zustand.zustand !== 'frei' || S.interaktion.aktiv || !S.f.amBoden || S.f.schwimmt) { ui.meldung('Ablegen ist nur im Stand zu Fuß möglich.', 'schlecht'); break; }
-      if (S.interaktion.lege(String(wert))) { S.speichere('auto'); ui.aktualisiereInventar(); }
+      if (S.interaktion.lege(String(wert))) { S.ereignisse.melde('abgelegt', { art: String(wert) }); S.speichere('auto'); ui.aktualisiereInventar(); }
       break;
     case 'zumDorf': {
       // Testhilfe: Figur (oder Pferd und Reiter) an den Dorfrand setzen
@@ -862,7 +909,9 @@ function aktion(name, wert) {
       else if (n === 'maehne') { S.faerbePferd(S.pferd.farbe.fell, String(w)); S.speichere('auto'); break; }
       else if (n === 'kamerafolgt') einstellungen.kameraFolgt = !!w;
       else if (n === 'hinweise') { einstellungen.hinweise = !!w; if (!w) ui.verbergeHinweis(); }
+      else einstellungen[n] = w;      // Einstellungen der Erweiterungen
       S.wendeEinstellungenAn();
+      S.ereignisse.melde('einstellung', { name: n, wert: w });
       if (n === 'laut' || n === 'stumm') ton.pruefton();
       sichereEinstellungen();
       break;
@@ -878,7 +927,10 @@ function aktion(name, wert) {
       ui.schliesseMenue();
       ui.zeigeStart(true);
       break;
-    default: break;
+    default:
+      // unbekannte Aktionen gehen an die Erweiterungen
+      S.erweiterungen_aktion(name, wert);
+      break;
   }
 }
 
@@ -886,7 +938,10 @@ function aktion(name, wert) {
 requestAnimationFrame(() => setTimeout(() => {
   try {
     S = baue();
-    ui.zeigeStart(!!speicher.ladeNeuesten());
+    // Medien der Gruppe „start“ vorab laden (mit Höchstzeit), dann die Startknöpfe freigeben
+    const frei = () => { if (!S.startFrei) { S.startFrei = true; ui.zeigeStart(!!speicher.ladeNeuesten()); } };
+    S.medien.lade('start', (a) => ui.startFortschritt(a)).then(frei, frei);
+    setTimeout(frei, CONFIG.medien.startHoechstSek * 1000);
     // Zugriff für Tests und Fehlersuche
     // (die Figur wird bei Änderungen neu gebaut: Die Zugriffe darauf bleiben über Getter aktuell)
     window.__spiel = Object.defineProperties({ VERSION, CONFIG, WELT, spiel, einstellungen, speicher, ton, ui, aktion, diagnose, baukasten }, Object.getOwnPropertyDescriptors(S));

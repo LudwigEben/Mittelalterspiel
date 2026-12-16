@@ -1,6 +1,6 @@
 // Diagnoseanzeige: Bildrate, Qualitätsstufe, Speicherstand, Fehlermeldungen.
 // Der Fehlerbericht lässt sich in die Zwischenablage kopieren.
-import { VERSION, STUFE, BAUSTAND } from '../config.js';
+import { VERSION, STUFE, BAUSTAND, FASSUNG } from '../config.js';
 
 export function erzeugeDiagnose(el, quelle) {
   const fehler = [];
@@ -32,10 +32,11 @@ export function erzeugeDiagnose(el, quelle) {
     const sp = d.speicher;
     const alter = sp.letzter ? `${sp.art}, vor ${Math.round((Date.now() - sp.letzter) / 1000)} s, ${(sp.groesse / 1024).toFixed(1)} kB` : 'noch nicht gespeichert';
     return [
-      `Mittelalterspiel ${VERSION} · Stufe ${STUFE} · Stand ${BAUSTAND}`,
+      `Mittelalterspiel (${FASSUNG}) ${VERSION} · Stufe ${STUFE} · Stand ${BAUSTAND}`,
       `Bildrate: ${d.fps.toFixed(0)} B/s · Bild ${d.frameMs.toFixed(1)} ms · Ziel ${d.ziel}`,
       `Qualität: ${d.stufe} (${d.modus === 'auto' ? 'automatisch' : 'fest'})`,
-      `Zeichenaufrufe: ${d.aufrufe} · Dreiecke: ${(d.dreiecke / 1000).toFixed(0)} Tsd.`,
+      `Zeichenaufrufe: ${d.aufrufe} · Dreiecke: ${(d.dreiecke / 1000).toFixed(0)} Tsd.${d.speicherGpu ? ` · Texturen ${d.speicherGpu.textures} · Geometrien ${d.speicherGpu.geometries}` : ''}`,
+      d.medien ? `Medien: ${d.medien.geladen} geladen, ${d.medien.offen} offen${d.medien.fehler.length ? `, Fehler: ${d.medien.fehler.join(', ')}` : ''} · Texturen ${d.medien.texturenAn ? `bis ${d.medien.kante} px` : 'aus'}` : null,
       `Position: ${d.pos.x.toFixed(1)} / ${d.pos.y.toFixed(1)} / ${d.pos.z.toFixed(1)} · ${d.untergrund}`,
       `Tempo: ${d.tempo.toFixed(1)} m/s · ${d.gang} · Ausdauer ${d.ausdauer.toFixed(0)} · ${d.schwimmt ? 'im Wasser' : d.amBoden ? 'am Boden' : 'in der Luft'}`,
       `Traglast: ${d.lastKg.toFixed(1)} kg · Fackel ${d.fackel ? 'an' : 'aus'} · Spielstunde ${d.stundenDauer} min`,
