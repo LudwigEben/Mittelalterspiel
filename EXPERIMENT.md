@@ -78,3 +78,11 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
   Ausdauer eine Weile schneller zurückkehren. Abweichung von der `CLAUDE.md`: Die Stufe 4a sah für die Bewohner weder
   Dialogsystem noch Handel vor. Neu im Gelände: eine feuchte Senke am Weg nach Norden, zwei Apfelbäume am Dorfrand.
   Keine fremden Dateien. Einzelheiten: `experiment/etappen/E8-auftraege.md`.
+- **Tiere (E6):** Im Dorf leben Hühner, Schafe, Rinder, Schweine und ein Hofhund mit Tagesrhythmus (abends in den
+  Stall), am Waldrand steht Rotwild, das sichert und flieht, auf der Wiese hoppeln Hasen, in der Dämmerung streift
+  ein Fuchs, auf dem Teich schwimmen Enten; am Himmel Krähen, ein Bussard, Schwalben im Sommer und Starenschwärme
+  im Herbst. Tiere hinterlassen Fährten in Schnee und Matsch, ihre Laute kommen vom Tier selbst. Hund, Schafe und
+  Rinder lassen sich streicheln, der Hund nimmt Brot, das Pferd einen Apfel. Rind, Hirsch und Fuchs sind fremde
+  Modelle mit Skelett (CC0 bzw. CC BY 4.0, zusammen 1 MB), alle übrigen Tiere eigene einfache Formen; „einfach“
+  zeigt nur diese und weniger Tiere. Neu im Gelände: eine Weide mit Zaun am Nordwestrand des Dorfs. Einzelheiten:
+  `experiment/etappen/E6-tiere.md`.

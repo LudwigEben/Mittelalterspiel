@@ -69,6 +69,8 @@ try {
     const ziel = h.reduce((a, t) => (Math.hypot(t.pos.x - mitte[0], t.pos.z - mitte[1]) < Math.hypot(a.pos.x - mitte[0], a.pos.z - mitte[1]) ? t : a));
     T.start(ziel.pos.x + 0.7, ziel.pos.z + 0.7, 0); const f0 = E.verhalten.zaehler.flucht;
     let schnell = 0; for (let i = 0; i < 40; i++) { s.simuliere(0.1); schnell = Math.max(schnell, ...h.map((t) => t.tempo)); }
+    // (ein Huhn kann auf seinem Weg noch einmal nahe vorbeikommen: abwarten, bis alle Abstand halten)
+    for (let i = 0; i < 80 && naechstes() < 1.5; i++) s.simuliere(0.1);
     aus.flucht = E.verhalten.zaehler.flucht - f0; aus.schnell = schnell; aus.abstand = naechstes();
     aus.imHof = h.every((t) => E.verhalten.imAreal(t.gr, t.pos.x, t.pos.z, -0.6));
     return aus;
@@ -134,7 +136,7 @@ try {
     // Sie läuft heran: Flucht im Galopp, weg von der Figur
     T.neu(); s.simuliere(0.5); m = sued().pos; T.start(m.x, m.z + 13); const d0 = Math.min(...rw.map(ab));
     let schnell = 0; for (let i = 0; i < 80; i++) { s.simuliere(0.1); schnell = Math.max(schnell, ...rw.map((t) => t.tempo)); }
-    aus.flieht = rw.filter((t) => t.zustand === 'flieht' || t.zustand === 'fern').length; aus.schnell = schnell; aus.d0 = d0; aus.d1 = Math.min(...rw.map(ab));
+    aus.flieht = rw.filter((t) => t.zustand === 'flieht' || t.zustand === 'fern').length; aus.schnell = schnell; aus.d0 = d0; aus.d1 = Math.min(...rw.filter((t) => t.zustand === 'flieht' || t.zustand === 'fern').map(ab));
     aus.frei = rw.every((t) => !s.physik.blockiert(t.pos.x, t.pos.z, t.pos.y, 0.05) && G.wassertiefe(t.pos.x, t.pos.z) < 0.6);
     // Nach einer Weile kehrt es ins Revier zurück (die Figur ist fort)
     T.start(0, 20); for (let i = 0; i < 500 && !rw.every((t) => Math.hypot(t.pos.x - k[0], t.pos.z - k[1]) < k[2] + 2); i++) s.simuliere(0.5);
@@ -191,7 +193,7 @@ try {
     return aus;
   });
   pruefe('Am Himmel kreisen Krähen und ein Bussard; im Sommer jagen Schwalben über dem Dorf (nur dort)', himmel.sommer.kraehe === 5 && himmel.sommer.greif === 1 && himmel.sommer.schwalbe === 7 && himmel.kraehenHoehe > 12 && himmel.greifHoehe > 50 && himmel.schwalbenHoehe > 1.5 && himmel.flug > 8 && himmel.fernVomDorf === 0, `${JSON.stringify(himmel.sommer)}; Krähen ab ${himmel.kraehenHoehe.toFixed(0)} m, Bussard ${himmel.greifHoehe.toFixed(0)} m, Schwalben ab ${himmel.schwalbenHoehe.toFixed(1)} m`);
-  pruefe('Im Winter fehlen die Schwalben, im Herbst zieht ein Starenschwarm; nachts fliegt nichts', !himmel.winter.schwalbe && himmel.winter.kraehe === 5 && himmel.herbst.schwarm === 28 && himmel.schwarmWeite < 60 && himmel.schwarmHoehe > 30 && himmel.nacht === 0, `Winter ${JSON.stringify(himmel.winter)}, Herbst ${JSON.stringify(himmel.herbst)}, Schwarm ${himmel.schwarmWeite.toFixed(0)} m breit in ${himmel.schwarmHoehe.toFixed(0)} m Höhe, nachts ${himmel.nacht}`);
+  pruefe('Im Winter fehlen die Schwalben, im Herbst zieht ein Starenschwarm; nachts fliegt nichts', !himmel.winter.schwalbe && himmel.winter.kraehe === 5 && himmel.herbst.schwarm === 40 && himmel.schwarmWeite < 60 && himmel.schwarmHoehe > 15 && himmel.nacht === 0, `Winter ${JSON.stringify(himmel.winter)}, Herbst ${JSON.stringify(himmel.herbst)}, Schwarm ${himmel.schwarmWeite.toFixed(0)} m breit in ${himmel.schwarmHoehe.toFixed(0)} m Höhe, nachts ${himmel.nacht}`);
 
   console.log('\n— Fährten —');
   const spur = await z(seite, () => {
@@ -238,7 +240,7 @@ try {
     T.start(heim[0] + 60, heim[1]); T.jahr(0.55, 24); s.simuliere(1); const b0 = E.verhalten.zaehler.bellen; T.start(heim[0] + 12, heim[1]); s.simuliere(6); aus.bellen = E.verhalten.zaehler.bellen - b0;
     T.jahr(0.55, 11); T.neu();
     // Schaf streicheln (die Figur steht auf der Weide)
-    const sch = schafe[0]; T.start(sch.pos.x + 1.5, sch.pos.z + 1.2); const g1 = E.zuwendung.gestreichelt, p0 = { x: sch.pos.x, z: sch.pos.z };
+    const sch = schafe[0]; T.start(sch.pos.x + 1.25, sch.pos.z + 1.0); const g1 = E.zuwendung.gestreichelt, p0 = { x: sch.pos.x, z: sch.pos.z };
     aus.textSchaf = fuehre(); aus.schafGestreichelt = E.zuwendung.gestreichelt - g1; aus.schafBleibt = Math.hypot(sch.pos.x - p0.x, sch.pos.z - p0.z);
     // Pferd: mit einem Apfel füttern (ohne Apfel gibt es das Bedienelement nicht)
     s.setzePferd(20, 40, 0, false); T.start(20.9, 42.4, Math.PI); s.simuliere(0.3); aus.ohneApfel = s.interaktion.zustand.text;

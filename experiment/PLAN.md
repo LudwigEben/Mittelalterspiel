@@ -19,7 +19,7 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | E3 | Wald und Wiese | Baumarten mit Rinde und Laub, Büsche, Farn, Gras- und Blumenbüschel, Jahreszeiten, Fernstufe | fertig |
 | E4 | Wasser | Tiefe, laufende Wellen, Himmelsspiegelung, Uferschaum, Schilf | fertig |
 | E5 | Dorf-Optik | Lehmputz, Strohdach, Holz, Stein, Flechtzaun, Schnee auf Dächern, Gärten, Äcker | fertig |
-| E6 | Tiere | Hoftiere und Wild mit Verhalten und Fährten, Vogelschwärme | offen |
+| E6 | Tiere | Hoftiere und Wild mit Verhalten und Fährten, Vogelschwärme | fertig |
 | E7 | Kodex | Einträge durch Entdecken, mit Quellenstatus | offen |
 | E8 | Aufträge und Ruf | kleine Aufträge im Dorf, Journal, Belohnung, Eigentum | fertig |
 | E9 | Tätigkeiten | Lagerfeuer anlegen, Angeln, Mühle (Brettspiel), Pferd rufen und füttern | offen |

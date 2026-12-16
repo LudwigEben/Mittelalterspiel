@@ -18,6 +18,7 @@ export function erzeugeVoegel(K, wurzel, { rnd, zw }) {
   const geo = baueVogel(), herde = erzeugeHerde(geo, liste.length, { beidseitig: true });
   geo.dispose();
   herde.netz.name = 'tiere-voegel';
+  herde.netz.frustumCulled = false;       // (die Vögel sind über den ganzen Himmel verstreut)
   wurzel.add(herde.netz);
   let stufe = 'mittel';
   const schwarm = { aktiv: false, uhr: zw(8, 30), x: 0, z: 0, h: 60, boden: 0, rx: 0, rz: 1, weg: 0, laenge: 500 };

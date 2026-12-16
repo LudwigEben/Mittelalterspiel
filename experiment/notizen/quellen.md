@@ -45,7 +45,8 @@ erzeugen oder aus den Bodentexturen ableiten; `0ad/0ad` (CC BY-SA 3.0) und das O
 | `castle-engine/demo-models`, `animation/gltf_skinned_animation/animals_from_quaternius/` | weitere animierte Tiere (Stag, Bunny, Fox …) | CC0 | Abruf geprüft |
 | `ETdoFresh/kenney.nl` (Spiegel der Kenney-Pakete) | natureKit 2.1 (Felsen, Pflanzen, Baumstümpfe, Stege), fantasy-town-kit, furniturekit, castle-kit als GLB | CC0 (Kenney) | Abruf geprüft; sehr schlicht, eher für Felsen und Kleinteile |
 | `KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0` | Fass, Fässchen, Truhe, Hocker, Tisch, Bett, Regal, Teller | CC0 | Abruf geprüft; Stil kantig, auf Fantasy-Anmutung achten |
-| `KhronosGroup/glTF-Sample-Assets` | Fuchs mit Animation u. a. | je Modell | nur gesichtet |
+| `KhronosGroup/glTF-Sample-Assets`, `Models/Fox/` | Fuchs mit Skelett und drei Bewegungen (Survey, Walk, Run), 163 KB | Modell CC0 (PixelMannen), Skelett und Bewegungen CC BY 4.0 (tomkranis), Umwandlung CC BY 4.0 (`README.md`, `LICENSE.md`) | in E6 verwendet |
+| `castle-engine/castle-engine`, `examples/physics/physics_throw_chickens/data/quaternius/Bull.gltf` | Quaternius-Stier mit 13 Bewegungen (in den Fundstellen oben fehlen Schaf, Schwein, Hund, Huhn, Reh: nicht erreichbar) | CC0 (`AUTHORS.md`) | in E6 verwendet, ebenso `Stag.gltf` aus `demo-models` |
 
 ## Ton
 
