@@ -53,7 +53,7 @@ export const AUFTRAEGE = [
       { art: 'ereignis', warte: 'eimerVoll', ziel: 'Den Eimer am Brunnen in der Dorfmitte füllen (Wasser schöpfen).', weg: 'Der Brunnen steht mitten im Dorf, an der Gasse.', ort: 'brunnen' },
       { art: 'rede', bei: 'baeuerin1', sage: 'Hier ist das Wasser.', nimmt: { wassereimer: 1 }, fehlt: 'Der Eimer ist ja leer.',
         antwort: 'Kaum etwas verschüttet. Danke. Das ist für Euch.',
-        ziel: 'Den vollen Eimer zu Gertrud tragen. Sie ist zwischen dem Brunnen und ihrem Haus im Nordosten unterwegs. Nicht rennen, nicht springen.', weg: 'Gertrud geht zwischen dem Brunnen und ihrem Haus im Nordosten hin und her.', ort: 'baeuerin1' },
+        ziel: 'Den vollen Eimer zu Gertrud tragen (zwischen Brunnen und ihrem Haus im Nordosten). Nicht rennen, nicht springen.', weg: 'Gertrud geht zwischen dem Brunnen und ihrem Haus im Nordosten hin und her.', ort: 'baeuerin1' },
     ],
   },
   {
@@ -143,7 +143,7 @@ export const HANDEL = {
 // Ruf im Dorf: Stufen nach Punktzahl (ab)
 export const RUF_STUFEN = [
   { id: 'verrufen', name: 'verrufen', ab: -999 },
-  { id: 'fremd', name: 'fremd', ab: -5 },
+  { id: 'fremd', name: 'fremd', ab: -8 },
   { id: 'bekannt', name: 'bekannt', ab: 5 },
   { id: 'geachtet', name: 'geachtet', ab: 15 },
 ];

@@ -158,6 +158,7 @@ export default {
       });
       feld.classList.remove('versteckt'); blase.classList.add('gespraech'); meldungen.classList.add('unten');
       g.x = null;
+      K.zeigeHinweis('gespraech');
     }
     function schliesse() {
       if (!g.b) return;
@@ -310,16 +311,31 @@ export default {
     K.interaktion.registriere('sammeln', {
       text: (t) => (stelleFrei(t) ? t.text : null), naehe: 0.5,
       ablauf: (c) => bueckAblauf(c, (t) => {
-        z.geholt[t.id] = heute(); t.netz.visible = false; nimm(t.sache);
+        z.geholt[t.id] = heute(); zeigeStelle(t, false); nimm(t.sache);
         melde(`${SACHEN[t.sache].name} aufgenommen.`, 'gut', 2500);
         K.ereignisse.melde('aufgehoben', { art: t.sache, id: t.id });
       }),
     });
-    function sammelstelle(id, sache, text, x, zz, teile) {
-      const m = netz(teile, x, zz, (stellen.length * 1.7) % 6.28);
-      const t = K.interaktion.fuegeZielHinzu({ art: 'sammeln', id, sache, text, x, y: m.position.y, z: zz, r: 1.3, netz: m });
+    // (alle Stellen einer Art liegen als Instanzen in einem Netz: ein Zeichenaufruf je Art)
+    const formen = {}, stellenNetze = {}, M4 = new THREE.Matrix4(), LEER = new THREE.Matrix4().makeScale(0, 0, 0);
+    function sammelstelle(id, sache, text, x, zz) {
+      const t = K.interaktion.fuegeZielHinzu({ art: 'sammeln', id, sache, text, x, y: gel.hoehe(x, zz), z: zz, r: 1.3, dreh: (stellen.length * 1.7) % 6.28, nr: stellen.filter((q) => q.sache === sache).length, an: null });
       stellen.push(t);
       return t;
+    }
+    function baueStellen() {
+      for (const sache of Object.keys(formen)) {
+        const n = new THREE.InstancedMesh(formen[sache], material, Math.max(1, stellen.filter((q) => q.sache === sache).length));
+        n.frustumCulled = false; n.castShadow = true; n.visible = false;
+        gruppe.add(n); stellenNetze[sache] = n;
+      }
+    }
+    function zeigeStelle(t, an) {
+      if (t.an === an) return;
+      t.an = an;
+      const n = stellenNetze[t.sache];
+      n.setMatrixAt(t.nr, an ? M4.makeRotationY(t.dreh).setPosition(t.x, t.y, t.z) : LEER); n.instanceMatrix.needsUpdate = true;
+      n.visible = stellen.some((q) => q.sache === t.sache && q.an);
     }
     const ast = (l, r, x, y, zz, gier, neig, hex = 0x6b4f34) => farbig(new THREE.CylinderGeometry(r * 0.7, r, l, 5).rotateZ(Math.PI / 2 - neig).rotateY(gier).translate(x, y, zz), hex);
     // Bruchholz: Stellen auf Waldboden am Waldrand (fest nach der Geländeform, kein Zufall)
@@ -336,26 +352,28 @@ export default {
       const HOLZ = 0x8a6b48, HELL = 0xd2b78a;
       const bruch = (l, r, x, y, zz, gier, neig) => [ast(l, r, x, y, zz, gier, neig, HOLZ),
         farbig(new THREE.CylinderGeometry(r * 1.02, r * 1.02, 0.05, 5).translate(0, -l / 2, 0).rotateZ(Math.PI / 2 - neig).rotateY(gier).translate(x, y, zz), HELL)];
-      gefunden.forEach((p, i) => sammelstelle(`holz${i}`, 'holzscheit', 'Bruchholz auflesen', p.x, p.z,
-        [...bruch(1.3, 0.07, 0, 0.09, 0, 0.2, 0.04), ...bruch(1.0, 0.06, 0.1, 0.2, 0.12, 1.3, 0.14), ...bruch(1.15, 0.055, -0.15, 0.16, -0.18, 2.4, 0.08), ...bruch(0.8, 0.05, 0.2, 0.3, -0.05, 0.9, 0.3), ...bruch(0.9, 0.045, -0.05, 0.36, 0.1, 3.5, 0.22)]));
+      formen.holzscheit = mergeGeometries([...bruch(1.3, 0.07, 0, 0.09, 0, 0.2, 0.04), ...bruch(1.0, 0.06, 0.1, 0.2, 0.12, 1.3, 0.14), ...bruch(1.15, 0.055, -0.15, 0.16, -0.18, 2.4, 0.08), ...bruch(0.8, 0.05, 0.2, 0.3, -0.05, 0.9, 0.3), ...bruch(0.9, 0.045, -0.05, 0.36, 0.1, 3.5, 0.22)]);
+      gefunden.forEach((p, i) => sammelstelle(`holz${i}`, 'holzscheit', 'Bruchholz auflesen', p.x, p.z));
     })();
     // Apfelbäume am Dorfrand (Einzelbäume der Dorfdaten, gebaut vom Wald): Hier kommen nur die Früchte im Herbst und
     // das Fallobst darunter hinzu.
+    const frucht = [];
     const baeume = (K.DORF.baeume || []).filter((b) => /^apfelbaum/.test(b.id)).map((p, nr) => {
-      const o = rel(p.x, p.z), y = gel.hoehe(o.x, o.z), frucht = [], g = p.groesse / 0.5;
-      for (let i = 0; i < 18; i++) { const w = i * 2.4, r = (0.75 + (i % 4) * 0.22) * g; frucht.push(farbig(new THREE.SphereGeometry(0.06, 5, 4).translate(Math.sin(w) * r, (1.75 + ((i * 7) % 10) * 0.1) * g, Math.cos(w) * r), i % 3 ? 0xb03a2a : 0xc8a03a)); }
-      const aepfel = new THREE.Mesh(mergeGeometries(frucht), material);
-      aepfel.position.set(o.x, y, o.z); gruppe.add(aepfel);
-      for (let i = 0; i < C.aepfelJeBaum; i++) {
-        const w = nr * 2 + i * 2.2, x = o.x + Math.sin(w) * 1.5, zz = o.z + Math.cos(w) * 1.5;
-        sammelstelle(`apfel${nr}-${i}`, 'apfel', 'Äpfel auflesen', x, zz, [[0, 0], [0.13, 0.05], [-0.07, 0.12], [0.04, -0.13]].map(([ax, az], j) => farbig(new THREE.SphereGeometry(0.06, 6, 4).translate(ax, 0.055, az), j === 1 ? 0xc8a03a : 0xb03a2a)));
-      }
-      return { x: o.x, z: o.z, aepfel };
+      const o = rel(p.x, p.z), y = gel.hoehe(o.x, o.z), g = p.groesse / 0.5;
+      for (let i = 0; i < 18; i++) { const w = i * 2.4 + nr, r = (0.75 + (i % 4) * 0.22) * g; frucht.push(farbig(new THREE.SphereGeometry(0.06, 5, 4).translate(o.x + Math.sin(w) * r, y + (1.75 + ((i * 7) % 10) * 0.1) * g, o.z + Math.cos(w) * r), i % 3 ? 0xb03a2a : 0xc8a03a)); }
+      for (let i = 0; i < C.aepfelJeBaum; i++) { const w = nr * 2 + i * 2.2; sammelstelle(`apfel${nr}-${i}`, 'apfel', 'Äpfel auflesen', o.x + Math.sin(w) * 1.5, o.z + Math.cos(w) * 1.5); }
+      return { x: o.x, z: o.z };
     });
+    formen.apfel = mergeGeometries([[0, 0], [0.13, 0.05], [-0.07, 0.12], [0.04, -0.13]].map(([ax, az], j) => farbig(new THREE.SphereGeometry(0.06, 6, 4).translate(ax, 0.055, az), j === 1 ? 0xc8a03a : 0xb03a2a)));
+    const fruechte = frucht.length ? new THREE.Mesh(mergeGeometries(frucht), material) : new THREE.Group();
+    fruechte.visible = false; gruppe.add(fruechte);
+    baueStellen();
+    // Sichtbarkeit: Früchte nur im Herbst, Sammelstellen nur, solange dort etwas liegt; alles nur in der Nähe
+    const nah = (o) => Math.hypot(o.x - f.pos.x, o.z - f.pos.z) < C.sichtweite;
     function faerbeBaeume() {
-      const herbst = K.jahr.werte.jahreszeit === 'herbst';
-      for (const b of baeume) b.aepfel.visible = herbst;
-      for (const t of stellen) t.netz.visible = stelleFrei(t);
+      const an = K.jahr.werte.jahreszeit === 'herbst' && baeume.some(nah);
+      if (fruechte.visible !== an) fruechte.visible = an;
+      for (const t of stellen) zeigeStelle(t, stelleFrei(t) && nah(t));
     }
 
     // --- Der verlorene Beutel und die Fährte dorthin ---
@@ -577,7 +595,7 @@ export default {
 
     faerbeBaeume();
     return {
-      get zustand() { return z; }, gespraech: g, feld, waehle, rufStufe, zeugeVon, aendereRuf, ereignis, hirte, fund, stellen, baeume, liste, mulden,
+      get zustand() { return z; }, gespraech: g, feld, waehle, rufStufe, zeugeVon, aendereRuf, ereignis, hirte, fund, stellen, baeume, liste, mulden, fruechte,
       schritt(dt, lage) {
         while (spaeter.length) spaeter.shift()();
         if (anstehend) { const b = anstehend; anstehend = null; beginne(b); }
@@ -607,8 +625,8 @@ export default {
         if (uhr > 0) return;
         uhr = 0.25;
         for (const a of offene()) { const s = schrittVon(a); if (s.art === 'besitz' && hat(s.sache) + zs(a).zahl >= s.zahl) { zs(a).schritt++; hudAlt = null; blinke(); } }
-        for (const t of stellen) { const frei = stelleFrei(t); if (t.netz.visible !== frei) t.netz.visible = frei; }
-        beutelNetz.visible = beutelDa(); fundZiel.aktiv = beutelNetz.visible; if (mulden) mulden.visible = beutelNetz.visible;
+        faerbeBaeume();
+        fundZiel.aktiv = beutelDa(); beutelNetz.visible = fundZiel.aktiv && nah(fund); if (mulden) mulden.visible = beutelNetz.visible;
         pflegeFaehrte();
       },
       bild(dt, lage) {
@@ -617,7 +635,7 @@ export default {
         if (an) zeigeZiel();
         // Der Hirte wendet sich der Figur zu, wenn sie nahe kommt
         const m = hirte.modell.wurzel, dx = f.pos.x - hirte.pos.x, dz = f.pos.z - hirte.pos.z, d = Math.hypot(dx, dz);
-        m.visible = d < 160;
+        m.visible = d < C.hirte.sichtweite;
         if (m.visible && d < 5) { let w = Math.atan2(dx, dz) - m.rotation.y; w = Math.atan2(Math.sin(w), Math.cos(w)); m.rotation.y += w * Math.min(1, dt * 4); }
         // Eimer in der rechten Hand
         const traegt = hat('wassereimer') > 0 || hat('eimer') > 0, hand = K.figur && K.figur.hand;
