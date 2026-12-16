@@ -10,8 +10,12 @@
 - Spurensystem: Arten „paarhufer“ und „pfote“ in eigenem Ringpuffer (nicht im Spielstand).
 - Test `tests/x-tiere.mjs`.
 
+- Modelle mit Skelett ab „niedrig“: Rind und Rothirsch (Quaternius, CC0), Fuchs (Khronos-Beispielmodell, CC0/CC BY 4.0),
+  aufbereitet mit `werkzeuge/tiere/baue.py`; Nachweise in `quellen/nachweise/tiere.json`.
+- Wild (Rothirsch mit Hirschkühen, Feldhasen, Fuchs in der Dämmerung), Enten auf dem Teich, Vögel am Himmel
+  (Krähen, Bussard, Schwalben im Sommer, Starenschwarm im Herbst), Fährten im Schnee, Laute am Tier (Hund und Ente
+  neu aus dem Oculus Audio Pack), Streicheln und Füttern (Hund, Schaf, Rind, Pferd).
+
 **Als Nächstes**
-1. Modelle mit Skelett (Quaternius, CC0) für Rind und Hirsch, Nachweise.
-2. Wild (Rothirsch, Hase, Fuchs) und Enten; Vögel am Himmel.
-3. Fährten prüfen, Laute am Tier (Klang E1), Füttern und Streicheln.
-4. Aufnahmen, Zahlen, Notiz, PLAN.md, EXPERIMENT.md.
+1. Aufnahmen prüfen und nachbessern (Vögel, Fährte, Hof bei Nacht), Zahlen für die Leistung.
+2. Notiz fertigstellen, PLAN.md, EXPERIMENT.md, übrige Tests (x-grundlage, stufe2, stufe4a, x-auftraege).

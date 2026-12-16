@@ -359,7 +359,8 @@ try {
     T.jahr(0.3, 11); T.wetter('sonne'); T.start(-200, 200);
     return aus;
   });
-  pruefe('Hoftiere rufen gelegentlich an Stall und Scheune (Hühner, Schafe, Rind, Schwein), nur am Tag und nur in Hörweite', tiere.tag.rufe >= 8 && tiere.tag.rufe <= 60 && tiere.tag.arten.join() === 'huhn,rind,schaf,schwein' && tiere.nacht.rufe === 0 && tiere.fern.rufe === 0 && tiere.orte.every((o) => o.abstand > 8 && o.abstand < 40) && tiere.abstandFern > 150,
+  // (seit der Etappe E6 erklingen die Rufe am Tier selbst, also auch auf der Weide am Dorfrand: Abstand bis 60 m statt 40 m)
+  pruefe('Hoftiere rufen gelegentlich am Tier bzw. an Stall und Scheune (Hühner, Schafe, Rind, Schwein), nur am Tag und nur in Hörweite', tiere.tag.rufe >= 8 && tiere.tag.rufe <= 60 && tiere.tag.arten.join() === 'huhn,rind,schaf,schwein' && tiere.nacht.rufe === 0 && tiere.fern.rufe === 0 && tiere.orte.every((o) => o.abstand > 8 && o.abstand < 60) && tiere.abstandFern > 150,
     `${tiere.tag.rufe} Rufe in 150 s am Tag (${tiere.tag.arten.join(', ')}), nachts ${tiere.nacht.rufe}, fern ${tiere.fern.rufe}`);
   pruefe('Der Hahn kräht bei Tagesanbruch', tiere.hahn.rufe === 1 && tiere.hahn.satz === 'hahn' && tiere.hahn.uhr > 4.3 && tiere.hahn.uhr < 7.5, `um ${f2(tiere.hahn.uhr)} Uhr`);
   pruefe('Nachts ruft gelegentlich der Waldkauz aus der Ferne, am Tag nicht', tiere.kauz.rufe >= 1 && tiere.kauz.rufe <= 6 && tiere.kauzTag === 0, `${tiere.kauz.rufe} Rufe in 140 s, am Tag ${tiere.kauzTag}`);

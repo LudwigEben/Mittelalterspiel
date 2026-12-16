@@ -4,7 +4,7 @@
 import { STALL } from '../daten/tiere.js';
 import { klemme, winkelDiff } from '../kern/rauschen.js';
 
-export const WESEN_BEKANNT = ['weide', 'huhn', 'hund'];
+export const WESEN_BEKANNT = ['weide', 'huhn', 'hund', 'wild', 'ente'];
 
 export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
   const C = K.CONFIG.tiere, G = K.gelaende, f = K.f, grenze = K.WELT.begehbar - 8, gef = { x: 0, z: 0 };
@@ -80,10 +80,20 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     t.gier += klemme(dw, -rate, rate);
     const ziel = tempoSoll * (Math.abs(dw) > 1.3 ? 0.25 : Math.abs(dw) > 0.6 ? 0.6 : 1) * Math.min(1, 0.35 + d / 1.2);
     t.tempo += klemme(ziel - t.tempo, -C.beschleunigung * 2 * dt, C.beschleunigung * (1 + tempoSoll * 0.4) * dt);
-    const s = t.tempo * dt, nx = t.pos.x + Math.sin(t.gier) * s, nz = t.pos.z + Math.cos(t.gier) * s;
-    if (pruefen && !frei(t, nx, nz)) { t.tempo *= 0.6; t.fest += dt; return 'blockiert'; }
+    const s = t.tempo * dt;
+    let nx = t.pos.x + Math.sin(t.gier) * s, nz = t.pos.z + Math.cos(t.gier) * s;
+    if (pruefen && !frei(t, nx, nz)) {
+      // Hindernis voraus: seitlich daran vorbei (erst wenig, dann stärker abdrehen)
+      let ausweg = false;
+      for (const aw of [0.8, -0.8, 1.5, -1.5]) {
+        const w = t.gier + aw, ax = t.pos.x + Math.sin(w) * s, az = t.pos.z + Math.cos(w) * s;
+        if (!frei(t, ax, az)) continue;
+        nx = ax; nz = az; t.gier += aw * Math.min(1, dt * 6); ausweg = true; break;
+      }
+      t.fest += dt * (ausweg ? 0.25 : 1);
+      if (!ausweg) { t.tempo *= 0.6; return 'blockiert'; }
+    } else t.fest = Math.max(0, t.fest - dt * 0.5);
     versetze(t, nx, nz, s);
-    t.fest = Math.max(0, t.fest - dt * 0.5);
     return d < Math.max(0.3, s * 2) ? 'da' : 'unterwegs';
   }
   function bremse(t, dt) { t.tempo = Math.max(0, t.tempo - C.beschleunigung * 2.5 * dt); }
@@ -92,7 +102,8 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
   function laut(t, satz, pegel, weite = C.lautWeite, rang = 2) {
     zaehler.laute++; zaehler.letzterLaut = { satz, tier: t.id };
     const kl = K.erweiterungen.klang;
-    if (!kl || !kl.maschine.saetze.has(satz)) return;
+    // (außer Hörweite gar nicht erst abspielen: Die Klang-Erweiterung zählt auch stumme Klänge)
+    if (!kl || !kl.maschine.saetze.has(satz) || Math.hypot(t.pos.x - f.pos.x, t.pos.z - f.pos.z) > weite) return;
     kl.maschine.spiele(satz, { pegel, ort: { x: t.pos.x, y: t.pos.y + 0.4, z: t.pos.z }, weite, nah: 3, rang });
   }
   // Haltung nachführen: Ausschlag der Beine nach dem Tempo, Kopf und Schwanz weich zum Sollwert
@@ -156,7 +167,6 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
       }
     }
     t.schwanzSoll = A.gestalt.schwanz && A.gestalt.schwanz[3] ? Math.sin(L.zeit * 1.3 + t.nr * 2) * 0.35 : 0;
-    if (A.laut) { t.lautUhr -= dt; if (t.lautUhr <= 0) { t.lautUhr = zw(A.laut[2][0], A.laut[2][1]) * 2.2; if (L.tag) laut(t, A.laut[0], A.laut[1]); } }
   }
 
   // --- Hühner: picken, ein paar Schritte, bei Annäherung aufgeregt davon ---
@@ -212,9 +222,8 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     } else if (t.zustand === 'kommt' || t.zustand === 'bei') {
       t.liegt = Math.max(0, t.liegt - dt * 3);
       t.kopfSoll = -0.2;
-      if (d > H.bleibtBei + (t.zustand === 'bei' ? 1.0 : 0)) {
-        if (t.zustand === 'bei' && d < H.bleibtBei + 1) bremse(t, dt);
-        else {
+      if (d > H.bleibtBei + (t.zustand === 'bei' ? 0.55 : 0)) {
+        {
           const r = laufe(t, dt, L.fx, L.fz, Math.min(t.A.tempo[1], 1.4 + d * 0.55));
           if (r === 'blockiert' && t.fest > 1.5) { t.zustand = 'zurueck'; t.fest = 0; }
         }
@@ -224,20 +233,156 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     } else if (t.zustand === 'zurueck') {
       t.kopfSoll = 0.1;
       const r = laufe(t, dt, heim[0], heim[1], t.A.tempo[0] * 1.5, t.fest < 2.5);
-      if (r === 'da' || vomHof < 0.5) { t.zustand = 'liegt'; t.fest = 0; t.daten.gierSoll = null; }
+      if (r === 'da' || vomHof < 0.5) { t.zustand = 'liegt'; t.fest = 0; }
     }
     t.schwanzSoll = wedelt ? Math.sin(L.zeit * H.wedeln) * H.wedelWeite * wedelt : 0;
   }
 
-  const WESEN = { weide, huhn, hund };
+  // --- Wild (Rothirsch, Feldhase, Rotfuchs): äsen, sichern, fliehen; nach der Flucht bleibt es eine Weile fern ---
+  // Am hellen Tag hält sich das Wild in der Deckung des Waldrands, in der Dämmerung und nachts tritt es ins Freie.
+  // Der Fuchs zeigt sich nur in der Dämmerung und bei Nacht (sonst liegt er im Bau).
+  const imFreien = () => !L.tag || L.daemmerung > 0.25;
+  function wildZiel(t, weit) {
+    let best = null, wert = -Infinity;
+    const offen = imFreien() ? -1 : 1, k = t.gr.kreis;
+    for (let i = 0; i < 7; i++) {
+      const w = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * k[2], p = { x: k[0] + Math.sin(w) * d, z: k[1] + Math.cos(w) * d };
+      const ab = Math.hypot(p.x - t.pos.x, p.z - t.pos.z);
+      if (ab > weit) { const u = weit / ab; p.x = t.pos.x + (p.x - t.pos.x) * u; p.z = t.pos.z + (p.z - t.pos.z) * u; }
+      if (!frei(t, p.x, p.z)) continue;
+      const v = offen * Math.min(0.4, G.waldwert(p.x, p.z)) + rnd() * 0.25;
+      if (v > wert) { wert = v; best = p; }
+    }
+    return best;
+  }
+  // Fluchtrichtung: weg von der Figur, lieber in den Wald, nur über freies Gelände
+  function fluchtRichtung(t) {
+    const weg = Math.atan2(t.pos.x - L.fx, t.pos.z - L.fz);
+    let best = null, wert = -Infinity;
+    for (const dw of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.2, -2.2]) {
+      const w = weg + dw + (t.A.name === 'Feldhase' ? (rnd() - 0.5) * 0.9 : 0);
+      let ok = true;
+      for (const s of [2.5, 6, 11]) if (!frei(t, t.pos.x + Math.sin(w) * s, t.pos.z + Math.cos(w) * s)) { ok = false; break; }
+      if (!ok) continue;
+      const v = -Math.abs(dw) + 0.6 * Math.min(0.5, G.waldwert(t.pos.x + Math.sin(w) * 14, t.pos.z + Math.cos(w) * 14)) + rnd() * 0.15;
+      if (v > wert) { wert = v; best = w; }
+    }
+    return best ?? weg;
+  }
+  function wild(t, dt) {
+    const A = t.A, D = t.daten, d = Math.hypot(L.fx - t.pos.x, L.fz - t.pos.z), k = t.gr.kreis, hase = A.name === 'Feldhase';
+    // Fuchs: tags im Bau
+    if (t.gr.daemmerung) {
+      const draussen = imFreien();
+      if (t.versteckt) {
+        if (draussen && d > A.flucht) { t.versteckt = false; t.pos.x = t.gr.bau[0]; t.pos.z = t.gr.bau[1]; t.pos.y = G.hoehe(t.pos.x, t.pos.z); t.zustand = 'geht'; t.ziel = wildZiel(t, 30); }
+        return;
+      }
+      if (!draussen && t.zustand !== 'flieht' && t.zustand !== 'heim') { t.zustand = 'heim'; }
+      if (t.zustand === 'heim') {
+        const r = laufe(t, dt, t.gr.bau[0], t.gr.bau[1], A.tempo[0] * 1.4, t.fest < 2);
+        if (r === 'da' || Math.hypot(t.pos.x - t.gr.bau[0], t.pos.z - t.gr.bau[1]) < 0.8) { t.versteckt = true; t.tempo = 0; t.zustand = 'steht'; }
+        return;
+      }
+    }
+    t.uhr -= dt;
+    // Störung: nah genug → Flucht (die Gruppe schließt sich an), weiter weg → sichern
+    if (t.zustand !== 'flieht' && d < A.flucht * L.scheu) {
+      t.zustand = 'flieht'; t.uhr = 0; D.dauer = 0; zaehler.flucht++;
+      for (const o of tiere) if (o !== t && o.gr === t.gr && o.an && !o.versteckt && o.zustand !== 'flieht' && Math.hypot(o.pos.x - t.pos.x, o.pos.z - t.pos.z) < 30) { o.zustand = 'flieht'; o.uhr = zw(0.15, 0.6); o.daten.dauer = 0; }
+    } else if (d < A.wach * L.scheu && (t.zustand === 'frisst' || t.zustand === 'steht' || t.zustand === 'geht')) { t.zustand = 'sichert'; t.uhr = zw(3, 7); }
+    if (t.zustand === 'flieht') {
+      D.dauer += dt; t.kopfSoll = -0.15;
+      if (t.uhr > 0) { wendeZu(t, dt, L.fx, L.fz, 2); return; }       // (Schrecksekunde der Nachzügler)
+      D.neu = (D.neu || 0) - dt;
+      if (D.neu <= 0 || t.fest > 0.25) { D.neu = hase ? zw(0.35, 0.8) : 0.6; D.richtung = fluchtRichtung(t); t.fest = 0; }
+      laufe(t, dt, t.pos.x + Math.sin(D.richtung) * 8, t.pos.z + Math.cos(D.richtung) * 8, A.tempo[1]);
+      if ((d > A.flucht * 2.4 + 12 && D.dauer > 2) || D.dauer > 25) { t.zustand = 'fern'; t.uhr = A.ruheNach + zw(0, 6); }
+    } else if (t.zustand === 'fern' || t.zustand === 'sichert') {
+      bremse(t, dt); t.kopfSoll = -0.2;
+      wendeZu(t, dt, L.fx, L.fz, 1.6);
+      if (t.uhr <= 0) {
+        if (t.zustand === 'fern' && Math.hypot(t.pos.x - k[0], t.pos.z - k[1]) > k[2]) { t.zustand = 'kehrt'; t.ziel = wildZiel(t, 999) || { x: k[0], z: k[1] }; }
+        else { t.zustand = 'frisst'; t.uhr = zw(4, 10); }
+      }
+    } else if (t.zustand === 'kehrt' || t.zustand === 'geht') {
+      const r = t.ziel ? laufe(t, dt, t.ziel.x, t.ziel.z, A.tempo[0] * (t.zustand === 'kehrt' ? 1.7 : 1)) : 'da';
+      t.kopfSoll = t.gr.daemmerung ? 0.25 : 0;
+      if (r === 'da' || t.fest > 3) { t.fest = 0; t.zustand = rnd() < 0.7 ? 'frisst' : 'steht'; t.uhr = t.zustand === 'frisst' ? zw(4, 12) : zw(2, 5); }
+    } else {
+      bremse(t, dt);
+      t.kopfSoll = t.zustand === 'frisst' ? (A.frisst ?? 0.6) : 0;
+      if (t.uhr <= 0) {
+        const w = rnd();
+        // (noch außerhalb des Reviers: weiter heimwärts)
+        if (Math.hypot(t.pos.x - k[0], t.pos.z - k[1]) > k[2]) { t.zustand = 'kehrt'; t.ziel = wildZiel(t, 999) || { x: k[0], z: k[1] }; t.uhr = 60; }
+        else if (w < (t.gr.daemmerung ? 0.8 : 0.4)) { t.ziel = wildZiel(t, t.gr.daemmerung ? 40 : zw(3, 14)); t.zustand = t.ziel ? 'geht' : 'steht'; t.uhr = 30; }
+        else { t.zustand = w < 0.85 ? 'frisst' : 'steht'; t.uhr = t.zustand === 'frisst' ? zw(5, 14) : zw(2, 6); }
+      }
+    }
+    // Der Hase hoppelt: kleine Sätze im Gehen, weite in der Flucht
+    if (hase) t.hebung = t.tempo > 0.1 ? Math.abs(Math.sin(t.phase * 0.5)) * Math.min(0.16, 0.04 + t.tempo * 0.014) : 0;
+  }
+
+  // --- Enten auf dem Teich: treiben, schwimmen ein Stück, gründeln, weichen der Figur; auf dem Eis stehen sie ---
+  function entenPunkt(t) {
+    const T = K.WELT.teiche[t.gr.teich];
+    for (let i = 0; i < 12; i++) {
+      const w = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * T.radius * 0.82, p = { x: T.x + Math.sin(w) * d, z: T.z + Math.cos(w) * d };
+      if (G.eisTraegt || G.wassertiefe(p.x, p.z) > 0.3) return p;
+    }
+    return { x: T.x, z: T.z };
+  }
+  function schwimme(t, dt, zx, zz, tempoSoll) {
+    const dx = zx - t.pos.x, dz = zz - t.pos.z, d = Math.hypot(dx, dz), dw = winkelDiff(t.gier, Math.atan2(dx, dz));
+    t.gier += klemme(dw, -1.8 * dt, 1.8 * dt);
+    t.tempo += klemme(tempoSoll * (Math.abs(dw) > 1 ? 0.4 : 1) - t.tempo, -1.5 * dt, 1.2 * dt);
+    const nx = t.pos.x + Math.sin(t.gier) * t.tempo * dt, nz = t.pos.z + Math.cos(t.gier) * t.tempo * dt;
+    if (G.eisTraegt || G.wassertiefe(nx, nz) > 0.22) { t.pos.x = nx; t.pos.z = nz; } else { t.tempo *= 0.5; return true; }
+    return d < 0.5;
+  }
+  function ente(t, dt) {
+    const A = t.A, T = K.WELT.teiche[t.gr.teich], d = Math.hypot(L.fx - t.pos.x, L.fz - t.pos.z), eis = G.eisTraegt;
+    t.uhr -= dt;
+    t.pos.y = G.wasserpegel(t.pos.x, t.pos.z);
+    if (!Number.isFinite(t.pos.y)) t.pos.y = T.pegel ?? G.hoehe(t.pos.x, t.pos.z);
+    t.hebung = eis ? 0.05 : Math.sin(L.zeit * 1.7 + t.nr * 1.3) * 0.012 - 0.01;
+    t.neigung += ((t.zustand === 'gruendelt' ? 1.0 : 0) - t.neigung) * Math.min(1, dt * 4);
+    if (eis) { t.tempo = 0; t.kopfSoll = 0; return; }
+    if (d < A.flucht * L.scheu && t.zustand !== 'flieht') {
+      // zur gegenüberliegenden Seite des Teichs
+      const w = Math.atan2(T.x - L.fx, T.z - L.fz) + (rnd() - 0.5) * 0.9;
+      t.ziel = { x: T.x + Math.sin(w) * T.radius * 0.55, z: T.z + Math.cos(w) * T.radius * 0.55 }; t.zustand = 'flieht'; zaehler.flucht++;
+      if (rnd() < 0.6) laut(t, 'ente', 0.5);
+    }
+    if (t.zustand === 'flieht') {
+      t.kopfSoll = -0.1;
+      if (schwimme(t, dt, t.ziel.x, t.ziel.z, A.tempo[1]) || d > A.flucht * 2.2) { t.zustand = 'ruht'; t.uhr = zw(3, 8); }
+    } else if (t.zustand === 'schwimmt') {
+      t.kopfSoll = 0.06 * Math.sin(L.zeit * 3 + t.nr);
+      if (!t.ziel || schwimme(t, dt, t.ziel.x, t.ziel.z, A.tempo[0]) || t.uhr <= 0) { t.zustand = rnd() < 0.4 ? 'gruendelt' : 'ruht'; t.uhr = t.zustand === 'gruendelt' ? zw(1.5, 3) : zw(3, 10); }
+    } else {
+      t.tempo = Math.max(0, t.tempo - dt * 0.6);
+      t.pos.x += Math.sin(t.gier) * t.tempo * dt * (G.wassertiefe(t.pos.x + Math.sin(t.gier) * 0.4, t.pos.z + Math.cos(t.gier) * 0.4) > 0.22 ? 1 : 0);
+      t.kopfSoll = t.zustand === 'gruendelt' ? 0.9 : 0;
+      if (t.uhr <= 0) { t.zustand = 'schwimmt'; t.ziel = entenPunkt(t); t.uhr = 40; }
+    }
+    t.lautUhr -= dt;
+    if (t.lautUhr <= 0) { t.lautUhr = zw(25, 80); if (L.tag) laut(t, 'ente', 0.4); }
+  }
+
+  const WESEN = { weide, huhn, hund, wild, ente };
 
   // Tier an seinen Platz setzen (Areal, Stall oder Liegeplatz), passend zur Tageszeit
   function setze(t) {
     bestimmeLage();
-    t.tempo = 0; t.fest = 0; t.ziel = null; t.versteckt = false; t.liegt = 0; t.kopf = t.kopfSoll = 0; t.neigung = 0; t.daten = {};
+    t.tempo = 0; t.fest = 0; t.ziel = null; t.versteckt = false; t.liegt = 0; t.kopf = t.kopfSoll = 0; t.neigung = 0; t.hebung = 0; t.daten = {};
     let p = null;
-    for (let i = 0; i < 40 && !p; i++) { const q = punktImAreal(t.gr); if (frei(t, q.x, q.z)) p = q; }
-    p = p || punktImAreal(t.gr);
+    for (let i = 0; i < 40 && !p && t.gr.teich === undefined; i++) { const q = punktImAreal(t.gr); if (frei(t, q.x, q.z)) p = q; }
+    p = p || (t.gr.teich === undefined ? punktImAreal(t.gr) : null);
+    if (t.gr.teich !== undefined) { p = entenPunkt(t); t.zustand = 'ruht'; t.uhr = zw(1, 8); t.pos.x = p.x; t.pos.z = p.z; t.pos.y = G.wasserpegel(p.x, p.z); if (!Number.isFinite(t.pos.y)) t.pos.y = G.hoehe(p.x, p.z); return; }
+    if (t.gr.wild) { t.pos.x = p.x; t.pos.z = p.z; const q = wildZiel(t, 999); if (q) p = q; }
+    if (t.gr.daemmerung && !imFreien()) { t.versteckt = true; p = { x: t.gr.bau[0], z: t.gr.bau[1] }; }
     if (t.gr.heim) { p = { x: t.gr.heim[0], z: t.gr.heim[1] }; t.zustand = 'liegt'; t.liegt = 1; t.gier = 2.4; }
     else { t.zustand = rnd() < 0.6 ? (t.A.wesen === 'huhn' ? 'pickt' : 'frisst') : 'steht'; t.uhr = zw(1, 9); }
     if (stallzeit(t)) { t.zustand = 'stall'; t.versteckt = true; p = { x: STALL.innen[0], z: STALL.innen[1] }; }
@@ -255,6 +400,13 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
       // Im Zeitraffer und fern der Figur wechseln Stalltiere ohne Weg zwischen Stall und Hof
       if (lage.raffer || !t.wach) {
         if (t.gr.stall && stallzeit(t) !== (t.zustand === 'stall')) setze(t);
+        continue;
+      }
+      // Zuwendung (streicheln, füttern): Das Tier hält still und wendet sich der Figur zu
+      if (t.daten.halt > 0) {
+        t.daten.halt -= dt; bremse(t, dt); t.kopfSoll = t.art === 'hund' ? -0.25 : 0; t.liegt = Math.max(0, t.liegt - dt * 3);
+        if (t.art === 'hund') { wendeZu(t, dt, L.fx, L.fz, 3); t.schwanzSoll = Math.sin(L.zeit * C.hund.wedeln) * C.hund.wedelWeite; if (t.zustand === 'liegt') t.zustand = 'bei'; }
+        haltung(t, dt);
         continue;
       }
       fn(t, dt);

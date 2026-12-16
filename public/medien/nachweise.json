@@ -9,6 +9,39 @@
   "nennung": false
  },
  {
+  "datei": "modelle/fuchs.glb",
+  "titel": "Rotfuchs mit Skelett und Bewegungen (glTF-Beispielmodell „Fox“)",
+  "urheber": "PixelMannen (Modell, CC0 1.0); tomkranis (Skelett und Bewegungen, CC BY 4.0); @AsoboStudio und @scurest (Umwandlung nach glTF, CC BY 4.0)",
+  "quelle": "https://github.com/KhronosGroup/glTF-Sample-Assets/blob/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/Fox/glTF-Binary/Fox.glb (Lizenzangabe: README.md und LICENSE.md unter Models/Fox/)",
+  "lizenz": "CC BY 4.0 (Skelett, Bewegungen, Umwandlung), Modell CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/licenses/by/4.0/",
+  "abruf": "2026-12-16",
+  "nennung": true,
+  "bearbeitung": "unverändert übernommen"
+ },
+ {
+  "datei": "modelle/hirsch.glb",
+  "titel": "Rothirsch mit Skelett und Bewegungen (Modell „Stag“ aus „Ultimate Animated Animals“)",
+  "urheber": "Quaternius (https://quaternius.com/)",
+  "quelle": "https://github.com/castle-engine/demo-models/blob/b0f9d2bfa4724f1dcacbfce2d64a796639c8f512/animation/gltf_skinned_animation/animals_from_quaternius/Stag.gltf (Lizenzangabe: AUTHORS.txt im selben Verzeichnis; Ursprung: https://quaternius.com/packs/ultimateanimatedanimals.html)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-16",
+  "nennung": false,
+  "bearbeitung": "auf vier Bewegungen gekürzt (Äsen, Galopp, Stand, Schritt), Schlüsselbilder ausgedünnt, Materialfarben als Eckenfarben eingebrannt, Teilnetze zusammengefasst, als GLB gepackt (werkzeuge/tiere/baue.py)"
+ },
+ {
+  "datei": "modelle/rind.glb",
+  "titel": "Rind mit Skelett und Bewegungen (Modell „Bull“ aus „Ultimate Animated Animals“)",
+  "urheber": "Quaternius (https://quaternius.com/)",
+  "quelle": "https://github.com/castle-engine/castle-engine/blob/b675ab13ae67df1129751c0a9814f7a189f640bb/examples/physics/physics_throw_chickens/data/quaternius/Bull.gltf (Lizenzangabe: AUTHORS.md im selben Verzeichnis und License.txt unter examples/3d_games/walking_adventure/data/quaternius/animals/)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-16",
+  "nennung": false,
+  "bearbeitung": "auf vier Bewegungen gekürzt, Schlüsselbilder ausgedünnt, Fell von Schwarz nach Rotbraun umgefärbt, Materialfarben als Eckenfarben eingebrannt, Teilnetze zusammengefasst, als GLB gepackt (werkzeuge/tiere/baue.py)"
+ },
+ {
   "datei": "texturen/baum_laub*",
   "titel": "Laubbüschel von Buche, Eiche und Ulme und kahles Gezweig",
   "urheber": "LordSamueliSolo / LadyLionStudios (Texturen der Modelle „Beech Trees“, „Oak Trees“ und „Elm Trees“, Sketchfab), übernommen aus Stunt Rally",
@@ -245,6 +278,17 @@
   "bearbeitung": "geschnitten, auf Mono gemischt, Lautheit angeglichen, in MP3 umgewandelt; die bearbeitete Fassung steht ebenfalls unter CC BY-SA 3.0"
  },
  {
+  "datei": "ton/ente_*",
+  "titel": "Stockente quakt (2 Varianten)",
+  "urheber": "Oculus VR, LLC („Oculus Audio Pack 01“, https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/)",
+  "quelle": "https://github.com/facebookincubator/Meta-open-sound/blob/514c926efecdb3c7812bf00eedf8e5c8d61dd681/corpora/oculus-audio-pack/ogg/BIRDFowl_Duck_OS_01.ogg",
+  "lizenz": "CC BY 4.0",
+  "lizenzAdresse": "https://creativecommons.org/licenses/by/4.0/",
+  "abruf": "2026-12-16",
+  "nennung": true,
+  "bearbeitung": "geschnitten, Lautheit angeglichen, in MP3 umgewandelt; Quelle: Ogg-Fassung des Pakets (Dateien nach UCS benannt)"
+ },
+ {
   "datei": "ton/feuer.mp3",
   "titel": "Knisterndes Feuer (Schleife)",
   "urheber": "ezwa (soundbible.com)",
@@ -385,6 +429,17 @@
   "abruf": "2026-12-16",
   "nennung": true,
   "bearbeitung": "geschnitten, Lautheit angeglichen, in MP3 umgewandelt; die bearbeitete Fassung steht ebenfalls unter CC BY-SA 3.0"
+ },
+ {
+  "datei": "ton/hund_*",
+  "titel": "Hofhund bellt (2 Varianten)",
+  "urheber": "Oculus VR, LLC („Oculus Audio Pack 01“, https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/)",
+  "quelle": "https://github.com/facebookincubator/Meta-open-sound/tree/514c926efecdb3c7812bf00eedf8e5c8d61dd681/corpora/oculus-audio-pack/ogg/ (ANMLDog_DogBark_OS_01.ogg, ANMLDog_DogBark_OS_02.ogg)",
+  "lizenz": "CC BY 4.0",
+  "lizenzAdresse": "https://creativecommons.org/licenses/by/4.0/",
+  "abruf": "2026-12-16",
+  "nennung": true,
+  "bearbeitung": "Lautheit angeglichen, in MP3 umgewandelt; Quelle: Ogg-Fassung des Pakets (Dateien nach UCS benannt)"
  },
  {
   "datei": "ton/kauz.mp3",

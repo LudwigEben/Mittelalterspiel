@@ -118,6 +118,8 @@
       "urheber": "qubodup", "original": "https://freesound.org/people/qubodup/sounds/442905/", "originalTitel": "Pig Sound" },
     { "id": "schaf_1", "titel": "Schaf blökt (1)", "quelle": "0ad", "pfad": "actor/fauna/animal/sheep_10.ogg" },
     { "id": "schaf", "ab": 2, "titel": "Schaf blökt (2 und 3)", "quelle": "oculus", "varianten": ["ANMLFarm_Sheep_OS_01.ogg", "ANMLFarm_Sheep_OS_02.ogg"] },
+    { "id": "hund", "titel": "Hofhund bellt", "quelle": "oculus", "varianten": ["ANMLDog_DogBark_OS_01.ogg", "ANMLDog_DogBark_OS_02.ogg"] },
+    { "id": "ente", "titel": "Stockente quakt", "quelle": "oculus", "varianten": ["BIRDFowl_Duck_OS_01.ogg", ["BIRDFowl_Duck_OS_01.ogg", 0, 1.2]] },
     { "id": "hahn", "titel": "Hahn kräht", "quelle": "serotonin", "pfad": "rooster.mp3", "ein": 0.03, "aus": 0.1,
       "urheber": "JoMungus", "original": "https://freesound.org/people/JoMungus/sounds/719773/", "originalTitel": "Morning rooster crow" },
 

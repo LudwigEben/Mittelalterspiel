@@ -38,7 +38,7 @@ export const ARTEN = {
     toene: [0xffffff, 0xe6dcc8, 0xf4eee0, 0xa89880, 0xd8d0c0, 0x8a7a68],
   },
   rind: {
-    name: 'Rind', wesen: 'weide', tempo: [0.45, 2.2], flucht: 0, wach: 7, radius: 0.6, schrittLaenge: 0.62, beinAusschlag: 0.34, frisst: 0.95, modell: 'rind',
+    name: 'Rind', wesen: 'weide', tempo: [0.45, 1.3], flucht: 1.2, wach: 7, radius: 0.6, schrittLaenge: 0.62, beinAusschlag: 0.34, frisst: 0.95, modell: 'rind', modellHoehe: 1.42, bewegungen: { steht: 'Idle', geht: 'Walk', frisst: 'Eating', rennt: 'Gallop' },
     spur: ['paarhufer', 1.25, 0.6], laut: ['rind', 0.55, [35, 95]], wasserMax: 0.3,
     gestalt: { bau: 'vierbeiner', schulter: 1.14, laenge: 1.7, breite: 0.56, tiefe: 0.62, hals: [0.46, 0.3, 0.17], kopf: [0.44, 0.24, 0.26], kopfWinkel: -0.75, schnauze: 0.8,
       ohr: [0.15, 0.09, 0.05], horn: [0.24, 0.03, 0.2], bein: [0.07, 0.045], schwanz: [0.72, 0.024, -1.45, true],
@@ -60,26 +60,26 @@ export const ARTEN = {
   },
   // Rothirsch: ein Hirsch mit Geweih und Hirschkühe (dasselbe Verhalten, eigenes Netz ohne Geweih)
   hirsch: {
-    name: 'Rothirsch', wesen: 'wild', tempo: [0.7, 8.5], flucht: 26, wach: 42, radius: 0.5, schrittLaenge: 0.7, beinAusschlag: 0.42, frisst: 0.9, modell: 'hirsch',
+    name: 'Rothirsch', wesen: 'wild', tempo: [0.7, 8.5], flucht: 26, wach: 42, radius: 0.5, schrittLaenge: 0.7, beinAusschlag: 0.42, frisst: 0.9, modell: 'hirsch', modellHoehe: 1.62, bewegungen: { steht: 'Idle', geht: 'Walk', frisst: 'Eating', rennt: 'Gallop' },
     spur: ['paarhufer', 1.0, 0.65], wasserMax: 0.5, ruheNach: 14,
     gestalt: { bau: 'vierbeiner', schulter: 1.2, laenge: 1.55, breite: 0.42, tiefe: 0.5, hals: [0.6, 0.95, 0.11], kopf: [0.34, 0.15, 0.17], kopfWinkel: -0.3, schnauze: 0.55, geweih: 0.7,
       ohr: [0.16, 0.08, 0.55], bein: [0.05, 0.027], schwanz: [0.14, 0.035, -1.0], farben: { fell: 0x8e5e3a, bauch: 0xb89a74, hals: 0x7a5234, kopf: 0x86583a, nase: 0x2e2622, bein: 0x74502f, huf: 0x231f1c, horn: 0x8a7458, schwanz: 0xc8b490 } },
   },
   hirschkuh: {
-    name: 'Hirschkuh', wesen: 'wild', tempo: [0.7, 8.5], flucht: 28, wach: 44, radius: 0.45, schrittLaenge: 0.65, beinAusschlag: 0.42, frisst: 0.9, modell: 'hirsch', ohneGeweih: true, mass: 0.88,
+    name: 'Hirschkuh', wesen: 'wild', tempo: [0.7, 8.5], flucht: 28, wach: 44, radius: 0.45, schrittLaenge: 0.65, beinAusschlag: 0.42, frisst: 0.9, modell: 'hirsch', modellHoehe: 1.62, bewegungen: { steht: 'Idle', geht: 'Walk', frisst: 'Eating', rennt: 'Gallop' }, ohneGeweih: true, mass: 0.88,
     spur: ['paarhufer', 0.9, 0.6], wasserMax: 0.5, ruheNach: 14,
     gestalt: { bau: 'vierbeiner', schulter: 1.08, laenge: 1.42, breite: 0.38, tiefe: 0.45, hals: [0.55, 0.95, 0.09], kopf: [0.32, 0.14, 0.16], kopfWinkel: -0.3, schnauze: 0.55,
       ohr: [0.16, 0.08, 0.55], bein: [0.045, 0.025], schwanz: [0.13, 0.03, -1.0], farben: { fell: 0x96663e, bauch: 0xbc9e78, kopf: 0x8c5e3c, nase: 0x2e2622, bein: 0x7a5432, huf: 0x231f1c, schwanz: 0xc8b490 } },
   },
   hase: {
-    name: 'Feldhase', wesen: 'hase', tempo: [0.8, 9.5], flucht: 9, wach: 20, radius: 0.15, schrittLaenge: 0.5, beinAusschlag: 0.7,
+    name: 'Feldhase', wesen: 'wild', tempo: [0.8, 9.5], flucht: 9, wach: 20, radius: 0.15, schrittLaenge: 0.5, beinAusschlag: 0.7,
     spur: ['pfote', 0.6, 0.55], wasserMax: 0.05, ruheNach: 8,
     gestalt: { bau: 'vierbeiner', schulter: 0.25, laenge: 0.5, breite: 0.16, tiefe: 0.17, kruppe: 0.16, hals: [0.07, 1.0, 0.055], kopf: [0.12, 0.085, 0.09], kopfWinkel: -0.2, schnauze: 0.75,
       ohr: [0.15, 0.045, 1.42], bein: [0.022, 0.015], hinterbein: 1.7, gangfolge: [0, 0.3, P, P + 0.3], schwanz: [0.05, 0.03, 0.7],
       farben: { fell: 0x957650, bauch: 0xc8b494, kopf: 0x8e7048, bein: 0x9a7c56, ohr: 0x7a6040, schwanz: 0xe8e0d0 } },
   },
   fuchs: {
-    name: 'Rotfuchs', wesen: 'fuchs', tempo: [1.3, 7.5], flucht: 16, wach: 30, radius: 0.22, schrittLaenge: 0.34, beinAusschlag: 0.5, modell: 'fuchs',
+    name: 'Rotfuchs', wesen: 'wild', tempo: [1.3, 7.5], flucht: 16, wach: 30, radius: 0.22, schrittLaenge: 0.34, beinAusschlag: 0.5, frisst: 0.5, modell: 'fuchs', modellHoehe: 0.5, bewegungen: { steht: 'Survey', geht: 'Walk', frisst: 'Survey', rennt: 'Run' },
     spur: ['pfote', 0.75, 0.32], wasserMax: 0.15, ruheNach: 10,
     gestalt: { bau: 'vierbeiner', schulter: 0.38, laenge: 0.68, breite: 0.17, tiefe: 0.19, hals: [0.16, 0.6, 0.055], kopf: [0.17, 0.115, 0.1], kopfWinkel: -0.2, schnauze: 0.36,
       ohr: [0.085, 0.06, 1.25], bein: [0.025, 0.017], schwanz: [0.4, 0.055, -0.22, true],

@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ARTEN, GRUPPEN, WEIDE, STALL } from '../daten/tiere.js';
 import { baueVierbeiner, baueHuhn, baueEnte, erzeugeHerde } from '../tiere/gestalt.js';
 import { erzeugeVerhalten, WESEN_BEKANNT } from '../tiere/verhalten.js';
+import { erzeugeVoegel } from '../tiere/voegel.js';
 import { zufallsgenerator } from '../kern/rauschen.js';
 
 export default {
@@ -88,6 +89,7 @@ export default {
       }
     }
     const V = erzeugeVerhalten(K, { tiere, rnd, zw });
+    const voegel = erzeugeVoegel(K, wurzel, { rnd, zw });
 
     // Netze der Arten (einfache Formen, Instanzen)
     const BAU = { vierbeiner: baueVierbeiner, huhn: baueHuhn, ente: baueEnte };
@@ -102,6 +104,56 @@ export default {
       return h;
     }
 
+    // --- Modelle mit Skelett (Rind, Hirsch, Fuchs): je Tier eine Kopie mit eigenem Mischer ---
+    const modellAn = () => !!C.modelle[stufe];
+    let modellLader = null;
+    function fordereModelle() {
+      if (!modellAn()) return;
+      for (const t of tiere) {
+        if (!t.an || !t.A.modell || t.modell || t.modellLaedt) continue;
+        t.modellLaedt = true;
+        modellLader = modellLader || import('three/addons/utils/SkeletonUtils.js');
+        Promise.all([K.medien.modell(`tier_${t.A.modell}`), modellLader]).then(([g, SU]) => { if (g) t.modell = baueModell(t, g, SU); });
+      }
+    }
+    const kasten = new THREE.Box3();
+    function baueModell(t, g, SU) {
+      const innen = SU.clone(g.scene), halter = new THREE.Group(), schatten = !!C.schatten[stufe];
+      innen.updateMatrixWorld(true);
+      kasten.makeEmpty();
+      innen.traverse((o) => {
+        if (!o.isMesh) return;
+        if (/Horns/.test(o.name)) { if (t.A.ohneGeweih) o.visible = false; }
+        else { if (o.isSkinnedMesh) o.computeBoundingBox(); kasten.union(new THREE.Box3().copy(o.boundingBox || o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); }
+        const alt = o.material;
+        o.material = new THREE.MeshLambertMaterial({ vertexColors: !!o.geometry.attributes.color, map: alt.map || null, color: t.ton });
+        o.castShadow = schatten; o.receiveShadow = false;
+      });
+      innen.scale.setScalar(t.A.modellHoehe / Math.max(0.01, kasten.max.y));
+      halter.add(innen); halter.visible = false; halter.name = `tier-${t.id}`;
+      wurzel.add(halter);
+      const mischer = new THREE.AnimationMixer(innen), bewegungen = {};
+      for (const [rolle, name] of Object.entries(t.A.bewegungen)) {
+        const clip = g.animations.find((c) => c.name === name);
+        if (clip) bewegungen[rolle] = mischer.clipAction(clip);
+      }
+      return { halter, innen, mischer, bewegungen, laeuft: null, name: null };
+    }
+    function bewegeModell(t, dt, nah) {
+      const M = t.modell, A = t.A, rolle = t.tempo > A.tempo[1] * 0.45 ? 'rennt' : t.tempo > 0.06 ? 'geht' : t.zustand === 'frisst' ? 'frisst' : 'steht';
+      const akt = M.bewegungen[rolle] || M.bewegungen.steht;
+      if (akt && akt !== M.laeuft) {
+        akt.reset().play();
+        if (M.laeuft) M.laeuft.crossFadeTo(akt, 0.35, false);
+        M.laeuft = akt; M.name = rolle;
+      }
+      if (akt) akt.timeScale = rolle === 'geht' ? Math.min(1.9, Math.max(0.6, t.tempo / A.tempo[0])) : rolle === 'rennt' ? Math.min(1.5, Math.max(0.7, t.tempo / (A.tempo[1] * 0.8))) : 1;
+      M.halter.position.set(t.pos.x, t.pos.y, t.pos.z);
+      M.halter.rotation.set(t.neigung, t.gier, 0, 'YXZ');
+      M.halter.scale.setScalar(t.groesse);
+      if (nah) M.mischer.update(dt);
+    }
+
     function wendeStufeAn(name) {
       stufe = name;
       const zahl = {};
@@ -112,27 +164,32 @@ export default {
       }
       const schatten = !!C.schatten[name];
       for (const h of herden.values()) h.netz.castShadow = schatten;
+      for (const t of tiere) if (t.modell) t.modell.innen.traverse((o) => { if (o.isMesh) o.castShadow = schatten; });
+      fordereModelle();
+      voegel.setzeStufe(name);
       zaun.castShadow = schatten;
     }
 
     // --- Je Bild: Instanzen der sichtbaren Tiere schreiben ---
     const m4 = new THREE.Matrix4(), qu = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
-    const gezeigt = { gesamt: 0 };
-    function bild() {
-      const kam = K.kam.kamera.position, weit = C.sichtWeite[stufe] ?? 120, zahl = new Map();
-      let gesamt = 0;
+    const gezeigt = { gesamt: 0, skelette: 0 };
+    function bild(dt) {
+      const kam = K.kam.kamera.position, weit = C.sichtWeite[stufe] ?? 120, zahl = new Map(), mitModell = modellAn();
+      let gesamt = 0, skelette = 0;
       for (const t of tiere) {
-        if (!t.an || t.versteckt) continue;
-        if (Math.hypot(t.pos.x - kam.x, t.pos.z - kam.z) > weit) continue;
+        const ab = Math.hypot(t.pos.x - kam.x, t.pos.z - kam.z), sichtbar = t.an && !t.versteckt && ab <= weit;
+        if (t.modell) t.modell.halter.visible = sichtbar && mitModell;
+        if (!sichtbar) continue;
+        if (t.modell && mitModell) { bewegeModell(t, dt, ab < C.skelettWeite); gesamt++; skelette++; continue; }
         const h = herde(t.art), i = zahl.get(t.art) || 0;
         zahl.set(t.art, i + 1);
         eu.set(t.neigung, t.gier, 0);
-        p3.set(t.pos.x, t.pos.y + t.hebung - t.liegt * (t.A.gestalt.schulter || 0) * 0.42, t.pos.z);
+        p3.set(t.pos.x, t.pos.y + t.hebung - t.liegt * ((t.A.gestalt.schulter || 0) - (t.A.gestalt.tiefe || 0) * 1.05) * t.groesse, t.pos.z);
         s3.setScalar(t.groesse);
         h.netz.setMatrixAt(i, m4.compose(p3, qu.setFromEuler(eu), s3));
         h.netz.setColorAt(i, t.ton);
-        // (liegend sind die Beine eingeschlagen: nach vorn gestreckt)
-        h.gang.setXYZW(i, t.liegt > 0.5 ? 1.57 : t.phase, t.liegt > 0.5 ? 1.35 * t.liegt : t.ausschlag, t.kopf, t.schwanz);
+        // (liegend sind die Beine nach vorn eingeschlagen: negativer Ausschlag, siehe Shader)
+        h.gang.setXYZW(i, t.phase, t.liegt > 0.02 ? -1.5 * t.liegt : t.ausschlag, t.kopf, t.schwanz);
         gesamt++;
       }
       for (const [art, h] of herden) {
@@ -140,17 +197,92 @@ export default {
         h.netz.count = n; h.netz.visible = n > 0;
         if (n) { h.netz.instanceMatrix.needsUpdate = true; h.gang.needsUpdate = true; if (h.netz.instanceColor) h.netz.instanceColor.needsUpdate = true; }
       }
-      gezeigt.gesamt = gesamt;
+      gezeigt.gesamt = gesamt; gezeigt.skelette = skelette;
+      voegel.bild();
+    }
+
+    // --- Laute am Tier: Die Hoftier-Rufe der Klang-Erweiterung (E1) erklingen dort, wo gerade ein Tier der Art steht ---
+    let lautUhr = 0;
+    function versetzeLaute(dt) {
+      lautUhr -= dt;
+      if (lautUhr > 0) return;
+      lautUhr = 2.5;
+      const kl = K.erweiterungen.klang;
+      if (!kl || !kl.tiere) return;
+      for (const q of kl.tiere) {
+        q.stallOrt = q.stallOrt || q.ort;
+        const da = tiere.filter((t) => t.an && !t.versteckt && t.art === q.art);
+        if (!da.length) { q.ort = q.stallOrt; continue; }
+        const t = da[Math.floor(rnd() * da.length)];
+        q.ort = { x: t.pos.x, y: t.pos.y + 0.5, z: t.pos.z };
+      }
+    }
+
+    // --- Zuwendung: Hund, Schafe und Rinder streicheln, dem Hund Brot und dem Pferd einen Apfel geben ---
+    const Z = C.zuwendung, zuwendung = { gestreichelt: 0, gefuettert: 0, letzte: null }, pz = K.pferd.zustand;
+    const HANDHOEHE = { hund: 0.62, schaf: 0.66, rind: 1.12 };
+    const sachen = () => K.inventar.zustand.sachen;
+    K.interaktion.registriere('tier', {
+      text(ziel) {
+        if (ziel.pferd) return K.reiten.zustand.zustand === 'frei' && sachen().apfel && pz.tempo < 0.3 ? 'Apfel geben' : null;
+        const t = ziel.tier;
+        if (!t.an || t.versteckt || t.tempo > 1.2 || ['weicht', 'heim', 'raus', 'bellt', 'stall'].includes(t.zustand)) return null;
+        return t.art === 'hund' && sachen().brot ? 'Brot geben' : 'Streicheln';
+      },
+      naehe: Z.naehe,
+      ablauf(c) {
+        const ziel = c.ziel, t = ziel.tier, r = c.rechts(), k = Math.sin(Math.PI * Math.min(1, c.t / Z.dauer));
+        if (c.phase === 'beginn') { c.daten.gabe = ziel.pferd ? 'apfel' : t.art === 'hund' && sachen().brot ? 'brot' : null; c.daten.getan = false; c.weiter('hand'); }
+        if (t) t.daten.halt = 1.2;
+        // Hand zum Tier; beim Streicheln fährt sie ein Stück hin und her
+        const streich = c.daten.gabe ? 0 : Math.sin(c.t * 6.5) * 0.07;
+        c.pose.hand[r].set(ziel.x + Math.sin(c.f.gier) * streich, ziel.y + ziel.hoehe, ziel.z + Math.cos(c.f.gier) * streich);
+        c.pose.handGewicht[r] = k; c.pose.neigung = (ziel.hoehe < 0.8 ? 0.42 : 0.12) * k;
+        if (c.t >= Z.dauer * 0.5 && !c.daten.getan) {
+          c.daten.getan = true;
+          const gabe = c.daten.gabe;
+          if (gabe && !K.inventar.gib(gabe)) return true;
+          if (gabe) zuwendung.gefuettert++; else zuwendung.gestreichelt++;
+          zuwendung.letzte = { tier: ziel.pferd ? 'pferd' : t.id, gabe };
+          if (ziel.pferd) { pz.ausdauer = pz.ausdauerMax; pz.erschoepft = false; if (K.pferdeton.schnauben) K.pferdeton.schnauben(0.7); K.ui.meldung('Das Pferd nimmt den Apfel.'); }
+          else if (t.art === 'hund') {
+            // Wer ihn füttert, den kennt er: Er begleitet länger und bellt nachts nicht mehr
+            t.daten.bekannt = Math.max(t.daten.bekannt || 0, gabe ? Z.bekanntSek : Z.bekanntSek * 0.2); t.daten.pause = 0;
+            if (t.zustand === 'liegt') { t.zustand = 'bei'; }
+            t.uhr = C.hund.folgtSek * (gabe ? 2.5 : 1.5);
+            if (gabe) K.ui.meldung('Der Hund frisst das Brot.');
+          } else if (rnd() < 0.5 && t.A.laut) V.laut(t, t.A.laut[0], t.A.laut[1]);
+          K.ereignisse.melde('tier', { art: gabe ? 'gefuettert' : 'gestreichelt', tier: zuwendung.letzte.tier, gabe });
+        }
+        return c.t >= Z.dauer;
+      },
+    });
+    // (schon auf dem Weg zum Tier bleibt es stehen, statt auszuweichen)
+    K.ereignisse.an('interaktion', (d) => { if (d.phase === 'start' && d.art === 'tier' && d.ziel && d.ziel.tier) d.ziel.tier.daten.halt = 6; });
+    const ziele = tiere.filter((t) => HANDHOEHE[t.art]).map((t) => K.interaktion.fuegeZielHinzu({ art: 'tier', id: `tier-${t.id}`, x: 0, y: -999, z: 0, r: 2.0, tier: t, hoehe: HANDHOEHE[t.art] }));
+    const pferdeziel = K.interaktion.fuegeZielHinzu({ art: 'tier', id: 'tier-pferd', x: 0, y: -999, z: 0, r: 2.0, pferd: true, hoehe: 1.35 });
+    function versetzeZiele() {
+      for (const q of ziele) {
+        const t = q.tier, da = t.an && !t.versteckt && t.wach;
+        q.aktiv = da;
+        if (!da) continue;
+        // (Griff an Hals bzw. Rücken: ein Stück vor der Mitte des Tiers)
+        const vor = (t.A.gestalt.laenge || 0.6) * 0.22 * t.groesse;
+        q.x = t.pos.x + Math.sin(t.gier) * vor; q.z = t.pos.z + Math.cos(t.gier) * vor; q.y = t.pos.y - t.liegt * 0.3; q.hoehe = HANDHOEHE[t.art] * t.groesse * (1 - 0.35 * t.liegt);
+      }
+      const frei = K.reiten.zustand.zustand === 'frei';
+      pferdeziel.aktiv = frei;
+      if (frei) { pferdeziel.x = pz.pos.x + Math.sin(pz.gier) * 1.15; pferdeziel.z = pz.pos.z + Math.cos(pz.gier) * 1.15; pferdeziel.y = pz.pos.y; }
     }
 
     wendeStufeAn(stufe);
     return {
-      tiere, herden, gezeigt, verhalten: V, zaun, STALL,
-      schritt(dt, lage) { V.schritt(dt, lage); },
+      tiere, herden, gezeigt, verhalten: V, voegel, zaun, STALL, zuwendung,
+      schritt(dt, lage) { V.schritt(dt, lage); if (!lage.raffer) voegel.schritt(dt, V.L); versetzeLaute(dt); versetzeZiele(); },
       bild,
       qualitaet(q, name) { wendeStufeAn(name); },
-      neu() { V.neu(); },
-      wende() { V.neu(); },
+      neu() { V.neu(); voegel.neu(); },
+      wende() { V.neu(); voegel.neu(); },
     };
   },
 };

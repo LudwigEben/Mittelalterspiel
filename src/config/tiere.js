@@ -36,7 +36,7 @@ export default {
     lautWeite: 70,           // m, Hörweite der Laute
     // Hofhund
     hund: {
-      kommtAb: 13, bleibtBei: 1.7, folgtSek: 22, leine: 46,   // m, m, s, m (weiter folgt er vom Hof nicht)
+      kommtAb: 13, bleibtBei: 1.3, folgtSek: 22, leine: 46,   // m, m, s, m (weiter folgt er vom Hof nicht)
       bellAb: 24, bellSek: [1.1, 2.4], bellDauer: 11, bellPegel: 0.6, bellWeite: 150,
       wedeln: 9, wedelWeite: 0.55,     // rad/s, rad
     },
