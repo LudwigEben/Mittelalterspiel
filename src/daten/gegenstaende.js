@@ -65,13 +65,17 @@ export const WAFFEN = {
 // Gegenstände zum Aufheben und Mitführen (Stufe 4a). Das Gewicht ist vorerst nur eine Angabe ohne Wirkung
 // (nicht auf Tempo, Ausdauer oder Schwimmen). reichbar: lässt sich einem Dorfbewohner reichen.
 export const SACHEN = {
-  brot:       { name: 'Brot',       kg: 0.5,  reichbar: true },
+  brot:       { name: 'Brot',       kg: 0.5,  reichbar: true, essbar: true },
   krug:       { name: 'Krug',       kg: 0.9,  reichbar: true },
-  apfel:      { name: 'Apfel',      kg: 0.15, reichbar: true },
+  apfel:      { name: 'Apfel',      kg: 0.15, reichbar: true, essbar: true },
   holzscheit: { name: 'Holzscheit', kg: 1.2,  reichbar: true },
   messer:     { name: 'Messer',     kg: 0.2 },
   seil:       { name: 'Seil',       kg: 1.1 },
   beutel:     { name: 'Beutel',     kg: 0.3 },
+  // Experiment (Etappe E8, Aufträge): essbar = lässt sich im Inventar essen; die drei folgenden gehören zu Aufträgen
+  eimer:       { name: 'Eimer (leer)',         kg: 1.4 },
+  wassereimer: { name: 'Eimer voll Wasser',    kg: 9.5 },
+  fundbeutel:  { name: 'Beutel der Mechthild', kg: 0.4 },
 };
 
 // Ausstattung des Knappen zu Spielbeginn: einfache Kleidung und Übungswaffe

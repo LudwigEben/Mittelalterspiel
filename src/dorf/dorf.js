@@ -637,6 +637,10 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     messer: () => mergeGeometries([faerbe(box(0.16, 0.012, 0.03, 0.08, 0.012, 0), 0xb9bcc2), faerbe(box(0.1, 0.022, 0.026, -0.05, 0.012, 0), 0x4f3a26)]),
     seil: () => faerbe(new THREE.TorusGeometry(0.14, 0.028, 5, 12).rotateX(P / 2).translate(0, 0.03, 0), 0xb6a47a),
     beutel: () => mergeGeometries([faerbe(new THREE.SphereGeometry(0.09, 7, 5).scale(1, 0.85, 1).translate(0, 0.075, 0), 0x6e5238), faerbe(new THREE.ConeGeometry(0.045, 0.07, 6).translate(0, 0.17, 0), 0x5a432e)]),
+    // Experiment (Etappe E8): Eimer und der verlorene Beutel aus den Aufträgen
+    eimer: () => faerbe(walze(0.15, 0.12, 0.26, 0, 0.13, 0, 9), 0x7a5a3a),
+    wassereimer: () => mergeGeometries([faerbe(walze(0.15, 0.12, 0.26, 0, 0.13, 0, 9), 0x7a5a3a), faerbe(walze(0.135, 0.135, 0.02, 0, 0.255, 0, 9), 0x5d7f8c)]),
+    fundbeutel: () => mergeGeometries([faerbe(new THREE.SphereGeometry(0.09, 7, 5).scale(1, 0.85, 1).translate(0, 0.075, 0), 0x8a3f2c), faerbe(new THREE.ConeGeometry(0.045, 0.07, 6).translate(0, 0.17, 0), 0x5a432e)]),
   };
   const sachFormen = {}, sachen = [], sachGruppe = new THREE.Group();
   gruppe.add(sachGruppe);
