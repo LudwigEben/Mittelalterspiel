@@ -21,7 +21,7 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | E5 | Dorf-Optik | Lehmputz, Strohdach, Holz, Stein, Flechtzaun, Schnee auf Dächern, Gärten, Äcker | fertig |
 | E6 | Tiere | Hoftiere und Wild mit Verhalten und Fährten, Vogelschwärme | offen |
 | E7 | Kodex | Einträge durch Entdecken, mit Quellenstatus | offen |
-| E8 | Aufträge und Ruf | kleine Aufträge im Dorf, Journal, Belohnung, Eigentum | offen |
+| E8 | Aufträge und Ruf | kleine Aufträge im Dorf, Journal, Belohnung, Eigentum | in Arbeit (Gespräch, erster Auftrag, Journal geprüft) |
 | E9 | Tätigkeiten | Lagerfeuer anlegen, Angeln, Mühle (Brettspiel), Pferd rufen und füttern | offen |
 | E10 | Figuren | glattere Figur, Stoffstruktur, Pferd mit Sattel, Bewohner in Tracht der Zeit | offen |
 | E11 | Oberfläche und Musik | Pergament-Optik, Schrift, Melodien der Zeit | offen |

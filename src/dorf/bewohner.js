@@ -197,6 +197,8 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
   for (const b of liste) stelle(b);
   return {
     gruppe, liste, ziele, sprech, aktualisiere, stosse, halte, sprich, danke,
+    // Experiment (Etappe E8): eigener Satz in der Sprechblase; Platzhalterfigur für weitere Leute (Hirte an der Furt)
+    sage, baueFigur: baue,
     setzeQualitaet(q) { anzahl = q.bewohner; sicht = q.bewohnerSicht; },
   };
 }
