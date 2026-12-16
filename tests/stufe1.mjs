@@ -186,7 +186,8 @@ try {
 
   // Automatische Qualität (nur prüfbar, wenn der Headless-Browser langsam genug ist)
   await z(seite, () => { const s = window.__spiel; s.qualitaet.setzeModus('auto'); s.qualitaet.setzeStufe('hoch'); });
-  await warte(4500);
+  // (Frist statt fester Pause: Auf einem langsamen Rechner dauern schon wenige Bilder länger als 4,5 s)
+  await warte(4500); await bis(seite, () => window.__spiel.qualitaet.zustand.stufe !== 'hoch', null, 30000);
   const qa = await z(seite, () => ({ ...window.__spiel.qualitaet.zustand }));
   if (qa.fps < qa.ziel * 0.9) pruefe('Automatik stuft bei niedriger Bildrate ab', qa.stufe !== 'hoch', `${qa.fps.toFixed(0)} B/s → ${qa.stufe}`);
   else console.log(`  –     Automatik-Abstufung nicht prüfbar (Headless-Browser zu schnell: ${qa.fps.toFixed(0)} B/s)`);

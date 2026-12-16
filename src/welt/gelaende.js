@@ -241,6 +241,9 @@ export function erzeugeGelaende(W) {
   };
   const pos = new Float32Array(n1 * n1 * 3);
   const col = new Float32Array(n1 * n1 * 3);
+  // Anteile der Untergrundarten je Eckpunkt für den Boden mit Texturen (Experiment, src/welt/boden.js):
+  // boden = (Wald, Hof, Wegsaum, Sand), boden2 = (Höhe unter dem Wasserpegel in m, Matschfläche)
+  const bod = new Float32Array(n1 * n1 * 4), bod2 = new Float32Array(n1 * n1 * 2);
   const c = new THREE.Color();
   for (let iz = 0; iz < n1; iz++) {
     for (let ix = 0; ix < n1; ix++) {
@@ -250,17 +253,25 @@ export function erzeugeGelaende(W) {
 
       const fleck = R.fbm(x / 23, z / 23, 2) * 0.5 + 0.5;
       c.copy(FARBEN.gras).lerp(FARBEN.grasHell, fleck);
-      c.lerp(FARBEN.waldboden, glattstufe(W.wald.schwelle - 0.05, W.wald.schwelle + 0.25, waldwert(x, z)) * 0.85);
+      const aWald = glattstufe(W.wald.schwelle - 0.05, W.wald.schwelle + 0.25, waldwert(x, z));
+      c.lerp(FARBEN.waldboden, aWald * 0.85);
       gefaelle(x, z, g);
       c.lerp(FARBEN.fels, glattstufe(0.6, 0.95, Math.hypot(g.x, g.z)));
+      let aHof = 0, aSand = 0, aMatsch = 0;
       for (const e of ebenen) {
-        c.lerp(FARBEN.hof, 1 - glattstufe(e.radius - 3, e.radius + 4, Math.hypot(x - e.x, z - e.z)));
+        const a = 1 - glattstufe(e.radius - 3, e.radius + 4, Math.hypot(x - e.x, z - e.z));
+        c.lerp(FARBEN.hof, a); aHof = Math.max(aHof, a);
       }
-      c.lerp(FARBEN.weg, (1 - glattstufe(-0.4, 1.6, wegAbstand(x, z))) * 0.8);
+      const aWeg = 1 - glattstufe(-0.4, 1.6, wegAbstand(x, z));
+      c.lerp(FARBEN.weg, aWeg * 0.8);
       for (const fl of flaechen) {
-        if (FARBEN[fl.art]) c.lerp(FARBEN[fl.art], 1 - glattstufe(fl.radius - 1.5, fl.radius + 1, Math.hypot(x - fl.x, z - fl.z)));
+        const a = 1 - glattstufe(fl.radius - 1.5, fl.radius + 1, Math.hypot(x - fl.x, z - fl.z));
+        if (FARBEN[fl.art]) c.lerp(FARBEN[fl.art], a);
+        if (fl.art === 'sand') aSand = Math.max(aSand, a); else if (fl.art === 'matsch') aMatsch = Math.max(aMatsch, a);
       }
       const p = wasserpegel(x, z);
+      bod[i * 4] = aWald; bod[i * 4 + 1] = aHof; bod[i * 4 + 2] = aWeg; bod[i * 4 + 3] = aSand;
+      bod2[i * 2] = p === -Infinity ? -3 : klemme(p - h, -3, 3); bod2[i * 2 + 1] = aMatsch;
       if (p !== -Infinity) {
         c.lerp(FARBEN.ufer, 1 - glattstufe(p + 0.1, p + 0.5, h));
         c.lerp(FARBEN.grund, glattstufe(0.1, 0.8, p - h));
@@ -280,6 +291,8 @@ export function erzeugeGelaende(W) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('boden', new THREE.BufferAttribute(bod, 4));
+  geo.setAttribute('boden2', new THREE.BufferAttribute(bod2, 2));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
@@ -305,36 +318,41 @@ export function erzeugeGelaende(W) {
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   }));
   const pl = { x: 0, z: 0, rx: 0, rz: 0 };
+  // (alle Wege in einem Netz: ein Zeichenaufruf; weg = Abstand von der Mitte in m, Strecke in m, halbe Breite)
+  const p3 = [], c4 = [], ind = [], wq = [];
   for (const w of wege) {
-    const schritte = Math.ceil(w.linie.laenge / 1.5);
+    const schritte = Math.ceil(w.linie.laenge / 1.5), basis = p3.length / 3;
     const quer = [-w.breite / 2 - 0.7, -w.breite / 2 + 0.25, 0, w.breite / 2 - 0.25, w.breite / 2 + 0.7];
     const alpha = [0, 0.95, 0.95, 0.95, 0];
-    const p3 = [], c4 = [], ind = [];
     for (let i = 0; i <= schritte; i++) {
-      punktAufLinie(w.linie, (i / schritte) * w.linie.laenge, pl);
+      const strecke = (i / schritte) * w.linie.laenge;
+      punktAufLinie(w.linie, strecke, pl);
       const ton = 0.92 + 0.12 * R.rausch2(pl.x / 6, pl.z / 6);
       for (let q = 0; q < 5; q++) {
         const x = pl.x - pl.rz * quer[q], z = pl.z + pl.rx * quer[q];
         p3.push(x, hoehe(x, z) + 0.05, z);
         c4.push(FARBEN.weg.r * ton, FARBEN.weg.g * ton, FARBEN.weg.b * ton, alpha[q]);
+        wq.push(quer[q], strecke, w.breite / 2);
       }
       if (i > 0) {
         for (let q = 0; q < 4; q++) {
-          const a = (i - 1) * 5 + q, b = i * 5 + q;
+          const a = basis + (i - 1) * 5 + q, b = basis + i * 5 + q;
           ind.push(a, a + 1, b, a + 1, b + 1, b);
         }
       }
     }
-    const wg = new THREE.BufferGeometry();
-    wg.setAttribute('position', new THREE.Float32BufferAttribute(p3, 3));
-    wg.setAttribute('color', new THREE.Float32BufferAttribute(c4, 4));
-    wg.setIndex(ind);
-    wg.computeVertexNormals();
-    const band = new THREE.Mesh(wg, wegMat);
-    band.receiveShadow = true;
-    band.renderOrder = 1;
-    gruppe.add(band);
   }
+  const wg = new THREE.BufferGeometry();
+  wg.setAttribute('position', new THREE.Float32BufferAttribute(p3, 3));
+  wg.setAttribute('color', new THREE.Float32BufferAttribute(c4, 4));
+  wg.setAttribute('weg', new THREE.Float32BufferAttribute(wq, 3));
+  wg.setIndex(ind);
+  wg.computeVertexNormals();
+  const wegNetz = new THREE.Mesh(wg, wegMat);
+  wegNetz.receiveShadow = true;
+  wegNetz.renderOrder = 1;
+  wegNetz.name = 'wege';
+  gruppe.add(wegNetz);
 
   // Wasserflächen
   const wasserMat = new THREE.MeshPhongMaterial({
@@ -383,7 +401,7 @@ export function erzeugeGelaende(W) {
   }
 
   return {
-    daten: W, gruppe, netz, ebenen, teiche, grundhoehe, setzeEis,
+    daten: W, gruppe, netz, wegNetz, umland, ebenen, teiche, grundhoehe, setzeEis,
     setzeUeberzug(fn) { ueberzug = fn; },
     get eisTraegt() { return eisTraegt; }, get eis() { return eisAnteil; },
     hoehe, gefaelle, wasserpegel, wassertiefe, wegAbstand, wegBaumfrei, inEbene, waldwert, untergrund,

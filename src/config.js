@@ -677,6 +677,7 @@ export const CONFIG = {
       messfensterSek: 3,
       hochNachSek: 12,      // so lange muss die Bildrate komfortabel sein, bevor hochgestuft wird
       sperreNachAbstufungSek: 180,
+      langsamBilder: 3,     // so viele Bilder in Folge über einer halben Sekunde stufen sofort ab (Experiment)
     },
   },
 

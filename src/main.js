@@ -686,11 +686,11 @@ function baue() {
   const blase = new THREE.Vector3();
   function bild(jetzt) {
     requestAnimationFrame(bild);
-    const echtDt = Math.min(0.25, Math.max(0.0001, (jetzt - letzte) / 1000));
+    const rohDt = Math.max(0.0001, (jetzt - letzte) / 1000), echtDt = Math.min(0.25, rohDt);
     letzte = jetzt;
     const dt = Math.min(echtDt, 0.05);
     const aktiv = spiel.laeuft && !spiel.pausiert;
-    qualitaet.messe(echtDt, !aktiv || document.hidden);
+    qualitaet.messe(rohDt, !aktiv || document.hidden);   // (ungekappt: sehr langsame Bilder zählen als solche)
 
     if (aktiv) {
       const e = eingabe.lies();

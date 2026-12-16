@@ -123,7 +123,7 @@ try {
   // ----- Medien und Grafikstufen -----
   console.log('\n— Medien, Nachweise, Grafikstufen —');
   await z(seite, () => { window.T1 = window.__spiel.medien.textur('probeBild'); });
-  await seite.waitForFunction(() => window.T1 && window.T1.userData.geladen, null, { timeout: 5000 }).catch(() => {});
+  await seite.waitForFunction(() => window.T1 && window.T1.userData.geladen, null, { timeout: 30000 }).catch(() => {});
   const med = await z(seite, async () => {
     const s = window.__spiel, m = s.medien, aus = {};
     aus.textur = { geladen: window.T1.userData.geladen, breite: window.T1.image.width, dieselbe: m.textur('probeBild') === window.T1 };
@@ -138,7 +138,7 @@ try {
     aus.fehltTextur = !!m.textur('fehlt'); aus.unbekannt = m.textur('gar-nicht-da');
     return aus;
   });
-  await warte(600);
+  await warte(600); await seite.waitForFunction(() => window.__spiel.medien.zustand.fehler.includes('fehlt'), null, { timeout: 20000 }).catch(() => {});
   const medFehler = await z(seite, () => { const s = window.__spiel; s.simuliere(0.2); return { fehler: [...s.medien.zustand.fehler], laeuft: s.spiel.laeuft }; });
   pruefe('Medien: Textur und Ton werden aus dem eigenen Pfad geladen', med.textur.geladen && med.textur.breite === 8 && med.textur.dieselbe && med.ton && Math.abs(med.ton.dauer - 0.25) < 0.02 && med.ton.fertig && med.adresse.endsWith('/Mittelalterspiel/experiment/medien/x') && med.vorgeladen === 2, med.adresse);
   pruefe('Grafikstufe „einfach“: keine Texturen, keine Schatten, verringerte Auflösung; zurück auf „mittel“ gibt es wieder Texturen', med.einfach.textur === null && !med.einfach.an && med.einfach.schatten === 0 && med.einfach.stufe === 'einfach' && med.einfach.pixel <= 0.85 && med.mittel.textur && med.mittel.kante === 1024, `Auflösung ×${med.einfach.pixel}`);

@@ -1,0 +1,14 @@
+{
+  "wiese": {"vorlage": "grass_green_d.jpg", "ziel": [90, 122, 56], "anteil": 0.85, "ausgleich": 0.75, "meter": 4.5, "kontrast": 0.85, "saettigung": 0.9},
+  "kraut": {"vorlage": "grass_ground_d.jpg", "ziel": [86, 110, 54], "anteil": 0.75, "ausgleich": 0.7, "meter": 5, "kontrast": 0.9},
+  "wald": {"vorlage": "grass_mix_d.jpg", "ziel": [80, 84, 48], "anteil": 0.7, "ausgleich": 0.7, "meter": 5},
+  "laub": {"vorlage": "grass_autumn_orn_d.jpg", "ziel": [128, 92, 44], "anteil": 0.5, "ausgleich": 0.6, "meter": 3.5, "gruppe": "boden-herbst"},
+  "weg": {"vorlage": "ground_dirty_d.jpg", "ziel": [126, 103, 60], "anteil": 0.9, "ausgleich": 0.5, "meter": 5, "saettigung": 0.85, "kontrast": 0.9},
+  "matsch": {"vorlage": "ground_mud2_d.jpg", "ziel": [86, 68, 48], "anteil": 0.8, "ausgleich": 0.6, "meter": 4, "saettigung": 0.8},
+  "fels": {"vorlage": "mntn_gray_d.jpg", "ziel": [128, 126, 114], "anteil": 0.5, "ausgleich": 0.5, "meter": 7},
+  "sand": {"vorlage": "ground_mud3_d.jpg", "ziel": [200, 178, 124], "anteil": 0.7, "ausgleich": 0.5, "meter": 4},
+  "schnee": {"vorlage": "snow3_d.jpg", "ziel": [232, 237, 242], "anteil": 0.8, "ausgleich": 0.3, "meter": 6, "kontrast": 1.6, "guete": 84},
+  "hof": {"vorlage": "ground_mud_d.jpg", "ziel": [146, 126, 80], "anteil": 0.9, "ausgleich": 0.6, "meter": 3.4, "saettigung": 0.7, "kontrast": 0.72},
+  "fels_n": {"vorlage": "mntn_dark_n.jpg", "normale": true, "meter": 7, "guete": 76, "gruppe": "boden-fein"},
+  "erde_n": {"vorlage": "ground_mud_n.jpg", "normale": true, "meter": 3.4, "guete": 76, "gruppe": "boden-fein"}
+}

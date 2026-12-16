@@ -9,6 +9,138 @@
   "nennung": false
  },
  {
+  "datei": "texturen/boden_erde_n.jpg",
+  "titel": "Bodentextur „Erde mit Steinen (Normalen)“",
+  "urheber": "Nobiax/yughues („Free tiling textures pack“, Nr. 105), bearbeitet von CryHam (Stunt Rally)",
+  "quelle": "https://github.com/stuntrally/stuntrally3/blob/639dcb83806e2da3d0aa94663521f532642a45e5/data/textures/terrain/ground_mud_n.jpg (Lizenzangabe: _terrain.txt im selben Verzeichnis)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-16",
+  "nennung": false,
+  "bearbeitung": "neu komprimiert"
+ },
+ {
+  "datei": "texturen/boden_fels_n.jpg",
+  "titel": "Bodentextur „Fels (Normalen)“",
+  "urheber": "Nobiax/yughues („Free tiling textures pack“, Nr. 219), bearbeitet von CryHam (Stunt Rally)",
+  "quelle": "https://github.com/stuntrally/stuntrally3/blob/639dcb83806e2da3d0aa94663521f532642a45e5/data/textures/terrain/mntn_dark_n.jpg (Lizenzangabe: _terrain.txt im selben Verzeichnis)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-16",
+  "nennung": false,
+  "bearbeitung": "neu komprimiert"
+ },
+ {
+  "datei": "texturen/boden_fels*",
+  "titel": "Bodentextur „Fels“",
+  "urheber": "Nobiax/yughues („Free tiling textures pack“, Nr. 219), bearbeitet von CryHam (Stunt Rally)",
+  "quelle": "https://github.com/stuntrally/stuntrally3/blob/639dcb83806e2da3d0aa94663521f532642a45e5/data/textures/terrain/mntn_gray_d.jpg (Lizenzangabe: _terrain.txt im selben Verzeichnis)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-16",
+  "nennung": false,
+  "bearbeitung": "großflächige Helligkeit ausgeglichen, Farbton angepasst, neu komprimiert (1024 und 512 Bildpunkte)"
+ },
+ {
+  "datei": "texturen/boden_hof*",
+  "titel": "Bodentextur „festgetretener Hof“",
+  "urheber": "Nobiax/yughues („Free tiling textures pack“, Nr. 105), bearbeitet von CryHam (Stunt Rally)",
+  "quelle": "https://github.com/stuntrally/stuntrally3/blob/639dcb83806e2da3d0aa94663521f532642a45e5/data/textures/terrain/ground_mud_d.jpg (Lizenzangabe: _terrain.txt im selben Verzeichnis)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-16",
+  "nennung": false,
+  "bearbeitung": "großflächige Helligkeit ausgeglichen, Farbton angepasst, neu komprimiert (1024 und 512 Bildpunkte)"
+ },
+ {
+  "datei": "texturen/boden_kraut*",
+  "titel": "Bodentextur „Wiese mit Kräutern“",
+  "urheber": "Nobiax/yughues („Free tiling textures pack“, Nr. 91), bearbeitet von CryHam (Stunt Rally)",
+  "quelle": "https://github.com/stuntrally/stuntrally3/blob/639dcb83806e2da3d0aa94663521f532642a45e5/data/textures/terrain/grass_ground_d.jpg (Lizenzangabe: _terrain.txt im selben Verzeichnis)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-16",
+  "nennung": false,
+  "bearbeitung": "großflächige Helligkeit ausgeglichen, Farbton angepasst, neu komprimiert (1024 und 512 Bildpunkte)"
+ },
+ {
+  "datei": "texturen/boden_laub*",
+  "titel": "Bodentextur „Herbstlaub“",
+  "urheber": "Nobiax/yughues („Free tiling textures pack“, Nr. 85), bearbeitet von CryHam (Stunt Rally)",
+  "quelle": "https://github.com/stuntrally/stuntrally3/blob/639dcb83806e2da3d0aa94663521f532642a45e5/data/textures/terrain/grass_autumn_orn_d.jpg (Lizenzangabe: _terrain.txt im selben Verzeichnis)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-16",
+  "nennung": false,
+  "bearbeitung": "großflächige Helligkeit ausgeglichen, Farbton angepasst, neu komprimiert (1024 und 512 Bildpunkte)"
+ },
+ {
+  "datei": "texturen/boden_matsch*",
+  "titel": "Bodentextur „Matsch“",
+  "urheber": "Nobiax/yughues („Free tiling textures pack“, Nr. 46), bearbeitet von CryHam (Stunt Rally)",
+  "quelle": "https://github.com/stuntrally/stuntrally3/blob/639dcb83806e2da3d0aa94663521f532642a45e5/data/textures/terrain/ground_mud2_d.jpg (Lizenzangabe: _terrain.txt im selben Verzeichnis)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-16",
+  "nennung": false,
+  "bearbeitung": "großflächige Helligkeit ausgeglichen, Farbton angepasst, neu komprimiert (1024 und 512 Bildpunkte)"
+ },
+ {
+  "datei": "texturen/boden_sand*",
+  "titel": "Bodentextur „Sand“",
+  "urheber": "ambientCG (Ground050, https://ambientcg.com/view?id=Ground050), übernommen aus Stunt Rally",
+  "quelle": "https://github.com/stuntrally/stuntrally3/blob/639dcb83806e2da3d0aa94663521f532642a45e5/data/textures/terrain/ground_mud3_d.jpg (Lizenzangabe: _terrain.txt im selben Verzeichnis)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-16",
+  "nennung": false,
+  "bearbeitung": "großflächige Helligkeit ausgeglichen, Farbton angepasst, neu komprimiert (1024 und 512 Bildpunkte)"
+ },
+ {
+  "datei": "texturen/boden_schnee*",
+  "titel": "Bodentextur „Schnee“",
+  "urheber": "ambientCG (Snow008A, https://ambientcg.com/view?id=Snow008A), übernommen aus Stunt Rally",
+  "quelle": "https://github.com/stuntrally/stuntrally3/blob/639dcb83806e2da3d0aa94663521f532642a45e5/data/textures/terrain/snow3_d.jpg (Lizenzangabe: _terrain.txt im selben Verzeichnis)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-16",
+  "nennung": false,
+  "bearbeitung": "großflächige Helligkeit ausgeglichen, Farbton angepasst, neu komprimiert (1024 und 512 Bildpunkte)"
+ },
+ {
+  "datei": "texturen/boden_wald*",
+  "titel": "Bodentextur „Waldboden mit Laub“",
+  "urheber": "Nobiax/yughues („Free tiling textures pack“, Nr. 216), bearbeitet von CryHam (Stunt Rally)",
+  "quelle": "https://github.com/stuntrally/stuntrally3/blob/639dcb83806e2da3d0aa94663521f532642a45e5/data/textures/terrain/grass_mix_d.jpg (Lizenzangabe: _terrain.txt im selben Verzeichnis)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-16",
+  "nennung": false,
+  "bearbeitung": "großflächige Helligkeit ausgeglichen, Farbton angepasst, neu komprimiert (1024 und 512 Bildpunkte)"
+ },
+ {
+  "datei": "texturen/boden_weg*",
+  "titel": "Bodentextur „Erdweg“",
+  "urheber": "ambientCG (Ground047, https://ambientcg.com/view?id=Ground047), übernommen aus Stunt Rally",
+  "quelle": "https://github.com/stuntrally/stuntrally3/blob/639dcb83806e2da3d0aa94663521f532642a45e5/data/textures/terrain/ground_dirty_d.jpg (Lizenzangabe: _terrain.txt im selben Verzeichnis)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-16",
+  "nennung": false,
+  "bearbeitung": "großflächige Helligkeit ausgeglichen, Farbton angepasst, neu komprimiert (1024 und 512 Bildpunkte)"
+ },
+ {
+  "datei": "texturen/boden_wiese*",
+  "titel": "Bodentextur „Wiese“",
+  "urheber": "Nobiax/yughues („Free tiling textures pack“, Nr. 92, 163, 168), bearbeitet von CryHam (Stunt Rally)",
+  "quelle": "https://github.com/stuntrally/stuntrally3/blob/639dcb83806e2da3d0aa94663521f532642a45e5/data/textures/terrain/grass_green_d.jpg (Lizenzangabe: _terrain.txt im selben Verzeichnis)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-16",
+  "nennung": false,
+  "bearbeitung": "großflächige Helligkeit ausgeglichen, Farbton angepasst, neu komprimiert (1024 und 512 Bildpunkte)"
+ },
+ {
   "datei": "ton/aeste.mp3",
   "titel": "Winterwind in kahlen Ästen (Schleife)",
   "urheber": "kyles",

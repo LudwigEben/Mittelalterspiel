@@ -32,6 +32,25 @@ export function erzeugeMedien({ ton, ereignisse, renderer }) {
   // Datei der passenden Größe: auf kleinen Stufen die kleine Fassung, falls vorhanden
   const dateiVon = (e) => (zustand.kante <= 512 && e.klein ? e.klein : e.datei);
 
+  // Bild einer Textur (nach)laden und einsetzen; auch beim Wechsel zwischen kleiner und großer Fassung
+  function ladeBild(id, e, t) {
+    const datei = dateiVon(e);
+    t.userData.datei = datei;
+    zustand.offen++;
+    const bild = new Image();
+    bild.onload = () => {
+      if (t.userData.datei !== datei) { zustand.offen = Math.max(0, zustand.offen - 1); return; }   // inzwischen überholt
+      if (t.userData.geladen) zustand.bytes -= t.image.naturalWidth * t.image.naturalHeight * 4;
+      t.dispose();                    // die Größe ändert sich: Speicher der Grafikkarte neu anlegen
+      t.image = bild; t.needsUpdate = true; t.userData.geladen = true;
+      zustand.offen = Math.max(0, zustand.offen - 1); zustand.geladen++;
+      zustand.bytes += bild.naturalWidth * bild.naturalHeight * 4;
+      ereignisse.melde('medium', { id, art: 'textur' });
+    };
+    bild.onerror = () => scheitert(id, 'Bild fehlt oder ist defekt');
+    bild.src = adresse(datei);
+  }
+
   // Textur: sofort nutzbar (zunächst ein neutraler Bildpunkt), das Bild wird nachgeladen und eingesetzt.
   // Auf der Stufe „einfach“ gibt es keine Texturen (Rückgabe null): Aufrufer fallen auf Farben zurück.
   function textur(id) {
@@ -51,17 +70,7 @@ export function erzeugeMedien({ ton, ereignisse, renderer }) {
     t.needsUpdate = true;
     t.userData.geladen = false;
     texturen.set(id, t);
-    zustand.offen++;
-    const bild = new Image();
-    bild.onload = () => {
-      t.dispose();                    // die Größe ändert sich: Speicher der Grafikkarte neu anlegen
-      t.image = bild; t.needsUpdate = true; t.userData.geladen = true;
-      zustand.offen = Math.max(0, zustand.offen - 1); zustand.geladen++;
-      zustand.bytes += bild.naturalWidth * bild.naturalHeight * 4;
-      ereignisse.melde('medium', { id, art: 'textur' });
-    };
-    bild.onerror = () => scheitert(id, 'Bild fehlt oder ist defekt');
-    bild.src = adresse(dateiVon(e));
+    ladeBild(id, e, t);
     return t;
   }
 
@@ -129,7 +138,12 @@ export function erzeugeMedien({ ton, ereignisse, renderer }) {
     zustand.texturenAn = an;
     zustand.kante = q.texturen || 0;
     zustand.anisotropie = Math.max(1, Math.min(q.anisotropie || 1, renderer ? renderer.capabilities.getMaxAnisotropy() : 1));
-    for (const t of texturen.values()) { if (t.anisotropy !== zustand.anisotropie) { t.anisotropy = zustand.anisotropie; t.needsUpdate = true; } }
+    for (const [id, t] of texturen) {
+      if (t.anisotropy !== zustand.anisotropie) { t.anisotropy = zustand.anisotropie; t.needsUpdate = true; }
+      // (Stufenwechsel: Texturen mit kleiner Fassung in der passenden Größe nachladen)
+      const e = verzeichnis[id];
+      if (an && e && e.klein && t.userData.datei !== dateiVon(e)) ladeBild(id, e, t);
+    }
     if (an !== vorher) ereignisse.melde('texturen', { an });
   }
 

@@ -9,7 +9,7 @@ export function erzeugeQualitaet(anwenden, istTablet) {
     fps: 0, frameMs: 0,
     ziel: istTablet() ? A.zielTablet : A.zielComputer,
   };
-  let bilder = 0, zeit = 0, gutSeit = 0;
+  let bilder = 0, zeit = 0, gutSeit = 0, lang = 0;
   const gescheitert = {};   // Stufe -> Zeitpunkt, bis zu dem sie nicht erneut versucht wird
   let uhr = 0;
 
@@ -28,7 +28,20 @@ export function erzeugeQualitaet(anwenden, istTablet) {
   function messe(dt, pausiert) {
     uhr += dt;
     z.frameMs = z.frameMs * 0.9 + dt * 1000 * 0.1;
-    if (pausiert || dt > 0.5) { bilder = 0; zeit = 0; return; }
+    if (pausiert) { bilder = 0; zeit = 0; lang = 0; return; }
+    if (dt > 0.5) {
+      bilder = 0; zeit = 0;
+      // Dauerhaft sehr langsam (mehrere Bilder in Folge über einer halben Sekunde): gleich abstufen. Die Messung
+      // käme sonst nie zustande, und ein schwaches Gerät bliebe auf einer zu hohen Stufe hängen.
+      const j = Q.reihenfolge.indexOf(z.stufe);
+      if (z.modus === 'auto' && ++lang >= (A.langsamBilder || 3) && j > 0) {
+        lang = 0; z.fps = 1 / dt;
+        gescheitert[z.stufe] = uhr + A.sperreNachAbstufungSek * (gescheitert[z.stufe] ? 3 : 1);
+        setzeStufe(Q.reihenfolge[j - 1]); gutSeit = 0;
+      }
+      return;
+    }
+    lang = 0;
     bilder++; zeit += dt;
     if (zeit < A.messfensterSek) return;
     z.fps = bilder / zeit;

@@ -6,6 +6,20 @@ import * as THREE from 'three';
 import { zufallsgenerator, glattstufe, mische, klemme } from '../kern/rauschen.js';
 import { CONFIG } from '../config.js';
 
+// Luftperspektive (Experiment, Etappe E2): Der Dunst setzt früher und sanfter ein als der lineare Nebel und
+// schließt erst kurz vor der Sichtweite ganz; so reißt die Ferne nicht hart ab. Gilt für alle Materialien.
+THREE.ShaderChunk.fog_fragment = /* glsl */ `
+#ifdef USE_FOG
+  #ifdef FOG_EXP2
+    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+  #else
+    float dunstWeg = clamp( ( vFogDepth - fogNear * 0.5 ) / ( fogFar - fogNear * 0.5 ), 0.0, 1.0 );
+    float fogFactor = max( 1.0 - exp( - 3.0 * dunstWeg * dunstWeg ), smoothstep( 0.72, 1.0, dunstWeg ) );
+  #endif
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+#endif
+`;
+
 const VERTEX = /* glsl */ `
 varying vec3 vRicht;
 void main() {
@@ -94,6 +108,8 @@ void main() {
   farbe = mix(farbe, uHorizont, max(uDunst * pow(1.0 - h, 3.0), uNebel * (0.6 + 0.35 * pow(1.0 - h, 2.0))));
   farbe += vec3(0.6, 0.65, 0.8) * uBlitz * 0.25;
   gl_FragColor = vec4(farbe, 1.0);
+  // (dieselbe Tonwertabstimmung wie Gelände und Figuren, damit Horizont und Dunst zusammenpassen)
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
@@ -103,7 +119,7 @@ const DAEMMER = { zenit: F(0x2b3170), horizont: F(0xd98a5e) };
 const NACHT = { zenit: F(0x04070f), horizont: F(0x0b1422), licht: F(0x8fa5d8) };
 const TRUEB = { zenit: F(0x6f7a88), horizont: F(0xa6adb4) };
 const ABENDLICHT = F(0xff9a55), GLUT = F(0xff7a2a), GLUT_TIEF = F(0xff4a2e);
-const UMGEBUNG_TAG = F(0xc6d8ff), BODEN_NACHT = F(0x2a2c24), BODEN_TAG = F(0x74694a);
+const UMGEBUNG_TAG = F(0xc6d8ff), BODEN_NACHT = F(0x2a2c24), BODEN_TAG = F(0x74694a), BODEN_SCHNEE = F(0xaab6c8);
 const WOLKE_TAG = F(0xf4f6f8), WOLKE_SCHATTEN = F(0x8e9aaa), WOLKE_REGEN = F(0x4a5260), WOLKE_NACHT = F(0x0d1118);
 
 // Einige helle Sterne und Sternbilder (Rektaszension in Stunden, Deklination in Grad): Großer Wagen,
@@ -209,9 +225,10 @@ export function erzeugeHimmel(szene, tageslauf) {
   const N = CONFIG.nacht;
   let nachtHelligkeit = N.helligkeit;   // Regler in den Einstellungen
   // Wetter (wird je Bild gesetzt): Bewölkung, Nebel, Niederschlag, Blitz (alle 0 … 1), Wind
-  const wetter = { bewoelkung: 0.12, nebel: 0, regen: 0, blitz: 0, wind: 0.2, windRichtung: 0.8 };
+  const wetter = { bewoelkung: 0.12, nebel: 0, regen: 0, blitz: 0, wind: 0.2, windRichtung: 0.8, schnee: 0 };
   function setzeWetter(w) {
     wetter.bewoelkung = w.bewoelkung; wetter.nebel = w.nebel; wetter.regen = w.niederschlag !== undefined ? w.niederschlag : w.regen;
+    wetter.schnee = w.schneedecke || 0;
     wetter.blitz = w.blitz; wetter.wind = w.windStaerke !== undefined ? w.windStaerke : w.wind; wetter.windRichtung = w.windRichtung;
   }
 
@@ -240,7 +257,8 @@ export function erzeugeHimmel(szene, tageslauf) {
     }
   }
 
-  const lichtRichtung = new THREE.Vector3();
+  const lichtRichtung = new THREE.Vector3(), himmelslicht = new THREE.Color(), rechts = new THREE.Vector3(), hoch = new THREE.Vector3(), OBEN = new THREE.Vector3(0, 1, 0);
+  const L = CONFIG.licht;
   function aktualisiere(kamera, mitte) {
     const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - zeitAlt) / 1000); zeitAlt = jetzt;
     const s = tageslauf.sonne, m = tageslauf.mond, w = tageslauf.werte, U = CONFIG.umwelt;
@@ -325,9 +343,16 @@ export function erzeugeHimmel(szene, tageslauf) {
       sonnenlicht.intensity = N.mondlicht * nachtHelligkeit * mondStark * durchWolken;
     }
     sonnenlicht.color.copy(lichtfarbe);
-    if (lichtRichtung.y < 0.05) { lichtRichtung.y = 0.05; lichtRichtung.normalize(); }
+    if (lichtRichtung.y < L.sonneMinHoehe) { lichtRichtung.y = L.sonneMinHoehe; lichtRichtung.normalize(); }
     sonnenlicht.target.position.copy(mitte);
-    sonnenlicht.position.copy(mitte).addScaledVector(lichtRichtung, 150);
+    if (sonnenlicht.castShadow && schattenRadius > 0) {
+      // Die Schattenkarte wandert mit der Figur: in ganzen Bildpunkten der Karte versetzen, sonst flimmern die Kanten
+      const punkt = (2 * schattenRadius) / sonnenlicht.shadow.mapSize.x;
+      rechts.crossVectors(OBEN, lichtRichtung).normalize(); hoch.crossVectors(lichtRichtung, rechts);
+      const a = mitte.dot(rechts), b = mitte.dot(hoch);
+      sonnenlicht.target.position.addScaledVector(rechts, Math.round(a / punkt) * punkt - a).addScaledVector(hoch, Math.round(b / punkt) * punkt - b);
+    }
+    sonnenlicht.position.copy(sonnenlicht.target.position).addScaledVector(lichtRichtung, 150);
     sonnenlicht.target.updateMatrixWorld();
 
     // Nacht: sehr wenig Umgebungslicht, etwas mehr bei Mond; die Dämmerung hellt sanft auf
@@ -335,7 +360,15 @@ export function erzeugeHimmel(szene, tageslauf) {
     const nachtlicht = (N.umgebung + mondStark * N.umgebungMond * durchWolken) * nachtHelligkeit + daemmerlicht;
     umgebung.intensity = mische(nachtlicht, 1.25 * (1 - 0.3 * trueb), tag) + wetter.blitz * 2.2;
     umgebung.color.copy(NACHT.licht).lerp(UMGEBUNG_TAG, tag).lerp(horizont, dz * 0.45 * (1 - trueb));
-    umgebung.groundColor.copy(BODEN_NACHT).lerp(BODEN_TAG, tag);
+    // Himmelslicht in der Farbe des Himmels (auf gleiche Helligkeit gebracht): blau bei klarem Himmel, grau
+    // unter Wolken, warm und violett am Abend
+    himmelslicht.copy(zenit).lerp(horizont, L.himmelHorizont + L.himmelHorizontAbend * dz);
+    const hell = himmelslicht.r * 0.3 + himmelslicht.g * 0.55 + himmelslicht.b * 0.15, soll = umgebung.color.r * 0.3 + umgebung.color.g * 0.55 + umgebung.color.b * 0.15;
+    if (hell > 1e-4) umgebung.color.lerp(himmelslicht.multiplyScalar(Math.min(4, soll / hell)), L.himmelAnteil * glattstufe(0.02, 0.3, tag));
+    // Licht von unten: Boden im Ton des Sonnenlichts (abends warm), über Schnee hell und kühl
+    umgebung.groundColor.copy(BODEN_NACHT).lerp(grau.copy(BODEN_TAG).lerp(BODEN_SCHNEE, wetter.schnee * L.schneeRueckstrahlung), tag);
+    grau.copy(lichtfarbe).lerp(TAG.licht, 1 - L.bodenWarm * sonneStark);
+    umgebung.groundColor.multiply(grau);
     letzte.tag = tag; letzte.nacht = nacht; letzte.mond = mondStark; letzte.daemmerung = dz; letzte.sterne = klar;
     letzte.sonne = sonneStark * durchWolken; letzte.schnuppen = sn.zahl; letzte.sicht = sicht;
     return letzte;

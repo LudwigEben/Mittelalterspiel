@@ -58,7 +58,7 @@ export function erzeugeSpuren(szene = null, gelaende = null) {
     const hufGeo = new THREE.RingGeometry(0.03, 0.07, 14, 1, Math.PI * 0.65, Math.PI * 1.7).rotateX(-Math.PI / 2);
     const mat = () => new THREE.MeshBasicMaterial({
       color: 0xffffff, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendEquation: THREE.AddEquation,
-      depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+      depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
     });
     fuss = new THREE.InstancedMesh(sohlenGeo, mat(), N); huf = new THREE.InstancedMesh(hufGeo, mat(), N);
     for (const m of [fuss, huf]) { m.count = 0; m.frustumCulled = false; m.renderOrder = 3; m.name = 'spuren'; szene.add(m); }
