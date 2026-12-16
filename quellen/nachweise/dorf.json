@@ -1,0 +1,4 @@
+[
+ {"datei": "texturen/dorf_flaechen.webp", "titel": "Oberflächen des Dorfs: Lehmputz, Bohlen, Balken, Bruchstein, Strohdach, Schindeln, Bohlentür, Flechtwerk, Lehmboden, Heu, Ackererde, Kalkputz (zwölf Felder)", "urheber": "dieses Projekt", "quelle": "per Skript gezeichnet (werkzeuge/dorf/baue.py)", "lizenz": "eigenes Werk", "abruf": "2026-12-16", "nennung": false},
+ {"datei": "texturen/dorf_getreide.webp", "titel": "Getreidehalme mit Ähren", "urheber": "dieses Projekt", "quelle": "per Skript gezeichnet (werkzeuge/dorf/baue.py)", "lizenz": "eigenes Werk", "abruf": "2026-12-16", "nennung": false}
+]
