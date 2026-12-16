@@ -1,0 +1,72 @@
+# Externe Quellen: Beschaffungswege und Fundstellen
+
+Stand 2026-12-15/16. Ermittelt von zwei Erkundern (Bild, Ton), die vor Abschluss ihrer Notizen abbrachen; die Angaben
+stammen aus ihren Protokollen. „geprüft“ heißt: Abruf aus dieser Sitzung ausprobiert bzw. Lizenztext in der Quelle
+gelesen. Vor dem Einbinden einer Datei ist ihre Lizenz in der Quelle erneut zu lesen und im Nachweis festzuhalten.
+
+## Beschaffungswege aus der Cloud-Sitzung (geprüft)
+
+Geht:
+- einzelne Dateien über `https://raw.githubusercontent.com/<owner>/<repo>/<commit>/<pfad>` (curl)
+- öffentliche Repositories klonen: `git clone --depth 1 --filter=blob:none --no-checkout <url>`, dann
+  `git ls-tree -r --name-only HEAD` (Dateibaum) und `git sparse-checkout set --no-cone '<muster>'` + `git checkout`
+- Git-LFS-Dateien über `https://media.githubusercontent.com/media/<owner>/<repo>/<commit>/<pfad>`
+- npm-Pakete (`npm pack <name>` bzw. Tarball von registry.npmjs.org), sourceforge.net (Downloads samt Spiegel), gitlab.com
+- Suche über das öffentliche GitHub: `gh api -X GET search/repositories -f q=…` und `search/code` (wenige Anfragen je Minute)
+
+Geht nicht (Proxy bzw. Sitzung): codeload-ZIPs und `gh api repos/…` fremder Repositories, GitHub-Release-Dateien,
+dl.polyhaven.org, api.polyhaven.com, ambientcg.com, freesound.org, commons.wikimedia.org, opengameart.org – weder per
+curl noch per WebFetch. Poly Haven und ambientCG sind damit nur über Spiegel in GitHub-Repositories erreichbar.
+
+Werkzeuge im Container: ffmpeg/ffprobe, ImageMagick (convert, montage), git-lfs, Python 3 mit PIL und numpy.
+Hilfsskripte der Erkunder: `werkzeuge/erkundung/` (Dateibaum eines Repositories, Abruf mit Protokoll, glTF-Kennzahlen,
+Vorschaubilder von Modellen ohne Grafikkarte, Kennzahlen von Tondateien; Pfade darin bei Bedarf anpassen).
+
+## Bild: Texturen
+
+| Quelle | Inhalt | Lizenz (laut Quelle) | Stand |
+| --- | --- | --- | --- |
+| `stuntrally/stuntrally3`, `data/textures/terrain/` | 328 kachelbare Fototexturen 1024² mit Normalen (`*_d.jpg`, `*_n.jpg`, teils `*_h.jpg`): grass_green, grass_ground, grass_mix, grass_rocky, grass_autumn_orn, ground_leaves, ground_ferns, ground_mud/mud2/mud3, ground_dirty, ground_dry, moss_ground, moss_plants, snow1/snow3/snow_bumpy, snow_grass, snow_mud, stones_gray/brown, mntn_gray/dark/brown/forest | CC0 (Originale Nobiax/yughues „Free tiling textures pack“, bearbeitet von CryHam, ebenfalls CC0; `_terrain.txt` im Verzeichnis) | Abruf und Lizenztext geprüft; sehr gut geeignet |
+| `stuntrally/stuntrally3`, `data/textures/grass/` | Gras- und Blumenbüschel als PNG mit Alpha (grass2 … grass20, grassForest, grassWinter, flower01–03) | überwiegend CC0 (yughues „Plants textures pack 01–04“); einzelne neuere Dateien CC BY: je Datei in `_grass.txt` nachsehen | Abruf geprüft |
+| `stuntrally/stuntrally3`, `data/models/trees/` | Rinde und Laub als Texturen: beech_bark1/2 (+_n), beech_leaves.png, elm_bark, elm_leaves, oak_bark (+_n), oak_leaves.png, oak_branch.png, pine_full.png | Buche, Ulme, Eiche: CC BY 4.0 (LordSamueliSolo/LadyLionStudios, Sketchfab; `_trees.txt`); Kiefern: dort nachsehen. Modelle liegen im Ogre-Format vor (nicht direkt nutzbar), die Texturen sind nutzbar | Abruf geprüft |
+| `stuntrally/stuntrally3`, `data/models/bush/` | Busch- und Farntexturen (bush01–05, fern, fern2, blueberry) | Büsche CC0 (yughues), Farn CC BY 3.0 (yughues) | Abruf geprüft |
+| `TokisanGames/Terrain3D`, `project/demo/assets/textures/` | ambientCG Ground037 und Rock023, gepackt als PNG (Farbe+Höhe, Normale+Rauheit) | CC0 (ambientCG) | Abruf geprüft |
+| `pmndrs/market-assets`, `pmndrs/assets` | Materialien und HDRIs (teils Poly Haven) | je Datei prüfen | nur Dateibaum gesichtet |
+
+Noch ohne Fundstelle: Strohdach, Lehmputz/Flechtwerk, Schindeln, Bruchsteinmauer, Stoffe. Ersatz: prozedural im Canvas
+erzeugen oder aus den Bodentexturen ableiten; `0ad/0ad` (CC BY-SA 3.0) und das OpenMW-Beispielpaket auf gitlab
+(`OpenMW/example-suite`, Lizenzen in `AUTHORS.md`) wären weitere Kandidaten (ungeprüft).
+
+## Bild: Modelle (alle stilisiert, wenige Dreiecke)
+
+| Quelle | Inhalt | Lizenz | Stand |
+| --- | --- | --- | --- |
+| `castle-engine/castle-engine`, `examples/3d_games/walking_adventure/data/quaternius/` | Quaternius: Tiere als glTF mit Skelett und Animationen (Horse, Bull …), Dorfteile (Prop_Crate …), Bäume, Felsen | CC0 (`License.txt`) | Abruf geprüft; Pferd, Stier, Hirsch, Fuchs wirken naturnah, der Hase ist comichaft (nicht verwenden) |
+| `castle-engine/demo-models`, `animation/gltf_skinned_animation/animals_from_quaternius/` | weitere animierte Tiere (Stag, Bunny, Fox …) | CC0 | Abruf geprüft |
+| `ETdoFresh/kenney.nl` (Spiegel der Kenney-Pakete) | natureKit 2.1 (Felsen, Pflanzen, Baumstümpfe, Stege), fantasy-town-kit, furniturekit, castle-kit als GLB | CC0 (Kenney) | Abruf geprüft; sehr schlicht, eher für Felsen und Kleinteile |
+| `KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0` | Fass, Fässchen, Truhe, Hocker, Tisch, Bett, Regal, Teller | CC0 | Abruf geprüft; Stil kantig, auf Fantasy-Anmutung achten |
+| `KhronosGroup/glTF-Sample-Assets` | Fuchs mit Animation u. a. | je Modell | nur gesichtet |
+
+## Ton
+
+Safari auf dem iPad spielt Ogg Vorbis nicht verlässlich: Tondateien für das Spiel mit ffmpeg nach MP3 oder AAC (m4a)
+wandeln, mono, 96–128 kbit/s; Schleifen mit kurzer Überblendung abspielen.
+
+| Quelle | Inhalt | Lizenz (laut Quelle) | Stand |
+| --- | --- | --- | --- |
+| `facebookincubator/Meta-open-sound`, `corpora/oculus-audio-pack/` | „Oculus Audio Pack 1“: 289 Klänge (Ogg, 48 kHz), darunter Umgebungsschleifen (AMBForst_Forest, AMBForst_ForestBirds, AMBForst_Night, AMBFarm_FarmGeneric, AMBLake_LakeShore), Schritte auf sechs Untergründen, Türen, Wasser, Wind, Regen; Beschreibungen in `index/*.json` | CC BY 4.0 (Namensnennung) | geklont, Lizenz gelesen |
+| `dinamika-games/steppe-rescue`, `assets/sounds/` (LFS) | hoof, hooves_walk/trot/gallop, snort, whinny, sheep_1/2, lark, swallow, meadow, wind (Ogg) | Zuschnitte aus CC0-Aufnahmen von freesound (Herkunft je Datei in `dev/sounds/sources.json` und `THIRD_PARTY_NOTICES.md`); Repository MIT | Abruf über media.githubusercontent.com geprüft |
+| `0ad/0ad`, `binaries/data/mods/public/audio/` | Tiere (cattle, chicken, horse, pig, sheep), Reiterschritte, Einzelschritte je Untergrund (grass, gravel, rock, sand, snow, wood), Umgebung (dayscape temperate, rain, wind, windleaves, windstorm, thunder, river), Hof- und Schmiedeklänge, Holzfällen, Hacke, Tor | CC BY-SA 3.0, Wildfire Games (`audio/LICENSE.txt`) | Proben geladen |
+| `rafaelmardojai/blanket`, `data/resources/sounds/` | lange Umgebungsschleifen (birds, rain, storm, stream, summer-night, wind, fireplace …) | je Klang CC0 oder CC BY, Tabelle in `SOUNDS_LICENSING.md` | geklont |
+| `karolpiczak/ESC-50` | 2000 Fünf-Sekunden-Ausschnitte (Hahn, Henne, Schaf, Kuh, Schwein, Krähe, Frosch, Kirchenglocken, knarrende Holztür, knisterndes Feuer, Regen, Wind …) | je Ausschnitt CC0, CC BY oder CC BY-NC: Tabelle in `LICENSE` (NC-Stücke nicht verwenden) | Abruf geprüft |
+| Kenney-Tonpakete (Spiegel z. B. `Boyquotes/kenney-rpg-audio-for-godot`, `…impact-sounds…`) | Schritte, Tür, Stoff, Metall, Buch, Aufschläge, Oberflächenklänge | CC0 | geklont |
+| `luanti-org/minetest_game`, `mods/*/sounds/` | Türen, Feuer, Wasser, Schritte | je Datei, meist CC BY-SA 3.0 (README je Mod) | gesichtet |
+| `StarKnightt/valley-ride`, `public/assets/audio/` | Umgebung (birds, campfire, forest morning, night crickets, river) | je Datei in dessen `CREDITS.md` nachsehen | nur gesichtet |
+
+ElevenLabs (Geräuscherzeugung über das Konto des Nutzers) ist als Werkzeug vorhanden, wurde aber nicht benutzt: Jede
+Erzeugung kostet Guthaben, und die echten Aufnahmen oben decken den Bedarf.
+
+## Noch nicht erkundet
+
+Musik der Zeit als Notenfolgen (Palästinalied u. a.), freie Schriften über npm (`@fontsource/…`), gemeinfreier
+Bildschmuck aus Handschriften (Wikimedia ist von hier nicht erreichbar), historische Vorlagen für Dorf und Alltag.

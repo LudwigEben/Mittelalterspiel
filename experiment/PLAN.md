@@ -1,0 +1,29 @@
+# Etappenplan des Experiments
+
+Ziel: das Spiel so schön, glaubwürdig und spielbar wie möglich machen, iPad zuerst. Jede Etappe endet lauffähig,
+getestet, committet und gepusht; ihre Notiz steht unter `experiment/etappen/`. Reihenfolge nach sichtbarem Gewinn je
+Aufwand. Das Nutzungskontingent kann die Arbeit jederzeit unterbrechen: Deshalb sind die Etappen klein, und dieser Plan
+nennt den Stand.
+
+Leitplanken: Unterhaltung statt Belehrung; nichts Anachronistisches, keine Magie, kein Fantasy-Stil; kein Kampf und
+kein Töten in diesem Experiment; jede Verschönerung ist auf einer Grafikstufe abgeschaltet oder vereinfacht („einfach“
+kommt ohne Texturen, Schatten und Nachbearbeitung aus); jede externe Datei liegt unter `public/medien/` und hat einen
+Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
+
+| Nr. | Etappe | Inhalt | Stand |
+| --- | --- | --- | --- |
+| G0 | Getrennte Fassung | Basispfad, eigener Speicher, Veröffentlichung | fertig |
+| G1 | Grundlage | Erweiterungs-Schnittstelle, Ereignisbus, Konfigurationsfragmente, Testläufer, Medien-Verwaltung, Nachweise, Seite „Über das Spiel“, Grafikstufe „einfach“ | in Arbeit |
+| E1 | Klang | echte Aufnahmen für Umgebung (Wald, Nacht, Regen, Wind, Bach), Schritte, Pferd, Dorf und Tiere; räumliche Quellen; Regler | offen |
+| E2 | Gelände und Licht | Fototexturen mit Mischung nach Untergrund und Hang, Nässe und Schnee, weiche Schatten, Tonwertabstimmung | offen |
+| E3 | Wald und Wiese | Baumarten mit Rinde und Laub, Büsche, Farn, Gras- und Blumenbüschel, Jahreszeiten, Fernstufe | offen |
+| E4 | Wasser | Tiefe, laufende Wellen, Himmelsspiegelung, Uferschaum, Schilf | offen |
+| E5 | Dorf-Optik | Lehmputz, Strohdach, Holz, Stein, Flechtzaun, Schnee auf Dächern, Gärten, Äcker | offen |
+| E6 | Tiere | Hoftiere und Wild mit Verhalten und Fährten, Vogelschwärme | offen |
+| E7 | Kodex | Einträge durch Entdecken, mit Quellenstatus | offen |
+| E8 | Aufträge und Ruf | kleine Aufträge im Dorf, Journal, Belohnung, Eigentum | offen |
+| E9 | Tätigkeiten | Lagerfeuer anlegen, Angeln, Mühle (Brettspiel), Pferd rufen und füttern | offen |
+| E10 | Figuren | glattere Figur, Stoffstruktur, Pferd mit Sattel, Bewohner in Tracht der Zeit | offen |
+| E11 | Oberfläche und Musik | Pergament-Optik, Schrift, Melodien der Zeit | offen |
+| E12 | Himmel und Wetter | Höhennebel, Regenbogen, Glühwürmchen, fallendes Laub | offen |
+| Z | Abschluss | Gegenprüfung, Leistungsvergleich, EXPERIMENT.md, CREDITS.md, Bericht | offen |
