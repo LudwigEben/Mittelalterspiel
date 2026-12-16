@@ -1,0 +1,121 @@
+// Nahaufnahmen der Figuren (Spielfigur, Pferd, Dorfbewohner) mit eigener Kamera, zum Ansehen (kein Test).
+// Aufruf (nach „npm run build“): TEST_PORT=4183 node werkzeuge/figuren/nah.mjs <Zielordner> <Stufe> <Bilder>
+// Bilder mit Komma getrennt oder „alle“ (Namen siehe BILDER). Nennt je Figur Netze (= Zeichenaufrufe) und Dreiecke.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { starteServer, oeffne } from '../../tests/hilfe.mjs';
+
+const [ziel = 'aufnahmen', stufe = 'hoch', wahl = 'alle'] = process.argv.slice(2);
+fs.mkdirSync(ziel, { recursive: true });
+
+// Kleidungen: Knappe (Grundausstattung), Reisender (Mantel, Kapuze, Überrock), Ritter (Kettenhemd, Waffenrock, Helm)
+const KLEIDER = {
+  knappe: { kleidung: { kotte: 'krapprot', mantel: null, kapuze: null, ueberrock: null, waffenrock: null }, an: ['uebungsschwert'] },
+  reise: { kleidung: { kotte: 'gruen', mantel: 'waidblau', kapuze: 'braun', ueberrock: 'waugelb', waffenrock: null }, an: ['dolch', 'bogen'] },
+  ritter: { kleidung: { waffenrock: 'weiss', mantel: null, kapuze: null, ueberrock: null }, an: ['gambeson', 'kettenhemd', 'kettenhaube', 'helm', 'schwert', 'schild'] },
+};
+// was: 'figur' | 'pferd' | 'bewohner:<id>'; kamera: Abstand, Höhe des Blickpunkts, Winkel um das Ziel (0 = von vorn)
+const BILDER = {
+  vorn: { kleid: 'knappe', a: 2.7, h: 0.95, w: 0.25 },
+  seite: { kleid: 'knappe', a: 2.7, h: 0.95, w: 1.57 },
+  hinten: { kleid: 'knappe', a: 2.7, h: 0.95, w: 2.8 },
+  kopf: { kleid: 'knappe', a: 0.75, h: 1.62, w: 0.45 },
+  'reise-vorn': { kleid: 'reise', a: 2.7, h: 0.95, w: 0.3 },
+  'reise-hinten': { kleid: 'reise', a: 2.7, h: 0.95, w: 2.6 },
+  'ritter-vorn': { kleid: 'ritter', a: 2.7, h: 0.95, w: 0.3 },
+  'ritter-hinten': { kleid: 'ritter', a: 2.7, h: 0.95, w: 2.7 },
+  'ritter-kopf': { kleid: 'ritter', a: 0.8, h: 1.62, w: 0.5 },
+  lauf: { kleid: 'reise', a: 3.0, h: 0.95, w: 1.2, sim: [1.2, { vor: 1 }] },
+  sprint: { kleid: 'knappe', a: 3.0, h: 0.95, w: 1.9, sim: [1.6, { vor: 1, sprint: true }] },
+  schleichen: { kleid: 'reise', a: 2.8, h: 0.8, w: 1.0, sim: [1.2, { vor: 1, schleichen: true }] },
+  ego: { kleid: 'knappe', ego: true, sim: [1.0, { vor: 1 }] },
+  pferd: { was: 'pferd', a: 4.6, h: 1.2, w: 1.15 },
+  'pferd-vorn': { was: 'pferd', a: 3.6, h: 1.4, w: 0.45 },
+  'pferd-hinten': { was: 'pferd', a: 4.2, h: 1.3, w: 2.5 },
+  'pferd-kopf': { was: 'pferd', a: 1.9, h: 1.9, w: 0.9, vor: 0.9 },
+  sattel: { kleid: 'ritter', was: 'pferd', reitet: true, a: 4.8, h: 1.5, w: 1.25 },
+  schritt: { kleid: 'knappe', was: 'pferd', reitet: true, a: 4.8, h: 1.4, w: 1.4, sim: [2.0, { vor: 0.4 }] },
+  galopp: { kleid: 'reise', was: 'pferd', reitet: true, a: 5.2, h: 1.4, w: 1.9, sim: [3.2, { vor: 1, sprint: true }] },
+  schmied: { was: 'bewohner:schmied', a: 2.8, h: 1.0, w: 0.5 },
+  baeuerin: { was: 'bewohner:baeuerin2', a: 2.8, h: 1.0, w: 0.4 },
+  alte: { was: 'bewohner:alte', a: 2.6, h: 1.0, w: -0.5 },
+  bauer: { was: 'bewohner:bauer2', a: 2.8, h: 1.0, w: 0.4 },
+  sitzt: { was: 'bewohner:bauer1', a: 3.0, h: 0.8, w: 0.9 },
+  magd: { was: 'bewohner:magd', a: 2.8, h: 1.0, w: 0.5 },
+  knecht: { was: 'bewohner:knecht', a: 2.8, h: 1.0, w: 2.6 },
+  kind: { was: 'bewohner:kind1', a: 2.4, h: 0.8, w: 0.4 },
+};
+
+const server = await starteServer();
+const dateien = [];
+try {
+  const { browser, seite, fehler } = await oeffne({ breite: 760, hoehe: 760 });
+  await seite.click('#s-neu'); await seite.click('#b-start');
+  await seite.evaluate((stufe) => {
+    const s = window.__spiel; s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false;
+    document.body.classList.add('fotomodus'); s.qualitaet.setzeModus(stufe); s.tageslauf.setzeStunden(24 + 11);
+    s.setzeUmweltSofort && s.setzeUmweltSofort();
+  }, stufe);
+  await seite.waitForFunction(() => window.__spiel.medien.zustand.offen === 0, null, { timeout: 90000 }).catch(() => {});
+  const namen = wahl === 'alle' ? Object.keys(BILDER) : wahl.split(',');
+  for (const name of namen) {
+    const B = BILDER[name];
+    if (!B) { console.log(`unbekanntes Bild: ${name}`); continue; }
+    const aus = await seite.evaluate(async ({ B, K }) => {
+      const s = window.__spiel, T = s.renderer.constructor ? null : null;
+      // Kleidung und Ausrüstung
+      if (B.kleid) {
+        if (s.reiten.zustand.zustand !== 'frei') s.setzePferd(8, 14, 0.6, false);
+        for (const id of [...s.inventar.zustand.ausruestung]) s.aendereInventar({ art: 'teil', id, wert: false });
+        for (const [id, wert] of Object.entries(K.kleidung)) s.aendereInventar({ art: 'kleidung', id, wert });
+        for (const id of K.an) s.aendereInventar({ art: 'teil', id, wert: true });
+      }
+      const was = B.was || 'figur';
+      let ziel, gier;
+      if (was === 'pferd') {
+        s.setzeFigur(20, 22, 0.6); s.setzePferd(8, 14, 0.6, !!B.reitet);
+        if (B.sim) s.simuliere(B.sim[0], B.sim[1]); else s.simuliere(0.6);
+        ziel = s.pferd.zustand.pos; gier = s.pferd.zustand.gier;
+      } else if (was.startsWith('bewohner:')) {
+        const b = s.bewohner.liste.find((x) => x.id === was.slice(9));
+        if (!b) return { fehlt: true };
+        s.setzeFigur(b.pos.x + 9, b.pos.z + 9, 0); s.kam.zustand.gier = Math.atan2(-9, -9); s.simuliere(0.5);
+        ziel = { x: b.pos.x, y: s.gelaende.hoehe(b.pos.x, b.pos.z), z: b.pos.z }; gier = b.gier;
+      } else {
+        if (s.reiten.zustand.zustand !== 'frei') s.setzePferd(8, 14, 0.6, false);
+        s.setzePferd(40, 40, 0, false); s.setzeFigur(3, 10, 2.4);
+        if ((s.kam.zustand.modus === 'ego') !== !!B.ego) s.aktion('perspektive');
+        if (B.sim) s.simuliere(B.sim[0], B.sim[1]); else s.simuliere(0.5);
+        ziel = s.f.pos; gier = s.f.gier;
+      }
+      const zaehle = (...wurzeln) => { let netze = 0, schatten = 0, dreiecke = 0; for (const w of wurzeln) w.traverse((o) => { if (!o.isMesh || !o.visible) return; netze++; if (o.castShadow) schatten++; const g = o.geometry; dreiecke += (g.index ? g.index.count : g.attributes.position.count) / 3; }); return `${netze} Netze (${schatten} mit Schatten), ${Math.round(dreiecke)} Dreiecke`; };
+      const zahl = was === 'pferd' ? zaehle(s.pferd.modell.wurzel, s.pferd.modell.beinGruppe) + (B.reitet ? ' | Figur ' + zaehle(s.figur.wurzel, s.figur.beinGruppe) : '') : was === 'figur' ? zaehle(s.figur.wurzel, s.figur.beinGruppe) : zaehle(s.bewohner.liste.find((x) => x.id === was.slice(9)).modell.wurzel);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      let bild;
+      if (B.ego) { s.renderer.render(s.szene, s.kam.kamera); bild = s.renderer.domElement.toDataURL('image/jpeg', 0.9); }
+      else {
+        const k = s.kam.kamera.clone(); k.fov = 34; k.near = 0.05; k.aspect = s.renderer.domElement.width / s.renderer.domElement.height; k.updateProjectionMatrix();
+        const w = gier + B.w, vor = B.vor || 0;
+        const zx = ziel.x + Math.sin(gier) * vor, zz = ziel.z + Math.cos(gier) * vor;
+        k.position.set(zx + Math.sin(w) * B.a, ziel.y + B.h + 0.25, zz + Math.cos(w) * B.a); k.lookAt(zx, ziel.y + B.h, zz); k.updateMatrixWorld(true);
+        s.renderer.render(s.szene, k); bild = s.renderer.domElement.toDataURL('image/jpeg', 0.9);
+      }
+      return { bild, zahl };
+    }, { B, K: B.kleid ? KLEIDER[B.kleid] : null });
+    if (aus.fehlt) { console.log(`${name}: fehlt`); continue; }
+    const datei = path.join(ziel, `${name}-${stufe}.jpg`);
+    fs.writeFileSync(datei, Buffer.from(aus.bild.split(',')[1], 'base64'));
+    dateien.push(datei);
+    console.log(`${name}: ${aus.zahl}`);
+  }
+  if (fehler.length) console.log('FEHLER:\n' + [...new Set(fehler)].slice(0, 12).join('\n'));
+  await browser.close();
+} finally { server.kill(); }
+if (dateien.length > 1) {
+  try {
+    const spalten = Math.min(4, Math.ceil(Math.sqrt(dateien.length)));
+    execFileSync('montage', [...dateien, '-tile', `${spalten}x`, '-geometry', '380x380+2+2', path.join(ziel, `blatt-${stufe}.jpg`)], { stdio: 'ignore' });
+    console.log(`Übersicht: ${path.join(ziel, `blatt-${stufe}.jpg`)}`);
+  } catch { /* ohne ImageMagick kein Blatt */ }
+}
