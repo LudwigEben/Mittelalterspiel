@@ -216,6 +216,11 @@ export function erzeugeGras(W, gelaende) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   const hoch = new THREE.Vector3(0, 1, 0);
   let anzahl = 0, uhr = 0;
+  // Abwechslung (Etappe E3): Das Gras steht in Horsten verschieden hoch und wechselt fleckig den Farbton
+  // (saftig dunkel bis trocken hell), statt überall gleich auszusehen.
+  const flecken = erzeugeRauschen(W.seed + 131), G = CONFIG.graswelt;
+  const SAFTIG = new THREE.Color(...G.saftig), TROCKEN = new THREE.Color(...G.trocken), farbe = new THREE.Color();
+  for (let i = 0; i < MAX; i++) netz.setColorAt(i, farbe.setScalar(1));
 
   function setzeAnzahl(n) { anzahl = Math.min(MAX, n); netz.count = anzahl; netz.visible = anzahl > 0; kx.fill(-9999); }
 
@@ -232,14 +237,17 @@ export function erzeugeGras(W, gelaende) {
       kx[i] = nx; kz[i] = nz;
       const x = ox + nx * L, z = oz + nz * L;
       const art = gelaende.untergrund(x, z);
-      const g = art === 'gras' ? groesse[i] : art === 'waldboden' ? groesse[i] * 0.6 : 0;
+      const horst = flecken.fbm(x / G.horst + 1.3, z / G.horst + 4.1, 2), ton = flecken.fbm(x / G.farbfleck - 6.2, z / G.farbfleck + 2.9, 2);
+      const g = (art === 'gras' ? groesse[i] : art === 'waldboden' ? groesse[i] * 0.6 : 0) * Math.max(0.35, 1 + horst * G.horstStaerke);
       p.set(x, gelaende.hoehe(x, z) - 0.02, z);
       q.setFromAxisAngle(hoch, dreh[i]);
-      s.setScalar(g);
+      // (hohe Horste sind schmaler als hoch: Halme statt Büschel)
+      s.set(g * (0.85 + 0.15 / Math.max(0.6, g)), g * (1 + Math.max(0, horst) * G.horstStaerke * 0.6), g * (0.85 + 0.15 / Math.max(0.6, g)));
       netz.setMatrixAt(i, m.compose(p, q, s));
+      netz.setColorAt(i, farbe.copy(SAFTIG).lerp(TROCKEN, Math.max(0, Math.min(1, 0.5 + ton * 1.6 + (groesse[i] - 1.25) * 0.25))));
       geaendert = true;
     }
-    if (geaendert) netz.instanceMatrix.needsUpdate = true;
+    if (geaendert) { netz.instanceMatrix.needsUpdate = true; netz.instanceColor.needsUpdate = true; }
   }
   // Nach einem Wechsel des Untergrunds (Schnee) alle Büschel neu setzen
   function erneuere() { kx.fill(-9999); uhr = 0; }

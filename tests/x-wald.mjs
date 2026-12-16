@@ -1,6 +1,7 @@
 // Browsertest der Etappe E3 (Wald und Wiese): Baumarten vorhanden und nach Standort verteilt, ausgearbeitete
-// Bäume in der Nähe je Grafikstufe (auf „einfach“ nur die einfachen Formen, ohne Texturen), Wechsel der Stufe
-// zur Laufzeit, Jahreszeiten ändern Laub und Farbe, Kollision der Stämme, Dorflinde, keine Konsolenfehler.
+// Bäume in der Nähe je Grafikstufe (auf „einfach“ nur die einfachen Formen, ohne Texturen), Fernstufe mit
+// Bildtafeln, Wechsel der Stufe zur Laufzeit, Jahreszeiten ändern Laub und Farbe, Unterwuchs nach Standort und
+// Jahreszeit, Kollision der Stämme, Dorflinde, keine Konsolenfehler.
 // Aufruf: npm run build && npm test -- x-wald
 import { starteServer, oeffne, AUFNAHMEN } from './hilfe.mjs';
 import fs from 'node:fs';
@@ -154,6 +155,37 @@ try {
   pruefe('Winter: kahle Laubbäume (kein Laubschatten), Schnee auf den Kronen macht das Bild heller und farbloser', J.winter.kahl > 0.95 && J.winter.schnee > 0.8 && !J.winter.laubSchatten && hell(J.winter) > hell(J.sommer) + 12 && J.winter.farbe[1] < J.winter.farbe[2],
     `Helligkeit ${hell(J.sommer).toFixed(0)} → ${hell(J.winter).toFixed(0)}, Farbe ${J.winter.farbe.map((v) => v.toFixed(0)).join('/')}`);
   await z(seite, () => { window.T.jahr(0.55, 13); window.T.wetter('sonne'); });
+
+  // --- Unterwuchs: Büsche, Krautschicht nach Standort und Jahreszeit, Grasfeld -----------------------------
+  const U = await z(seite, () => {
+    const s = window.__spiel, u = s.erweiterungen.unterwuchs, G = s.gelaende, P = {};
+    window.T.blick(-20, -70, -45, -100, -0.1); u.bild(0.3);
+    // Standorte: je 300 Punkte auf Wiese und Waldboden, dazu Weg und Hof
+    const zaehle = (art) => { const t = {}; let n = 0; for (let i = 0; i < 4000 && n < 300; i++) { const x = -280 + (i * 37.7) % 560, zz = -280 + (i * 91.3) % 560; if (G.untergrund(x, zz) !== art) continue; n++; const p = u.pflanzeBei(x, zz, (i * 0.618) % 1); t[p] = (t[p] || 0) + 1; } return t; };
+    P.wiese = zaehle('gras'); P.wald = zaehle('waldboden'); P.weg = u.pflanzeBei(30, 6, 0.3); P.hof = u.pflanzeBei(0, 0, 0.3);
+    const B = u.buesche, amWeg = B.filter((b) => G.wegBaumfrei(b.x, b.z)).length, rand = B.filter((b) => Math.abs(G.waldwert(b.x, b.z) - s.WELT.wald.schwelle) < 0.1).length;
+    const c = s.gras.netz.instanceColor, farben = new Set(); for (let i = 0; i < 400; i++) farben.add(Math.round(c.getX(i) * 20));
+    return { z: u.zustand, P, amWeg, rand, gras: s.gras.netz.count, grasSoll: s.stufe.pflanzen, grasFarben: farben.size, C: s.CONFIG.unterwuchs, stufe: s.stufe.name };
+  });
+  const nur = (t, erlaubt) => Object.keys(t).every((k) => erlaubt.includes(k));
+  pruefe('Büsche: Hasel und Holunder, vor allem am Waldrand, keine an den Wegen', U.z.buesche > 150 && U.z.hasel > U.z.holunder && U.z.holunder > 20 && U.amWeg === 0 && U.rand > U.z.buesche * 0.5 && U.z.bueschNah > 3 && U.z.buschWeite === U.C.buschWeite.mittel,
+    `${U.z.hasel} Haseln, ${U.z.holunder} Holunder, ${U.rand} am Waldrand, ${U.z.bueschNah} im Umkreis`);
+  pruefe('Krautschicht nach Standort: Wiesenblumen, Löwenzahn, Ziest und Grasbüschel auf der Wiese; Buschwindröschen, Farn und Pilze im Wald; nichts auf Weg und Hof',
+    nur(U.P.wiese, ['wiesenblumen', 'loewenzahn', 'ziest', 'grasbueschel']) && U.P.wiese.wiesenblumen > 30 && nur(U.P.wald, ['buschwindroeschen', 'farn', 'pilze', 'grasbueschel']) && U.P.wald.buschwindroeschen > 40 && U.P.wald.farn > 40 && U.P.wald.pilze > 10 && U.P.weg === null && U.P.hof === null && U.z.feld === U.C.feld.mittel,
+    `Wiese: ${JSON.stringify(U.P.wiese)}; Wald: ${JSON.stringify(U.P.wald)}`);
+  pruefe('Grasfeld: Anzahl wie bisher, Farbton wechselt fleckig', U.gras === U.grasSoll && U.grasFarben >= 4, `${U.gras} Büschel, ${U.grasFarben} Farbstufen`);
+  const saison = async (f) => { await z(seite, (f) => { window.T.jahr(f, 13); window.T.wetter('sonne'); }, f); await bilder(2); return z(seite, () => window.__spiel.erweiterungen.unterwuchs.zustand.saison); };
+  const SA = { fruehling: await saison(G.fruehling + 0.06), sommer: await saison(0.55), herbst: await saison(G.herbst + 0.1), winter: await saison(0.03) };
+  pruefe('Jahreszeiten der Krautschicht: Buschwindröschen im Frühling, Wiesenblumen im Sommer, Pilze im Herbst, im Winter nichts',
+    SA.fruehling.fruehblueher > 0.9 && SA.fruehling.pilze === 0 && SA.sommer.wiesenblumen === 1 && SA.sommer.fruehblueher === 0 && SA.sommer.kraut === 1 && SA.herbst.pilze > 0.8 && SA.herbst.wiesenblumen < 0.1
+    && SA.winter.fruehblueher === 0 && SA.winter.wiesenblumen === 0 && SA.winter.pilze === 0 && SA.winter.kraut === 0,
+    Object.entries(SA).map(([k, v]) => `${k}: ${Object.values(v).map((x) => x.toFixed(1)).join('/')}`).join('; '));
+  await z(seite, () => { window.T.jahr(0.55, 13); window.T.wetter('sonne'); window.__spiel.qualitaet.setzeModus('einfach'); });
+  await bilder(2);
+  const UE = await z(seite, () => { const s = window.__spiel; return { u: s.erweiterungen.unterwuchs.zustand, gras: s.gras.netz.count, soll: s.stufe.pflanzen }; });
+  pruefe('„einfach“: kein Unterwuchs, das Grasfeld bleibt', UE.u.netze === 0 && UE.u.feld === 0 && UE.u.bueschNah === 0 && UE.gras === UE.soll, `${UE.gras} Grasbüschel`);
+  await z(seite, () => window.__spiel.qualitaet.setzeModus('mittel'));
+  await bilder(2);
 
   // --- Kollision der Stämme ---------------------------------------------------------------------------------
   const stoss = await z(seite, () => {

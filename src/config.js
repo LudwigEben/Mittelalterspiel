@@ -695,7 +695,9 @@ export const CONFIG = {
   umweltton: { schritt: 0.5, donner: 0.9, wind: 0.5, regen: 0.35, bach: 0.22, vogel: 0.08, vogelAlleSek: [3, 12], bachWeite: 26 },
   dorfton: { tuer: 0.5, truhe: 0.4, laden: 0.35, feuer: 0.3, hammer: 0.5, brunnen: 0.4 },
 
-  graswelt: { kachel: 64 },   // m, Kantenlänge des mitwandernden Grasfelds
+  // Grasfeld: kachel = Kantenlänge des mitwandernden Felds (m). Experiment (E3): Horste (horst = Größe der Flecken
+  // in m, horstStaerke = Abweichung der Wuchshöhe) und fleckiger Farbton zwischen saftig und trocken (Faktoren)
+  graswelt: { kachel: 64, horst: 9, horstStaerke: 0.9, farbfleck: 23, saftig: [0.8, 0.95, 0.78], trocken: [1.22, 1.1, 0.8] },
 };
 
 // Experiment: Fragmente der Konfiguration. Jede Datei src/config/*.js exportiert als Standard ein Objekt mit

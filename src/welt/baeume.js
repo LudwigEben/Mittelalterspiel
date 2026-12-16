@@ -162,7 +162,7 @@ function baueFichte(A, rnd) {
   for (let k = 0; k < L; k++) {
     const t = k / (L - 1), y = A.kroneAb + (H - 1.9 - A.kroneAb) * t;
     const R = A.kroneR * Math.pow(1 - t, 0.75) + 0.5;
-    const n = t < 0.35 ? 5 : 4, neig = 0.62 - 0.6 * t;            // unten hängen die Äste, oben streben sie auf
+    const n = t < 0.3 ? 7 : t < 0.7 ? 6 : 5, neig = 0.62 - 0.6 * t;            // unten hängen die Äste, oben streben sie auf
     for (let i = 0; i < n; i++) {
       const az = k * 0.9 + (i / n) * Math.PI * 2 + (rnd() - 0.5) * 0.5;
       l.set(Math.cos(az) * Math.cos(neig), -Math.sin(neig), Math.sin(az) * Math.cos(neig));

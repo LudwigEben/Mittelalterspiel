@@ -14,4 +14,19 @@ export default {
     schneeKrone: 0.85,      // Deckkraft des Schnees auf Kronen
     frischBis: 0.6,         // Anteil des Frühlings, bis zu dem das Laub hellgrün ist
   },
+  // Unterwuchs: Büsche im Umkreis der Kamera, Krautschicht (Farn, Blumen, Pilze, Grasbüschel) als mitwanderndes Feld
+  unterwuchs: {
+    buschWeite: { einfach: 0, niedrig: 50, mittel: 75, hoch: 115 },   // m, Umkreis der Büsche (0 = keine)
+    buschRaster: 8,           // m, ein möglicher Busch je Rasterzelle
+    buschRand: 0.4,           // Anteil besetzter Zellen am Waldrand …
+    buschWald: 0.07,          // … im Wald
+    buschWiese: 0.012,        // … und auf der Wiese
+    holunder: 0.32,           // Anteil Holunder unter den Büschen (sonst Hasel)
+    feld: { einfach: 0, niedrig: 180, mittel: 460, hoch: 950 },       // Pflanzen der Krautschicht
+    feldKachel: 46,           // m, Kantenlänge des mitwandernden Felds
+    muster: 17,               // m, Größe der Teppiche und Bestände
+    alphaTest: 0.42,
+    wind: 0.1,                // Ausschlag je Meter Wuchshöhe bei voller Windstärke
+    herbst: 0.65,             // so stark vergilbt die Krautschicht im Herbst
+  },
 };
