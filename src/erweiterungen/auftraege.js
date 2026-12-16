@@ -465,7 +465,7 @@ export default {
     const hirte = (() => {
       let x = C.hirte.x; const zz = C.hirte.z;
       for (let i = 0; i < 12 && (gel.wassertiefe(x, zz) > 0 || K.physik.blockiert(x, zz, gel.hoehe(x, zz), 0.5)); i++) x -= 1.5;
-      const m = K.bewohner.baueFigur({ frau: false, kleid: C.hirte.kleid, haar: C.hirte.haar });
+      const m = K.bewohner.baueFigur({ frau: false, kleid: C.hirte.kleid, haar: C.hirte.haar, kopf: 'kapuze', bart: true });
       m.wurzel.add(new THREE.Mesh(farbig(new THREE.CylinderGeometry(0.02, 0.025, 1.75, 5).translate(0.3, 0.875, 0.24), 0x6b4f34), material));
       m.arme[1].rotation.x = -0.75;
       const b = { id: 'hirte', rolle: 'hirte', daten: { frau: false }, modell: m, pos: new THREE.Vector3(x, gel.hoehe(x, zz), zz), gier: -1.4, haelt: 0, angesprochen: 0, satz: 0, sichtbar: true };

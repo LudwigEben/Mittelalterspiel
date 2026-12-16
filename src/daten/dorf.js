@@ -144,15 +144,16 @@ export const DORF = {
     { id: 's-beutel2', art: 'beutel', wx: 117, wz: 23 },
   ],
 
-  // Dorfbewohner (Platzhalter). routine: 'schmied' | 'sitzt' | 'steht' | 'wasser' | 'geht' (Lage relativ zur Dorfmitte)
+  // Dorfbewohner. Tracht (Etappe E10): kopf 'bundhaube' | 'strohhut' | 'kapuze' (Männer), Frauen tragen das Kopftuch
+  // (haar = Farbe des Tuchs; rise: Tuch auch um Kinn und Hals); bart, schurz (Lederschurz), aermel 'kurz'. routine: 'schmied' | 'sitzt' | 'steht' | 'wasser' | 'geht' (Lage relativ zur Dorfmitte)
   bewohner: [
-    { id: 'schmied', rolle: 'schmied', frau: false, kleid: 0x5a4636, haar: 0x3a2a1c, routine: { art: 'schmied' } },
+    { id: 'schmied', rolle: 'schmied', frau: false, kleid: 0x5a4636, haar: 0x3a2a1c, bart: true, schurz: true, aermel: 'kurz', routine: { art: 'schmied' } },
     { id: 'baeuerin1', rolle: 'baeuerin', frau: true, kleid: 0x6f7f5a, haar: 0xd9d2c0, routine: { art: 'wasser', von: [7.4, -13.2], zu: [3.5, 1.75] } },
-    { id: 'bauer1', rolle: 'bauer', frau: false, kleid: 0x7a6248, haar: 0x6b5236, routine: { art: 'sitzt', sitz: 'sitz3' } },
-    { id: 'knecht', rolle: 'knecht', frau: false, kleid: 0x58683f, haar: 0x2c2218, routine: { art: 'geht', punkte: [[1, -24], [1, -9], [-1, 8], [-1.6, 25]] } },
-    { id: 'alte', rolle: 'alte', frau: true, kleid: 0x4d4a55, haar: 0xe6e0d4, routine: { art: 'steht', x: 0.4, z: 19.2, gier: 0.8 } },
+    { id: 'bauer1', rolle: 'bauer', frau: false, kleid: 0x7a6248, haar: 0x6b5236, kopf: 'strohhut', bart: true, routine: { art: 'sitzt', sitz: 'sitz3' } },
+    { id: 'knecht', rolle: 'knecht', frau: false, kleid: 0x58683f, haar: 0x2c2218, kopf: 'bundhaube', routine: { art: 'geht', punkte: [[1, -24], [1, -9], [-1, 8], [-1.6, 25]] } },
+    { id: 'alte', rolle: 'alte', frau: true, kleid: 0x4d4a55, haar: 0xe6e0d4, rise: true, routine: { art: 'steht', x: 0.4, z: 19.2, gier: 0.8 } },
     { id: 'magd', rolle: 'magd', frau: true, kleid: 0x8a5a3c, haar: 0xcfc8b4, routine: { art: 'geht', punkte: [[10, 9], [6.3, 6.8], [1.5, 5.5], [0.8, 0], [0.6, -13], [-4.5, -23.6], [-9.5, -24.6]] } },
-    { id: 'bauer2', rolle: 'bauer', frau: false, kleid: 0x65553f, haar: 0x8a7a5c, routine: { art: 'steht', x: -6.9, z: -21.3, gier: 2.6 } },
+    { id: 'bauer2', rolle: 'bauer', frau: false, kleid: 0x65553f, haar: 0x8a7a5c, kopf: 'kapuze', routine: { art: 'steht', x: -6.9, z: -21.3, gier: 2.6 } },
     { id: 'baeuerin2', rolle: 'baeuerin', frau: true, kleid: 0x7c4f4a, haar: 0xddd6c4, routine: { art: 'steht', x: 8.35, z: 12.5, gier: -P / 2 } },
   ],
   // Kurze Sätze beim Ansprechen, je Rolle (frei erfunden, schlichtes Deutsch)

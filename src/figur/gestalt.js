@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const F1 = new THREE.Color(), F2 = new THREE.Color();
 // Verhältnis Zielfarbe : Grundfarbe (im linearen Farbraum, darf über 1 liegen)
-function verhaeltnis(hex, basis, hell = 1) {
+export function verhaeltnis(hex, basis, hell = 1) {
   if (hex === null || hex === undefined || hex === basis) return [hell, hell, hell];
   F1.setHex(hex); F2.setHex(basis);
   return [hell * F1.r / Math.max(0.004, F2.r), hell * F1.g / Math.max(0.004, F2.g), hell * F1.b / Math.max(0.004, F2.b)];
