@@ -9,6 +9,11 @@
   Fläche; 1: berechnete Wellen; 2: Wellen aus einer beim Start berechneten Normalen-Textur (keine externe Datei).
 - `tests/x-wasser.mjs`.
 
+- Ufer (`src/welt/uferpflanzen.js`, Erweiterung `src/erweiterungen/ufer.js`, Abschnitt `ufer` der Konfiguration):
+  Schilf, Rohrkolben, Binsen, Seerosenblätter (ein Zeichenaufruf, gezeichnetes Pflanzenbild, Alpha-Test), Ringe
+  springender Fische in der Dämmerung, Libellen an Sommertagen. Glanz von Sonne und Mond begrenzt und nahe der
+  Kamera in Lichtpunkte zerlegt, lückiger Schaumsaum, kurze Schaumstreifen an den Furten.
+
 ## Als Nächstes
 
-- Ufer: Schilf und Binsen, Seerosenblätter. Kleines Leben (Fischringe, Libellen). Aufnahmen aller Lagen, Zahlen.
+- Aufnahmen aller Lagen ansehen und nachbessern, Zahlen (Zeichenaufrufe, Dreiecke), übrige Tests, PLAN und EXPERIMENT.md.
