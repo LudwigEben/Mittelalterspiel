@@ -7,7 +7,11 @@
   über das Inventar, wärmt und trocknet wie die Feuerstellen des Dorfs, Rauch, Fackel entzünden, Rast auf dem Stein
   daneben (Zeitraffer eine Stunde), neu entfachen, höchstens zwei Feuer, Spielstand. Prüfung: `tests/x-taetigkeiten.mjs`.
 
-**Als Nächstes** (Reihenfolge des Auftrags): Pferd rufen und anbinden; Angeln samt Fisch und Braten; Mühlespiel;
+- Pferd (`src/erweiterungen/pferdruf.js`, Verhalten in `src/pferd/pferdverhalten.js`): Pfiff (Knopf oben rechts,
+  Taste P): Es kommt im Trab, wenn es in Hörweite (70 m) steht und der gerade Weg frei ist. Anbinden und Losbinden am
+  Anbindebalken im Dorf (Standplatz, Strick, im Spielstand; Aufsitzen bindet los). Beim Füttern senkt es den Kopf.
+
+**Als Nächstes** (Reihenfolge des Auftrags): Angeln samt Fisch und Braten; Mühlespiel;
 Glocke läuten; historische Angaben prüfen und hier vermerken.
 
 **Eingriffe in den Bestand**: `dorf.js` (Feuer in der Liste mit `fremd` halten Licht und Flackern auch fern des Dorfs

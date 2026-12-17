@@ -20,4 +20,22 @@ export default {
     sichtweite: 160,          // m, weiter entfernt wird es nicht gezeichnet
     rauch: 8,                 // Rauchwolken je Feuer im Vorrat (gezeigt werden so viele wie an den Feuern des Dorfs)
   },
+  // Pferd rufen (Pfiff) und anbinden
+  pferdruf: {
+    hoerweite: 70,            // m, weiter entfernt hört das Pferd den Pfiff nicht
+    ankunft: 3.0,             // m vor der Figur bleibt es stehen
+    hoechstSek: 45,           // s, danach gibt es auf
+    trabTempo: 4.4,           // m/s auf dem Weg zur Figur
+    wasserMax: 0.8,           // m, tieferes Wasser liegt nicht auf seinem Weg
+    pause: 2.5,               // s zwischen zwei Pfiffen
+    knopfAb: 7,               // m, erst ab diesem Abstand zum Pferd erscheint der Knopf „Pfiff“
+    // Anbinden am Balken im Dorf (Lage aus den Dorfdaten): Standplatz des Pferdes vor dem Balken, Seite ohne Tränke
+    abstand: 1.75,            // m vom Balken zum Standplatz
+    bindeWeite: 6,            // m, so nah am Balken muss das Pferd stehen, damit es sich anbinden lässt
+    bindeSek: 14,             // s, so lange darf der Weg zum Standplatz dauern
+    balkenNah: 1.45,          // m, näher tritt es nicht an den Balken
+    dauer: 1.5,               // s, Knoten schlagen bzw. lösen
+    gabeKopf: 0.32,           // so weit senkt es den Kopf zur Hand (1 = bis zum Boden)
+    gabeSek: 2.4,
+  },
 };

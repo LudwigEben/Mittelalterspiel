@@ -14,3 +14,13 @@ export const FEUERTEXTE = {
   erloschen: 'Ein Lagerfeuer ist niedergebrannt.',
   gerastet: 'Sie haben am Feuer gerastet.',
 };
+
+export const PFERDETEXTE = {
+  kommt: 'Das Pferd hebt den Kopf und kommt.',
+  fern: 'Das Pferd ist zu weit weg, es hört den Pfiff nicht.',
+  weg: 'Das Pferd hört Sie, findet aber keinen freien Weg.',
+  angebunden: 'Das Pferd ist angebunden.',
+  nah: 'Das Pferd steht schon bei Ihnen.',
+  gebunden: 'Das Pferd ist angebunden. Es bleibt am Balken stehen.',
+  geloest: 'Das Pferd ist losgebunden.',
+};

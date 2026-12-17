@@ -180,6 +180,103 @@ try {
     await aufnahme(seite, 'x9-05-feuer-tag');
   }
 
+  // ----- Pferd: rufen, anbinden, füttern -----
+  if (will('pferd')) {
+    console.log('\n— Pferd rufen und anbinden —');
+    await z(seite, () => { const s = window.__spiel, T = window.T; s.erweiterungen.lagerfeuer.neu(); T.leere(); s.tageslauf.setzeStunden(10); s.setzeUmweltSofort(); T.stelle(-60, 40, 0);
+      // einen Standort des Pferdes suchen, von dem ein gerader, freier Weg zur Figur führt
+      const V = s.pferd.verhalten; let ok = false;
+      for (let i = 0; i < 16 && !ok; i++) { s.setzePferd(-60 + Math.sin(i * 0.4) * 30, 40 + Math.cos(i * 0.4) * 30, 0, false); ok = V.pruefeRuf(s.f.pos) === 'ok'; }
+      window.T.rufOk = ok; s.simuliere(0.3); });
+    await warte(700);
+    const knopf = await z(seite, () => { const k = document.querySelector('#k-pfiff'), r = k.getBoundingClientRect(); return { sichtbar: !k.classList.contains('versteckt'), b: r.width, h: r.height, text: k.textContent }; });
+    await seite.dispatchEvent('#k-pfiff', 'pointerdown');
+    const ruf = await z(seite, () => {
+      const s = window.__spiel, T = window.T, e = s.erweiterungen.pferdruf, V = s.pferd.verhalten, pz = s.pferd.zustand, f = s.f, aus = {};
+      const ab = () => Math.hypot(pz.pos.x - f.pos.x, pz.pos.z - f.pos.z);
+      V.zustand.an = true;
+      aus.pfiffe = e.zustand.pfiffe; aus.ton = e.ton.zaehler.pfiff; aus.ergebnis = e.zustand.letzter; aus.art = V.zustand.art; aus.ab0 = ab();
+      let tempoMax = 0, t = 0;
+      for (; t < 30 && V.zustand.art === 'kommt'; t += 0.1) { s.simuliere(0.1); tempoMax = Math.max(tempoMax, pz.tempo); }
+      s.simuliere(2);
+      aus.sek = t; aus.tempoMax = tempoMax; aus.ab1 = ab(); aus.steht = pz.tempo < 0.2; aus.kam = V.zustand.kam;
+      // gleich noch einmal: Es steht schon da
+      s.simuliere(3); aus.nah = e.pfeife();
+      // außer Hörweite
+      s.setzePferd(-60, 160, 0, false); s.simuliere(3); aus.fern = e.pfeife();
+      // kein freier Weg: tiefes Wasser zwischen Pferd und Figur (Teich)
+      let tief = null;
+      for (let i = 0; i < 60 && !tief; i++) { const x = -99 - i * 0.78, zz = 77 + i * 0.63; if (s.gelaende.wassertiefe(x, zz) > 1.3) tief = { x, z: zz, i }; }
+      if (tief) {
+        let jenseits = null;
+        for (let i = tief.i; i < 140 && !jenseits; i++) { const x = -99 - i * 0.78, zz = 77 + i * 0.63; if (s.gelaende.wassertiefe(x, zz) <= 0 && V.stelleFrei(x, zz)) jenseits = { x: x - 1.5, z: zz + 1.2 }; }
+        aus.jenseits = !!jenseits;
+        if (jenseits) { T.stelle(-99, 77, 0); s.setzePferd(jenseits.x, jenseits.z, 0, false); s.simuliere(3); aus.weite = ab(); aus.weg = e.pfeife(); aus.bleibt = V.zustand.art !== 'kommt'; }
+      }
+      V.zustand.an = false;
+      return aus;
+    });
+    pruefe('Knopf „Pfiff“ erscheint zu Fuß, wenn das Pferd entfernt steht; er löst bei der Berührung aus', knopf.sichtbar && knopf.text === 'Pfiff' && knopf.h >= 34 && ruf.pfiffe === 1 && ruf.ton === 1, `${Math.round(knopf.b)} × ${Math.round(knopf.h)}`);
+    pruefe('Pfiff in Hörweite bei freiem Weg: Das Pferd kommt im Trab und bleibt kurz vor der Figur stehen', ruf.ergebnis === 'ok' && ruf.art === 'kommt' && ruf.tempoMax > 3 && ruf.tempoMax < 6 && ruf.ab1 < 4.6 && ruf.ab1 > 1.5 && ruf.steht && ruf.kam, `${ruf.ab0.toFixed(1)} m → ${ruf.ab1.toFixed(1)} m in ${ruf.sek.toFixed(1)} s, bis ${ruf.tempoMax.toFixed(1)} m/s`);
+    pruefe('Steht es schon da, außer Hörweite oder liegt tiefes Wasser dazwischen, kommt es nicht', ruf.nah === 'nah' && ruf.fern === 'fern' && ruf.jenseits && ruf.weg === 'weg' && ruf.bleibt, `nah: ${ruf.nah}, fern: ${ruf.fern}, Teich (${ruf.weite && ruf.weite.toFixed(0)} m): ${ruf.weg}`);
+
+    const bind = await z(seite, () => {
+      const s = window.__spiel, T = window.T, e = s.erweiterungen.pferdruf, V = s.pferd.verhalten, pz = s.pferd.zustand, f = s.f, aus = {};
+      const b = e.balken[0]; aus.balken = e.balken.length;
+      aus.platzFrei = V.stelleFrei(b.platz.x, b.platz.z);
+      // Pferd einige Meter vor dem Balken abstellen, Figur an den Balken
+      s.setzePferd(b.platz.x + b.nx * 2.2 + b.nz * 1.5, b.platz.z + b.nz * 2.2 - b.nx * 1.5, Math.atan2(-b.nx, -b.nz) + 0.9, false);
+      V.zustand.an = true;
+      T.stelle(b.anker.x + b.nz * 0.8, b.anker.z - b.nx * 0.8, Math.atan2(b.x - b.anker.x, b.z - b.anker.z));
+      aus.ziel = T.warteAuf(b.id, 3); aus.text = T.text();
+      T.lauf(6); aus.gebunden = e.gebunden === b && V.zustand.angebunden;
+      let t = 0; for (; t < 20 && !V.zustand.steht; t += 0.1) s.simuliere(0.1);
+      aus.sek = t; aus.steht = V.zustand.steht; aus.amPlatz = Math.hypot(pz.pos.x - b.platz.x, pz.pos.z - b.platz.z);
+      aus.zumBalken = Math.abs(((Math.atan2(b.x - pz.pos.x, b.z - pz.pos.z) - pz.gier + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      const x0 = pz.pos.x, z0 = pz.pos.z; s.simuliere(40); aus.wandert = Math.hypot(pz.pos.x - x0, pz.pos.z - z0);
+      aus.pfiff = (T.stelle(b.x + b.nx * 12, b.z + b.nz * 12, 0), s.simuliere(3), e.pfeife());
+      // Spielstand
+      const code = s.speicher.exportiere(s.standDaten());
+      s.neuesSpiel(); s.simuliere(0.2); aus.neu = !e.gebunden && !V.zustand.angebunden;
+      s.wendeStandAn(s.speicher.importiere(code)); s.simuliere(0.3); aus.geladen = e.gebunden === b && V.zustand.angebunden && V.zustand.steht;
+      s.einstellungen.hinweise = false; s.ui.verbergeHinweis();
+      T.stelle(b.anker.x + b.nz * 0.5, b.anker.z - b.nx * 0.5 + 0.2, Math.atan2(b.x - b.anker.x, b.z - b.anker.z)); s.kam.zustand.gier = Math.atan2(b.x - s.f.pos.x, b.z - s.f.pos.z) + 0.5; s.kam.zustand.neigung = -0.18;
+      return aus;
+    });
+    await aufnahme(seite, 'x9-10-pferd-balken');
+    await aufnahme(seite, 'x9-11-pferd-balken-hoch', 'hoch');
+    const los = await z(seite, () => {
+      const s = window.__spiel, T = window.T, e = s.erweiterungen.pferdruf, V = s.pferd.verhalten, pz = s.pferd.zustand, aus = {};
+      const b = e.balken[0];
+      aus.strick = e.strick[0].visible && e.strick[0].scale.z > 0.2;
+      // füttern: Das Pferd senkt den Kopf zur Hand
+      T.gib('apfel');
+      // (von der Seite, die dem Knoten abgewandt ist)
+      { const sx = -b.nz, sz = b.nx, x = pz.pos.x + sx * 1.35 - b.nx * 0.5, zz = pz.pos.z + sz * 1.35 - b.nz * 0.5; T.stelle(x, zz, Math.atan2(pz.pos.x - x, pz.pos.z - zz)); }
+      aus.kandidat = T.kandidat();
+      aus.tierZiel = T.warteAuf('tier-pferd', 3); aus.tierText = T.text();
+      s.aktion('aktion'); let tief = 0; for (let t = 0; t < 6 && s.interaktion.aktiv; t += 1 / 60) { s.simuliere(1 / 60); tief = Math.max(tief, V.zustand.kopfTief); }
+      aus.kopfTief = tief; aus.apfel = T.hat('apfel');
+      // losbinden am Balken
+      T.stelle(b.anker.x + b.nz * 0.8, b.anker.z - b.nx * 0.8, Math.atan2(b.x - b.anker.x, b.z - b.anker.z));
+      aus.losZiel = T.warteAuf(b.id, 3); aus.losText = T.text();
+      T.lauf(6); aus.los = !e.gebunden && !V.zustand.angebunden;
+      s.simuliere(1.5);
+      // wieder anbinden, dann aufsitzen: Das bindet los
+      T.warteAuf(b.id, 3); T.lauf(6); aus.wieder = e.gebunden === b;
+      T.stelle(pz.pos.x + Math.cos(pz.gier) * 1.2, pz.pos.z - Math.sin(pz.gier) * 1.2, pz.gier - Math.PI / 2); s.simuliere(0.3);
+      s.aktion('pferd'); for (let t = 0; t < 8 && s.reiten.zustand.zustand !== 'reitet'; t += 0.1) s.simuliere(0.1);
+      aus.reitet = s.reiten.zustand.zustand === 'reitet'; aus.losBeimAufsitzen = !e.gebunden && !V.zustand.angebunden;
+      s.setzePferd(60, 60, 0, false); V.zustand.an = false; T.stelle(-60, 40, 0);
+      return aus;
+    });
+    pruefe('Am Anbindebalken im Dorf: „Pferd anbinden“; das Pferd geht an seinen Standplatz, wendet sich zum Balken und bleibt stehen', bind.balken === 1 && bind.platzFrei && bind.ziel && bind.text === 'Pferd anbinden' && bind.gebunden && bind.steht && bind.amPlatz < 1.0 && bind.zumBalken < 0.8 && bind.wandert < 0.3, `nach ${bind.sek.toFixed(1)} s, ${bind.amPlatz.toFixed(2)} m vom Platz, Winkel ${bind.zumBalken.toFixed(2)}, wandert ${bind.wandert.toFixed(2)} m`);
+    pruefe('Angebunden kommt es auf den Pfiff nicht; ein Strick führt vom Balken zum Halfter', bind.pfiff === 'angebunden' && los.strick);
+    pruefe('Spielstand: „angebunden“ bleibt erhalten; ein neues Spiel beginnt ohne', bind.neu && bind.geladen);
+    pruefe('Füttern mit einem Apfel: Das Pferd senkt den Kopf zur Hand', los.tierZiel && los.tierText === 'Apfel geben' && los.kopfTief > 0.2 && los.apfel === 0, `Kopf ${los.kopfTief.toFixed(2)}, Ziel ${los.kandidat}`);
+    pruefe('„Pferd losbinden“ am Balken; wer aufsitzt, bindet es dabei los', los.losZiel && los.losText === 'Pferd losbinden' && los.los && los.wieder && los.reitet && los.losBeimAufsitzen, JSON.stringify(los));
+  }
+
   pruefe('keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();
 } catch (f) {
