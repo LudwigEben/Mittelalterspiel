@@ -5,6 +5,7 @@
 // „Kodex“ im Menü. Nichts wird abgefragt, nichts hängt vom Lesen ab. Freischaltungen stehen im Spielstand.
 import './kodex.css';
 import { RUBRIKEN, STATUS, EINTRAEGE } from '../daten/kodex.js';
+import { RUESTUNG, WAFFEN } from '../daten/gegenstaende.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -102,10 +103,13 @@ export default {
       regen: () => K.wetter.zustand.art === 'regen' && !lageDrinnen,
       nebel: () => K.wetter.zustand.art === 'nebel',
       nacht: () => nacht() && !lageDrinnen,
+      nachtImHaus: () => nacht() && lageDrinnen,
       fackelnacht: () => nacht() && !!K.fackel && K.fackel.zustand.an,
       kalt: () => K.wirkung.zustand.kaelte >= C.kaelteAb,
       sprint: () => !reitet() && f.sprintet && f.laeuft,
       wald: () => !lageDrinnen && K.gelaende.waldwert(f.pos.x, f.pos.z) >= C.waldAb,
+      // offenes Land am Tag, abseits von Übungsplatz und Weiler (dort sieht man den Himmel und was darin fliegt)
+      freiesFeld: () => !lageDrinnen && !nacht() && K.gelaende.waldwert(f.pos.x, f.pos.z) < C.feldBis && Math.hypot(f.pos.x - M.x, f.pos.z - M.z) > C.feldAbstand && Math.hypot(f.pos.x - K.WELT.start.x, f.pos.z - K.WELT.start.z) > C.feldAbstand * 0.6,
       teich: () => (K.WELT.teiche || []).some((t) => Math.hypot(f.pos.x - t.x, f.pos.z - t.z) < t.radius + 5),
       schritte: () => schritte >= C.schritte,
       faehrte: () => {
@@ -115,6 +119,21 @@ export default {
       },
     };
     let lageDrinnen = false;
+    // Auslöser, die ins Leere zeigen (unbekannte Art, unbekannter Zustand, Ort nicht auffindbar): für die Tests
+    const ARTEN = ['start', 'ort', 'nahe', 'benutzt', 'aufgehoben', 'gesprochen', 'ereignis', 'zustand', 'traegt', 'tier', 'stunde'];
+    function pruefeAusloeser() {
+      const aus = [];
+      for (const e of EINTRAEGE) for (const a of ausloeser(e)) {
+        if (!ARTEN.includes(a.art)) aus.push(`${e.id}: Art ${a.art}`);
+        else if (a.art === 'zustand' && a.was !== 'jahreszeitwechsel' && !ZUSTAENDE[a.was]) aus.push(`${e.id}: Zustand ${a.was}`);
+        else if (a.art === 'nahe' && !ortVon(a)) aus.push(`${e.id}: Ort`);
+        else if (a.art === 'stunde' && a.nahe && !ortVon(a.nahe)) aus.push(`${e.id}: Ort`);
+        else if (a.art === 'ort' && a.haus && ![].concat(a.haus).every((h) => gebaeude[h] && gebaeude[h].begehbar)) aus.push(`${e.id}: Haus`);
+        else if (a.art === 'traegt' && !(a.was in K.inventar.zustand.kleidung) && !RUESTUNG[a.was] && !WAFFEN[a.was]) aus.push(`${e.id}: Teil ${a.was}`);
+        else if (a.art === 'ereignis' && !a.name) aus.push(`${e.id}: Ereignis`);
+      }
+      return aus;
+    }
     function pruefeZustaende(lage) {
       lageDrinnen = !!lage.drinnen;
       for (const q of nachArt.nahe || []) if (!z.frei[q.e.id] && (!q.a.nurTag || !nacht()) && nahe(q.a)) schalte(q.e.id);
@@ -186,7 +205,7 @@ export default {
     });
 
     return {
-      get zustand() { return z; }, eintraege: EINTRAEGE, schalte, zahlFrei, zahlNeu, oeffne, zustaende: ZUSTAENDE,
+      get zustand() { return z; }, eintraege: EINTRAEGE, schalte, zahlFrei, zahlNeu, oeffne, zustaende: ZUSTAENDE, pruefeAusloeser,
       get rubrik() { return rubrik; },
       schritt(dt, lage) {
         if (!lage.aktiv || lage.raffer) return;
