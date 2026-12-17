@@ -1,0 +1,707 @@
+{
+ "front-tag": {
+  "aufrufe": 271,
+  "dreiecke": 558240,
+  "texturen": 33,
+  "geometrien": 264,
+  "uhr": 15.6,
+  "sonne": 0.62,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0,
+   "anpassung": 1,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "schraeg_links-tag": {
+  "aufrufe": 326,
+  "dreiecke": 568830,
+  "texturen": 33,
+  "geometrien": 323,
+  "uhr": 15.6,
+  "sonne": 0.619,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0,
+   "anpassung": 1,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "schraeg_rechts-tag": {
+  "aufrufe": 188,
+  "dreiecke": 542764,
+  "texturen": 33,
+  "geometrien": 328,
+  "uhr": 15.6,
+  "sonne": 0.618,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0,
+   "anpassung": 1,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "rueckseite-tag": {
+  "aufrufe": 229,
+  "dreiecke": 536456,
+  "texturen": 34,
+  "geometrien": 352,
+  "uhr": 15.6,
+  "sonne": 0.618,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0,
+   "anpassung": 1,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "front-abend": {
+  "aufrufe": 266,
+  "dreiecke": 559782,
+  "texturen": 36,
+  "geometrien": 365,
+  "uhr": 19.72,
+  "sonne": 0.011,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0.878,
+   "anpassung": 1.025,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "schraeg_links-abend": {
+  "aufrufe": 306,
+  "dreiecke": 565810,
+  "texturen": 36,
+  "geometrien": 365,
+  "uhr": 19.72,
+  "sonne": 0.01,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0.883,
+   "anpassung": 1.003,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "schraeg_rechts-abend": {
+  "aufrufe": 194,
+  "dreiecke": 546700,
+  "texturen": 36,
+  "geometrien": 367,
+  "uhr": 19.72,
+  "sonne": 0.009,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0.888,
+   "anpassung": 1,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "rueckseite-abend": {
+  "aufrufe": 218,
+  "dreiecke": 532442,
+  "texturen": 36,
+  "geometrien": 367,
+  "uhr": 19.72,
+  "sonne": 0.009,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0.892,
+   "anpassung": 1,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "herdstelle-tag": {
+  "aufrufe": 173,
+  "dreiecke": 536367,
+  "texturen": 33,
+  "geometrien": 224,
+  "uhr": 15.6,
+  "sonne": 0.62,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0,
+   "anpassung": 1.2,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "schanktisch-tag": {
+  "aufrufe": 210,
+  "dreiecke": 545709,
+  "texturen": 33,
+  "geometrien": 270,
+  "uhr": 15.6,
+  "sonne": 0.619,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0,
+   "anpassung": 1.2,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "treppe-tag": {
+  "aufrufe": 136,
+  "dreiecke": 528609,
+  "texturen": 33,
+  "geometrien": 271,
+  "uhr": 15.6,
+  "sonne": 0.618,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0,
+   "anpassung": 1.2,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "gastraum-tag": {
+  "aufrufe": 151,
+  "dreiecke": 517195,
+  "texturen": 34,
+  "geometrien": 282,
+  "uhr": 15.6,
+  "sonne": 0.618,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0,
+   "anpassung": 1.2,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "tuer_innen-tag": {
+  "aufrufe": 182,
+  "dreiecke": 519837,
+  "texturen": 34,
+  "geometrien": 341,
+  "uhr": 15.6,
+  "sonne": 0.617,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0,
+   "anpassung": 1.2,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "tisch-tag": {
+  "aufrufe": 101,
+  "dreiecke": 504675,
+  "texturen": 34,
+  "geometrien": 344,
+  "uhr": 15.6,
+  "sonne": 0.617,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0,
+   "anpassung": 1.2,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "obergeschoss-tag": {
+  "aufrufe": 233,
+  "dreiecke": 531144,
+  "texturen": 34,
+  "geometrien": 361,
+  "uhr": 15.6,
+  "sonne": 0.616,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0,
+   "anpassung": 1.2,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "herdstelle-abend": {
+  "aufrufe": 178,
+  "dreiecke": 540227,
+  "texturen": 36,
+  "geometrien": 364,
+  "uhr": 19.72,
+  "sonne": 0.011,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0.878,
+   "anpassung": 1.073,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "schanktisch-abend": {
+  "aufrufe": 215,
+  "dreiecke": 549321,
+  "texturen": 36,
+  "geometrien": 364,
+  "uhr": 19.72,
+  "sonne": 0.01,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0.883,
+   "anpassung": 1.057,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "treppe-abend": {
+  "aufrufe": 143,
+  "dreiecke": 532281,
+  "texturen": 36,
+  "geometrien": 366,
+  "uhr": 19.72,
+  "sonne": 0.009,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0.888,
+   "anpassung": 1.055,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "gastraum-abend": {
+  "aufrufe": 157,
+  "dreiecke": 520291,
+  "texturen": 36,
+  "geometrien": 366,
+  "uhr": 19.72,
+  "sonne": 0.009,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0.892,
+   "anpassung": 1.054,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "tuer_innen-abend": {
+  "aufrufe": 167,
+  "dreiecke": 517901,
+  "texturen": 36,
+  "geometrien": 366,
+  "uhr": 19.72,
+  "sonne": 0.008,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0.897,
+   "anpassung": 1.053,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "tisch-abend": {
+  "aufrufe": 106,
+  "dreiecke": 507651,
+  "texturen": 36,
+  "geometrien": 366,
+  "uhr": 19.72,
+  "sonne": 0.007,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0.902,
+   "anpassung": 1.053,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "obergeschoss-abend": {
+  "aufrufe": 215,
+  "dreiecke": 528124,
+  "texturen": 36,
+  "geometrien": 366,
+  "uhr": 19.72,
+  "sonne": 0.006,
+  "gasthaus": {
+   "nah": true,
+   "nacht": 0.906,
+   "anpassung": 1.052,
+   "stufe": {
+    "fein": 1,
+    "leute": 6,
+    "rauch": 14,
+    "schein": 1,
+    "schatten": true
+   },
+   "dreiecke": {
+    "aussen": 9660,
+    "innen": 13636,
+    "fein": 12533,
+    "scheiben": 16,
+    "glas": 960,
+    "flammen": 110,
+    "glut": 292,
+    "schein": 36
+   },
+   "leute": 6,
+   "imDorf": true
+  }
+ },
+ "fehler": []
+}
