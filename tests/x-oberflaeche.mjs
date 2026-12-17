@@ -5,6 +5,12 @@
 import { starteServer, oeffne, AUFNAHMEN } from './hilfe.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { STUECKE } from '../src/daten/musik.js';
+import { zerlegeGesang, erzeugeGesang, dauerGesang } from '../src/ton/gesang.js';
+
+const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 fs.mkdirSync(AUFNAHMEN, { recursive: true });
 const ergebnisse = [];
@@ -18,7 +24,7 @@ const SEITEN = {
   zeit: ['[data-a="rasten"]', '[data-a="warten"]'],
   code: ['#code-feld', '[data-a="codeErzeugen"]', '[data-a="codeEinlesen"]'],
   inventar: ['#i-summe', '#i-last', '#i-sachen', '[data-teil]', '[data-kleidung]'],
-  einstellungen: ['#e-qualitaet', '#e-laut', '#e-stumm', '#e-empf', '#e-kamerafolgt', '#e-nacht', '#e-tag', '#e-wetter', '#e-hinweise', '#e-umgebung', '#e-kodexMeldung', '#e-zielanzeige', '#e-anzeigenRuhig'],
+  einstellungen: ['#e-qualitaet', '#e-laut', '#e-stumm', '#e-empf', '#e-kamerafolgt', '#e-nacht', '#e-tag', '#e-wetter', '#e-hinweise', '#e-umgebung', '#e-kodexMeldung', '#e-zielanzeige', '#e-anzeigenRuhig', '#e-musik', '#e-musikAus'],
   steuerung: ['dl.steuerung'],
   journal: ['.journal', '#j-summe'],
   kodex: ['.kodex', '#kodex-summe', '#kodex-rubriken', '#kodex-eintraege', '#kodex-zurueck'],
@@ -186,7 +192,69 @@ try {
   pruefe('Verbrauchte Ausdauer, eine Meldung oder ein Knopfdruck holen die Anzeigen sofort zurück; ausgeschaltet bleibt alles sichtbar', ruhe.ausdauer && ruhe.wiederRuhig && ruhe.meldung && ruhe.knopf && ruhe.aus, JSON.stringify(ruhe));
   await seite.screenshot({ path: path.join(AUFNAHMEN, 'x-oberflaeche-spielbild.png') });
 
-  /* MUSIK */
+  // ----- Musik: belegte Tonfolge, erzeugte Stimme, Regler und Ausschalter, Beginn und Ende -----
+  console.log('\n— Musik —');
+  const daten = spawnSync(process.execPath, ['werkzeuge/musik/ly-zu-daten.mjs', '--pruefe'], { cwd: WURZEL, encoding: 'utf8' });
+  const liesmich = fs.readFileSync(path.join(WURZEL, 'quellen/musik/LIESMICH.md'), 'utf8');
+  pruefe('Die Tonfolge im Spiel stimmt mit der abgelegten Quelle überein; Fundstelle mit Commit und Lizenz sind vermerkt', daten.status === 0 && /Commit `[0-9a-f]{40}`/.test(liesmich) && /CC0/.test(liesmich), (daten.stdout || daten.stderr || '').trim());
+  {
+    const boegen = zerlegeGesang(STUECKE.salveRegina.toene), erster = boegen[0], RATE = 22050;
+    const d = erzeugeGesang(erster.toene, { rate: RATE, saat: 3 });
+    let spitze = 0, endlich = true;
+    for (const v of d) { if (!Number.isFinite(v)) endlich = false; spitze = Math.max(spitze, Math.abs(v)); }
+    // Tonhöhe des letzten (gedehnten) Tons des ersten Bogens über die Autokorrelation: notiert d′, gesungen eine Oktave tiefer
+    const letzter = erster.toene[erster.toene.length - 1], soll = 440 * 2 ** ((letzter.midi - 12 - 69) / 12);
+    const bis = Math.round(dauerGesang(erster.toene) * RATE) - Math.round(0.15 * RATE), von = bis - 4096;
+    let beste = 0, lag = 0;
+    for (let l = Math.round(RATE / 400); l <= Math.round(RATE / 80); l++) { let k = 0; for (let i = von; i < bis - l; i++) k += d[i] * d[i + l]; k /= (bis - l - von); if (k > beste) { beste = k; lag = l; } }
+    const hz = RATE / lag, cent = 1200 * Math.log2(hz / soll);
+    pruefe('Die Singstimme entsteht im Spiel selbst: endliche Werte ohne Übersteuern, Nachhall über das Ende hinaus, Tonhöhe trifft die Notation', endlich && spitze > 0.1 && spitze < 0.9 && d.length > dauerGesang(erster.toene) * RATE + RATE && Math.abs(cent) < 35 && boegen.length >= 20 && boegen.reduce((n, b) => n + b.toene.length, 0) === 227, `${boegen.length} Atembögen, Spitze ${spitze.toFixed(2)}, ${hz.toFixed(1)} Hz statt ${soll.toFixed(1)} Hz (${cent.toFixed(0)} Cent)`);
+  }
+  const musik = await z(seite, () => {
+    const s = window.__spiel, m = s.erweiterungen.musik, Z = m.zustand, C = s.CONFIG.musik, aus = {};
+    s.ui.zeigeMenue('einstellungen');
+    aus.regler = !!document.querySelector('#e-musik[type="range"]') && !!document.querySelector('#e-musikAus[type="checkbox"]');
+    s.ui.schliesseMenue();
+    aus.standard = m.wert() === C.standard;
+    const tag = Math.floor(s.tageslauf.zustand.stunden / 24) + 1;
+    // (schlägt beim Stellen der Uhr die Glocke, wartet der Gesang ihr Ende ab)
+    // (der Hörer folgt der Figur sonst erst im nächsten gezeichneten Bild)
+    const stelle = (x, zz) => { s.setzeFigur(x, zz, 0); s.erweiterungen.klang.bild(0.02); };
+    const glockeAus = () => { for (let i = 0; i < 120 && s.erweiterungen.klang.glocke.rest > 0; i++) s.simuliere(0.5); };
+    // Mittags bleibt es still
+    stelle(m.ort.x + 9, m.ort.z + 9); s.tageslauf.setzeStunden(tag * 24 + 12); s.simuliere(8);
+    aus.mittagsStill = Z.laeuft === null && Z.begonnen === 0;
+    // Abends beginnt der Gesang kurz nach dem Zeitfenster-Beginn, in Hörweite wird er erzeugt und gespielt
+    s.tageslauf.setzeStunden(tag * 24 + 18.02); s.simuliere(0.2); glockeAus(); aus.vorGlockenende = Z.laeuft === null; s.simuliere(C.nachGlockeSek + 0.5);
+    aus.beginnt = Z.laeuft === 'salveRegina' && Z.begonnen === 1;
+    aus.kontext = !!s.ton.kontext;
+    aus.erzeugt = Z.erzeugt; aus.pegelNah = Z.letzterPegel;
+    // Regler: leiser gestellt, sinkt der Pegel des nächsten Atembogens; fern der Kapelle wird nichts erzeugt
+    s.aktion('einstellung', { name: 'musik', wert: 0.2 }); s.simuliere(9);
+    aus.pegelLeise = Z.letzterPegel; aus.wertLeise = m.wert();
+    const vorFern = Z.erzeugt;
+    stelle(m.ort.x + C.weite + 40, m.ort.z); s.simuliere(12);
+    aus.fernNichts = Z.erzeugt === vorFern && Z.laeuft === 'salveRegina';
+    stelle(m.ort.x + 9, m.ort.z + 9);
+    // Bis zum Ende: Das Stück endet von selbst und beginnt am selben Abend nicht noch einmal
+    let t = 0; for (; t < 200 && Z.laeuft; t += 2) s.simuliere(2);
+    aus.endet = Z.laeuft === null && Z.beendet === 1 && Z.bogen === 0 + Z.boegen; aus.dauer = t;
+    s.simuliere(8); aus.einmal = Z.begonnen === 1;
+    // Ausschalter: Am nächsten Abend bleibt es still; wieder eingeschaltet, beginnt der Gesang, und Ausschalten bricht ihn ab
+    s.aktion('einstellung', { name: 'musikAus', wert: true });
+    s.tageslauf.setzeStunden((tag + 1) * 24 + 18.02); s.simuliere(0.2); glockeAus(); s.simuliere(C.nachGlockeSek + 3);
+    aus.ausStill = Z.laeuft === null && Z.begonnen === 1 && m.wert() === 0;
+    s.aktion('einstellung', { name: 'musikAus', wert: false }); s.aktion('einstellung', { name: 'musik', wert: 0.7 }); s.simuliere(C.nachGlockeSek + 1);
+    aus.wiederAn = Z.laeuft === 'salveRegina' && Z.begonnen === 2;
+    s.aktion('einstellung', { name: 'musikAus', wert: true }); s.simuliere(0.5);
+    aus.abbruch = Z.laeuft === null && Z.abgebrochen === 1;
+    s.aktion('einstellung', { name: 'musikAus', wert: false });
+    aus.zahlen = `${Z.boegen} Bögen, ${Z.erzeugt} erzeugt, ${Z.hoerbar} hörbar`;
+    return aus;
+  });
+  pruefe('Einstellungen: Regler und Ausschalter „Musik“; mittags bleibt es still', musik.regler && musik.standard && musik.mittagsStill, JSON.stringify(musik));
+  pruefe('Am Abend beginnt der Gesang aus der Kapelle, in Hörweite wird er erzeugt und gespielt, und er endet von selbst (einmal je Abend)', musik.vorGlockenende && musik.beginnt && musik.endet && musik.einmal && musik.dauer > 60 && (!musik.kontext || (musik.erzeugt >= 1 && musik.pegelNah > 0.05)), `${musik.zahlen}, ${musik.dauer} s, Pegel nah ${musik.pegelNah.toFixed(2)}${musik.kontext ? '' : ' (ohne Ton-Kontext)'}`);
+  pruefe('Der Musikregler wirkt (leiser gestellt sinkt der Pegel), fern der Kapelle wird nichts berechnet, der Ausschalter verhindert und beendet den Gesang', Math.abs(musik.wertLeise - 0.2) < 1e-6 && (!musik.kontext || (musik.pegelLeise > 0 && musik.pegelLeise < musik.pegelNah * 0.5)) && musik.fernNichts && musik.ausStill && musik.wiederAn && musik.abbruch, `Pegel ${musik.pegelNah.toFixed(2)} → ${musik.pegelLeise.toFixed(2)}`);
 
   const unerwartet = fehler.filter((t) => !/favicon/.test(t));
   pruefe('Keine Konsolenfehler', unerwartet.length === 0, unerwartet.slice(0, 3).join(' | '));
