@@ -104,3 +104,13 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
   `CLAUDE.md`: Der Zustand „angebunden“ und das Rufen des Pferds waren dort nur als Schnittstellen vorgesehen;
   Angeln, Brettspiel und eigene Feuer nennt sie nicht. Keine fremden Dateien. Einzelheiten:
   `experiment/etappen/E9-taetigkeiten.md`.
+- **Kodex (E7):** Ein freiwilliges Nachschlagewerk (Hauptmenü, Taste K) mit 60 kurzen Einträgen in acht Rubriken
+  (Orte, Bauen und Wohnen, Alltag, Kleidung, Pferd und Reiten, Natur und Tiere, Zeit und Wetter, Spielregeln). Die
+  Einträge erscheinen durch Entdecken und Erleben: ein Haus betreten, den Brunnen benutzen, einen Krug aufheben, mit
+  den Leuten reden, galoppieren, durch die Furt waten, Schnee, Gewitter, die Nacht mit der Fackel, Rotwild am
+  Waldrand. Eine kurze Meldung nennt den neuen Eintrag (abschaltbar, antippbar); verborgene Einträge zeigt die Seite
+  nur als Zahl, Neues ist markiert, alles steht im Spielstand. Jeder Eintrag trägt einen Quellenstatus und, wo das
+  Spiel abweicht, den Vermerk „Abweichung vom Realismus“. Nichts wird abgefragt. Kein Eintrag gilt als „gesichert“:
+  Die Fundstellen ließen sich in dieser Sitzung nicht öffnen (Netzfreigabe), sie stehen zum Nachprüfen in
+  `experiment/notizen/kodex-quellen.md`. Keine fremden Dateien, keine Kosten für die Grafik. Einzelheiten:
+  `experiment/etappen/E7-kodex.md`.

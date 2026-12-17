@@ -119,11 +119,6 @@ export const EINTRAEGE = [
     text: 'Einen Schrank hat das Bauernhaus nicht. Was Wert hat, liegt in der Truhe: Kleider, Leinen, Vorräte, ein paar Münzen. Sie ist Stauraum, Sitzbank und notfalls Tisch.',
     ausloeser: { art: 'ereignis', name: 'truhe', wenn: { auf: true } },
   },
-  {
-    id: 'backofen', titel: 'Der Backofen', rubrik: 'bauen', status: 'ungeprueft',
-    text: 'Eine Kuppel aus Lehm auf einem Sockel. Man heizt sie mit Reisig auf, räumt die Glut heraus und schiebt die Laibe hinein: Gebacken wird mit der Hitze, die im Lehm steckt. Der Ofen steht abseits der Strohdächer. Seine Form ist eine Annahme.',
-    ausloeser: { art: 'nahe', ding: 'backofen', r: 5 },
-  },
 
   // ------------------------------------------------------------------ Alltag
   {
@@ -133,9 +128,9 @@ export const EINTRAEGE = [
   },
   {
     id: 'brot', titel: 'Brot und Brei', rubrik: 'alltag', status: 'ungeprueft',
-    text: 'Dunkles Brot aus Roggen, dazu Brei aus Hafer, Hirse oder Gerste, Erbsen und Kraut; Fleisch selten. Was Bauern wirklich aßen, ist schlecht überliefert: Aufgeschrieben wurde vor allem die Küche der Herren.',
-    abweichung: 'Brot und Äpfel lassen hier die Ausdauer schneller zurückkehren. Hunger gibt es nicht.',
-    ausloeser: [{ art: 'aufgehoben', was: 'brot' }, { art: 'ereignis', name: 'gegessen' }],
+    text: 'Dunkles Brot aus Roggen, dazu Brei aus Hafer, Hirse oder Gerste, Erbsen und Kraut; Fleisch selten. Gebacken wird im Lehmofen abseits der Strohdächer. Was Bauern wirklich aßen, ist schlecht überliefert: Aufgeschrieben wurde vor allem die Küche der Herren.',
+    abweichung: 'Essen lässt hier die Ausdauer schneller zurückkehren. Hunger gibt es nicht.',
+    ausloeser: [{ art: 'aufgehoben', was: 'brot' }, { art: 'ereignis', name: 'gegessen' }, { art: 'nahe', ding: 'backofen', r: 5 }],
   },
   {
     id: 'kugeltopf', titel: 'Töpfe und Krüge', rubrik: 'alltag', status: 'ungeprueft',
@@ -190,7 +185,12 @@ export const EINTRAEGE = [
     id: 'glocke', titel: 'Die Glocke', rubrik: 'alltag', status: 'rekonstruktion',
     text: 'Morgens und abends läutet die Glocke der Kapelle über Weiler und Flur. Sonst gibt es nichts, was die Zeit hörbar macht.',
     abweichung: 'Feste Läutezeiten sind für ein Dorf um 1200 nicht gesichert; das abendliche Läuten zum Gebet ist erst später belegt. Die Zeiten hier sind eine Annahme.',
-    ausloeser: { art: 'stunde', stunde: [6, 18], nahe: { geb: 'kapelle', r: 160 } },
+    ausloeser: [{ art: 'stunde', stunde: [6, 18], nahe: { geb: 'kapelle', r: 160 } }, { art: 'benutzt', was: 'gelaeut' }],
+  },
+  {
+    id: 'muehle', titel: 'Mühle', rubrik: 'alltag', status: 'ungeprueft',
+    text: 'Jeder setzt neun Steine; wer drei in eine Reihe bringt, nimmt dem anderen einen weg. Das Brett ist schnell in ein Stück Holz geritzt, als Steine genügen helle und dunkle Kiesel. Wie alt das Spiel ist und wie man es um 1200 nannte, ist hier nicht geprüft.',
+    ausloeser: { art: 'ereignis', name: 'muehle', wenn: { art: 'beginn' } },
   },
 
   // ------------------------------------------------------------------ Kleidung
@@ -261,6 +261,11 @@ export const EINTRAEGE = [
     abweichung: 'Die Figur nimmt dabei nie Schaden. In Wirklichkeit ist ein Sturz im Galopp lebensgefährlich.',
     ausloeser: { art: 'ereignis', name: 'reiten', wenn: { art: 'absprung' } },
   },
+  {
+    id: 'pferdruf', titel: 'Pfiff und Strick', rubrik: 'pferd', status: 'erfunden',
+    text: 'Auf einen Pfiff kommt das Pferd im Trab heran, wenn es ihn hört und der Weg frei ist. Am Anbindebalken im Weiler lässt es sich mit einem Strick festmachen; wer aufsitzt, bindet es dabei los.',
+    ausloeser: { art: 'ereignis', name: 'pferd' },
+  },
 
   // ------------------------------------------------------------------ Natur und Tiere
   {
@@ -291,19 +296,20 @@ export const EINTRAEGE = [
   },
   {
     id: 'hoftiere', titel: 'Vieh im Weiler', rubrik: 'natur', status: 'ungeprueft',
-    text: 'Rinder, Schafe, Schweine und Hühner. Tags sind sie auf Weide und Hof, abends gehen sie in den Stall. Rinder ziehen Pflug und Karren, Schafe geben Wolle, Schweine fressen, was abfällt.',
+    text: 'Rinder, Schafe, Schweine und Hühner sind tags auf Weide und Hof und gehen abends in den Stall. Rinder ziehen Pflug und Karren, Schafe geben Wolle. Der Hofhund meldet Fremde; mit einem Stück Brot ist man keiner mehr.',
     abweichung: 'Größe und Farbe der Tiere sind Annahmen: kleine, dunkle Landschläge, das Rind rotbraun.',
-    ausloeser: { art: 'tier', arten: ['rind', 'schaf', 'schwein', 'huhn', 'hahn'] },
-  },
-  {
-    id: 'hund', titel: 'Der Hofhund', rubrik: 'natur', status: 'erfunden',
-    text: 'Er liegt vor dem Haus, kommt neugierig heran und begleitet, wen er mag, ein Stück. Nachts bellt er Fremde an. Mit einem Stück Brot ist man kein Fremder mehr.',
-    ausloeser: { art: 'tier', arten: ['hund'], r: 7 },
+    ausloeser: { art: 'tier', arten: ['rind', 'schaf', 'schwein', 'huhn', 'hahn', 'hund'] },
   },
   {
     id: 'voegel', titel: 'Vögel am Himmel', rubrik: 'natur', status: 'ungeprueft',
     text: 'Krähen das ganze Jahr, ein Bussard, der über der Wiese kreist, Schwalben im Sommer über den Dächern, im Herbst Schwärme von Staren. Bei Tagesanbruch kräht der Hahn, nachts ruft der Waldkauz.',
     ausloeser: { art: 'zustand', was: 'freiesFeld' },
+  },
+  {
+    id: 'angeln', titel: 'Angeln', rubrik: 'natur', status: 'ungeprueft',
+    text: 'Rute, Schnur, Haken und Geduld. Im Teich stehen Rotauge, Barsch, Schleie und Hecht, im Bach Forelle, Gründling und Döbel; der Aal beißt fast nur nachts. In der Dämmerung und bei Regen geht es schneller. Über dem Feuer gebraten, ist der Fang eine Mahlzeit.',
+    abweichung: 'Wem das Wasser gehört und wer darin fischen darf, spielt hier keine Rolle.',
+    ausloeser: [{ art: 'ereignis', name: 'fang' }, { art: 'ereignis', name: 'gebraten' }],
   },
 
   // ------------------------------------------------------------------ Zeit und Wetter

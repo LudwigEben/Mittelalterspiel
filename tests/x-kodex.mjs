@@ -157,6 +157,10 @@ try {
     aus.feuerVor = window.T.frei('feuerschlagen');
     s.ereignisse.melde('lagerfeuer', { art: 'genaehrt', id: 'x' }); aus.feuerFalsch = window.T.frei('feuerschlagen');
     s.ereignisse.melde('lagerfeuer', { art: 'entzuendet', id: 'x', x: 0, z: 0 }); aus.feuer = window.T.frei('feuerschlagen');
+    aus.e9Vor = window.T.frei('angeln') || window.T.frei('muehle');
+    s.ereignisse.melde('muehle', { art: 'ende', sieger: 1, einsatz: 0 }); aus.muehleFalsch = window.T.frei('muehle');
+    s.ereignisse.melde('muehle', { art: 'beginn', einsatz: 0 }); s.ereignisse.melde('fang', { art: 'hecht', wo: 'teich' });
+    aus.e9 = window.T.frei('angeln') && window.T.frei('muehle');
     // Tier: Rotwild in Sichtweite (es steht am Waldrand: Der Wald kann dabei schon mit erscheinen)
     aus.waldVor = window.T.frei('wald');
     const hirsch = s.erweiterungen.tiere.tiere.find((t) => t.art === 'hirsch' || t.art === 'hirschkuh');
@@ -175,7 +179,7 @@ try {
   });
   pruefe('Glocke: Die volle Stunde 18 in Hörweite der Kapelle schaltet frei, eine andere Stunde und der Zeitraffer nicht', !mehr.glockeVor && mehr.glocke);
   pruefe('Ausrüstung: Wer den Waffenrock mit Kreuz anlegt, bekommt den Eintrag dazu (Status „umstritten“)', !mehr.rockVor && !!mehr.traegt && mehr.rock, `trägt: ${mehr.traegt}`);
-  pruefe('Ereignis einer anderen Erweiterung: Ein entzündetes Lagerfeuer bringt „Feuer schlagen“, Nachlegen nicht', !mehr.feuerVor && !mehr.feuerFalsch && mehr.feuer);
+  pruefe('Ereignisse der Tätigkeiten (E9): Ein entzündetes Lagerfeuer bringt „Feuer schlagen“ (Nachlegen nicht), ein Fang „Angeln“, eine begonnene Partie „Mühle“', !mehr.feuerVor && !mehr.feuerFalsch && mehr.feuer && !mehr.e9Vor && !mehr.muehleFalsch && mehr.e9);
   pruefe('Tiere und Wald: Rotwild in Sichtweite und eine Stelle tief im Wald schalten ihre Einträge frei', !mehr.wildVor && mehr.wild && !mehr.waldVor && mehr.wald, `Wald bei ${mehr.waldOrt}; ${mehr.hirsch}`);
 
   const jahr = await z(seite, () => {
@@ -302,35 +306,51 @@ try {
   pruefe('Keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();
 
-  // ----- Tablet mit Berührung (Hochformat und Querformat) -----
+  // ----- Tablet mit Berührung (Querformat, Hochformat, schmales Bild) -----
   console.log('\n— Tablet —');
-  for (const [name, breite, hoehe] of [['quer', 1024, 768], ['hoch', 768, 1024]]) {
+  for (const [name, breite, hoehe] of [['quer', 1024, 768], ['hoch', 768, 1024], ['schmal', 600, 800]]) {
     const t = await oeffne({ touch: true, breite, hoehe, umwelt: true });
     await t.seite.tap('#s-neu'); await t.seite.tap('#b-start');
     await t.seite.waitForFunction(() => window.__spiel.spiel.laeuft, null, { timeout: 60000 });
     await z(t.seite, HILFEN);
+    // Die Meldung antippen öffnet den Kodex in der Rubrik des neuen Eintrags
+    await z(t.seite, () => window.T.e.schalte('gangarten'));
+    await t.seite.waitForSelector('.meldung.kodex', { timeout: 30000 });
+    await t.seite.tap('.meldung.kodex');
+    await t.seite.waitForSelector('.kodex', { timeout: 8000 }).catch(() => {});
+    const tipp = await z(t.seite, () => ({ seite: window.__spiel.ui.seite, rubrik: window.T.e.rubrik, titel: [...document.querySelectorAll('.kodex .eintrag.neu h3')].map((x) => x.textContent), meldung: window.T.meldungen().length }));
+    pruefe(`Tablet ${name}: Antippen der Meldung öffnet den Kodex beim neuen Eintrag`, tipp.seite === 'kodex' && tipp.rubrik === 'pferd' && tipp.titel.includes('Schritt, Trab, Galopp') && tipp.meldung === 0, `${tipp.seite}/${tipp.rubrik}`);
+    await t.seite.tap('#kodex-zurueck'); await t.seite.tap('button[data-a="weiter"]');
     await z(t.seite, () => { for (const e of window.T.e.eintraege) window.T.e.schalte(e.id, true); });
-    await t.seite.tap('#k-menue').catch(() => z(t.seite, () => window.__spiel.aktion('menue')));
+    await t.seite.tap('#k-menue');
     await t.seite.waitForSelector('button[data-s="kodex"]', { timeout: 8000 });
     await t.seite.tap('button[data-s="kodex"]');
     await t.seite.waitForSelector('.kodex', { timeout: 8000 });
     await t.seite.tap('#kodex-rubriken button[data-w="alltag"]');
+    // (auf schmalem Bild liegt „Zeit und Wetter“ außerhalb der Leiste: per Aktion wählen, wie nach dem Wischen)
+    await z(t.seite, () => window.__spiel.aktion('kodexRubrik', 'zeit'));
     await warte(300);
-    await t.seite.screenshot({ path: `${AUFNAHMEN}/x7-1${name === 'quer' ? 0 : 1}-tablet-${name}.png` });
+    await t.seite.screenshot({ path: `${AUFNAHMEN}/x7-1${['quer', 'hoch', 'schmal'].indexOf(name)}-tablet-${name}.png` });
     const m = await z(t.seite, () => {
       const tafel = document.querySelector('#menue-tafel'), q = (s) => document.querySelector(s);
-      const vor = tafel.scrollTop; tafel.scrollTop = 400; const nach = tafel.scrollTop; tafel.scrollTop = vor;
+      const vor = tafel.scrollTop; tafel.scrollTop = 400; const nach = tafel.scrollTop;
+      // Kopfzeile mit „Zurück“ bleibt beim Rollen oben stehen
+      const kopf = q('.kodex .kopf').getBoundingClientRect(), tr = tafel.getBoundingClientRect(), zr = q('#kodex-zurueck').getBoundingClientRect();
+      const kopfFest = Math.abs(kopf.top - tr.top) <= 2 && zr.top >= tr.top && zr.bottom <= tr.top + 80;
+      tafel.scrollTop = vor;
       const st = getComputedStyle(tafel);
       const knoepfe = [...document.querySelectorAll('.kodex button')].map((b) => b.getBoundingClientRect());
       return {
-        rubrik: window.T.e.rubrik, rollt: tafel.scrollHeight > tafel.clientHeight + 20 && nach > vor, ueberlauf: st.overflowY, beruehrung: st.touchAction,
+        rubrik: window.T.e.rubrik, rollt: tafel.scrollHeight > tafel.clientHeight + 20 && nach > vor, kopfFest, ueberlauf: st.overflowY, beruehrung: st.touchAction,
         quer: document.documentElement.scrollWidth <= window.innerWidth + 1 && tafel.scrollWidth <= tafel.clientWidth + 1,
         knopf: Math.min(...knoepfe.map((r) => r.height)), knopfBreite: Math.min(...knoepfe.map((r) => r.width)),
         schrift: parseFloat(getComputedStyle(q('.kodex .eintrag p')).fontSize), zeile: q('.kodex .eintrag p').getBoundingClientRect().width,
         karten: document.querySelectorAll('.kodex .eintrag').length,
+        // die gewählte Rubrik ist in der Leiste ganz zu sehen (schmales Bild: Leiste zum Wischen)
+        anSichtbar: (() => { const l = q('#kodex-rubriken').getBoundingClientRect(), b = q('#kodex-rubriken button.an').getBoundingClientRect(); return b.left >= l.left - 1 && b.right <= l.right + 1; })(),
       };
     });
-    pruefe(`Tablet ${name} (${breite} × ${hoehe}): Rubrik per Berührung gewählt, Seite rollt senkrecht, nichts ragt seitlich hinaus`, m.rubrik === 'alltag' && m.karten >= 3 && m.rollt && m.ueberlauf === 'auto' && /pan-y/.test(m.beruehrung) && m.quer, `Karten ${m.karten}, rollt ${m.rollt}`);
+    pruefe(`Tablet ${name} (${breite} × ${hoehe}): Rubrik per Berührung gewählt, Seite rollt senkrecht, nichts ragt seitlich hinaus`, m.rubrik === 'zeit' && m.anSichtbar && m.karten >= 3 && m.rollt && m.kopfFest && m.ueberlauf === 'auto' && /pan-y/.test(m.beruehrung) && m.quer, `Karten ${m.karten}, rollt ${m.rollt}, Kopfzeile fest ${m.kopfFest}`);
     pruefe(`Tablet ${name}: Knöpfe mindestens 44 Bildpunkte hoch, Schrift mindestens 16, Zeilen nicht breiter als 700`, m.knopf >= 44 && m.knopfBreite >= 44 && m.schrift >= 16 && m.zeile <= 700, `Knopf ${Math.round(m.knopf)} × ${Math.round(m.knopfBreite)}, Schrift ${m.schrift}, Zeile ${Math.round(m.zeile)}`);
     pruefe(`Tablet ${name}: keine Konsolenfehler`, t.fehler.length === 0, t.fehler.slice(0, 3).join(' | '));
     await t.browser.close();

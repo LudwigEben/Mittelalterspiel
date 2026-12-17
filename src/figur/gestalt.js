@@ -168,5 +168,7 @@ export function setzeStoff(an) {
   if (an === stoffAn) return;
   stoffAn = an;
   for (const m of lebend) { m.map = an ? stoffKachel(m.userData.stoff) : null; m.needsUpdate = true; }
+  // Abgeschaltet belegen die Kacheln keinen Grafikspeicher (beim Einschalten werden sie neu übertragen)
+  if (!an) for (const t of kacheln.values()) t.dispose();
 }
 export const stoffZustand = () => ({ an: stoffAn, materialien: lebend.size, kacheln: kacheln.size });
