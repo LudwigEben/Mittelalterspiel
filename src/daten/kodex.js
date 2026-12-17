@@ -356,7 +356,7 @@ export const EINTRAEGE = [
   },
   {
     id: 'rauch', titel: 'Feuer und Rauch', rubrik: 'zeit', status: 'erfunden',
-    text: 'An jeder Feuerstelle lässt sich die Fackel entzünden, wärmen und trocknen. Der Rauch steigt bei Windstille gerade auf und legt sich sonst in die Richtung, in die der Wind weht.',
+    text: 'An jeder Feuerstelle kann man sich wärmen, die Kleider trocknen und die Fackel entzünden. Der Rauch steigt bei Windstille gerade auf und legt sich sonst in die Richtung, in die der Wind weht.',
     abweichung: 'Regen löscht hier kein Feuer.',
     ausloeser: [{ art: 'benutzt', was: 'feuer' }, { art: 'ereignis', name: 'lagerfeuer', wenn: { art: 'genaehrt' } }],
   },

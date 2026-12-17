@@ -12,8 +12,7 @@
   volle Stunde (Glocke); im Takt von 0,4 s geprüfte Zustände (Galopp, Trab, Furt, Schwimmen, Eis, Schnee, Gewitter,
   Nacht, Nacht im Haus, Fackel bei Nacht, Kälte, Sprint, Wald, offenes Feld, Teich, Fährte, 250 Schritte), dazu der
   erste Wechsel der Jahreszeit. Im Zeitraffer wird nichts freigeschaltet. Drei Einträge sind von Anfang an lesbar.
-- **Meldung** „Neuer Eintrag im Kodex: …“ oben in der Mitte (mehrere zugleich werden zusammengefasst), abschaltbar
-  in den Einstellungen; Antippen öffnet den Kodex beim neuen Eintrag.
+- **Meldung** „Neuer Eintrag im Kodex: …“ (mehrere zugleich zusammengefasst), abschaltbar, antippbar.
 - **Seite „Kodex“** (Hauptmenü, Taste K): Rubriken mit Zähler „n von m“ und Punkt für Neues, Einträge als Karten
   (zuletzt Entdecktes zuerst, Neues markiert bis zum Ansehen), Verborgenes nur als Zahl, Legende der fünf Status.
   iPad: breite Tafel (bis 940 Bildpunkte) mit Rubrikspalte links, unter 720 Bildpunkten Breite eine Rubrikleiste zum
@@ -22,16 +21,15 @@
   Stände laden mit den drei Einträgen des Anfangs). Neues Ereignis `kodex`; Zugriff `K.erweiterungen.kodex`.
 
 **Quellenstatus:** erfunden 14, Rekonstruktion 4, umstritten 2, ungeprüft 40, **gesichert 0**. Die Websuche lieferte
-nur Trefferlisten mit Auszügen; keine Fundstelle ließ sich öffnen und lesen (die Rechner liegen außerhalb der
-Netzfreigabe der Sitzung). Nach der Regel der Etappe bleibt damit alles Historische „ungeprüft“, soweit es nicht
-Annahme (Rekonstruktion), Vorgabe der `CLAUDE.md` (umstritten: Waffenrock mit Kreuz, Helmformen) oder erfunden ist.
-`kodex-quellen.md` nennt je Angabe die gefundene Adresse und den Auszug; bei den markierten Zeilen wird nach einer
-Netzfreigabe voraussichtlich „gesichert“ möglich (dann ist nur das Feld `status` zu ändern).
+nur Trefferlisten mit Auszügen; keine Fundstelle ließ sich öffnen und lesen (außerhalb der Netzfreigabe). Nach der
+Regel der Etappe bleibt damit alles Historische „ungeprüft“, soweit es nicht Annahme (Rekonstruktion), Vorgabe der
+`CLAUDE.md` (umstritten: Waffenrock mit Kreuz, Helmformen) oder erfunden ist. `kodex-quellen.md` nennt je Angabe
+die gefundene Adresse, den Auszug und die Rechner, die für eine echte Prüfung freizugeben wären.
 
 **Externe Dateien**, neue npm-Pakete, Eingriffe in bestehende Module, angepasste vorhandene Prüfungen: keine.
-**Leistung:** kein Zeichenaufruf, kein Dreieck, keine Textur mehr (nur HTML). Je 0,4 s eine Prüfung über höchstens
-60 Einträge, die Tierliste und bis zu 320 Fährtenabdrücke.
-**Abweichungen von der `CLAUDE.md`:** keine (der Kodex war dort für Stufe 6 vorgesehen und ist hier vorgezogen).
+**Leistung:** kein Zeichenaufruf, kein Dreieck, keine Textur mehr (nur HTML); je 0,4 s eine Prüfung über höchstens
+60 Einträge, die Tierliste und bis zu 320 Fährtenabdrücke. **Abweichungen von der `CLAUDE.md`:** keine (der Kodex
+war dort für Stufe 6 vorgesehen und ist hier vorgezogen).
 
 **Weggelassen und Mängel**
 - Kein Eintrag zur Musik (es gibt noch keine). Backofen und Hofhund stehen in „Brot und Brei“ und „Vieh im
@@ -43,4 +41,6 @@ Netzfreigabe voraussichtlich „gesichert“ möglich (dann ist nur das Feld `st
 `:has()`, Safari ab 15.4, sonst bleibt sie schmal). Die Auslöser Trab, Schwimmen, Eis, Gewitter, Kälte, Sprint,
 Teich, offenes Feld, Schritte, Truhe, Leiter, Bett, Laden, Backofen, Linde, Handel und die übrigen Tiere sind nur
 über die gemeinsame Prüfung der Auslöser gedeckt, nicht einzeln durchgespielt. Geprüft: `tests/x-kodex.mjs`
-(43 Prüfungen, davon 15 auf drei Tablet-Größen mit Berührung), x-grundlage, x-auftraege, stufe4a.
+(43 Prüfungen, davon 15 auf drei Tablet-Größen mit Berührung), x-grundlage (17), stufe4a (44). In x-auftraege
+bestehen 41 von 42: „Das Pferd tränken“ scheitert knapp (Pferd 3,0 m statt unter 3 m vom Trog), auch in einem Bau
+ohne den Kodex; die Ursache liegt bei den gleichzeitigen Änderungen am Pferdeverhalten (E9), nicht in dieser Etappe.
