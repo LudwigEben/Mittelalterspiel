@@ -77,6 +77,10 @@ export const SACHEN = {
   eimer:       { name: 'Eimer (leer)',         kg: 1.4, fest: true },
   wassereimer: { name: 'Eimer voll Wasser',    kg: 9.5, fest: true },
   fundbeutel:  { name: 'Beutel der Mechthild', kg: 0.4, fest: true },
+  // Experiment (Etappe E9, Tätigkeiten): Angel und Fang. Der Fisch lässt sich an jedem Feuer braten.
+  angel:     { name: 'Angel',            kg: 0.6 },
+  fisch:     { name: 'Fisch (roh)',      kg: 0.5, reichbar: true },
+  bratfisch: { name: 'Gebratener Fisch', kg: 0.4, reichbar: true, essbar: true },
 };
 
 // Ausstattung des Knappen zu Spielbeginn: einfache Kleidung und Übungswaffe

@@ -637,6 +637,10 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     messer: () => mergeGeometries([faerbe(box(0.16, 0.012, 0.03, 0.08, 0.012, 0), 0xb9bcc2), faerbe(box(0.1, 0.022, 0.026, -0.05, 0.012, 0), 0x4f3a26)]),
     seil: () => faerbe(new THREE.TorusGeometry(0.14, 0.028, 5, 12).rotateX(P / 2).translate(0, 0.03, 0), 0xb6a47a),
     beutel: () => mergeGeometries([faerbe(new THREE.SphereGeometry(0.09, 7, 5).scale(1, 0.85, 1).translate(0, 0.075, 0), 0x6e5238), faerbe(new THREE.ConeGeometry(0.045, 0.07, 6).translate(0, 0.17, 0), 0x5a432e)]),
+    // Experiment (Etappe E9): Angel (Haselrute mit aufgewickelter Schnur) und Fisch
+    angel: () => mergeGeometries([faerbe(new THREE.CylinderGeometry(0.008, 0.016, 2.4, 5).rotateZ(P / 2).translate(0, 0.02, 0), 0x6b5a3a), faerbe(new THREE.TorusGeometry(0.05, 0.012, 4, 8).rotateX(P / 2).translate(-0.9, 0.03, 0), 0xcabb96)]),
+    fisch: () => mergeGeometries([faerbe(new THREE.SphereGeometry(0.07, 7, 5).scale(2.3, 0.55, 0.9).translate(0, 0.04, 0), 0x8f9a94), faerbe(new THREE.ConeGeometry(0.06, 0.1, 4).rotateZ(P / 2).scale(1, 1, 0.3).translate(-0.19, 0.04, 0), 0x6f7a76)]),
+    bratfisch: () => mergeGeometries([faerbe(new THREE.SphereGeometry(0.07, 7, 5).scale(2.2, 0.5, 0.85).translate(0, 0.04, 0), 0x8a5a2e), faerbe(new THREE.ConeGeometry(0.06, 0.1, 4).rotateZ(P / 2).scale(1, 1, 0.3).translate(-0.18, 0.04, 0), 0x5e3c1f)]),
     // Experiment (Etappe E8): Eimer und der verlorene Beutel aus den Aufträgen
     eimer: () => faerbe(walze(0.15, 0.12, 0.26, 0, 0.13, 0, 9), 0x7a5a3a),
     wassereimer: () => mergeGeometries([faerbe(walze(0.15, 0.12, 0.26, 0, 0.13, 0, 9), 0x7a5a3a), faerbe(walze(0.135, 0.135, 0.02, 0, 0.255, 0, 9), 0x5d7f8c)]),

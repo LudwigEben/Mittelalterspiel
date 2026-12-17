@@ -277,6 +277,232 @@ try {
     pruefe('„Pferd losbinden“ am Balken; wer aufsitzt, bindet es dabei los', los.losZiel && los.losText === 'Pferd losbinden' && los.los && los.wieder && los.reitet && los.losBeimAufsitzen, JSON.stringify(los));
   }
 
+  // ----- Angeln und Braten -----
+  if (will('angeln')) {
+    console.log('\n— Angeln und Braten —');
+    const an = await z(seite, () => {
+      const s = window.__spiel, T = window.T, e = s.erweiterungen.angeln, aus = {};
+      s.erweiterungen.lagerfeuer.neu(); T.leere(); s.tageslauf.setzeStunden(11); s.wetter.halteFest('sonne'); s.setzeUmweltSofort(); s.setzePferd(60, 60, 0, false);
+      // die Angel liegt im Dorf: aufheben
+      const a1 = s.dorf.sachen.find((q) => q.id === 's-angel1'); aus.liegt = !!a1 && s.dorf.sachen.some((q) => q.id === 's-angel2');
+      T.stelle(a1.x + 0.8, a1.z + 0.3, Math.atan2(-0.8, -0.3)); aus.aufZiel = T.warteAuf('s-angel1', 3); aus.aufText = T.text(); T.lauf(5); aus.angel = T.hat('angel');
+      // Ufer des Teichs suchen: letzte trockene Stelle auf dem Weg zur Teichmitte, von der aus Wasser in Wurfweite liegt
+      const t = s.gelaende.teiche[0], g = Math.atan2(t.x + 99, t.z - 77);
+      T.ufer = (ohne) => { for (let i = 0; i < 80; i++) { const x = -99 + Math.sin(g) * i * 0.4, zz = 77 + Math.cos(g) * i * 0.4; if (s.gelaende.wassertiefe(x + Math.sin(g) * 0.8, zz + Math.cos(g) * 0.8) > 0.05) { T.stelle(x, zz, g); return true; } } return false; };
+      aus.ufer = T.ufer();
+      s.inventar.gib('angel'); s.simuliere(0.5); aus.ohneAngel = T.kandidat();
+      T.gib('angel'); aus.ziel = T.warteAuf('angeln', 3); aus.text = T.text(); aus.wo = e.stelle && e.stelle.wo;
+      // auswerfen, warten, Biss, anschlagen
+      e.pruefung.warte = 2; e.pruefung.art = 'hecht';
+      const p0 = e.ton.zaehler.platsch;
+      s.aktion('aktion'); T.weiter(6, () => T.phase() === 'warten'); s.simuliere(0.05);
+      aus.warten = T.phase() === 'warten' && T.text() === 'Einholen'; aus.platschWurf = e.ton.zaehler.platsch - p0;
+      return aus;
+    });
+    await z(seite, () => { const s = window.__spiel; s.kam.zustand.gier = s.f.gier + 0.9; s.kam.zustand.neigung = -0.16; });
+    await aufnahme(seite, 'x9-20-angeln-warten');
+    await aufnahme(seite, 'x9-21-angeln-hoch', 'hoch');
+    const fang = await z(seite, () => {
+      const s = window.__spiel, T = window.T, e = s.erweiterungen.angeln, aus = {};
+      T.weiter(8, () => T.phase() === 'biss'); s.simuliere(0.05);
+      aus.biss = T.phase() === 'biss' && T.text() === 'Anschlagen'; aus.tauch = e.lauf && e.lauf.tauch;
+      s.aktion('aktion'); T.weiter(8);
+      aus.fisch = T.hat('fisch'); aus.faenge = JSON.stringify(e.zustand.faenge); aus.fertig = !s.interaktion.aktiv;
+      // zu spät: Der Köder ist weg, es geht weiter; „Einholen“ beendet ohne Fang
+      e.pruefung.warte = 1; T.warteAuf('angeln', 3);
+      s.aktion('aktion'); T.weiter(8, () => T.phase() === 'biss'); s.simuliere(1.3);
+      aus.verpasst = e.zustand.verpasst === 1 && T.phase() === 'warten'; s.simuliere(0.3);
+      s.aktion('aktion'); T.weiter(4); aus.eingeholt = !s.interaktion.aktiv && T.hat('fisch') === 1;
+      // Abbruch mit dem Stick
+      e.pruefung.warte = 30; T.warteAuf('angeln', 3);
+      s.aktion('aktion'); T.weiter(6, () => T.phase() === 'warten'); s.simuliere(0.6);
+      s.simuliere(1.6, { y: -1 }); s.simuliere(0.5);
+      aus.stickAbbruch = !s.interaktion.aktiv && T.hat('fisch') === 1;
+      // Tageszeit und Wetter: Wartezeit und Arten
+      e.pruefung.warte = null; e.pruefung.art = null;
+      const mittel = () => { let n = 0; for (let i = 0; i < 300; i++) n += e.wartezeit(); return n / 300; };
+      const anteil = (wo, ids) => { let n = 0; for (let i = 0; i < 400; i++) if (ids.includes(e.waehleFisch(wo).id)) n++; return n / 400; };
+      aus.tag = mittel(); aus.tagWeiss = anteil('teich', ['rotauge', 'barsch']); aus.tagAal = anteil('teich', ['aal']);
+      s.tageslauf.setzeStunden(19.5); aus.daemmerung = mittel();
+      s.tageslauf.setzeStunden(23.5); aus.nacht = mittel(); aus.nachtAal = anteil('teich', ['aal', 'schleie']); aus.bedNacht = e.bedingungen().nacht;
+      s.tageslauf.setzeStunden(11); s.wetter.halteFest('regen'); for (let i = 0; i < 40 && !e.bedingungen().regen; i++) s.simuliere(0.5);
+      aus.bedRegen = e.bedingungen().regen; aus.regen = mittel(); aus.regenBarsch = anteil('teich', ['barsch']);
+      s.wetter.halteFest('sonne'); s.setzeUmweltSofort();
+      aus.tagBarsch = (s.simuliere(0.5), 0);
+      // am Bach
+      let bach = null;
+      for (let i = 0; i < 60 && !bach; i++) { const x = 104 + i * 0.3, zz = 18; T.stelle(x, zz, Math.PI / 2); const q = e.sucheWasser(); if (q && q.wo === 'bach') bach = q; }
+      aus.bach = !!bach; aus.bachArten = [...new Set(Array.from({ length: 80 }, () => e.waehleFisch('bach').id))].sort().join(',');
+      return aus;
+    });
+    pruefe('Die Angel liegt im Dorf (und am Teich) und lässt sich aufheben', an.liegt && an.aufZiel && an.aufText === 'Angel aufheben' && an.angel === 1);
+    pruefe('Am Ufer mit der Angel: „Angel auswerfen“ (ohne Angel nicht); auswerfen, der Schwimmer platscht, „Einholen“ steht bereit', an.ufer && an.ohneAngel !== 'angeln' && an.ziel && an.text === 'Angel auswerfen' && an.wo === 'teich' && an.warten && an.platschWurf === 1, `ohne Angel: ${an.ohneAngel}, Gewässer: ${an.wo}`);
+    pruefe('Biss: Der Schwimmer taucht ab, das Bedienelement heißt „Anschlagen“; rechtzeitig gedrückt kommt der Fisch ins Inventar', fang.biss && fang.tauch === 1 && fang.fisch === 1 && fang.faenge === '{"hecht":1}' && fang.fertig, fang.faenge);
+    pruefe('Zu spät angeschlagen: Der Köder ist weg, es geht weiter; „Einholen“ und der Stick beenden ohne Fang', fang.verpasst && fang.eingeholt && fang.stickAbbruch);
+    pruefe('In der Dämmerung beißt es schneller, nachts langsamer und mit anderen Arten (Aal, Schleie), bei Regen schneller', fang.daemmerung < fang.tag * 0.75 && fang.nacht > fang.tag * 1.25 && fang.bedNacht && fang.tagWeiss > 0.55 && fang.tagAal < 0.1 && fang.nachtAal > 0.6 && fang.bedRegen && fang.regen < fang.tag * 0.85, `Tag ${fang.tag.toFixed(1)} s, Dämmerung ${fang.daemmerung.toFixed(1)} s, Nacht ${fang.nacht.toFixed(1)} s, Regen ${fang.regen.toFixed(1)} s; Aal und Schleie nachts ${(fang.nachtAal * 100).toFixed(0)} %`);
+    pruefe('Am Bach lässt sich angeln; dort beißen andere Arten', fang.bach && /forelle/.test(fang.bachArten) && !/hecht|rotauge/.test(fang.bachArten), fang.bachArten);
+
+    const brat = await z(seite, () => {
+      const s = window.__spiel, T = window.T, e = s.erweiterungen.angeln, lf = s.erweiterungen.lagerfeuer, aus = {};
+      T.gib('fisch'); T.freieStelle(-52, 30);
+      const q = lf.lege(s.f.pos.x + 1.3, s.f.pos.z, 0, 'brennt', s.tageslauf.zustand.stunden + 4);
+      T.stelle(q.x - 1.3, q.z, Math.PI / 2);
+      aus.ziel = T.warteAuf('braten', 3); aus.text = T.text();
+      // Abbruch: Der Fisch bleibt roh
+      s.aktion('aktion'); T.weiter(4, () => T.phase() === 'braten'); s.simuliere(1.2); aus.aufhoeren = T.text(); s.aktion('aktion'); T.weiter(4);
+      aus.roh = T.hat('fisch') === 2 && T.hat('bratfisch') === 0 && !s.interaktion.aktiv;
+      T.warteAuf('braten', 3); s.aktion('aktion'); T.weiter(4, () => T.phase() === 'braten'); s.simuliere(2.5);
+      return aus;
+    });
+    await z(seite, () => { const s = window.__spiel; s.kam.zustand.gier = s.f.gier + 1.1; s.kam.zustand.neigung = -0.2; });
+    await aufnahme(seite, 'x9-22-braten');
+    const essen = await z(seite, () => {
+      const s = window.__spiel, T = window.T, e = s.erweiterungen.angeln, aus = {};
+      T.weiter(10); aus.gar = T.hat('fisch') === 1 && T.hat('bratfisch') === 1 && e.zustand.gebraten === 1;
+      // am Herd im Haus geht es auch (Feuerstelle des Dorfs)
+      const hf = s.dorf.feuer.find((q) => q.innen);
+      for (let i = 0; i < 8 && !aus.herd; i++) { const w = i * 0.785, x = hf.x + Math.sin(w) * 1.2, zz = hf.z + Math.cos(w) * 1.2; if (s.physik.blockiert(x, zz, hf.y - 0.3, 0.3) || !s.dorf.innen(x, zz)) continue; s.setzeFigur(x, zz, w + Math.PI, hf.y - 0.5); s.kam.zustand.gier = w + Math.PI; s.simuliere(0.3); aus.herd = T.warteAuf('braten', 2); }
+      // essen: Die Ausdauer erholt sich schneller (Etappe E8)
+      const a = s.erweiterungen.auftraege, satt0 = a.zustand.satt;
+      s.aktion('essen', 'bratfisch'); aus.gegessen = T.hat('bratfisch') === 0 && a.zustand.satt > satt0 + 300;
+      // Spielstand
+      const vor = JSON.stringify(e.lies()), code = s.speicher.exportiere(s.standDaten());
+      s.neuesSpiel(); s.simuliere(0.2); aus.neu = e.zustand.gesamt === 0 && T.hat('fisch') === 0;
+      s.wendeStandAn(s.speicher.importiere(code)); s.simuliere(0.3); aus.gleich = JSON.stringify(e.lies()) === vor && T.hat('fisch') === 1 && T.hat('angel') === 1;
+      s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false;
+      return aus;
+    });
+    pruefe('Am Feuer: „Fisch braten“; wer aufhört, behält den rohen Fisch', brat.ziel && brat.text === 'Fisch braten' && brat.aufhoeren === 'Aufhören' && brat.roh);
+    pruefe('Nach einigen Sekunden ist der Fisch gar; er lässt sich essen (Ausdauer erholt sich schneller); auch am Herd im Haus', essen.gar && essen.herd && essen.gegessen, JSON.stringify(essen));
+    pruefe('Spielstand: Fänge und Inventar bleiben erhalten; ein neues Spiel beginnt ohne', essen.neu && essen.gleich);
+  }
+
+  // ----- Mühlespiel -----
+  if (will('muehle')) {
+    console.log('\n— Mühlespiel —');
+    const zumTisch = () => { const s = window.__spiel, T = window.T, e = s.erweiterungen.muehle; T.stelle(e.sitz.x + 0.9, e.sitz.z - 0.5, Math.atan2(-0.9, 0.5)); return T.warteAuf('muehle', 4); };
+    const m1 = await z(seite, (zumTisch) => {
+      const s = window.__spiel, T = window.T, e = s.erweiterungen.muehle, R = e.regeln, aus = {};
+      T.zumTisch = new Function(`return (${zumTisch})()`);
+      s.erweiterungen.lagerfeuer.neu(); T.leere(); s.tageslauf.setzeStunden(11); s.wetter.halteFest('sonne'); s.setzeUmweltSofort(); s.fackel.setze(false);
+      s.erweiterungen.auftraege.zustand.pf = 2;
+      // Regeln: 24 Punkte, 16 Mühlen, Mühle schließen erlaubt das Nehmen, weniger als drei Steine verliert
+      const p = R.neuePartie(1); aus.muehlen = R.MUEHLEN.length; aus.kanten = R.NACHBARN.reduce((n, a) => n + a.length, 0) / 2;
+      R.ziehe(p, { von: -1, nach: 0 }); R.ziehe(p, { von: -1, nach: 8 }); R.ziehe(p, { von: -1, nach: 1 }); R.ziehe(p, { von: -1, nach: 9 });
+      aus.muehle = R.ziehe(p, { von: -1, nach: 2 }); aus.nimmt = p.nimmt && p.am === 1; aus.falsch = R.nimm(p, 0); aus.nimm = R.nimm(p, 8) && p.feld[8] === 0 && p.am === 2;
+      aus.unzulaessig = R.ziehe(p, { von: -1, nach: 0 });
+      aus.gegnerDa = e.gegnerDa(); aus.ziel = T.zumTisch(); aus.text = T.text();
+      s.aktion('aktion'); T.weiter(6, () => T.phase() === 'spiel'); s.simuliere(0.2);
+      aus.sitzt = T.phase() === 'spiel' && s.f.pos.y - s.f.sichtY > 0.2; aus.modus = e.modus; aus.textSitz = T.text();
+      return aus;
+    }, zumTisch.toString());
+    await warte(600);
+    const feld1 = await z(seite, () => {
+      const f = document.querySelector('#muehle'), r = f.getBoundingClientRect(), k = [...f.querySelectorAll('.knoepfe button')];
+      return { sichtbar: !f.classList.contains('versteckt'), knoepfe: k.map((b) => b.textContent).join('|'), hoehe: Math.min(...k.map((b) => b.getBoundingClientRect().height)), imBild: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, status: f.querySelector('.status').textContent };
+    });
+    await seite.dispatchEvent('#muehle .knoepfe button:nth-child(1)', 'pointerdown');
+    await warte(300);
+    await seite.dispatchEvent('#muehle .punkt[data-i="0"]', 'pointerdown');
+    await warte(300);
+    const m2 = await z(seite, () => {
+      const s = window.__spiel, e = s.erweiterungen.muehle, p = e.partie, aus = {};
+      aus.pf = s.erweiterungen.auftraege.zustand.pf; aus.einsatz = e.einsatz; aus.gesetzt = p && p.feld[0] === 1 && p.hand[1] === 8; aus.amGegner = p && p.am === 2;
+      aus.klick = e.ton.zaehler.stein;
+      for (let t = 0; t < 6 && p.am === 2; t += 0.1) s.simuliere(0.1);
+      aus.gegnerSetzt = e.regeln.zahl(p, 2) === 1 && p.am === 1;
+      const pt = [...document.querySelectorAll('#muehle .punkt')].map((b) => b.getBoundingClientRect());
+      aus.punkte = pt.length; aus.punktMin = Math.min(...pt.map((r) => Math.min(r.width, r.height)));
+      // kleinster Abstand zweier Punktmitten gegen die Größe der Tippfläche (keine Überlappung)
+      let nah = Infinity; for (let i = 0; i < pt.length; i++) for (let j = i + 1; j < pt.length; j++) nah = Math.min(nah, Math.hypot(pt[i].left - pt[j].left, pt[i].top - pt[j].top));
+      aus.abstand = nah;
+      return aus;
+    });
+    await aufnahme(seite, 'x9-30-muehle');
+    const m3 = await z(seite, () => {
+      const s = window.__spiel, T = window.T, e = s.erweiterungen.muehle, R = e.regeln, g = s.erweiterungen.auftraege.zustand, aus = {};
+      // Stellung kurz vor dem Sieg: Der Spieler schließt mit 3 → 2 die Mühle 0-1-2 und nimmt einen der drei letzten Steine
+      const p = e.partie; p.feld.fill(0); for (const i of [0, 1, 3, 20]) p.feld[i] = 1; for (const i of [10, 12, 22]) p.feld[i] = 2; p.hand[1] = 0; p.hand[2] = 0; p.am = 1; p.nimmt = false;
+      aus.falscherZug = e.tippe(5);                      // leerer Punkt ohne gewählten Stein
+      e.tippe(3); aus.gewaehlt = e.gewaehlt === 3; aus.zielMarke = document.querySelector('#muehle .punkt[data-i="2"]').classList.contains('ziel');
+      aus.weit = e.tippe(13);                            // kein Nachbar: unzulässig
+      e.tippe(2); aus.nimmt = p.nimmt; aus.status = document.querySelector('#muehle .status').textContent;
+      aus.eigenen = e.tippe(0);
+      e.tippe(10);
+      aus.sieger = p.sieger; aus.modus = e.modus; aus.pf = g.pf; aus.siege = e.zustand.siege; aus.schluss = document.querySelector('#muehle .status').textContent;
+      // noch eine Partie ohne Einsatz: Der Gegner beginnt, schließt eine Mühle und nimmt einen Stein
+      e.beginne(0); const q = e.partie; aus.beginnt = q.am === 2;
+      q.feld.fill(0); for (const i of [8, 9]) q.feld[i] = 2; for (const i of [0, 2, 4]) q.feld[i] = 1; q.hand[1] = 6; q.hand[2] = 7; q.am = 2;
+      e.setzeZufall(() => 0.99);
+      for (let t = 0; t < 8 && !(q.am === 1 && !q.nimmt); t += 0.1) s.simuliere(0.1);
+      aus.gegnerMuehle = q.feld[10] === 2 && R.zahl(q, 1) === 2 && q.am === 1;
+      // aufgeben über das Bedienelement: Feld zu, Figur steht auf
+      aus.textPartie = T.text();
+      const n0 = e.zustand.niederlagen;
+      s.aktion('aktion'); T.weiter(5);
+      aus.aufgegeben = e.modus === 'aus' && e.zustand.niederlagen === n0 + 1 && !s.interaktion.aktiv && document.querySelector('#muehle').classList.contains('versteckt');
+      // um einen Pfennig verlieren (aufgeben nach dem ersten Stein): Der Einsatz ist weg; ohne Pfennig kein Einsatz
+      g.pf = 1; T.zumTisch(); s.aktion('aktion'); T.weiter(6, () => T.phase() === 'spiel'); s.simuliere(0.2);
+      e.beginne(1); e.partie.am = 1; e.tippe(5); s.aktion('aktion'); T.weiter(5); aus.pfWeg = g.pf === 0;
+      T.zumTisch(); s.aktion('aktion'); T.weiter(6, () => T.phase() === 'spiel'); s.simuliere(0.2);
+      aus.gesperrt = document.querySelector('#muehle .knoepfe button').disabled; e.beginne(1); aus.keinePartie = e.modus === 'wahl';
+      // aufstehen ohne Partie
+      const k = [...document.querySelectorAll('#muehle .knoepfe button')].find((b2) => b2.textContent === 'Aufstehen'); k.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+      T.weiter(5); aus.aufgestanden = !s.interaktion.aktiv && e.modus === 'aus';
+      // Spielstand
+      const vor = JSON.stringify(e.lies()), code = s.speicher.exportiere(s.standDaten());
+      s.neuesSpiel(); s.simuliere(0.2); aus.neu = e.zustand.partien === 0;
+      s.wendeStandAn(s.speicher.importiere(code)); s.simuliere(0.3); aus.gleich = JSON.stringify(e.lies()) === vor; aus.partien = e.zustand.partien;
+      s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false;
+      return aus;
+    });
+    pruefe('Regeln: 24 Punkte mit 32 Verbindungen, 16 Mühlen; eine Mühle erlaubt das Nehmen eines gegnerischen Steins; unzulässige Züge werden abgewiesen', m1.muehlen === 16 && m1.kanten === 32 && m1.muehle === 'muehle' && m1.nimmt && !m1.falsch && m1.nimm && m1.unzulaessig === null);
+    pruefe('Am Spieltisch neben dem Bauern: „Mühle spielen“; die Figur setzt sich, das Brett erscheint', m1.gegnerDa && m1.ziel && m1.text === 'Mühle spielen' && m1.sitzt && m1.modus === 'wahl' && m1.textSitz === 'Aufstehen' && feld1.sichtbar && feld1.imBild, `Knöpfe: ${feld1.knoepfe}`);
+    pruefe('Einsatz: „Um 1 Pfennig“ oder „Ohne Einsatz“; Knöpfe mindestens 44 Bildpunkte hoch', /^Um 1 Pfennig\|Ohne Einsatz\|Aufstehen$/.test(feld1.knoepfe) && feld1.hoehe >= 44 && m2.pf === 1 && m2.einsatz === 1, `Höhe ${Math.round(feld1.hoehe)}, ${m2.pf} Pfennig übrig`);
+    pruefe('Antippen eines Punkts setzt einen Stein (löst bei der Berührung aus); der Gegner antwortet nach kurzer Bedenkzeit', m2.gesetzt && m2.amGegner && m2.klick >= 1 && m2.gegnerSetzt);
+    pruefe('Brett: 24 Tippflächen, jede mindestens 44 Bildpunkte, ohne Überlappung', m2.punkte === 24 && m2.punktMin >= 44 && m2.abstand >= m2.punktMin, `${Math.round(m2.punktMin)} Bildpunkte, Abstand ${Math.round(m2.abstand)}`);
+    pruefe('Ziehen: Stein antippen (Ziele werden markiert), Nachbarpunkt antippen; Mühle, Stein nehmen, Sieg; der Einsatz kommt doppelt zurück', !m3.falscherZug && m3.gewaehlt && m3.zielMarke && !m3.weit && m3.nimmt && /Mühle/.test(m3.status) && !m3.eigenen && m3.sieger === 1 && m3.modus === 'ende' && m3.pf === 3 && m3.siege === 1, `„${m3.schluss}“`);
+    pruefe('Der Gegner schließt eine offene Mühle und nimmt einen Stein; in der nächsten Partie beginnt er', m3.beginnt && m3.gegnerMuehle);
+    pruefe('Jederzeit abbrechbar: „Aufgeben“ beendet die Partie (Einsatz verloren), „Aufstehen“ ohne Partie kostet nichts; ohne Pfennig kein Einsatz', m3.textPartie === 'Aufgeben' && m3.aufgegeben && m3.pfWeg && m3.gesperrt && m3.keinePartie && m3.aufgestanden, JSON.stringify({ t: m3.textPartie, a: m3.aufgegeben, pf: m3.pfWeg, g: m3.gesperrt, k: m3.keinePartie, s: m3.aufgestanden }));
+    pruefe('Spielstand: Zahl der Partien und Siege; ein neues Spiel beginnt ohne', m3.neu && m3.gleich && m3.partien >= 3, `${m3.partien} Partien`);
+  }
+
+  // ----- Glocke läuten -----
+  if (will('glocke')) {
+    console.log('\n— Glocke läuten —');
+    const g1 = await z(seite, () => {
+      const s = window.__spiel, T = window.T, e = s.erweiterungen.gelaeut, kl = s.erweiterungen.klang, aus = {};
+      s.tageslauf.setzeStunden(11); s.setzeUmweltSofort(); kl.glocke.rest = 0;
+      T.stelle(e.stand.x + (e.stand.x - e.unten.x) * 1.5 + 0.3, e.stand.z + (e.stand.z - e.unten.z) * 1.5 + 0.3, Math.atan2(e.unten.x - e.stand.x, e.unten.z - e.stand.z));
+      aus.ziel = T.warteAuf('glockenseil', 4); aus.text = T.text();
+      const n0 = kl.zaehler.glocke;
+      s.aktion('aktion'); T.weiter(6, () => T.phase() === 'ziehen'); s.simuliere(0.1);
+      aus.laeutet = kl.glocke.rest > 0; aus.textZug = T.text();
+      let zugMax = 0; for (let t = 0; t < 3; t += 1 / 30) { s.simuliere(1 / 30); zugMax = Math.max(zugMax, e.zug); }
+      aus.zugMax = zugMax; aus.schlaege = kl.zaehler.glocke - n0; aus.seilTon = e.ton.zaehler.seil;
+      return aus;
+    });
+    await z(seite, () => { const s = window.__spiel; s.kam.zustand.gier = s.f.gier + 0.7; s.kam.zustand.neigung = 0.12; });
+    await aufnahme(seite, 'x9-40-glocke');
+    const g2 = await z(seite, () => {
+      const s = window.__spiel, T = window.T, e = s.erweiterungen.gelaeut, kl = s.erweiterungen.klang, aus = {};
+      const nah = s.bewohner.liste.filter((b) => b.sichtbar !== false && Math.hypot(b.pos.x - e.unten.x, b.pos.z - e.unten.z) < 55);
+      aus.bewohner = nah.length; aus.sehenHer = nah.filter((b) => e.blickfehler(b) < 0.35 || Math.abs(b.modell.kopf.rotation.y) > 1.0).length;
+      // aufhören: Die Glocke klingt mit wenigen Schlägen aus
+      const n1 = kl.zaehler.glocke;
+      if (s.interaktion.aktiv) { s.aktion('aktion'); T.weiter(4); }
+      aus.frei = !s.interaktion.aktiv; aus.rest = kl.glocke.rest;
+      s.simuliere(6); aus.ausklang = kl.zaehler.glocke - n1; aus.still = kl.glocke.rest === 0; aus.seilOben = e.zug === 0;
+      // bis zum Ende ziehen
+      T.warteAuf('glockenseil', 4); const n2 = kl.zaehler.glocke; s.aktion('aktion'); T.weiter(20); s.simuliere(4);
+      aus.voll = kl.zaehler.glocke - n2; aus.gelaeutet = e.zustand.gelaeutet;
+      return aus;
+    });
+    pruefe('Am Portal der Kapelle: „Glocke läuten“; die Figur zieht im Takt am Seil, die Glocke schlägt', g1.ziel && g1.text === 'Glocke läuten' && g1.laeutet && g1.textZug === 'Aufhören' && g1.zugMax > 0.9 && g1.schlaege >= 3 && g1.seilTon >= 2, `${g1.schlaege} Schläge in 3 s`);
+    pruefe('Die Bewohner in der Nähe sehen zur Kapelle herüber', g2.bewohner >= 3 && g2.sehenHer >= g2.bewohner - 1, `${g2.sehenHer} von ${g2.bewohner}`);
+    pruefe('Aufhören jederzeit: Die Glocke klingt mit wenigen Schlägen aus; wer bis zum Ende zieht, läutet zwölf Schläge', g2.frei && g2.rest <= 2 && g2.ausklang <= 2 && g2.still && g2.seilOben && g2.voll === 12 && g2.gelaeutet === 2, `Ausklang ${g2.ausklang}, voll ${g2.voll}`);
+  }
+
   pruefe('keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();
 } catch (f) {

@@ -142,6 +142,9 @@ export const DORF = {
     { id: 's-scheit3', art: 'holzscheit', wx: -11.5, wz: 44 },
     { id: 's-seil2', art: 'seil', wx: -95, wz: 73 },
     { id: 's-beutel2', art: 'beutel', wx: 117, wz: 23 },
+    // Experiment (Etappe E9): Angeln liegen an der Bank am Dorfplatz und am Ende des Teichwegs
+    { id: 's-angel1', art: 'angel', x: 8.4, z: 13.5 },
+    { id: 's-angel2', art: 'angel', wx: -96.5, wz: 75 },
   ],
 
   // Dorfbewohner. Tracht (Etappe E10): kopf 'bundhaube' | 'strohhut' | 'kapuze' (Männer), Frauen tragen das Kopftuch

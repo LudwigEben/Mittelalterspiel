@@ -1,0 +1,24 @@
+/* Mühlespiel (Etappe E9): Brett zum Antippen, große Punkte, frei von Stick und Knöpfen */
+#muehle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%); --b: min(430px, 60vh, 82vw); width: calc(var(--b) + 28px); padding: 10px 14px 12px; border-radius: 12px; background: rgba(28, 23, 18, 0.94); border: 1px solid var(--akzent); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45); pointer-events: auto; z-index: 5; text-align: center; }
+#muehle .kopf { font-size: 14px; color: var(--pergament); font-weight: 600; }
+#muehle .status { min-height: 38px; margin: 4px 0 6px; font-size: 14.5px; line-height: 1.25; color: var(--hell); display: flex; align-items: center; justify-content: center; }
+#muehle .brett { position: relative; width: var(--b); height: var(--b); margin: 0 auto; border-radius: 8px; background: #7a5c3a; background-image: linear-gradient(90deg, rgba(60, 42, 24, 0.18) 0 2px, transparent 2px 100%); background-size: 23px 100%; box-shadow: inset 0 0 0 2px #4d381f; touch-action: none; }
+#muehle svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#muehle svg path { fill: none; stroke: #2c1f12; stroke-width: 0.07; stroke-linecap: round; }
+#muehle .punkt { position: absolute; width: calc(var(--b) / 7 * 0.82); height: calc(var(--b) / 7 * 0.82); min-width: 0; padding: 0; margin: 0; transform: translate(-50%, -50%); border-radius: 50%; background: transparent; border: 0; box-shadow: none; }
+#muehle .punkt::after { content: ''; position: absolute; left: 50%; top: 50%; width: 16%; height: 16%; transform: translate(-50%, -50%); border-radius: 50%; background: #2c1f12; }
+#muehle .punkt.s1::after, #muehle .punkt.s2::after { width: 74%; height: 74%; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
+#muehle .punkt.s1::after { background: #eadfbd; border: 2px solid #8a7a52; box-sizing: border-box; }
+#muehle .punkt.s2::after { background: #2f251d; border: 2px solid #b79d6c; box-sizing: border-box; }
+#muehle .punkt.wahl::after { outline: 3px solid var(--akzent); outline-offset: 2px; }
+#muehle .punkt.ziel::after { width: 40%; height: 40%; background: rgba(201, 151, 63, 0.55); border: 2px solid var(--akzent); box-sizing: border-box; }
+#muehle .punkt.nimm::after { outline: 3px solid #d9694a; outline-offset: 2px; }
+#muehle .punkt.neu::after { outline: 2px dashed rgba(239, 228, 200, 0.7); outline-offset: 2px; }
+#muehle .vorrat { margin-top: 7px; font-size: 13px; color: var(--hell); display: flex; justify-content: space-between; gap: 10px; }
+#muehle .vorrat i { display: inline-block; width: 11px; height: 11px; margin-right: 3px; border-radius: 50%; vertical-align: -1px; }
+#muehle .vorrat .a i { background: #eadfbd; border: 1px solid #8a7a52; }
+#muehle .vorrat .b i { background: #2f251d; border: 1px solid #b79d6c; }
+#muehle .knoepfe { margin-top: 9px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+#muehle .knoepfe button { min-height: 46px; min-width: 120px; padding: 8px 14px; font-size: 15px; border-radius: 10px; }
+#muehle .knoepfe button.haupt { background: var(--akzent); color: #1c1712; font-weight: 600; border-color: transparent; }
+#muehle .knoepfe button[disabled] { opacity: 0.45; }
