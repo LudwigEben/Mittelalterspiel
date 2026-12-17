@@ -16,8 +16,8 @@
 //   { art: 'aufgehoben', was }, { art: 'gesprochen', wer }
 //   { art: 'ereignis', name, wenn: { feld: wert } }   beliebiges Ereignis des Spiels
 //   { art: 'zustand', was }                       galopp, trab, furt, schwimmt, eis, schnee, gewitter, regen, nebel,
-//                                                 nacht, fackelnacht, kalt, sprint, wald, teich, schritte, faehrte,
-//                                                 jahreszeitwechsel
+//                                                 nacht, nachtImHaus, fackelnacht, kalt, sprint, wald, freiesFeld, teich,
+//                                                 schritte, faehrte, jahreszeitwechsel
 //   { art: 'traegt', was }                        Kleidungsstück oder Ausrüstungsteil angelegt
 //   { art: 'tier', arten: [...], wild }           ein Tier dieser Arten in der Nähe
 //   { art: 'stunde', stunde, nahe: { … } }        volle Spielstunde (außerhalb des Zeitraffers)
@@ -49,13 +49,13 @@ export const EINTRAEGE = [
     ausloeser: { art: 'nahe', dorf: [0, 0], r: 40 },
   },
   {
-    id: 'kapelle', titel: 'Die Kapelle', rubrik: 'orte', status: 'ungeprueft',
-    text: 'Ein schlichter Saal aus Bruchstein, im Osten eine halbrunde Apsis für den Altar, kleine Rundbogenfenster. Statt eines Turms sitzt ein offener Glockenträger auf dem Giebel. Erfunden wie der ganze Weiler.',
+    id: 'kapelle', titel: 'Die Kapelle', rubrik: 'orte', status: 'rekonstruktion',
+    text: 'Ein schlichter Saal aus Bruchstein, im Osten eine halbrunde Apsis für den Altar, kleine Rundbogenfenster. Viele kleine Landkirchen der Zeit sind Säle mit Apsis oder eckigem Chor. Statt eines Turms sitzt hier ein offener Glockenträger auf dem Giebel; ob das um 1200 üblich war, ist nicht geprüft.',
     ausloeser: { art: 'nahe', geb: 'kapelle', r: 10 },
   },
   {
     id: 'schmiede', titel: 'Die Schmiede', rubrik: 'orte', status: 'ungeprueft',
-    text: 'Esse mit Holzkohle, Blasebalg, Amboss. Der Dorfschmied macht, was Hof und Feld brauchen: Nägel, Sicheln, Messer, Beschläge. Nach einer Seite ist die Werkstatt offen, damit Rauch und Hitze abziehen.',
+    text: 'Esse mit Holzkohle, Blasebalg, Amboss. Der Dorfschmied macht, was Hof und Feld brauchen: Nägel, Sicheln, Messer, Beschläge, Hufeisen. Nach einer Seite ist die Werkstatt offen, damit Rauch und Hitze abziehen. Die Form von Esse und Blasebalg ist eine Annahme.',
     ausloeser: { art: 'nahe', geb: 'schmiede', r: 7 },
   },
   {
@@ -69,11 +69,27 @@ export const EINTRAEGE = [
     text: 'Eine seichte Stelle, an der man den Bach zu Fuß oder zu Pferd durchquert. Brücken sind selten und teuer; Wege laufen deshalb dorthin, wo das Wasser flach ist. Manche Stadt trägt ihre Furt bis heute im Namen.',
     ausloeser: { art: 'zustand', was: 'furt' },
   },
+  {
+    id: 'linde', titel: 'Die Linde am Dorfplatz', rubrik: 'orte', status: 'ungeprueft',
+    text: 'Der größte Baum des Weilers steht mitten im Dorf. In seinem Schatten trifft man sich, tags spielen dort die Kinder Fangen. Dass unter Dorflinden auch beraten und Gericht gehalten wurde, wird oft berichtet; für diese Zeit ist es hier nicht geprüft.',
+    ausloeser: { art: 'nahe', baum: 'dorflinde', r: 7 },
+  },
+  {
+    id: 'flur', titel: 'Die Flur', rubrik: 'orte', status: 'ungeprueft',
+    text: 'Lange, schmale Ackerstreifen, zur Mitte hin aufgewölbt, dazwischen Grasraine. Auf einem Teil steht Wintergetreide, auf einem Sommergetreide, ein Teil liegt brach und erholt sich. Wie die Wölbung entstand, wird verschieden erklärt, meist mit dem Pflug.',
+    abweichung: 'Die Streifen sind hier viel kürzer und schmaler als in Wirklichkeit.',
+    ausloeser: { art: 'nahe', welt: [-30, 177], r: 34 },
+  },
 
   // ------------------------------------------------------------------ Bauen und Wohnen
   {
-    id: 'herdstelle', titel: 'Herd ohne Schornstein', rubrik: 'bauen', status: 'ungeprueft',
-    text: 'Das Feuer brennt offen am Boden, mitten im Raum. Der Rauch steigt unter das Dach und zieht durch eine Öffnung am First ab. Balken und Stroh werden davon schwarz, Vorräte unter dem Dach haltbar. Einen Schornstein hat ein Bauernhaus noch lange nicht.',
+    id: 'pfostenbau', titel: 'Pfosten, Flechtwerk, Lehm', rubrik: 'bauen', status: 'rekonstruktion',
+    text: 'Die Wohnhäuser stehen auf Pfosten, die in die Erde eingegraben sind. Dazwischen ein Geflecht aus Ruten, mit Lehm beworfen, darüber Stroh oder Holzschindeln. Vom ländlichen Hausbau der Zeit ist kaum etwas erhalten; das Bild beruht auf Grabungen und Nachbauten.',
+    ausloeser: [{ art: 'nahe', geb: 'wohnhaus2', r: 8 }, { art: 'nahe', geb: 'wohnhaus4', r: 8 }, { art: 'nahe', geb: 'wohnhaus3', r: 8 }],
+  },
+  {
+    id: 'herdstelle', titel: 'Herd ohne Schornstein', rubrik: 'bauen', status: 'rekonstruktion',
+    text: 'Das Feuer brennt offen am Boden, mitten im Raum. Der Rauch steigt unter das Dach und zieht durch eine Öffnung am First ab. Balken und Stroh werden davon schwarz. Wie der Rauchabzug solcher Häuser genau aussah, ist nicht erhalten; die Haube über dem Loch ist eine Annahme.',
     ausloeser: { art: 'ort', haus: ['wohnhaus1', 'leiterhaus'] },
   },
   {
@@ -84,14 +100,42 @@ export const EINTRAEGE = [
   {
     id: 'brunnen', titel: 'Der Brunnen', rubrik: 'bauen', status: 'ungeprueft',
     text: 'Ein Schacht bis zum Grundwasser, oben ein Kranz, darüber Seil und Eimer. Der Brunnen gehört allen im Weiler. Wer Wasser holt, erfährt nebenbei, was es Neues gibt.',
+    abweichung: 'Trinken ist hier nur eine Geste: Durst gibt es nicht.',
     ausloeser: { art: 'benutzt', was: 'brunnen' },
+  },
+  {
+    id: 'leiter', titel: 'Leiter und Luke', rubrik: 'bauen', status: 'ungeprueft',
+    text: 'Ins Obergeschoss führt eine Leiter durch eine Luke im Boden. Das spart Platz und Holz. Eine feste Treppe wie im Steinhaus ist ein Zeichen von Wohlstand.',
+    ausloeser: { art: 'benutzt', was: 'leiter' },
+  },
+  {
+    id: 'bett', titel: 'Strohsack und Decke', rubrik: 'bauen', status: 'ungeprueft',
+    text: 'Geschlafen wird auf einem Sack voll Stroh in einem Bettkasten aus Brettern, oft zu mehreren. Ein eigenes Bett für jeden ist Luxus.',
+    abweichung: 'Schlafen überspringt hier die Zeit bis zum Morgen; Wetter und Jahreszeit laufen dabei weiter.',
+    ausloeser: { art: 'benutzt', was: 'bett' },
+  },
+  {
+    id: 'truhe', titel: 'Die Truhe', rubrik: 'bauen', status: 'ungeprueft',
+    text: 'Einen Schrank hat das Bauernhaus nicht. Was Wert hat, liegt in der Truhe: Kleider, Leinen, Vorräte, ein paar Münzen. Sie ist Stauraum, Sitzbank und notfalls Tisch.',
+    ausloeser: { art: 'ereignis', name: 'truhe', wenn: { auf: true } },
+  },
+  {
+    id: 'backofen', titel: 'Der Backofen', rubrik: 'bauen', status: 'ungeprueft',
+    text: 'Eine Kuppel aus Lehm auf einem Sockel. Man heizt sie mit Reisig auf, räumt die Glut heraus und schiebt die Laibe hinein: Gebacken wird mit der Hitze, die im Lehm steckt. Der Ofen steht abseits der Strohdächer. Seine Form ist eine Annahme.',
+    ausloeser: { art: 'nahe', ding: 'backofen', r: 5 },
   },
 
   // ------------------------------------------------------------------ Alltag
   {
-    id: 'brot', titel: 'Brot', rubrik: 'alltag', status: 'ungeprueft',
-    text: 'Dunkel, fest und sättigend: Brot und Getreidebrei sind die tägliche Kost auf dem Land. Gebacken wird auf Vorrat im Backofen, der wegen der Brandgefahr abseits der Häuser steht.',
-    ausloeser: { art: 'aufgehoben', was: 'brot' },
+    id: 'knappe', titel: 'Der Knappe', rubrik: 'alltag', status: 'ungeprueft',
+    text: 'Sie sind Knappe: Sohn aus ritterbürtigem Haus oder aus einer Familie von Dienstleuten, im Dienst eines Herrn. Dort lernt man reiten, die Waffen führen, das Pferd versorgen und sich zu benehmen. Die Figur selbst ist erfunden.',
+    ausloeser: { art: 'start' },
+  },
+  {
+    id: 'brot', titel: 'Brot und Brei', rubrik: 'alltag', status: 'ungeprueft',
+    text: 'Dunkles Brot aus Roggen, dazu Brei aus Hafer, Hirse oder Gerste, Erbsen und Kraut; Fleisch selten. Was Bauern wirklich aßen, ist schlecht überliefert: Aufgeschrieben wurde vor allem die Küche der Herren.',
+    abweichung: 'Brot und Äpfel lassen hier die Ausdauer schneller zurückkehren. Hunger gibt es nicht.',
+    ausloeser: [{ art: 'aufgehoben', was: 'brot' }, { art: 'ereignis', name: 'gegessen' }],
   },
   {
     id: 'kugeltopf', titel: 'Töpfe und Krüge', rubrik: 'alltag', status: 'ungeprueft',
@@ -106,29 +150,160 @@ export const EINTRAEGE = [
   {
     id: 'fackel', titel: 'Licht in der Nacht', rubrik: 'alltag', status: 'ungeprueft',
     text: 'Nachts ist es draußen wirklich finster: Mond, Sterne und sonst nur, was man selbst trägt. Eine Fackel leuchtet ein paar Schritte weit und macht den, der sie hält, von Weitem sichtbar.',
-    abweichung: 'Die Fackel brennt hier unbegrenzt und auch im Regen.',
+    abweichung: 'Die Fackel brennt hier unbegrenzt und auch im Regen; nur im Wasser geht sie aus.',
     ausloeser: { art: 'zustand', was: 'fackelnacht' },
+  },
+  {
+    id: 'kienspan', titel: 'Der Kienspan', rubrik: 'alltag', status: 'ungeprueft',
+    text: 'Ein Span aus harzigem Kiefernholz, in einen Halter geklemmt und angezündet: das Licht der einfachen Leute. Er brennt hell, rußt und ist bald herunter. Kerzen aus Wachs sind teuer und gehören auf den Altar. Die Form des Halters ist eine Annahme.',
+    ausloeser: { art: 'zustand', was: 'nachtImHaus' },
+  },
+  {
+    id: 'apfel', titel: 'Äpfel', rubrik: 'alltag', status: 'ungeprueft',
+    text: 'Die Bäume am Dorfrand tragen im Herbst kleine, feste Äpfel. Kühl gelagert halten sie bis in den Winter. Süßes ist rar: Obst und Honig, sonst nichts; Zucker kennt im Weiler niemand.',
+    ausloeser: [{ art: 'aufgehoben', was: 'apfel' }, { art: 'nahe', baum: 'apfelbaum1', r: 5 }, { art: 'nahe', baum: 'apfelbaum2', r: 5 }],
+  },
+  {
+    id: 'feuerschlagen', titel: 'Feuer schlagen', rubrik: 'alltag', status: 'ungeprueft',
+    text: 'Ein Stück Stahl, ein Feuerstein, Zunder. Der Schlag reißt Funken vom Stahl, der Zunder fängt sie und glimmt, Blasen macht daraus eine Flamme. Wer kann, holt sich lieber Glut vom Nachbarn.',
+    abweichung: 'Hier genügen vier Schläge, und das Feuer brennt bei jedem Wetter.',
+    ausloeser: { art: 'ereignis', name: 'lagerfeuer', wenn: { art: 'entzuendet' } },
+  },
+  {
+    id: 'krautgarten', titel: 'Der Krautgarten', rubrik: 'alltag', status: 'ungeprueft',
+    text: 'Kohl, Lauch, Rüben und Erbsen an Reisern, eingezäunt gegen Hühner und Schweine. Kartoffeln, Mais und Gartenbohnen wachsen hier nicht: Sie kommen erst Jahrhunderte später aus Amerika.',
+    abweichung: 'Die Beete stehen auch im Winter voll.',
+    ausloeser: { art: 'nahe', ding: 'garten', r: 7 },
+  },
+  {
+    id: 'bienen', titel: 'Bienenkörbe', rubrik: 'alltag', status: 'ungeprueft',
+    text: 'Honig ist das einzige Süßmittel, Wachs braucht die Kirche für ihre Kerzen. Bienen hält man in geflochtenen Körben am Haus oder in ausgehöhlten Stammstücken; im Wald ernten Zeidler die Völker wilder Bienen. Ob Körbe aus Stroh um 1200 schon üblich waren, ist nicht geprüft.',
+    ausloeser: { art: 'nahe', ding: 'bienen', r: 5 },
+  },
+  {
+    id: 'pfennig', titel: 'Der Pfennig', rubrik: 'alltag', status: 'ungeprueft',
+    text: 'Die Münze der Zeit ist der Pfennig aus Silber, dünn und leicht. Viele Münzherren prägen ihren eigenen, und er gilt vor allem dort, wo er geschlagen wurde. Auf dem Land wird daneben getauscht und in Naturalien gezahlt.',
+    abweichung: 'Preise und Löhne im Weiler sind Spielwerte.',
+    ausloeser: [{ art: 'ereignis', name: 'handel' }, { art: 'ereignis', name: 'auftrag', wenn: { art: 'erledigt' } }],
+  },
+  {
+    id: 'glocke', titel: 'Die Glocke', rubrik: 'alltag', status: 'rekonstruktion',
+    text: 'Morgens und abends läutet die Glocke der Kapelle über Weiler und Flur. Sonst gibt es nichts, was die Zeit hörbar macht.',
+    abweichung: 'Feste Läutezeiten sind für ein Dorf um 1200 nicht gesichert; das abendliche Läuten zum Gebet ist erst später belegt. Die Zeiten hier sind eine Annahme.',
+    ausloeser: { art: 'stunde', stunde: [6, 18], nahe: { geb: 'kapelle', r: 160 } },
   },
 
   // ------------------------------------------------------------------ Kleidung
   {
     id: 'kotte', titel: 'Kotte und Beinlinge', rubrik: 'kleidung', status: 'ungeprueft',
-    text: 'Die Kotte ist ein weit geschnittenes Gewand aus Wolle, das man über den Kopf zieht und gürtet; bei Männern reicht sie etwa bis zum Knie. An den Beinen sitzen zwei einzelne Beinlinge. Eine Hose im heutigen Sinn kennt die Zeit nicht.',
+    text: 'Die Kotte ist ein weit geschnittenes Gewand aus Wolle, das man über den Kopf zieht und gürtet; bei Männern reicht sie etwa bis zum Knie. An den Beinen sitzen zwei einzelne Beinlinge, oben an der Bruche festgebunden, einer weiten Unterhose aus Leinen.',
     ausloeser: { art: 'start' },
+  },
+  {
+    id: 'schuhe', titel: 'Wendeschuhe', rubrik: 'kleidung', status: 'ungeprueft',
+    text: 'Der Schuh wird auf links genäht und dann umgestülpt, so liegen die Nähte innen. Die Sohle ist ein einziges Stück dünnes Leder: leise und leicht, aber auf nassem Gras glatt und bald durchgelaufen.',
+    abweichung: 'Schuhe nutzen sich hier nicht ab.',
+    ausloeser: { art: 'zustand', was: 'schritte' },
+  },
+  {
+    id: 'waffenrock', titel: 'Waffenrock mit Kreuz', rubrik: 'kleidung', status: 'umstritten',
+    text: 'Weiß mit schwarzem Kreuz: die Farben des Deutschen Ordens, der seit 1198 ein Ritterorden ist und zum weißen Mantel das schwarze Kreuz trägt.',
+    abweichung: 'Als Waffenrock wird das Kreuz erst für das 13. Jahrhundert genannt, nach einer Angabe ab 1244. Hier geht der Spielspaß vor der Datierung.',
+    ausloeser: { art: 'traegt', was: 'waffenrock' },
+  },
+  {
+    id: 'mantel', titel: 'Mantel und Kapuze', rubrik: 'kleidung', status: 'ungeprueft',
+    text: 'Ein halbrunder Umhang aus dicker Wolle, an der Schulter geschlossen, und eine Kapuze mit Kragen, der die Schultern deckt. Wolle wärmt auch dann noch, wenn sie feucht ist. Bei Regen und Wind kühlt die Figur damit deutlich langsamer aus.',
+    ausloeser: [{ art: 'traegt', was: 'mantel' }, { art: 'traegt', was: 'kapuze' }],
+  },
+  {
+    id: 'kettenhemd', titel: 'Kettenhemd und Gambeson', rubrik: 'kleidung', status: 'ungeprueft',
+    text: 'Tausende ineinandergehängte Eisenringe, knielang, mit langen Ärmeln; darunter oder allein ein gestepptes Polstergewand, das Schläge dämpft. An Land trägt sich das Gewicht, im Wasser zieht es nach unten.',
+    abweichung: 'Das Gewicht wirkt hier nur beim Schwimmen, nicht beim Laufen oder Reiten.',
+    ausloeser: [{ art: 'traegt', was: 'kettenhemd' }, { art: 'traegt', was: 'gambeson' }, { art: 'traegt', was: 'kettenhaube' }],
+  },
+  {
+    id: 'helm', titel: 'Der Nasalhelm', rubrik: 'kleidung', status: 'umstritten',
+    text: 'Eine Haube aus Eisen mit einem Steg, der die Nase deckt; das Gesicht bleibt sonst frei. Er ist bis etwa 1250 in Gebrauch. Geschlossene Helme, die Vorläufer des Topfhelms, kommen erst gegen Ende des 12. Jahrhunderts auf. Wann genau, wird unterschiedlich angegeben.',
+    ausloeser: { art: 'traegt', was: 'helm' },
+  },
+  {
+    id: 'tracht', titel: 'Tracht im Weiler', rubrik: 'kleidung', status: 'ungeprueft',
+    text: 'Männer tragen die Kotte knielang, Frauen ein Kleid bis zum Knöchel und das Haar unter einem Tuch. Dazu Bundhaube, Strohhut oder Kapuze, der Schmied einen Schurz aus Leder. Die Kopfbedeckungen sind für diese Zeit nur zum Teil geprüft.',
+    ausloeser: { art: 'gesprochen', wer: ['baeuerin1', 'alte', 'magd', 'baeuerin2', 'knecht'] },
   },
 
   // ------------------------------------------------------------------ Pferd und Reiten
+  {
+    id: 'pferd', titel: 'Das Reitpferd', rubrik: 'pferd', status: 'ungeprueft',
+    text: 'Ein Pferd ist teuer in Kauf und Futter und zeigt, wer man ist. Lässt man es stehen, grast es, sucht Wasser und bleibt in der Nähe.',
+    abweichung: 'Dieses Pferd läuft nie davon und braucht weder Futter noch Pflege. Rüstung und Waffen des Reiters machen es nicht langsamer.',
+    ausloeser: { art: 'ereignis', name: 'reiten', wenn: { art: 'aufgesessen' } },
+  },
+  {
+    id: 'sattel', titel: 'Sattel und Steigbügel', rubrik: 'pferd', status: 'ungeprueft',
+    text: 'Der Sattel hat vorn und hinten einen hohen Zwiesel: Der Reiter sitzt wie in einem Stuhl und bleibt auch bei einem Stoß oben. Aufgesessen wird von links, den Fuß im Steigbügel. Die Einzelheiten des Sattels sind nicht geprüft.',
+    ausloeser: { art: 'ereignis', name: 'reiten', wenn: { art: 'abgestiegen' } },
+  },
+  {
+    id: 'zaum', titel: 'Zaum und Zügel', rubrik: 'pferd', status: 'ungeprueft',
+    text: 'Das Gebiss liegt im Maul des Pferdes, die Zügel laufen von dort zu den Händen des Reiters. Gelenkt wird mit wenig Zug und viel Gewicht: Ein Pferd dreht nicht auf der Stelle, es läuft einen Bogen.',
+    ausloeser: { art: 'zustand', was: 'trab' },
+  },
   {
     id: 'gangarten', titel: 'Schritt, Trab, Galopp', rubrik: 'pferd', status: 'ungeprueft',
     text: 'Im Schritt setzt das Pferd die vier Hufe einzeln nacheinander auf, im Trab je zwei schräg gegenüberliegende zugleich. Im Galopp folgt auf drei Hufschläge ein Augenblick, in dem es ganz in der Luft ist. Schnell, aber kein Pferd hält das lange durch.',
     ausloeser: { art: 'zustand', was: 'galopp' },
   },
+  {
+    id: 'absprung', titel: 'Abspringen', rubrik: 'pferd', status: 'erfunden',
+    text: 'Wer vom laufenden Pferd springt, rollt über Schulter, Arm und Rücken ab und steht wieder auf. Das Pferd läuft aus und bleibt stehen.',
+    abweichung: 'Die Figur nimmt dabei nie Schaden. In Wirklichkeit ist ein Sturz im Galopp lebensgefährlich.',
+    ausloeser: { art: 'ereignis', name: 'reiten', wenn: { art: 'absprung' } },
+  },
 
   // ------------------------------------------------------------------ Natur und Tiere
+  {
+    id: 'wald', titel: 'Der Wald', rubrik: 'natur', status: 'ungeprueft',
+    text: 'Eichen und Buchen im Inneren, Birken am Rand, Erlen am Wasser, dazwischen Fichten, auf den Höhen Kiefern; darunter Hasel, Holunder und Farn. Der Wald ist Vorrat: Bauholz, Brennholz, Laubstreu, im Herbst Eicheln für die Schweine.',
+    ausloeser: { art: 'zustand', was: 'wald' },
+  },
+  {
+    id: 'teich', titel: 'Der Teich', rubrik: 'natur', status: 'ungeprueft',
+    text: 'Schilf, Rohrkolben und Binsen am Ufer, im Sommer Seerosen, darüber Libellen. In der Dämmerung springen Fische, auf dem Wasser treiben Enten. Im Winter friert der Teich vom Ufer her zu.',
+    ausloeser: { art: 'zustand', was: 'teich' },
+  },
   {
     id: 'faehrte', titel: 'Fährten', rubrik: 'natur', status: 'ungeprueft',
     text: 'In Schnee und Matsch bleibt stehen, wer vorbeikam. Hirsch, Schaf und Schwein treten zwei Schalen nebeneinander ab, Hund und Fuchs eine Pfote mit Ballen. Eine frische Fährte führt zu dem Tier, das sie gelegt hat.',
     ausloeser: { art: 'zustand', was: 'faehrte' },
+  },
+  {
+    id: 'rotwild', titel: 'Rotwild', rubrik: 'natur', status: 'ungeprueft',
+    text: 'Der Hirsch und seine Kühe stehen tags in der Deckung und treten in der Dämmerung auf die Wiese. Wer schleicht, kommt näher heran. Die Jagd auf solches Wild behalten sich die Herren vor.',
+    abweichung: 'Gejagt wird in dieser Fassung nicht.',
+    ausloeser: { art: 'tier', arten: ['hirsch', 'hirschkuh'], wild: true },
+  },
+  {
+    id: 'hasefuchs', titel: 'Hase und Fuchs', rubrik: 'natur', status: 'ungeprueft',
+    text: 'Der Feldhase drückt sich ins Gras und flieht im letzten Augenblick in Haken. Der Fuchs liegt tags im Bau und ist in der Dämmerung unterwegs. Wildkaninchen und Fasane fehlen mit Absicht: Sie sollen sich hier erst später verbreitet haben.',
+    ausloeser: { art: 'tier', arten: ['hase', 'fuchs'], wild: true },
+  },
+  {
+    id: 'hoftiere', titel: 'Vieh im Weiler', rubrik: 'natur', status: 'ungeprueft',
+    text: 'Rinder, Schafe, Schweine und Hühner. Tags sind sie auf Weide und Hof, abends gehen sie in den Stall. Rinder ziehen Pflug und Karren, Schafe geben Wolle, Schweine fressen, was abfällt.',
+    abweichung: 'Größe und Farbe der Tiere sind Annahmen: kleine, dunkle Landschläge, das Rind rotbraun.',
+    ausloeser: { art: 'tier', arten: ['rind', 'schaf', 'schwein', 'huhn', 'hahn'] },
+  },
+  {
+    id: 'hund', titel: 'Der Hofhund', rubrik: 'natur', status: 'erfunden',
+    text: 'Er liegt vor dem Haus, kommt neugierig heran und begleitet, wen er mag, ein Stück. Nachts bellt er Fremde an. Mit einem Stück Brot ist man kein Fremder mehr.',
+    ausloeser: { art: 'tier', arten: ['hund'], r: 7 },
+  },
+  {
+    id: 'voegel', titel: 'Vögel am Himmel', rubrik: 'natur', status: 'ungeprueft',
+    text: 'Krähen das ganze Jahr, ein Bussard, der über der Wiese kreist, Schwalben im Sommer über den Dächern, im Herbst Schwärme von Staren. Bei Tagesanbruch kräht der Hahn, nachts ruft der Waldkauz.',
+    ausloeser: { art: 'zustand', was: 'freiesFeld' },
   },
 
   // ------------------------------------------------------------------ Zeit und Wetter
@@ -139,9 +314,45 @@ export const EINTRAEGE = [
     ausloeser: { art: 'zustand', was: 'jahreszeitwechsel' },
   },
   {
+    id: 'tageslauf', titel: 'Der Tag ohne Uhr', rubrik: 'zeit', status: 'ungeprueft',
+    text: 'Im Weiler besitzt niemand eine Uhr. Der Tag beginnt mit dem Hahn und dem ersten Licht und endet, wenn es dunkel wird: im Sommer lang, im Winter kurz. Dazwischen zählen Sonne, Hunger und die Glocke.',
+    abweichung: 'Die Anzeige oben links nennt trotzdem Tag und Uhrzeit.',
+    ausloeser: [{ art: 'stunde', stunde: [5, 6, 7] }, { art: 'benutzt', was: 'bett', phase: 'ende' }],
+  },
+  {
     id: 'schnee', titel: 'Schnee', rubrik: 'zeit', status: 'erfunden',
     text: 'Im Schnee kostet schon das Laufen Kraft, und jeder Schritt bleibt als Abdruck stehen, bis Neuschnee ihn zudeckt. Wege verschwinden, Dächer werden weiß. Wer friert, sucht ein Feuer.',
     ausloeser: { art: 'zustand', was: 'schnee' },
+  },
+  {
+    id: 'eis', titel: 'Eis', rubrik: 'zeit', status: 'erfunden',
+    text: 'Bleibt es kalt, friert das Wasser vom Ufer her zu. Dünnes Eis ist dunkel und trägt nicht. Erst wenn es dick und hell geworden ist, hält es Mensch und Pferd.',
+    abweichung: 'Hier bricht niemand ein: Das Eis trägt entweder ganz oder gar nicht.',
+    ausloeser: { art: 'zustand', was: 'eis' },
+  },
+  {
+    id: 'gewitter', titel: 'Gewitter', rubrik: 'zeit', status: 'ungeprueft',
+    text: 'Erst türmen sich die Wolken, dann frischt der Wind auf, dann kommt der Regen. Wie nah der Blitz war, verrät die Zeit bis zum Donner. Im Haus ist davon nur ein Grollen zu hören.',
+    abweichung: 'Blitze schlagen hier nirgends ein.',
+    ausloeser: { art: 'zustand', was: 'gewitter' },
+  },
+  {
+    id: 'nacht', titel: 'Nacht und Sterne', rubrik: 'zeit', status: 'erfunden',
+    text: 'Ohne Licht sind nachts nur Umrisse zu erkennen. Dafür steht über dem Land ein dichter Sternenhimmel mit Milchstraße und Großem Wagen, dann und wann fällt eine Sternschnuppe.',
+    abweichung: 'Der Himmel dreht sich stimmig mit der Tageszeit, aber nicht astronomisch genau.',
+    ausloeser: { art: 'zustand', was: 'nacht' },
+  },
+  {
+    id: 'kaelte', titel: 'Kälte und Nässe', rubrik: 'zeit', status: 'erfunden',
+    text: 'Kälte, Regen und Wind kühlen aus, und wer auskühlt, erholt sich langsamer. Kleidung hält dagegen, ein Feuer wärmt und trocknet am schnellsten. Im Haus ist es windstill und trocken, aber ohne Feuer kaum wärmer als draußen.',
+    abweichung: 'Hitze macht der Figur nichts aus.',
+    ausloeser: { art: 'zustand', was: 'kalt' },
+  },
+  {
+    id: 'rauch', titel: 'Feuer und Rauch', rubrik: 'zeit', status: 'erfunden',
+    text: 'An jeder Feuerstelle lässt sich die Fackel entzünden, wärmen und trocknen. Der Rauch steigt bei Windstille gerade auf und legt sich sonst in die Richtung, in die der Wind weht.',
+    abweichung: 'Regen löscht hier kein Feuer.',
+    ausloeser: [{ art: 'benutzt', was: 'feuer' }, { art: 'ereignis', name: 'lagerfeuer', wenn: { art: 'genaehrt' } }],
   },
 
   // ------------------------------------------------------------------ Spielregeln
@@ -149,5 +360,21 @@ export const EINTRAEGE = [
     id: 'kodex', titel: 'Der Kodex', rubrik: 'regeln', status: 'erfunden',
     text: 'Was Sie unterwegs entdecken, wird hier festgehalten: Orte, Dinge, Bräuche. Lesen muss das niemand. Unter jedem Eintrag steht, wie sicher die Angabe ist. Wo das Spiel der Spielbarkeit zuliebe von der Wirklichkeit abweicht, ist es vermerkt.',
     ausloeser: { art: 'start' },
+  },
+  {
+    id: 'ausdauer', titel: 'Ausdauer', rubrik: 'regeln', status: 'erfunden',
+    text: 'Laufen kostet auf festem Boden nichts, nur der Sprint zehrt, bergauf mehr. Ist die Ausdauer leer, fällt die Figur ins Lauftempo zurück und muss sich erst erholen. In Schnee, Matsch und flachem Wasser strengt schon das Laufen an.',
+    ausloeser: { art: 'zustand', was: 'sprint' },
+  },
+  {
+    id: 'schwimmen', titel: 'Schwimmen', rubrik: 'regeln', status: 'erfunden',
+    text: 'Im tiefen Wasser schwimmt die Figur von selbst. Ohne Rüstung reicht die Kraft für einen Fluss, im Kettenhemd nur für wenige Züge.',
+    abweichung: 'Wem die Kraft ausgeht, der ertrinkt nicht, sondern findet sich am letzten sicheren Ufer wieder.',
+    ausloeser: { art: 'zustand', was: 'schwimmt' },
+  },
+  {
+    id: 'ruf', titel: 'Ruf im Dorf', rubrik: 'regeln', status: 'erfunden',
+    text: 'Im Weiler kennt jeder jeden. Wer hilft oder etwas schenkt, gilt bald etwas; wer vor Zeugen aus fremden Häusern nimmt, über den wird geredet. Vom Ruf hängt ab, wie man gegrüßt wird und wer Arbeit, Handel oder ein Bett anbietet.',
+    ausloeser: { art: 'ereignis', name: 'ruf' },
   },
 ];

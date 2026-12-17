@@ -71,12 +71,14 @@ try {
       jeRubrik: rubriken.map((r) => E.filter((e) => e.rubrik === r).length),
       status: erlaubt.map((st) => E.filter((e) => e.status === st).length),
       erfunden: ['weiler', 'leute'].every((id) => E.find((e) => e.id === id && e.status === 'erfunden')),
+      kaputt: window.T.e.pruefeAusloeser(),
     };
   });
-  pruefe('Der Kodex hat 40 bis 60 Einträge mit eindeutiger Kennung, in jeder der acht Rubriken mindestens drei', daten.zahl >= 12 && daten.zahl <= 60 && daten.eindeutig && daten.jeRubrik.every((n) => n >= 1), `${daten.zahl} Einträge, je Rubrik ${daten.jeRubrik.join('/')}`);
+  pruefe('Der Kodex hat 40 bis 60 Einträge mit eindeutiger Kennung, in jeder der acht Rubriken mindestens drei', daten.zahl >= 40 && daten.zahl <= 60 && daten.eindeutig && daten.jeRubrik.every((n) => n >= 3), `${daten.zahl} Einträge, je Rubrik ${daten.jeRubrik.join('/')}`);
   pruefe('Jeder Eintrag hat einen zulässigen Quellenstatus, eine Rubrik, einen Titel und einen Auslöser', !daten.ohneStatus.length && !daten.ohneRubrik.length && !daten.ohneAusloeser.length && !daten.ohneTitel.length, `gesichert/umstritten/Rekonstruktion/erfunden/ungeprüft: ${daten.status.join('/')} ${[...daten.ohneStatus, ...daten.ohneRubrik, ...daten.ohneAusloeser, ...daten.ohneTitel].join(',')}`);
   pruefe('Jeder Eintrag ist kurz (höchstens 60 Wörter samt Abweichung) und kommt ohne Zitate, Titel und Seitenzahlen aus', !daten.zuLang.length && !daten.zitate.length, [...daten.zuLang, ...daten.zitate].join(','));
   pruefe('Der Weiler und seine Bewohner sind als erfunden vermerkt', daten.erfunden);
+  pruefe('Jeder Auslöser zeigt auf etwas, das es im Spiel gibt (Haus, Ort, Zustand, Ausrüstungsteil)', daten.kaputt.length === 0, daten.kaputt.join(', '));
 
   // ----- Start -----
   const start = await z(seite, () => ({ frei: window.T.e.zahlFrei(), kodex: window.T.frei('kodex'), weiler: window.T.frei('weiler'), neu: window.T.e.zahlNeu(), meld: window.T.meldungen().length }));
@@ -138,6 +140,43 @@ try {
     return aus;
   });
   pruefe('Gespräch: Wer einen Bewohner anspricht, erfährt, dass die Leute erfunden sind', !rede.vor && rede.da && rede.frei);
+
+  const mehr = await z(seite, () => {
+    const s = window.__spiel, M = s.DORF.mitte, aus = {};
+    // Glocke: volle Stunde 6 oder 18 in Hörweite der Kapelle, nicht im Zeitraffer
+    const k = s.DORF.gebaeude.find((g) => g.id === 'kapelle');
+    s.setzeFigur(M.x + k.x - 7, M.z + k.z, 0); s.simuliere(0.5);
+    s.ereignisse.melde('stunde', { stunde: 12, tag: 1, raffer: false }); s.ereignisse.melde('stunde', { stunde: 18, tag: 1, raffer: true });
+    aus.glockeVor = window.T.frei('glocke');
+    s.ereignisse.melde('stunde', { stunde: 18, tag: 1, raffer: false }); aus.glocke = window.T.frei('glocke');
+    // Ausrüstung: der Waffenrock mit Kreuz, im Inventar angelegt
+    aus.rockVor = window.T.frei('waffenrock');
+    s.aktion('inventar', { art: 'kleidung', id: 'waffenrock', wert: 'weiss' }); s.simuliere(0.6);
+    aus.traegt = s.inventar.zustand.kleidung.waffenrock; aus.rock = window.T.frei('waffenrock');
+    // Ereignis einer anderen Erweiterung: ein Lagerfeuer wurde entzündet (Etappe E9)
+    aus.feuerVor = window.T.frei('feuerschlagen');
+    s.ereignisse.melde('lagerfeuer', { art: 'genaehrt', id: 'x' }); aus.feuerFalsch = window.T.frei('feuerschlagen');
+    s.ereignisse.melde('lagerfeuer', { art: 'entzuendet', id: 'x', x: 0, z: 0 }); aus.feuer = window.T.frei('feuerschlagen');
+    // Tier: Rotwild in Sichtweite (es steht am Waldrand: Der Wald kann dabei schon mit erscheinen)
+    aus.waldVor = window.T.frei('wald');
+    const hirsch = s.erweiterungen.tiere.tiere.find((t) => t.art === 'hirsch' || t.art === 'hirschkuh');
+    aus.wildVor = window.T.frei('rotwild');
+    if (hirsch) { hirsch.an = true; hirsch.versteckt = false; s.setzeFigur(hirsch.pos.x + 12, hirsch.pos.z, 0); s.simuliere(0.5); }
+    aus.hirsch = hirsch ? `${hirsch.art} an=${hirsch.an} v=${hirsch.versteckt} ${Math.round(hirsch.pos.x)},${Math.round(hirsch.pos.z)} ${hirsch.zustand}; Figur ${Math.round(s.f.pos.x)},${Math.round(s.f.pos.z)}` : 'keiner';
+    aus.wild = window.T.frei('rotwild');
+    // Wald: eine Stelle tief im Wald suchen
+    suche: for (let x = -260; x <= 260; x += 20) for (let zz = -260; zz <= 260; zz += 20) {
+      if (s.gelaende.waldwert(x, zz) < s.CONFIG.kodex.waldAb + 0.05 || s.gelaende.wassertiefe(x, zz) > 0 || s.physik.blockiert(x, zz, s.gelaende.hoehe(x, zz), 0.3)) continue;
+      s.setzeFigur(x, zz, 0); s.simuliere(0.5); aus.waldOrt = [x, zz]; break suche;
+    }
+    aus.wald = window.T.frei('wald');
+    s.setzeFigur(M.x + 0.5, M.z - 9, 0); s.simuliere(0.5);
+    return aus;
+  });
+  pruefe('Glocke: Die volle Stunde 18 in Hörweite der Kapelle schaltet frei, eine andere Stunde und der Zeitraffer nicht', !mehr.glockeVor && mehr.glocke);
+  pruefe('Ausrüstung: Wer den Waffenrock mit Kreuz anlegt, bekommt den Eintrag dazu (Status „umstritten“)', !mehr.rockVor && !!mehr.traegt && mehr.rock, `trägt: ${mehr.traegt}`);
+  pruefe('Ereignis einer anderen Erweiterung: Ein entzündetes Lagerfeuer bringt „Feuer schlagen“, Nachlegen nicht', !mehr.feuerVor && !mehr.feuerFalsch && mehr.feuer);
+  pruefe('Tiere und Wald: Rotwild in Sichtweite und eine Stelle tief im Wald schalten ihre Einträge frei', !mehr.wildVor && mehr.wild && !mehr.waldVor && mehr.wald, `Wald bei ${mehr.waldOrt}; ${mehr.hirsch}`);
 
   const jahr = await z(seite, () => {
     const s = window.__spiel, aus = { vor: window.T.frei('jahreszeiten'), von: s.jahr.werte.jahreszeit };
