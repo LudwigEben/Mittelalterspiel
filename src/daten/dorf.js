@@ -162,10 +162,10 @@ export const DORF = {
   // Kurze Sätze beim Ansprechen, je Rolle (frei erfunden, schlichtes Deutsch)
   saetze: {
     schmied: ['Das Eisen wartet nicht. Einen Augenblick.', 'Hufeisen, Nägel, Sicheln. Mehr verlangt hier keiner.', 'Vorsicht an der Esse, die Glut ist heiß.', 'Ein gutes Stück braucht seine Zeit.'],
-    baeuerin: ['Das Wasser trägt sich nicht von allein.', 'Der Brunnen ist tief, aber das Wasser ist gut.', 'Bei dem Wetter bleibt die Wäsche lange feucht.', 'Am Feuer ist noch Platz.'],
-    bauer: ['Am Feuer redet es sich am besten.', 'Die Ernte war ordentlich. Mehr sage ich dazu nicht.', 'Der Winter kommt früh genug.', 'Das Holz dort ist für den Herd gedacht.'],
+    baeuerin: ['Das Wasser trägt sich nicht von allein.', 'Der Brunnen ist tief, aber das Wasser ist gut.', 'Bei Regen bleibt die Wäsche lange feucht.', 'Am Feuer ist noch Platz.'],
+    bauer: ['Am Feuer redet es sich am besten.', 'Die letzte Ernte war ordentlich. Mehr sage ich dazu nicht.', 'Der nächste Winter kommt früh genug.', 'Das Holz dort ist für den Herd gedacht.'],
     knecht: ['Ich muss weiter, der Stall macht sich nicht von selbst.', 'Auf dem Weg nach Norden liegt der Übungsplatz.', 'Viel los ist hier nie.'],
-    magd: ['Die Scheune ist voll, zum Glück.', 'Ich bin den ganzen Tag auf den Beinen.', 'Das Pferd dort drüben ist ein schönes Tier.'],
+    magd: ['In der Scheune ist noch Vorrat, zum Glück.', 'Ich bin den ganzen Tag auf den Beinen.', 'Das Pferd dort drüben ist ein schönes Tier.'],
     alte: ['Die Kapelle steht länger, als ich lebe.', 'Früher standen hier nur drei Höfe.', 'Abends wird es kalt. Das Feuer hilft.', 'Ich sehe den Leuten gern zu.'],
     dank: ['Danke. Das kann ich gut brauchen.', 'Das ist freundlich. Danke.', 'Vergelt es Gott.'],
   },

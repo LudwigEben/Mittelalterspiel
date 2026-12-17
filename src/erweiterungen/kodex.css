@@ -20,10 +20,9 @@
 .kodex .eintrag { margin: 0 0 10px; padding: 12px 16px 10px; border-radius: 3px; border: 1px solid var(--rand); background: rgba(255, 250, 232, 0.42); }
 .kodex .eintrag.neu { border-color: var(--rubrik); background: rgba(255, 246, 214, 0.75); }
 .kodex .eintrag header { display: flex; align-items: baseline; gap: 10px; }
-/* Titel in der Textschrift (gut lesbar), nur der Anfangsbuchstabe als rote Initiale in der Auszeichnungsschrift */
+/* Titel ganz in der Textschrift: Die unziale Initiale war bei „Die“ und „Der“ schwer zu lesen (D wie O) */
 .kodex .eintrag h3 { margin: 0; font: 600 20px/1.25 var(--text); color: var(--tinte); letter-spacing: 0; }
 .kodex .eintrag h3::before { content: none; }
-.kodex .eintrag h3::first-letter { color: var(--rubrik); font: 400 1.3em/1 var(--schmuck); }
 .kodex .eintrag .marke { padding: 1px 9px; border-radius: 3px; background: var(--rubrik); color: var(--auf-akzent); font-size: 13px; font-weight: 600; }
 .kodex .eintrag p { margin: 6px 0 0; font-size: 17.5px; line-height: 1.5; color: var(--hell); max-width: 62ch; font-variant-numeric: oldstyle-nums; -webkit-user-select: text; user-select: text; }
 .kodex .eintrag p.abweichung { color: var(--tinte); padding-left: 10px; border-left: 2px solid var(--rubrik); }

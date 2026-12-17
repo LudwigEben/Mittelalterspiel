@@ -226,7 +226,7 @@ try {
   await warte(700);
   await seite.screenshot({ path: `${AUFNAHMEN}/x8-07-hirte.png` });
   const bote2 = await z(seite, () => { const T = window.T, zz = T.e.zustand; T.sprich('bauer1'); const pf = zz.pf; T.waehle(/Ulrich kommt/); return [zz.pf - pf, zz.auftraege.bote.stand].join(); });
-  pruefe('Nachricht für den Hirten: Der abgebrochene Auftrag lässt sich wieder annehmen; der Hirte steht an der Furt, lässt sich ansprechen und antwortet', bote.vorher && bote.vorher.length === 0 && /Herde|Bach|Fuß/.test(bote.satz) && bote.wieder && bote.trocken && bote.beimHirten.length === 2 && /Lämmer/.test(bote.antwort) && bote.schritt === 1 && bote2 === '3,fertig', `Hirte bei ${bote.ort}; „${bote.antwort}“`);
+  pruefe('Nachricht für den Hirten: Der abgebrochene Auftrag lässt sich wieder annehmen; der Hirte steht an der Furt, lässt sich ansprechen und antwortet', bote.vorher && bote.vorher.length === 0 && /Herde|Bach|Fuß/.test(bote.satz) && bote.wieder && bote.trocken && bote.beimHirten.length === 2 && /kein Tier/.test(bote.antwort) && bote.schritt === 1 && bote2 === '3,fertig', `Hirte bei ${bote.ort}; „${bote.antwort}“`);
 
   const pferd = await z(seite, () => {
     const s = window.__spiel, T = window.T, zz = T.e.zustand, C = s.CONFIG.auftraege, M = s.DORF.mitte, aus = {};
@@ -388,7 +388,7 @@ try {
     zz.satt = 0.5; s.simuliere(1); aus.vorbei = zz.satt;
     return aus;
   });
-  pruefe('Handel beim Schmied: Preise aus den Daten, Stand der Pfennige im Kopf; Seil gekauft, für das Messer reicht es nicht', handel.haupt.includes('Ich möchte handeln.') && /Seile/.test(handel.gruss) && /Seil kaufen \(5 Pfennige\)/.test(handel.opt[0]) && /Messer kaufen \(8 Pfennige\)/.test(handel.opt[1]) && /Holzscheit verkaufen \(1 Pfennig\)/.test(handel.opt[2]) && /Sie haben 6 Pfennige/.test(handel.kopf) && handel.kauf === '1,1' && /^1 Dafür reicht/.test(handel.zuTeuer), handel.opt.join(' | '));
+  pruefe('Handel beim Schmied: Preise aus den Daten, Stand der Pfennige im Kopf; Seil gekauft, für das Messer reicht es nicht', handel.haupt.includes('Ich möchte handeln.') && /Seil/.test(handel.gruss) && /Seil kaufen \(5 Pfennige\)/.test(handel.opt[0]) && /Messer kaufen \(8 Pfennige\)/.test(handel.opt[1]) && /Holzscheit verkaufen \(1 Pfennig\)/.test(handel.opt[2]) && /Sie haben 6 Pfennige/.test(handel.kopf) && handel.kauf === '1,1' && /^1 Dafür reicht/.test(handel.zuTeuer), handel.opt.join(' | '));
   pruefe('Verkauf: Zwei Holzscheite bringen zwei Pfennige; ohne Ware entfällt das Angebot; „Das ist alles.“ führt zurück', handel.verkauf === '3,0' && handel.ohneHolz && handel2.zurueck.includes('Ich möchte handeln.'), handel.verkauf);
   pruefe('Handel bei Mechthild: Brot und Äpfel', /Brot kaufen \(2 Pfennige\)/.test(handel2.opt[0]) && /Apfel kaufen \(1 Pfennig\)/.test(handel2.opt[1]) && handel2.brot === '1,1', handel2.opt.join(' | '));
   pruefe('Essen im Inventar: Knopf nur bei Essbarem; nach dem Brot erholt sich die Ausdauer einige Minuten lang schneller', handel2.knopf && handel2.keinKnopf && essen.brot === 0 && essen.knopfWeg && essen.satt > 200 && essen.mit > handel2.ohne * 1.4 && essen.mit < handel2.ohne * 1.8 && essen.sattDanach < essen.satt && essen.vorbei === 0, `${handel2.ohne.toFixed(1)} → ${essen.mit.toFixed(1)} je Sekunde, ${Math.round(essen.satt)} s`);

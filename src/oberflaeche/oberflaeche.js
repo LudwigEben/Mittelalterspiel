@@ -264,15 +264,15 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     steuerung: () => `<h2>Steuerung</h2>
       <p class="klein">iPad / Touch</p>
       <dl class="steuerung">
-        <dt>Stick unten links</dt><dd>gehen (fest verankert, nur innerhalb des Rings)</dd>
+        <dt>Stick unten links</dt><dd>laufen (fest verankert, reagiert nur innerhalb des Rings; jede Auslenkung ergibt Lauftempo)</dd>
         <dt>Übriges Bild</dt><dd>wischen: umsehen</dd>
-        <dt>Stick</dt><dd>unten links: laufen (jede Auslenkung ergibt Lauftempo)</dd>
         <dt>Sprung · Schleichen</dt><dd>Tasten unten rechts</dd>
         <dt>Sprint</dt><dd>Taste links neben „Sprung“: antippen schaltet ein und wieder aus; endet auch nach ${CONFIG.bewegung.sprintNachlaufSek} s Stillstand und bei leerer Ausdauer</dd>
         <dt>Aufsitzen · Absteigen</dt><dd>Taste rechts über den Bewegungstasten, erscheint am Pferd</dd>
         <dt>Aktion</dt><dd>Taste darüber, erscheint an Dingen, Türen, Sitzen und Leuten (aufheben, setzen, öffnen, ansprechen)</dd>
         <dt>Reiten</dt><dd>Stick leicht: Schritt, voll: Trab; „Galopp“ (Sprint-Taste); „Sprung“</dd>
         <dt>Fackel · Sicht · Menü</dt><dd>Tasten oben rechts</dd>
+        <dt>Pfiff</dt><dd>Taste oben rechts: ruft das Pferd</dd>
       </dl>
       <p class="klein">Tastatur und Maus</p>
       <dl class="steuerung">
@@ -286,6 +286,10 @@ export function erzeugeOberflaeche(wurzel, aktion) {
         <dt>F</dt><dd>Fackel ein/aus</dd>
         <dt>V</dt><dd>Ego-/Schulterperspektive</dd>
         <dt>M / Esc</dt><dd>Menü</dd>
+        <dt>P</dt><dd>Pfiff (Pferd rufen)</dd>
+        <dt>J</dt><dd>Journal</dd>
+        <dt>K</dt><dd>Kodex</dd>
+        <dt>1 bis 4</dt><dd>Antwort im Gespräch wählen</dd>
         <dt>I</dt><dd>Diagnoseanzeige</dd>
       </dl>
       <div class="knoepfe"><button data-s="haupt" type="button">Zurück</button></div>`,

@@ -76,17 +76,17 @@ export const AUFTRAEGE = [
   {
     id: 'bote', titel: 'Nachricht für den Hirten', geber: 'bauer1',
     frage: 'Kann ich etwas für Euch tun?',
-    angebot: 'Ulrich, der Hirte, lagert an der Furt im Osten. Er soll wissen, dass am Montag geschoren wird. Mein Knie macht den Weg nicht mit.',
+    angebot: 'Ulrich, der Hirte, lagert an der Furt im Osten. Er soll wissen, dass am Montag die Schafe gezählt werden. Mein Knie macht den Weg nicht mit.',
     lohnText: 'Drei Pfennige für den Weg.',
     annahme: 'Vom Übungsplatz führt der breite Weg nach Osten, bis er durch den Bach geht. Mit dem Pferd seid Ihr schnell dort.',
     lohn: { pf: 3, ruf: 3 },
     schritte: [
-      { art: 'rede', bei: 'hirte', sage: 'Berthold lässt ausrichten: Am Montag wird geschoren.',
-        antwort: 'Am Montag, gut. Dann treibe ich die Herde am Samstag herunter. Sagt ihm, es sind zwei Lämmer dazugekommen.',
+      { art: 'rede', bei: 'hirte', sage: 'Berthold lässt ausrichten: Am Montag werden die Schafe gezählt.',
+        antwort: 'Am Montag, gut. Dann treibe ich die Herde am Samstag herunter. Sagt ihm, es fehlt kein Tier.',
         ziel: 'Zum Hirten Ulrich an der Furt im Osten gehen oder reiten und Bertholds Nachricht ausrichten.',
         weg: 'Die Furt liegt im Osten. Vom Übungsplatz nördlich des Dorfs führt der breite Weg dorthin.', ort: 'hirte' },
-      { art: 'rede', bei: 'bauer1', sage: 'Ulrich kommt am Samstag mit der Herde. Zwei Lämmer sind dazugekommen.',
-        antwort: 'Zwei Lämmer! Das hört man gern. Hier, für den Weg.',
+      { art: 'rede', bei: 'bauer1', sage: 'Ulrich kommt am Samstag mit der Herde. Es fehlt kein Tier.',
+        antwort: 'Kein einziges! Das hört man gern. Hier, für den Weg.',
         ziel: 'Ulrichs Antwort zu Berthold am Feuer auf dem Dorfplatz bringen.', weg: 'Berthold sitzt am Feuer im Norden des Dorfplatzes.', ort: 'bauer1' },
     ],
   },
@@ -137,7 +137,7 @@ export const AUFTRAEGE = [
 // Handel: kauf = der Spieler kauft (Preis in Pfennigen), verkauf = der Spieler verkauft
 export const HANDEL = {
   alte: { frage: 'Habt Ihr etwas zu verkaufen?', gruss: 'Brot von heute und Äpfel aus dem Keller. Was darf es sein?', kauf: { brot: 2, apfel: 1 }, verkauf: { fisch: 3 } },
-  schmied: { frage: 'Ich möchte handeln.', gruss: 'Seile und Messer habe ich. Holz nehme ich immer.', kauf: { seil: 5, messer: 8 }, verkauf: { holzscheit: 1 } },
+  schmied: { frage: 'Ich möchte handeln.', gruss: 'Messer mache ich selbst, ein Seil habe ich vom letzten Markt. Holz nehme ich immer.', kauf: { seil: 5, messer: 8 }, verkauf: { holzscheit: 1 } },
 };
 
 // Ruf im Dorf: Stufen nach Punktzahl (ab)

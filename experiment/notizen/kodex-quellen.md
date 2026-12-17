@@ -50,7 +50,7 @@ für die mit ◆ markierten Zeilen der Status auf „gesichert“ heben (nur das
 | schmiede | Hufeisen im Hochmittelalter | Museumsdatenbank Westfalen: `https://westfalen.museum-digital.de/pdf/object/26496.pdf?lang=de`; `https://archiv.ub.uni-heidelberg.de/artdok/id/eprint/699/contents` | Wellenrandhufeisen des 11. bis 13. Jh. als Bodenfunde |
 | feuerschlagen | Feuerstahl, Feuerstein, Zunder | Naturhistorisches Museum Wien (Annalen): `https://www.zobodat.at/pdf/ANNA_120A_0503-0511.pdf` | Stahl als Funkenspender, Stein, Zunder als Funkenfänger; Warnung: viele „mittelalterliche“ Feuerstähle sind jünger |
 | kapelle | Saalkirche mit Apsis oder Rechteckchor | `https://books.ub.uni-heidelberg.de/propylaeum/catalog/view/587/939/87490` | Dorfkirchen als „einfache Saalkirche mit östlich anschließendem Chor“, dort bevorzugt Rechteckchor; Glockenaufsatz „später“. Glockenträger um 1200 nicht belegt gefunden |
-| glocke | Läutezeiten | Historisches Lexikon der Schweiz, „Glocken“: `https://hls-dhs-dss.ch/de/articles/012814/2006-12-28/` | kein Auszug zur Frage, seit wann morgens und abends geläutet wird |
+| glocke | Läutezeiten | Historisches Lexikon der Schweiz, „Glocken“: `https://hls-dhs-dss.ch/de/articles/012814/2006-12-28/` | kein Auszug zur Frage, seit wann morgens und abends geläutet wird. Zum Abendgesang (Salve Regina) nur Trefferauszüge einer Websuche, nicht geöffnet (`https://www.newadvent.org/cathen/13409a.htm`, `https://en.wikipedia.org/wiki/Salve_Regina`): Prozessionsgesang in Cluny um 1135, bei Zisterziensern und Dominikanern erst im 13. Jh. täglich; für eine Dorfkapelle kein Beleg, im Eintrag als Annahme vermerkt |
 | gangarten | Viertakt, Zweitakt, Dreitakt mit Schwebephase | Vetmeduni Wien: `https://phaidra.vetmeduni.ac.at/api/object/o:170/get`; LMU München (Dissertation): `https://edoc.ub.uni-muenchen.de/25803/1/Reitzenstein_Caroline.pdf` | Schritt im Viertakt ohne Schwebephase, Trab als Zweitakt der diagonalen Beinpaare; der schnelle Renngalopp ist ein Viertakt |
 | sattel | hoher Vorder- und Hinterzwiesel um 1200 | keine passende Fundstelle (die Treffer betrafen jüngere Sättel) | bleibt ungeprüft |
 
@@ -61,3 +61,10 @@ Mühlespiel (Alter, Name, Spielgerät), Fischarten und Fischrechte (zu den Arten
 Brunnen, Fackel, Äpfel, Mantel und Kapuze, Kettenhemd und Gambeson, Tracht der Bewohner (siehe Etappe E10), Reitpferd,
 Zaum, Baumarten und Waldnutzung, Teich, Fährtenbilder, Jagdrecht, Hase, Fuchs, Kaninchen und Fasan, Größe und Farbe
 des Viehs, Vogelarten, Tageseinteilung ohne Uhr, Gewitter, der Stand des Knappen.
+
+Nachtrag der Gegenprüfung (Etappe Z), jeweils nur Trefferauszüge einer Websuche, nicht geöffnet: Eis (klares, dunkles Eis
+trägt besser als weißes Schneeeis: `https://www.wetterdienst.de/Deutschlandwetter/Thema_des_Tages/6442/sicher-auf-dem-eis`)
+und Wald (Fichte von Natur aus vor allem in kühlen Berglagen, breiter Anbau erst seit dem 18. Jh.:
+`https://www.bpb.de/apuz/260676/kleine-mitteleuropaeische-wald-und-forstgeschichte`,
+`https://www.waldwissen.net/de/lebensraum-wald/baeume-und-waldpflanzen/nadelbaeume/die-fichte-baum-des-jahres-2017`).
+Beide Einträge nennen die Abweichung, der Status bleibt unverändert.

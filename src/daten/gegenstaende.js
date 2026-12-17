@@ -4,8 +4,9 @@
 // schutz: Schutzwert (0 … 10); handhabung: Tempo (0 … 10) und Reichweite (m). Schutzwert und Handhabung
 // werden angezeigt und wirken mit dem Kampf (Stufe 8). Das Gewicht wirkt vorerst nur beim Schwimmen.
 //
-// Quellenstatus (für den späteren Kodex): gesichert = durch Museumsangaben gestützt; ungeprüft = nach
-// allgemeinem Kenntnisstand angesetzt, nicht eigens nachgeprüft; umstritten = in der Literatur uneinheitlich.
+// Quellenstatus (für den späteren Kodex): gesichert = durch Museumsangaben gestützt (derzeit bei keinem Stück);
+// ungeprüft = nach allgemeinem Kenntnisstand angesetzt, nicht eigens nachgeprüft; umstritten = in der Literatur
+// uneinheitlich.
 
 // Farben nach den Färbemitteln der Zeit (Pflanzenfarben und ungefärbte Wolle)
 export const STOFFFARBEN = {
@@ -15,7 +16,7 @@ export const STOFFFARBEN = {
   waidblau:  { name: 'waidblau',              farbe: 0x596f8c },
   dunkelblau:{ name: 'dunkles Waidblau',      farbe: 0x34455e },
   krapprot:  { name: 'krapprot',              farbe: 0x9b3f2e },
-  waugelb:   { name: 'wau-gelb',              farbe: 0xb89a3e },
+  waugelb:   { name: 'waugelb',               farbe: 0xb89a3e },
   gruen:     { name: 'grün (Waid und Wau)',   farbe: 0x4f6b3a },
   schwarzbraun: { name: 'schwarzbraun',       farbe: 0x38302a },
 };
@@ -44,10 +45,10 @@ export const KLEIDUNG = {
 // Rüstung
 export const RUESTUNG = {
   gambeson:    { name: 'Gambeson',    kg: 3.5, schutz: 2,   waerme: 4, ab: 1150, status: 'ungeprüft', hinweis: 'gestepptes Polstergewand, auch unter dem Kettenhemd' },
-  kettenhemd:  { name: 'Kettenhemd',  kg: 11,  schutz: 5,   waerme: 0.5, ab: 1150, status: 'gesichert', hinweis: 'knielang mit langen Ärmeln (Gewicht ungeprüft)' },
-  kettenhaube: { name: 'Kettenhaube', kg: 1.8, schutz: 1.5, waerme: 0.5, ab: 1150, status: 'gesichert' },
-  helm:        { name: 'Nasalhelm',   kg: 1.3, schutz: 2,   waerme: 0, ab: 1150, status: 'gesichert', hinweis: 'bis etwa 1250 gebräuchlich; geschlossene Helmformen erst gegen Ende des 12. Jahrhunderts (Datierung uneinheitlich)' },
-  schild:      { name: 'Schild',      kg: 4.5, schutz: 3,   waerme: 0, ab: 1150, status: 'gesichert', hinweis: 'großer mandelförmiger Schild (Gewicht ungeprüft)' },
+  kettenhemd:  { name: 'Kettenhemd',  kg: 11,  schutz: 5,   waerme: 0.5, ab: 1150, status: 'ungeprüft', hinweis: 'knielang mit langen Ärmeln (Gewicht ungeprüft)' },
+  kettenhaube: { name: 'Kettenhaube', kg: 1.8, schutz: 1.5, waerme: 0.5, ab: 1150, status: 'ungeprüft' },
+  helm:        { name: 'Nasalhelm',   kg: 1.3, schutz: 2,   waerme: 0, ab: 1150, status: 'umstritten', hinweis: 'bis etwa 1250 gebräuchlich; geschlossene Helmformen erst gegen Ende des 12. Jahrhunderts (Datierung uneinheitlich)' },
+  schild:      { name: 'Schild',      kg: 4.5, schutz: 3,   waerme: 0, ab: 1150, status: 'ungeprüft', hinweis: 'großer mandelförmiger Schild (Gewicht ungeprüft)' },
 };
 
 // Waffen. hand: 1 = einhändig, 2 = beidhändig

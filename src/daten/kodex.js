@@ -6,7 +6,7 @@
 //
 // Quellenstatus: 'gesichert' nur, wo eine seriöse Fundstelle die Angabe ausdrücklich stützt; 'umstritten', wo die
 // Angaben auseinandergehen; 'rekonstruktion' für Nachbauten und begründete Annahmen; 'erfunden' für den Weiler,
-// seine Bewohner und für reine Spielregeln; 'ungeprueft' für alles, was nicht nachgeschlagen werden konnte.
+// seine Bewohner und für reine Spielregeln; 'ungeprueft' für alles, was nicht an einer Quelle geprüft werden konnte.
 //
 // Auslöser (src/erweiterungen/kodex.js):
 //   { art: 'start' }                              von Anfang an lesbar
@@ -38,7 +38,7 @@ export const STATUS = {
   umstritten: { name: 'umstritten', erklaerung: 'die Angaben gehen auseinander' },
   rekonstruktion: { name: 'Rekonstruktion', erklaerung: 'begründete Annahme oder Nachbau' },
   erfunden: { name: 'erfunden', erklaerung: 'für das Spiel erdacht' },
-  ungeprueft: { name: 'ungeprüft', erklaerung: 'plausibel, aber nicht nachgeschlagen' },
+  ungeprueft: { name: 'ungeprüft', erklaerung: 'plausibel, aber nicht an einer Quelle geprüft' },
 };
 
 export const EINTRAEGE = [
@@ -124,6 +124,7 @@ export const EINTRAEGE = [
   {
     id: 'knappe', titel: 'Der Knappe', rubrik: 'alltag', status: 'ungeprueft',
     text: 'Sie sind Knappe: Sohn aus ritterbürtigem Haus oder aus einer Familie von Dienstleuten, im Dienst eines Herrn. Dort lernt man reiten, die Waffen führen, das Pferd versorgen und sich zu benehmen. Die Figur selbst ist erfunden.',
+    abweichung: 'Dass ein Knappe im Weiler gegen Pfennige Holz und Wasser trägt, dient dem Spiel; für seinen Stand wäre das ungewöhnlich.',
     ausloeser: { art: 'start' },
   },
   {
@@ -183,8 +184,8 @@ export const EINTRAEGE = [
   },
   {
     id: 'glocke', titel: 'Die Glocke', rubrik: 'alltag', status: 'rekonstruktion',
-    text: 'Morgens und abends läutet die Glocke der Kapelle über Weiler und Flur. Sonst gibt es nichts, was die Zeit hörbar macht.',
-    abweichung: 'Feste Läutezeiten sind für ein Dorf um 1200 nicht gesichert; das abendliche Läuten zum Gebet ist erst später belegt. Die Zeiten hier sind eine Annahme.',
+    text: 'Morgens und abends läutet die Glocke der Kapelle über Weiler und Flur. Nach dem Abendläuten singt drinnen eine Männerstimme das Salve Regina, einen Mariengesang der Klöster.',
+    abweichung: 'Feste Läutezeiten sind für ein Dorf um 1200 nicht gesichert; das Abendläuten zum Gebet ist erst später belegt. Der tägliche Abendgesang in einer Dorfkapelle ist ebenfalls eine Annahme, das Alter der Melodie ungeprüft.',
     ausloeser: [{ art: 'stunde', stunde: [6, 18], nahe: { geb: 'kapelle', r: 160 } }, { art: 'benutzt', was: 'gelaeut' }],
   },
   {
@@ -271,6 +272,7 @@ export const EINTRAEGE = [
   {
     id: 'wald', titel: 'Der Wald', rubrik: 'natur', status: 'ungeprueft',
     text: 'Eichen und Buchen im Inneren, Birken am Rand, Erlen am Wasser, dazwischen Fichten, auf den Höhen Kiefern; darunter Hasel, Holunder und Farn. Der Wald ist Vorrat: Bauholz, Brennholz, Laubstreu, im Herbst Eicheln für die Schweine.',
+    abweichung: 'Welche Bäume wo wuchsen, hing von der Gegend ab. Fichten standen damals vor allem im Bergland; die Mischung hier ist eine Annahme.',
     ausloeser: { art: 'zustand', was: 'wald' },
   },
   {
@@ -332,8 +334,8 @@ export const EINTRAEGE = [
   },
   {
     id: 'eis', titel: 'Eis', rubrik: 'zeit', status: 'erfunden',
-    text: 'Bleibt es kalt, friert das Wasser vom Ufer her zu. Dünnes Eis ist dunkel und trägt nicht. Erst wenn es dick und hell geworden ist, hält es Mensch und Pferd.',
-    abweichung: 'Hier bricht niemand ein: Das Eis trägt entweder ganz oder gar nicht.',
+    text: 'Bleibt es kalt, friert das Wasser vom Ufer her zu. Dünnes Eis trägt nicht. Erst wenn es dick genug geworden ist, hält es Mensch und Pferd.',
+    abweichung: 'Hier bricht niemand ein: Das Eis trägt entweder ganz oder gar nicht. Dunkel heißt hier dünn, hell tragfähig; in Wirklichkeit trägt gerade klares, dunkles Eis am besten.',
     ausloeser: { art: 'zustand', was: 'eis' },
   },
   {
