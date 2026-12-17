@@ -61,6 +61,7 @@ wendeStandAn, neuesSpiel`.
 | `auftrag` | Etappe E8: `{ art: 'angenommen' \| 'schritt' \| 'erledigt', id }` |
 | `ruf`, `handel`, `gegessen` | Etappe E8: `{ ruf, stufe }`, `{ art: 'kauf' \| 'verkauf', sache, preis }`, `{ art }` |
 | `tier` | Etappe E6: `{ art: 'gestreichelt' \| 'gefuettert', tier (Kennung oder 'pferd'), gabe }` |
+| `kodex` | Etappe E7: Eintrag freigeschaltet `{ id, titel, rubrik }`; Einträge und Auslöser in `src/daten/kodex.js`, von außen `K.erweiterungen.kodex.schalte(id)` |
 
 ## Eigene Interaktionen (`K.interaktion`)
 

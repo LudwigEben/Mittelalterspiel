@@ -1,12 +1,14 @@
 /* Kodex (Etappe E7): Seite im Menü und Meldung im Spielbild */
 .tafel:has(.kodex) { width: min(940px, 100%); padding: 18px 20px; }
-.kodex .kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+/* Kopfzeile bleibt beim Rollen stehen: Der Weg zurück ist immer erreichbar (top gleicht den Innenabstand der Tafel aus) */
+.kodex .kopf { position: sticky; top: -18px; z-index: 3; display: flex; align-items: center; gap: 14px; margin: -18px -20px 12px; padding: 12px 20px 10px; background: #211b15; border-bottom: 1px solid var(--rand); border-radius: 14px 14px 0 0; }
 .kodex .kopf h2 { margin: 0; }
-.kodex .summe { margin: 0; color: #d9cdb0; font-size: 15px; }
+.kodex .summe { margin: 0 auto 0 0; color: #d9cdb0; font-size: 15px; }
+.kodex .kopf button { min-height: 46px; min-width: 104px; padding: 6px 16px; }
 .kodex .summe b { color: var(--pergament); }
 
 /* Rubriken: auf schmalem Bild eine Leiste zum Wischen, auf dem Tablet eine Spalte links */
-.kodex .rubriken { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x; padding-bottom: 6px; margin-bottom: 8px; scrollbar-width: none; }
+.kodex .rubriken { position: sticky; top: 51px; z-index: 2; background: #211b15; display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x; padding-bottom: 6px; margin-bottom: 8px; scrollbar-width: none; }
 .kodex .rubriken::-webkit-scrollbar { display: none; }
 .kodex .rubriken button { position: relative; flex: 0 0 auto; min-height: 52px; padding: 7px 14px; text-align: left; border-radius: 10px; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
 .kodex .rubriken .name { font-size: 15px; line-height: 1.2; }
@@ -32,17 +34,16 @@
 .kodex .status.s-rekonstruktion::before { background: #6f9fc0; }
 .kodex .status.s-erfunden::before { background: #b58bb0; }
 .kodex .verborgen, .kodex .leer { margin: 10px 2px; color: #c4b899; font-size: 14px; }
-.kodex .legende { margin: 12px 0 10px; color: #a99f86; font-size: 12.5px; line-height: 1.45; }
+.kodex .legende { margin: 12px 0 2px; color: #a99f86; font-size: 12.5px; line-height: 1.45; }
 .kodex .legende b { color: #c4b899; font-weight: 600; }
-.kodex > .knoepfe button { min-height: 48px; min-width: 130px; }
 
 @media (min-width: 720px) {
   .kodex .spalten { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 18px; align-items: start; }
-  .kodex .rubriken { flex-direction: column; overflow: visible; position: sticky; top: 0; margin-bottom: 0; padding-bottom: 0; }
+  .kodex .rubriken { flex-direction: column; overflow: visible; top: 63px; background: none; margin-bottom: 0; padding-bottom: 0; }
   .kodex .rubriken button { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; min-height: 50px; }
   .kodex .rubriken .punkt { position: static; flex: 0 0 auto; order: 3; margin-left: 2px; }
   .kodex .rubriken .zahl { margin-left: auto; white-space: nowrap; }
 }
 
 /* Meldung beim Freischalten: schmal und ruhig, mit Akzentkante */
-.meldung.kodex { border-color: var(--rand); border-left: 3px solid var(--akzent); font-size: 14px; padding: 7px 14px; color: var(--pergament); background: rgba(28, 23, 18, 0.8); }
+.meldung.kodex { pointer-events: auto; cursor: pointer; border-color: var(--rand); border-left: 3px solid var(--akzent); font-size: 14px; padding: 7px 14px; color: var(--pergament); background: rgba(28, 23, 18, 0.8); }

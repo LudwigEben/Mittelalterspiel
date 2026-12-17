@@ -261,6 +261,11 @@ export const EINTRAEGE = [
     abweichung: 'Die Figur nimmt dabei nie Schaden. In Wirklichkeit ist ein Sturz im Galopp lebensgefährlich.',
     ausloeser: { art: 'ereignis', name: 'reiten', wenn: { art: 'absprung' } },
   },
+  {
+    id: 'pferdruf', titel: 'Pfiff und Strick', rubrik: 'pferd', status: 'erfunden',
+    text: 'Auf einen Pfiff kommt das Pferd im Trab heran, wenn es ihn hört und der Weg frei ist. Am Anbindebalken im Weiler lässt es sich mit einem Strick festmachen; wer aufsitzt, bindet es dabei los.',
+    ausloeser: { art: 'ereignis', name: 'pferd' },
+  },
 
   // ------------------------------------------------------------------ Natur und Tiere
   {

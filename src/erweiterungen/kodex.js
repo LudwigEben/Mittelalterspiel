@@ -45,6 +45,9 @@ export default {
       const weitere = warteschlange.length; warteschlange = [];
       K.ui.meldung(`Neuer Eintrag im Kodex: ${nach[id].titel}${weitere ? ` (und ${weitere} ${weitere === 1 ? 'weiterer' : 'weitere'})` : ''}`, 'kodex', C.meldungDauer);
       meldUhr = C.meldungAbstand;
+      // Die Meldung lässt sich antippen: Sie öffnet den Kodex beim neuen Eintrag (löst bei der Berührung aus)
+      const el = K.ui.hud.querySelector('#meldungen .meldung.kodex:last-child');
+      if (el) el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); el.remove(); oeffne(); });
     }
 
     // ------------------------------------------------------------------ Auslöser über Ereignisse
@@ -178,14 +181,14 @@ export default {
         return `<button type="button" data-a="kodexRubrik" data-w="${r.id}" class="${r.id === rubrik ? 'an' : ''}"><span class="name">${esc(r.name)}</span><span class="zahl">${n} von ${alle.length}</span>${neu ? '<i class="punkt" aria-label="neu"></i>' : ''}</button>`;
       }).join('');
       const r = RUBRIKEN.find((q) => q.id === rubrik);
-      return `<div class="kodex"><div class="kopf"><h2>Kodex</h2><p class="summe" id="kodex-summe"><b>${zahlFrei()} von ${EINTRAEGE.length}</b> Einträgen entdeckt</p></div>
+      return `<div class="kodex"><div class="kopf"><h2>Kodex</h2><p class="summe" id="kodex-summe"><b>${zahlFrei()} von ${EINTRAEGE.length}</b> Einträgen entdeckt</p><button data-s="haupt" type="button" id="kodex-zurueck">Zurück</button></div>
         <div class="spalten"><nav class="rubriken" id="kodex-rubriken">${knoepfe}</nav>
         <section class="eintraege" id="kodex-eintraege"><h3 class="rubrik">${esc(r.name)}</h3>
           ${frei.length ? frei.map(karte).join('') : '<p class="klein leer">Hier ist noch nichts entdeckt.</p>'}
           ${verborgen ? `<p class="klein verborgen" id="kodex-verborgen">${verborgen === 1 ? 'Ein weiterer Eintrag ist' : `${verborgen} weitere Einträge sind`} noch verborgen. ${esc(r.wink || '')}</p>` : ''}
         </section></div>
         <p class="klein legende">Unter jedem Eintrag steht, wie sicher die Angabe ist: ${Object.values(STATUS).map((s) => `<b>${esc(s.name)}</b> (${esc(s.erklaerung)})`).join(', ')}.</p>
-        <div class="knoepfe"><button data-s="haupt" type="button">Zurück</button></div></div>`;
+        </div>`;
     }
     function oeffne() {
       if (!K.spiel.laeuft) return;
@@ -195,7 +198,12 @@ export default {
     K.ui.registriereSeite('kodex', {
       titel: 'Kodex', hauptmenue: 'Kodex (Entdecktes nachschlagen)',
       baue: baueSeite,
-      eingerichtet(tafel) { tafel.scrollTop = 0; },
+      eingerichtet(tafel) {
+        tafel.scrollTop = 0;
+        // Auf schmalem Bild ist die Rubrikleiste zum Wischen: die gewählte Rubrik in die Mitte holen
+        const leiste = tafel.querySelector('#kodex-rubriken'), an = leiste && leiste.querySelector('button.an');
+        if (an && leiste.scrollWidth > leiste.clientWidth) leiste.scrollLeft = Math.max(0, an.offsetLeft - (leiste.clientWidth - an.offsetWidth) / 2);
+      },
     });
     window.addEventListener('keydown', (e) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.code !== 'KeyK' || !K.spiel.laeuft) return;

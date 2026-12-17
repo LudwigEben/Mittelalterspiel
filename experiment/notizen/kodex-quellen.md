@@ -20,8 +20,9 @@ für die mit ◆ markierten Zeilen der Status auf „gesichert“ heben (nur das
 
 ## Vergabe des Status
 
-- **erfunden** (14): der Weiler, seine Bewohner und ihre Namen sowie reine Spielregeln (Ausdauer, Schwimmen, Ruf,
-  geraffte Jahreszeiten, Schnee, Eis, Kälte, Nacht, Feuer und Rauch, Abspringen, Hofhund, der Kodex selbst).
+- **erfunden** (15): der Weiler, seine Bewohner und ihre Namen sowie reine Spielregeln (Ausdauer, Schwimmen, Ruf,
+  geraffte Jahreszeiten, Schnee, Eis, Kälte, Nacht, Feuer und Rauch, Abspringen, Pfiff und Strick, Hofhund, der
+  Kodex selbst).
 - **Rekonstruktion** (4): Kapelle, Pfostenbau, Herd ohne Schornstein, Glockenzeiten (Annahmen der Etappen E1 und E5).
 - **umstritten** (2): Waffenrock mit Kreuz und Nasalhelm/Topfhelm, beide so von der `CLAUDE.md` vorgegeben
   (Datierung uneinheitlich); die Suche stützt das (Angabe 1244 nur aus einer Fundstelle; Helmformen um 1180 bis 1240).

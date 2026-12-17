@@ -95,3 +95,13 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
   Stufe 4a kennt acht Bewohner). Bewegung, Gelenke, Maße und Teilenamen sind unverändert; je Gelenk ein Netz, dadurch
   halb so viele Zeichenaufrufe je Figur und Pferd wie zuvor, aber mehr Dreiecke. Keine fremden Dateien. Die
   Datierung der Kopfbedeckungen ist nur teilweise geprüft. Einzelheiten: `experiment/etappen/E10-figuren.md`.
+- **Kodex (E7):** Ein freiwilliges Nachschlagewerk (Hauptmenü, Taste K) mit 60 kurzen Einträgen in acht Rubriken
+  (Orte, Bauen und Wohnen, Alltag, Kleidung, Pferd und Reiten, Natur und Tiere, Zeit und Wetter, Spielregeln). Die
+  Einträge erscheinen durch Entdecken und Erleben: ein Haus betreten, den Brunnen benutzen, einen Krug aufheben, mit
+  den Leuten reden, galoppieren, durch die Furt waten, Schnee, Gewitter, die Nacht mit der Fackel, Rotwild am
+  Waldrand. Eine kurze Meldung nennt den neuen Eintrag (abschaltbar, antippbar); verborgene Einträge zeigt die Seite
+  nur als Zahl, Neues ist markiert, alles steht im Spielstand. Jeder Eintrag trägt einen Quellenstatus und, wo das
+  Spiel abweicht, den Vermerk „Abweichung vom Realismus“. Nichts wird abgefragt. Kein Eintrag gilt als „gesichert“:
+  Die Fundstellen ließen sich in dieser Sitzung nicht öffnen (Netzfreigabe), sie stehen zum Nachprüfen in
+  `experiment/notizen/kodex-quellen.md`. Keine fremden Dateien, keine Kosten für die Grafik. Einzelheiten:
+  `experiment/etappen/E7-kodex.md`.
