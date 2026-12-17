@@ -1,44 +1,47 @@
 /* Kodex (Etappe E7): Seite im Menü und Meldung im Spielbild */
-.tafel:has(.kodex) { width: min(940px, 100%); padding: 18px 20px; }
+.tafel:has(.kodex) { width: min(940px, 100%); padding: 18px 22px; }
 /* Kopfzeile bleibt beim Rollen stehen: Der Weg zurück ist immer erreichbar (top gleicht den Innenabstand der Tafel aus) */
-.kodex .kopf { position: sticky; top: -18px; z-index: 3; display: flex; align-items: center; gap: 14px; margin: -18px -20px 12px; padding: 12px 20px 10px; background: #211b15; border-bottom: 1px solid var(--rand); border-radius: 14px 14px 0 0; }
-.kodex .kopf h2 { margin: 0; }
-.kodex .summe { margin: 0 auto 0 0; color: #d9cdb0; font-size: 15px; }
+.kodex .kopf { position: sticky; top: -18px; z-index: 3; display: flex; align-items: center; gap: 14px; margin: -18px -22px 12px; padding: 12px 22px 10px; background: var(--blatt) var(--koernung); border-bottom: 1px solid rgba(140, 42, 26, 0.55); }
+.kodex .kopf h2 { margin: 0; padding: 0; border: 0; }
+.kodex .summe { margin: 0 auto 0 0; color: var(--matt); font-size: 16px; }
 .kodex .kopf button { min-height: 46px; min-width: 104px; padding: 6px 16px; }
 .kodex .summe b { color: var(--pergament); }
 
 /* Rubriken: auf schmalem Bild eine Leiste zum Wischen, auf dem Tablet eine Spalte links */
-.kodex .rubriken { position: sticky; top: 51px; z-index: 2; background: #211b15; display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x; padding-bottom: 6px; margin-bottom: 8px; scrollbar-width: none; }
+.kodex .rubriken { position: sticky; top: 51px; z-index: 2; background: var(--blatt) var(--koernung); display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x; padding-bottom: 6px; margin-bottom: 8px; scrollbar-width: none; }
 .kodex .rubriken::-webkit-scrollbar { display: none; }
-.kodex .rubriken button { position: relative; flex: 0 0 auto; min-height: 52px; padding: 7px 22px 7px 14px; text-align: left; border-radius: 10px; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
-.kodex .rubriken .name { font-size: 15px; line-height: 1.2; }
-.kodex .rubriken .zahl { font-size: 12.5px; opacity: 0.8; }
-.kodex .rubriken .punkt { position: absolute; right: 8px; top: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--akzent); box-shadow: 0 0 0 2px rgba(28, 23, 18, 0.9); }
-.kodex .rubriken button.an .punkt { background: #1c1712; box-shadow: none; }
+.kodex .rubriken button { position: relative; flex: 0 0 auto; min-height: 52px; padding: 7px 22px 7px 14px; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+.kodex .rubriken .name { font-size: 16px; line-height: 1.2; }
+.kodex .rubriken .zahl { font-size: 13.5px; opacity: 0.85; font-weight: 400; }
+.kodex .rubriken .punkt { position: absolute; right: 8px; top: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--rubrik); box-shadow: 0 0 0 2px rgba(244, 234, 208, 0.9); }
+.kodex .rubriken button.an .punkt { background: var(--auf-akzent); box-shadow: none; }
 
-.kodex h3.rubrik { margin: 2px 0 8px; font-size: 15px; color: var(--akzent); font-weight: 600; letter-spacing: 0.02em; }
-.kodex .eintrag { margin: 0 0 10px; padding: 12px 15px 10px; border-radius: 10px; border: 1px solid var(--rand); background: rgba(0, 0, 0, 0.24); }
-.kodex .eintrag.neu { border-color: var(--akzent); background: rgba(201, 151, 63, 0.09); }
+.kodex h3.rubrik { margin: 2px 0 8px; font-size: 17px; }
+.kodex .eintrag { margin: 0 0 10px; padding: 12px 16px 10px; border-radius: 3px; border: 1px solid var(--rand); background: rgba(255, 250, 232, 0.42); }
+.kodex .eintrag.neu { border-color: var(--rubrik); background: rgba(255, 246, 214, 0.75); }
 .kodex .eintrag header { display: flex; align-items: baseline; gap: 10px; }
-.kodex .eintrag h3 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 19px; font-weight: 600; color: var(--pergament); }
-.kodex .eintrag .marke { padding: 1px 8px; border-radius: 9px; background: var(--akzent); color: #1c1712; font-size: 12px; font-weight: 600; }
-.kodex .eintrag p { margin: 6px 0 0; font-size: 16px; line-height: 1.5; color: var(--hell); max-width: 62ch; -webkit-user-select: text; user-select: text; }
-.kodex .eintrag p.abweichung { color: #e6d3a6; padding-left: 10px; border-left: 2px solid var(--akzent); }
-.kodex .eintrag p.abweichung b { font-weight: 600; color: var(--akzent); }
-.kodex .eintrag p.heute { font-size: 14px; color: #c4b899; }
+/* Titel in der Textschrift (gut lesbar), nur der Anfangsbuchstabe als rote Initiale in der Auszeichnungsschrift */
+.kodex .eintrag h3 { margin: 0; font: 600 20px/1.25 var(--text); color: var(--tinte); letter-spacing: 0; }
+.kodex .eintrag h3::before { content: none; }
+.kodex .eintrag h3::first-letter { color: var(--rubrik); font: 400 1.3em/1 var(--schmuck); }
+.kodex .eintrag .marke { padding: 1px 9px; border-radius: 3px; background: var(--rubrik); color: var(--auf-akzent); font-size: 13px; font-weight: 600; }
+.kodex .eintrag p { margin: 6px 0 0; font-size: 17.5px; line-height: 1.5; color: var(--hell); max-width: 62ch; font-variant-numeric: oldstyle-nums; -webkit-user-select: text; user-select: text; }
+.kodex .eintrag p.abweichung { color: var(--tinte); padding-left: 10px; border-left: 2px solid var(--rubrik); }
+.kodex .eintrag p.abweichung b { font-weight: 600; color: var(--rubrik); }
+.kodex .eintrag p.heute { font-size: 15.5px; font-style: italic; color: var(--blass); }
 .kodex .eintrag footer { margin-top: 8px; }
-.kodex .status { display: inline-block; padding: 2px 9px; border-radius: 9px; font-size: 12.5px; border: 1px solid var(--rand); color: #d9cdb0; }
-.kodex .status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #8f8776; }
-.kodex .status.s-gesichert::before { background: var(--gruen); }
-.kodex .status.s-umstritten::before { background: #d08a3c; }
-.kodex .status.s-rekonstruktion::before { background: #6f9fc0; }
-.kodex .status.s-erfunden::before { background: #b58bb0; }
-.kodex .verborgen, .kodex .leer { margin: 10px 2px; color: #c4b899; font-size: 14px; }
-.kodex .legende { margin: 12px 0 2px; color: #a99f86; font-size: 12.5px; line-height: 1.45; }
-.kodex .legende b { color: #c4b899; font-weight: 600; }
+.kodex .status { display: inline-block; padding: 2px 9px; border-radius: 3px; font-size: 13.5px; border: 1px solid var(--rand); color: var(--matt); }
+.kodex .status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #7d745f; }
+.kodex .status.s-gesichert::before { background: #4f7a2c; }
+.kodex .status.s-umstritten::before { background: #c0701c; }
+.kodex .status.s-rekonstruktion::before { background: var(--blau); }
+.kodex .status.s-erfunden::before { background: #8a4f86; }
+.kodex .verborgen, .kodex .leer { margin: 10px 2px; color: var(--blass); font-size: 15.5px; font-style: italic; }
+.kodex .legende { margin: 12px 0 2px; color: var(--blass); font-size: 14px; line-height: 1.45; }
+.kodex .legende b { color: var(--tinte); font-weight: 600; }
 
 @media (min-width: 720px) {
-  .kodex .spalten { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .kodex .spalten { display: grid; grid-template-columns: 214px minmax(0, 1fr); gap: 18px; align-items: start; }
   .kodex .rubriken { flex-direction: column; overflow: visible; top: 63px; background: none; margin-bottom: 0; padding-bottom: 0; }
   .kodex .rubriken button { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; min-height: 50px; padding: 7px 14px; }
   .kodex .rubriken .punkt { position: static; flex: 0 0 auto; order: 3; margin-left: 2px; }
@@ -46,4 +49,4 @@
 }
 
 /* Meldung beim Freischalten: schmal und ruhig, mit Akzentkante */
-.meldung.kodex { pointer-events: auto; cursor: pointer; border-color: var(--rand); border-left: 3px solid var(--akzent); font-size: 14px; padding: 7px 14px; color: var(--pergament); background: rgba(28, 23, 18, 0.8); }
+.meldung.kodex { pointer-events: auto; cursor: pointer; border-color: var(--rand); border-left: 3px solid var(--akzent); font-size: 15px; padding: 7px 14px; color: var(--pergament); background: rgba(28, 23, 18, 0.8); }
