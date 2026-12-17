@@ -34,8 +34,8 @@ war dort für Stufe 6 vorgesehen und ist hier vorgezogen).
 **Weggelassen und Mängel**
 - Kein Eintrag zur Musik (es gibt noch keine). Backofen und Hofhund stehen in „Brot und Brei“ und „Vieh im
   Weiler“, damit es bei 60 Einträgen bleibt. Kein Verweis vom Ding im Spielbild auf seinen Eintrag, keine Suche.
-- „Vieh im Weiler“ erscheint oft zugleich mit dem Weiler; das Rotwild steht am Waldrand und bringt den Wald mit.
-- „Fährte“ zählt nur Tierfährten, nicht die eigenen Fußspuren. Die Lage der Flur steht als Koordinate im Eintrag.
+- „Vieh im Weiler“ erscheint oft zugleich mit dem Weiler, das Rotwild am Waldrand bringt den Wald mit. „Fährte“
+  zählt nur Tierfährten, nicht die eigenen Fußspuren. Die Lage der Flur steht als Koordinate im Eintrag.
 
 **Ungetestet:** das iPad selbst (Rollen mit dem Finger, stehende Kopfzeile in Safari; die breite Tafel braucht
 `:has()`, Safari ab 15.4, sonst bleibt sie schmal). Die Auslöser Trab, Schwimmen, Eis, Gewitter, Kälte, Sprint,
