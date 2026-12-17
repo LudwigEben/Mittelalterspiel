@@ -1,0 +1,48 @@
+/* Kodex (Etappe E7): Seite im Menü und Meldung im Spielbild */
+.tafel:has(.kodex) { width: min(940px, 100%); padding: 18px 20px; }
+.kodex .kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.kodex .kopf h2 { margin: 0; }
+.kodex .summe { margin: 0; color: #d9cdb0; font-size: 15px; }
+.kodex .summe b { color: var(--pergament); }
+
+/* Rubriken: auf schmalem Bild eine Leiste zum Wischen, auf dem Tablet eine Spalte links */
+.kodex .rubriken { display: flex; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x; padding-bottom: 6px; margin-bottom: 8px; scrollbar-width: none; }
+.kodex .rubriken::-webkit-scrollbar { display: none; }
+.kodex .rubriken button { position: relative; flex: 0 0 auto; min-height: 52px; padding: 7px 14px; text-align: left; border-radius: 10px; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+.kodex .rubriken .name { font-size: 15px; line-height: 1.2; }
+.kodex .rubriken .zahl { font-size: 12.5px; opacity: 0.8; }
+.kodex .rubriken .punkt { position: absolute; right: 8px; top: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--akzent); box-shadow: 0 0 0 2px rgba(28, 23, 18, 0.9); }
+.kodex .rubriken button.an .punkt { background: #1c1712; box-shadow: none; }
+
+.kodex h3.rubrik { margin: 2px 0 8px; font-size: 15px; color: var(--akzent); font-weight: 600; letter-spacing: 0.02em; }
+.kodex .eintrag { margin: 0 0 10px; padding: 12px 15px 10px; border-radius: 10px; border: 1px solid var(--rand); background: rgba(0, 0, 0, 0.24); }
+.kodex .eintrag.neu { border-color: var(--akzent); background: rgba(201, 151, 63, 0.09); }
+.kodex .eintrag header { display: flex; align-items: baseline; gap: 10px; }
+.kodex .eintrag h3 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 19px; font-weight: 600; color: var(--pergament); }
+.kodex .eintrag .marke { padding: 1px 8px; border-radius: 9px; background: var(--akzent); color: #1c1712; font-size: 12px; font-weight: 600; }
+.kodex .eintrag p { margin: 6px 0 0; font-size: 16px; line-height: 1.5; color: var(--hell); max-width: 62ch; -webkit-user-select: text; user-select: text; }
+.kodex .eintrag p.abweichung { color: #e6d3a6; padding-left: 10px; border-left: 2px solid var(--akzent); }
+.kodex .eintrag p.abweichung b { font-weight: 600; color: var(--akzent); }
+.kodex .eintrag p.heute { font-size: 14px; color: #c4b899; }
+.kodex .eintrag footer { margin-top: 8px; }
+.kodex .status { display: inline-block; padding: 2px 9px; border-radius: 9px; font-size: 12.5px; border: 1px solid var(--rand); color: #d9cdb0; }
+.kodex .status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #8f8776; }
+.kodex .status.s-gesichert::before { background: var(--gruen); }
+.kodex .status.s-umstritten::before { background: #d08a3c; }
+.kodex .status.s-rekonstruktion::before { background: #6f9fc0; }
+.kodex .status.s-erfunden::before { background: #b58bb0; }
+.kodex .verborgen, .kodex .leer { margin: 10px 2px; color: #c4b899; font-size: 14px; }
+.kodex .legende { margin: 12px 0 10px; color: #a99f86; font-size: 12.5px; line-height: 1.45; }
+.kodex .legende b { color: #c4b899; font-weight: 600; }
+.kodex > .knoepfe button { min-height: 48px; min-width: 130px; }
+
+@media (min-width: 720px) {
+  .kodex .spalten { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .kodex .rubriken { flex-direction: column; overflow: visible; position: sticky; top: 0; margin-bottom: 0; padding-bottom: 0; }
+  .kodex .rubriken button { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; min-height: 50px; }
+  .kodex .rubriken .punkt { position: static; flex: 0 0 auto; order: 3; margin-left: 2px; }
+  .kodex .rubriken .zahl { margin-left: auto; white-space: nowrap; }
+}
+
+/* Meldung beim Freischalten: schmal und ruhig, mit Akzentkante */
+.meldung.kodex { border-color: var(--rand); border-left: 3px solid var(--akzent); font-size: 14px; padding: 7px 14px; color: var(--pergament); background: rgba(28, 23, 18, 0.8); }
