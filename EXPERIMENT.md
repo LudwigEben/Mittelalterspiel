@@ -140,3 +140,58 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
   15 m Schatten. Kodex und Texte: Abendgesang, Eis, Knappe
   und Wald mit vermerkter Abweichung, Aufträge und Sätze passend zu jeder Jahreszeit, Apfelbäume als eigene Baumart.
   Offenes: `experiment/etappen/Z-abschluss.md`.
+
+## Stand zum Abschluss
+
+Das Experiment endet auf Wunsch des Auftraggebers ohne weitere Nachbesserungen. Alle Etappen (G0, G1, E1 bis E12)
+sind umgesetzt; der Abschluss (Z) ist gekürzt. Über den einen Gesang aus der Kapelle (E11) hinaus gibt es keine
+Musik. Letzter vollständiger Testlauf: alle 21 Läufe bestanden (Nachweisprüfung und 20 Testdateien, Commit
+`3052d52`); danach wurden nur noch Unterlagen geändert.
+
+### Abweichungen von der `CLAUDE.md`
+
+- Fremde Dateien (Ton, Texturen, Modelle, Schriften, eine Melodie) statt rein prozeduraler Erzeugung; eigene
+  Schriften statt Systemschriften. Konfiguration zusätzlich in Fragmenten unter `src/config/`.
+- Zusatzfunktionen ohne Freigabe je Stufe, aus späteren Stufen vorgezogen oder dort nicht vorgesehen: Gespräche mit
+  Antwortauswahl, Aufträge, Journal, Ruf, Pfennige und Handel (Stufe 4a kannte kein Dialogsystem und keinen Handel),
+  Kodex, Tiere, Lagerfeuer, Angeln, Mühlespiel, Kinder im Dorf, neue Hindernisse und Geländeänderungen (Weide mit
+  Zaun, feuchte Senke am Weg nach Norden, Ackerflur südlich des Dorfs).
+- Der Ausgangsstand enthält die Pull Requests 6 und 7, die beim Start noch nicht in `main` lagen. Der Stand vor dem
+  Experiment ist als Branch `vor-experiment` gesichert, nicht als Tag (das Anlegen von Tags war nicht möglich).
+- Vorhandene Prüfungen wurden angepasst, wo sie an der Rechengeschwindigkeit oder an Einzelheiten hingen, die sich
+  bewusst geändert haben (Wartefristen, Tonmessung, Steigbügel, Zahl der Ziele im Dorf, einzelne Texte).
+- Historisches: Kein Eintrag des Kodex ist „gesichert“ (40 ungeprüft), weil sich die Fundstellen nicht öffnen
+  ließen; ungeprüfte Angaben sind in den Etappennotizen und im Kodex als solche gekennzeichnet. Bewusste Abweichungen
+  vom Realismus stehen im Kodex (Steinhaus im Weiler, Lohnarbeit des Knappen, Abendgesang, Läutezeiten, Eis,
+  Baummischung, geraffte Jahreszeiten).
+- Die Leistung auf dem iPad ist nicht gemessen; ElevenLabs und Higgsfield wurden nicht benutzt.
+
+### Leistung (Zähler aus dem Testbrowser, kein Nachweis für das iPad)
+
+- „einfach“: keine Texturen, keine Schatten, weniger Zeichenaufrufe als der Ausgangsstand auf „niedrig“.
+- Außerhalb des Dorfs brauchen alle Stufen weniger Zeichenaufrufe und Dreiecke als vorher (ferne Bäume als
+  Bildtafeln); im Dorf mehr, vor allem im Schattendurchgang.
+- Texturspeicher: 0 MB („einfach“), rund 22 MB („niedrig“), 95 MB („mittel“), 130 MB („hoch“); vorher 0, 8 und 32 MB.
+- Ladeumfang: 4,9 MB („einfach“, nur Ton) bis 10,2 MB („hoch“); vorher nichts. JavaScript 1,39 MB (im Ausgangsstand 0,94 MB).
+- Das erste Bild erscheint im Testbrowser etwa doppelt so spät wie im Ausgangsstand.
+
+### Offene Mängel
+
+Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichtigsten:
+
+- iPad (ungeprüft auf dem Gerät): Nach einem verlorenen Grafikkontext fehlen die fernen Bäume; ein unterbrochener Ton
+  wird nicht wieder gestartet; die Fassung vom Home-Bildschirm hat einen eigenen Speicher.
+- Bedienung: Der Menü-Knopf reagiert nicht, solange ein Finger den Stick hält; Meldungen liegen hinter hohen
+  Menüseiten; beim Mühlespiel öffnet sich das Menü hinter dem Brett; „Über das Spiel“ hat den „Zurück“-Knopf nur am
+  Seitenende.
+- Bild: Der Wechsel von der Bildtafel zum ausgearbeiteten Baum ist sichtbar; die Uferlinie ist eckig; Röcke und
+  Mantel sind starr; Schaf, Schwein und Hund sind einfache Formen; der Rand der Äcker ist gezackt.
+- Spiel: Tiere lassen sich durchschreiten; das Pferd kommt auf den Pfiff nur auf geradem, freiem Weg; in den Häusern
+  steht nie ein Bewohner.
+
+### Ideen für später
+
+- Quellenprüfung des Kodex nach Freigabe der Fundstellen; eine weltliche Melodie der Zeit aus belegter Quelle.
+- Gelände in Kacheln, Fernstufe für das Pferd, Überblendung zwischen Bildtafel und Baum.
+- Bewohner mit Tagesablauf in den Häusern, Stimmen für Kinder und Wild, Wege der Tiere um Hindernisse.
+- Wiederherstellen nach verlorenem Grafikkontext, Ton nach Unterbrechung, Hinweis zum Speicher des Home-Bildschirms.

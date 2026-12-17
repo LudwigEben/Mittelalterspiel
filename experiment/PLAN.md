@@ -26,4 +26,13 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | E10 | Figuren | glattere Figur, Stoffstruktur, Pferd mit Sattel, Bewohner in Tracht der Zeit | fertig |
 | E11 | Oberfläche und Musik | Pergament-Optik, Schrift, Symbole der Bedienelemente, Gesang aus der Kapelle | fertig |
 | E12 | Himmel und Wetter | Höhennebel, Regenbogen, Glühwürmchen, fallendes Laub | fertig |
-| Z | Abschluss | Gegenprüfung, Leistungsvergleich, EXPERIMENT.md, CREDITS.md, Bericht | offen |
+| Z | Abschluss | Gegenprüfung, Leistungsvergleich, EXPERIMENT.md, CREDITS.md, Bericht | fertig, gekürzt |
+
+## Endstand
+
+Alle Etappen sind abgeschlossen; das Experiment endet auf Wunsch des Auftraggebers ohne weitere Nachbesserungen.
+E11 und E12 gelten als abgeschlossen, wie sie sind; über den einen Gesang aus der Kapelle hinaus gibt es keine Musik.
+Der Abschluss (Z) ist gekürzt: Von der Gegenprüfung in vier Durchgängen sind die Befunde zu Inhalt und Leistung
+nachgebessert, die Befunde zu Bedienung und Safari auf dem iPad nur festgehalten
+(`experiment/etappen/Z-abschluss.md`). Letzter vollständiger Testlauf: alle 21 Läufe bestanden (Commit `3052d52`);
+danach wurden nur noch Unterlagen geändert.
