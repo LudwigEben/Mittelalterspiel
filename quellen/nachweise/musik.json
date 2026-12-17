@@ -1,0 +1,3 @@
+[
+ { "datei": "musik/salve-regina.gabc", "titel": "Antiphon „Salve Regina“ (1. Modus), Umschrift der Melodie; im Spiel am Abend aus der Kapelle zu hören", "urheber": "Andrew Hinkley (Umschrift, GregoBase 2715), übernommen aus dem Repository eRgo35/graduale-romanum", "quelle": "https://github.com/eRgo35/graduale-romanum/blob/0d310f83e7dd9eddef34d4f7040a1d958d5b7cf1/shared/gabc/salve-regina.gabc (Lizenz in der Datei LICENSE des Repositorys; Vorlage laut Dateikopf: The Liber Usualis 1961, S. 276)", "lizenz": "CC0 1.0", "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/", "abruf": "2026-12-17", "nennung": false, "bearbeitung": "Datei unverändert; das Spiel übernimmt nur die Tonfolge und erzeugt die Stimme selbst (eine Oktave tiefer, ohne Text)" }
+]

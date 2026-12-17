@@ -1,6 +1,6 @@
 /* Aufträge (Etappe E8): Auswahlfeld im Gespräch, Anzeige des laufenden Ziels, Journal */
 #auswahl { position: absolute; left: 0; top: 0; width: min(320px, 46vw); display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 4; }
-#auswahl .kopf { font-size: 13.5px; text-align: center; color: var(--hell); text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+#auswahl .kopf { align-self: center; padding: 1px 10px; border-radius: 3px; background: rgba(28, 23, 18, 0.55); font-size: 13.5px; text-align: center; color: var(--hell); text-shadow: 0 1px 3px #000, 0 0 2px #000; }
 #auswahl .felder { display: flex; flex-direction: column; gap: 6px; }
 /* Antworten als Pergamentstreifen wie die Sprechblase: Tinte auf hellem Grund, rote Kante */
 #auswahl button { min-height: 48px; padding: 8px 14px; text-align: left; font-size: 16px; line-height: 1.25; border-radius: 4px; background: rgba(244, 234, 208, 0.97); color: var(--tinte); border: 1px solid var(--linie); border-left: 4px solid var(--rubrik); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
