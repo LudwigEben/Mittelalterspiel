@@ -1,7 +1,7 @@
 # Bericht Etappe G1: Aussehen und Standbilder
 
 Stand: 17.12.2026, Zweig `gasthaus`. Gebaut gegen `experiment` d09a3ba (Ausgangsstand des Zweigs). `experiment` steht
-inzwischen auf 4685664 (Etappe M1); davon ist nichts eingebaut.
+bei Abschluss der Etappe auf fd76671 (Weiterbau der Hauptsitzung); davon ist nichts eingebaut.
 
 Ergebnis: `gasthaus/vorschau/gasthaus-standbilder.pdf` (21 Seiten, 3,4 MB: Titelseite, elf Ansichten je bei Tag und
 am Abend, je eine Seite zu den Grafikstufen „einfach“ und „niedrig“ und zu Schnee und Regen, Abweichungstabelle mit
