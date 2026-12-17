@@ -46,6 +46,7 @@ wendeStandAn, neuesSpiel`.
 | Name | Daten |
 | --- | --- |
 | `tritt` | Schritt der Figur: `{ x, y, z, seite, staerke, untergrund, imHaus }` |
+| `huf` | Etappe E12: Hufschlag des Pferdes: `{ x, y, z, staerke, untergrund, bein }` |
 | `stunde` | Wechsel der vollen Spielstunde, auch im Zeitraffer: `{ stunde (0–23), tag, raffer }` |
 | `jahreszeit`, `wetter` | `{ jahreszeit, name }` bzw. `{ art, name }` |
 | `ort` | Betreten/Verlassen eines Hauses: `{ haus (Kennung oder null), vorher }` |
