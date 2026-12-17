@@ -52,10 +52,10 @@ export function mitNatur(material, art = 'boden') {
         ${art === 'gras' ? `
         // Böen: breite Wellen, die mit dem Wind über die Wiese laufen, legen die Halme um und lassen sie hell aufscheinen
         float naturQuer = dot(naturUrsprung.xz, vec2(-uWind.z, uWind.x));
-        float naturLauf = dot(naturUrsprung.xz, uWind.xz) * 0.13 - uZeit * 1.1 + 1.8 * sin(naturQuer * 0.06 + uZeit * 0.13);
-        vNaturBoe = uBoe * smoothstep(0.25, 0.95, sin(naturLauf) * 0.5 + 0.5) * min(1.0, naturHoch);
-        transformed.xz += uWind.xz * (vNaturBoe * 0.11 * naturHoch);
-        transformed.y -= vNaturBoe * 0.035 * naturHoch;` : 'vNaturBoe = 0.0;'}`)
+        float naturLauf = dot(naturUrsprung.xz, uWind.xz) * 0.3 - uZeit * 1.6 + 1.8 * sin(naturQuer * 0.07 + uZeit * 0.13);
+        vNaturBoe = uBoe * smoothstep(0.35, 0.95, sin(naturLauf) * 0.5 + 0.5) * min(1.0, naturHoch);
+        transformed.xz += uWind.xz * (vNaturBoe * 0.17 * naturHoch);
+        transformed.y -= vNaturBoe * 0.05 * naturHoch;` : 'vNaturBoe = 0.0;'}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         #ifdef USE_INSTANCING
           vNaturWelt = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
@@ -77,7 +77,7 @@ export function mitNatur(material, art = 'boden') {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.25, 0.2), naturGruen * uKahl * (1.0 - naturWann * 0.0));` : `
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uTon, naturGruen);`}
         ${art === 'boden' ? 'diffuseColor.rgb *= 1.0 - 0.3 * uNass * (1.0 - 0.5 * naturGruen);' : ''}
-        ${art === 'gras' ? 'diffuseColor.rgb *= 1.0 + 0.3 * vNaturBoe;' : ''}
+        ${art === 'gras' ? 'diffuseColor.rgb *= 1.0 + 0.42 * vNaturBoe;' : ''}
         // Schnee: zuerst fleckig auf flachen Stellen, dann geschlossen
         float naturFleck = naturRausch(vNaturWelt.xz * 0.45) * 0.6 + naturRausch(vNaturWelt.xz * 2.3) * 0.15 + 0.25 * clamp(vNaturOben, 0.0, 1.0);
         float naturKante = 1.0 - uSchnee * 1.3;

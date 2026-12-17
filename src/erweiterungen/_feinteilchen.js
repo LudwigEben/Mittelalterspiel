@@ -30,15 +30,15 @@ void main() {
     p += vec3(sin(alter * 0.55 + ph) + 0.4 * sin(alter * 1.7 + ph * 2.0), 0.3 * sin(alter * 0.8 + ph * 1.7), cos(alter * 0.47 + ph * 1.3) + 0.4 * cos(alter * 1.5 + ph)) * 0.7;
   } else if (art < 4.5) {          // Mücken: tanzen im Schwarm auf und ab
     float ph = saat * 90.0;
-    p += vec3(sin(alter * 2.3 + ph), 0.0, cos(alter * 2.0 + ph * 0.7)) * 0.3;
-    p.y += sin(alter * (3.1 + saat * 2.0) + ph * 1.3) * 0.22;
+    p += vec3(sin(alter * 2.3 + ph), 0.0, cos(alter * 2.0 + ph * 0.7)) * 0.2;
+    p.y += sin(alter * (3.1 + saat * 2.0) + ph * 1.3) * 0.17;
     p += uWind * (0.25 * sin(alter * 0.4 + ph));
   } else if (art < 5.5) {          // Blütenstaub: treibt mit dem Wind
     p += uWind * (alter * 0.9);
     p.y += sin(alter * 0.8 + saat * 30.0) * 0.12;
   } else {                         // Staub: wirbelt auf, wird gebremst, zieht mit dem Wind ab
     p = position + aLauf.xyz * ((1.0 - exp(-alter * 2.0)) / 2.0) + uWind * (alter * 0.8);
-    gr *= 0.5 + 1.7 * u;
+    gr *= 0.65 + 1.6 * u;
   }
   vec4 mv = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
@@ -69,8 +69,9 @@ void main() {
     a = (ring * 0.6 + kern * 0.9) * (1.0 - u * u);
     farbe = vec3(0.82, 0.88, 0.94) * (0.35 + 0.65 * uLicht);
   } else if (art < 1.5) {
-    a = (1.0 - smoothstep(0.1, 1.0, d)) * smoothstep(0.0, 0.1, u) * (1.0 - u) * (1.0 - u) * 0.42;
-    farbe = vec3(0.92, 0.94, 0.97) * (0.12 + 0.88 * uLicht);
+    a = (1.0 - smoothstep(0.1, 1.0, d)) * smoothstep(0.0, 0.1, u) * (1.0 - u) * sqrt(1.0 - u) * 0.85;
+    // (fast weiß: Die Farbe der tiefen Sonne färbt den Atem nur leicht)
+    farbe = vec3(0.92, 0.94, 0.97) * (0.12 + 0.88 * mix(uLicht, vec3(dot(uLicht, vec3(0.3333))), 0.7));
   } else if (art < 2.5) {
     // Laub: ein Blatt, das sich dreht und taumelt (mal breit, mal schmal von der Kante gesehen)
     float w = saat * 6.283 + u * (7.0 + 12.0 * saat), c = cos(w), s = sin(w);
@@ -81,21 +82,21 @@ void main() {
     a = 1.0 - smoothstep(0.93, 1.0, u);
     float t = fract(saat * 7.31);
     farbe = mix(mix(vec3(0.86, 0.64, 0.14), vec3(0.8, 0.4, 0.1), smoothstep(0.25, 0.6, t)), vec3(0.47, 0.25, 0.1), smoothstep(0.72, 0.95, t));
-    farbe *= (0.82 + 0.3 * schmal) * (0.1 + 0.9 * uLicht);
+    farbe *= (0.95 + 0.35 * schmal) * (0.1 + 0.9 * uLicht);
   } else if (art < 3.5) {
     // Glühwürmchen: ruhiges, langsam an- und abschwellendes grünliches Licht (kein Blinken)
     float hell = (0.6 + 0.4 * sin(uZeit * (0.7 + saat * 0.7) + saat * 50.0)) * smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.85, 1.0, u));
-    glut = vec3(0.72, 1.0, 0.32) * (exp(-d * d * 14.0) * 1.5 + exp(-d * d * 2.6) * 0.2) * hell * (1.0 - smoothstep(0.8, 1.0, d));
+    glut = vec3(0.72, 1.0, 0.32) * (exp(-d * d * 30.0) * 1.7 + exp(-d * d * 3.5) * 0.3) * hell * (1.0 - smoothstep(0.8, 1.0, d));
   } else if (art < 4.5) {
-    // Mücken: dunkle Pünktchen, im Gegenlicht der tiefen Sonne hell
-    a = (1.0 - smoothstep(0.4, 1.0, d)) * 0.8 * smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.9, 1.0, u));
-    farbe = mix(vec3(0.1, 0.09, 0.07) * uLicht, vec3(1.0, 0.9, 0.62) * uLicht, uGegenlicht);
+    // Mücken: Pünktchen, die das Sonnenlicht fangen, im Gegenlicht der tiefen Sonne hell
+    a = (1.0 - smoothstep(0.4, 1.0, d)) * 0.85 * smoothstep(0.0, 0.08, u) * (1.0 - smoothstep(0.9, 1.0, u));
+    farbe = mix(vec3(0.6, 0.55, 0.42), vec3(1.0, 0.92, 0.68), uGegenlicht) * uLicht;
   } else if (art < 5.5) {
-    a = (1.0 - smoothstep(0.2, 1.0, d)) * 0.5 * smoothstep(0.0, 0.15, u) * (1.0 - smoothstep(0.7, 1.0, u));
-    farbe = vec3(1.0, 0.97, 0.78) * uLicht;
+    a = (1.0 - smoothstep(0.15, 1.0, d)) * 0.65 * smoothstep(0.0, 0.15, u) * (1.0 - smoothstep(0.7, 1.0, u));
+    farbe = vec3(1.0, 0.97, 0.78) * uLicht * (1.0 + 0.25 * uGegenlicht);
   } else {
-    a = (1.0 - smoothstep(0.05, 1.0, d)) * smoothstep(0.0, 0.12, u) * (1.0 - u) * 0.34;
-    farbe = vec3(0.74, 0.65, 0.5) * (0.1 + 0.9 * uLicht);
+    a = (1.0 - smoothstep(0.2, 1.0, d)) * smoothstep(0.0, 0.12, u) * (1.0 - u) * 0.7;
+    farbe = vec3(0.84, 0.76, 0.62) * (0.1 + 0.9 * uLicht);
   }
   float fern = clamp(vTiefe / uSicht, 0.0, 1.0);
   a *= vWerte.w * (1.0 - fern * fern);

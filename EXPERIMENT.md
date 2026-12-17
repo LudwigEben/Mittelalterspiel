@@ -114,3 +114,11 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
   Die Fundstellen ließen sich in dieser Sitzung nicht öffnen (Netzfreigabe), sie stehen zum Nachprüfen in
   `experiment/notizen/kodex-quellen.md`. Keine fremden Dateien, keine Kosten für die Grafik. Einzelheiten:
   `experiment/etappen/E7-kodex.md`.
+- **Himmel und Wetter (E12):** Kleine Einzelheiten, die Tageszeit, Wetter und Jahreszeit erlebbar machen: Talnebel am
+  kühlen Morgen, der in den Senken liegt und sich mit der Sonne auflöst; Überstrahlen der Sonne, Abendrot auf den
+  Wolken, Mondhof nach der Phase, Regenbogen nach dem Schauer bei tiefer Sonne; der Blitz erhellt die Landschaft.
+  Dazu Schwebeteilchen in einem einzigen Zeichenaufruf: Aufschlagspritzer des Regens, Atemwolken von Figur und Pferd
+  bei Kälte, fallendes Laub im Herbst, Glühwürmchen in warmen Frühsommernächten am Waldrand, Mücken und Blütenstaub
+  über Sommerwiesen, Staub auf trockenen Wegen; Böen laufen durchs Gras. Jede Einzelheit ist je Grafikstufe an oder
+  aus, auf „einfach“ bleibt nur der Mond mit Phasen; die Nacht bleibt dunkel. Keine fremden Dateien. Nicht gebaut:
+  tropfende Dachkanten, Pfützenringe an Land. Einzelheiten: `experiment/etappen/E12-himmel-wetter.md`.

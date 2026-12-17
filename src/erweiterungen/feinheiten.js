@@ -155,7 +155,11 @@ export default {
         if (!nahLaub.length) continue;
         // (bevorzugt Bäume im Blickfeld)
         let b = null;
-        for (let i = 0; i < 4; i++) { b = nahLaub[Math.floor(rnd() * nahLaub.length)]; if ((b.x - K.kam.kamera.position.x) * blick.x + (b.z - K.kam.kamera.position.z) * blick.z > 0) break; }
+        for (let i = 0; i < 6; i++) {
+          b = nahLaub[Math.floor(rnd() * nahLaub.length)];
+          const dx = b.x - K.kam.kamera.position.x, dz = b.z - K.kam.kamera.position.z, vorn = dx * blick.x + dz * blick.z;
+          if (vorn > 0 && (i > 3 || dx * dx + dz * dz < L.nah * L.nah)) break;
+        }
         const wk = rnd() * Math.PI * 2, r = b.groesse * (0.4 + 1.9 * Math.sqrt(rnd())), hoch = b.groesse * (2.6 + 3.2 * rnd()), fall = zw(L.fall);
         T.gib('laub', b.x + Math.cos(wk) * r, b.y + hoch, b.z + Math.sin(wk) * r, 0, -fall, 0, Math.min(L.dauerMax, hoch / fall), zw(L.groesse), rnd());
       }
@@ -188,7 +192,7 @@ export default {
       const p = voraus(W.weite[0], W.weite[1], 0.7), x0 = p.x, z0 = p.z, u = G.untergrund(x0, z0);
       if (u !== 'gras' && u !== 'ufer') return;
       const y0 = G.hoehe(x0, z0) + zw(W.hoehe), zahl = Math.round(zw(W.schwarm)), dauer = zw(W.dauer);
-      for (let i = 0; i < zahl; i++) T.gib('insekten', x0 + (rnd() - 0.5) * 0.7, y0 + (rnd() - 0.5) * 0.6, z0 + (rnd() - 0.5) * 0.7, 0, 0, 0, dauer * (0.85 + 0.3 * rnd()), W.groesse * (0.8 + 0.5 * rnd()), rnd());
+      for (let i = 0; i < zahl; i++) T.gib('insekten', x0 + (rnd() - 0.5) * W.streuung, y0 + (rnd() - 0.5) * W.streuung, z0 + (rnd() - 0.5) * W.streuung, 0, 0, 0, dauer * (0.85 + 0.3 * rnd()), W.groesse * (0.8 + 0.5 * rnd()), rnd());
     }
     function pollenSchritt(dt, s) {
       const W = C.bluetenstaub;
@@ -209,12 +213,12 @@ export default {
     K.ereignisse.an('tritt', (d) => {
       if (d.imHaus || !staubig(d.untergrund) || d.staerke < C.staub.schrittAb) return;
       const s = wert('staub');
-      if (s > 0.3 && rnd() < s) staubwolke(d.x, d.y, d.z, C.staub.groesse * (0.6 + 0.6 * d.staerke), -K.f.rx * 0.5, -K.f.rz * 0.5);
+      if (s > 0.3 && rnd() < s) { const v = K.f.tempo * C.staub.mit; staubwolke(d.x, d.y, d.z, C.staub.groesse * (0.6 + 0.6 * d.staerke), Math.sin(K.f.gier) * v, Math.cos(K.f.gier) * v); }
     });
     K.ereignisse.an('huf', (d) => {
       if (!staubig(d.untergrund) || d.staerke < C.staub.hufAb) return;
       const s = wert('staub');
-      if (s > 0.3 && rnd() < s) staubwolke(d.x, d.y, d.z, C.staub.hufGroesse * (0.6 + 0.6 * d.staerke), 0, 0);
+      if (s > 0.3 && rnd() < s) { const pz = K.pferd.zustand, v = pz.tempo * C.staub.mit; staubwolke(d.x, d.y, d.z, C.staub.hufGroesse * (0.6 + 0.6 * d.staerke), Math.sin(pz.gier) * v, Math.cos(pz.gier) * v); }
     });
     function windstaubSchritt(dt, s) {
       const S = C.staub, w = K.wetter.zustand;

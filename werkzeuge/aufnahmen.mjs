@@ -52,7 +52,7 @@ const LAGEN = {
   nebel: { f: 0.3, uhr: 8, wetter: 'nebel' },
   wolken: { f: 0.55, uhr: 13, wetter: 'wolken' },
   // Feinheiten (Etappe E12). tage: Spieltag (bestimmt die Mondphase); fein: festgehaltene Werte der Erweiterung;
-  // vorlauf: Sekunden Spiel vor der Aufnahme
+  // vorlauf: Sekunden Spiel vor der Aufnahme (eingabe: Stick und Tasten dabei)
   talnebel: { f: 0.75, uhr: 6.7, wetter: 'sonne', werte: { bodenNass: 0.5 } },
   fruehnebel: { f: 0.3, uhr: 6.4, wetter: 'sonne' },
   abendwolken: { f: 0.55, sonne: 0.03, wetter: 'wolken', werte: { bewoelkung: 0.5 } },
@@ -62,10 +62,11 @@ const LAGEN = {
   neumond: { f: 0.55, uhr: 24, wetter: 'sonne', tage: 20 },
   sichel: { f: 0.55, sonne: -0.1, wetter: 'sonne', tage: 23 },
   schneetreiben: { f: 0.03, uhr: 11, wetter: 'schnee', werte: { schneedecke: 0.8, eis: 0.9, wind: 0.7, windStaerke: 0.8, regen: 0.9 }, vorlauf: 5 },
-  frost: { f: 0.03, uhr: 9, wetter: 'sonne', werte: { schneedecke: 0.7, eis: 0.9 }, vorlauf: 1.6 },
+  frost: { f: 0.03, uhr: 9, wetter: 'sonne', werte: { schneedecke: 0.7, eis: 0.9 }, vorlauf: 2.45 },
+  staub: { f: 0.55, uhr: 14, wetter: 'sonne', vorlauf: 2.2, eingabe: { y: 1, sprint: true } },
   herbstlaub: { f: 0.8, uhr: 15, wetter: 'wolken', werte: { bewoelkung: 0.3, wind: 0.5, windStaerke: 0.55 }, vorlauf: 8 },
   sommernacht: { f: 0.47, uhr: 22.8, wetter: 'sonne', tage: 20, vorlauf: 14 },
-  sommerwiese: { f: 0.5, uhr: 18.3, wetter: 'sonne', vorlauf: 14 },
+  sommerwiese: { f: 0.5, sonne: 0.2, wetter: 'sonne', vorlauf: 14 },
   boeen: { f: 0.5, uhr: 14, wetter: 'wolken', werte: { bewoelkung: 0.4, wind: 0.85, windStaerke: 0.9 }, fein: { boeen: 1 }, vorlauf: 3 },
   blitz: { f: 0.55, uhr: 21.2, wetter: 'gewitter', werte: { bodenNass: 0.95 }, fein: { blitz: 0.9 }, vorlauf: 1 },
 };
@@ -135,7 +136,7 @@ try {
         await seite.waitForFunction(() => window.__bilder >= 5, null, { timeout: 90000 }).catch(() => {});
         // (vorlauf: Sekunden, die das Spiel an Ort und Stelle weiterläuft, damit Laub, Glühwürmchen und dergleichen da sind)
         if (L.vorlauf) {
-          await seite.evaluate((sek) => { window.__spiel.simuliere(sek); window.__bilder = 0; }, L.vorlauf);
+          await seite.evaluate((L) => { window.__spiel.simuliere(L.vorlauf, L.eingabe || {}); window.__bilder = 0; }, L);
           await seite.waitForFunction(() => window.__bilder >= 2, null, { timeout: 90000 }).catch(() => {});
         }
         const datei = path.join(ziel, `${dateiname(name)}-${lage}-${stufe}.jpg`);
