@@ -20,6 +20,10 @@ Aus der Gegenprüfung (Sicht Leistung und Inhalt), bestätigt, aber nicht behobe
   Einhängungen (`interaktion.suche`, `tiere.bild`, `klang.bild`, `auftraege.zeigeZiel`, `gelaende.wasserpegel`).
   Offen: `Math.hypot` in den heißen Schleifen und der Uniform-Zwischenspeicher von three.js (größter Posten je Bild).
   Nicht nachgemessen (das Speicherprofil der Gegenprüfung wurde nicht wiederholt).
+- **Startzeit:** Die Probedateien der Tests stehen nicht mehr in der Startgruppe; messbar schneller wird der Start
+  dadurch im Testbrowser nicht (Seitenaufruf bis freier Startknopf, je drei Läufe: Touch/„niedrig“ 8,6 bis 9,2 s ohne
+  und 7,1 bis 9,5 s mit Probedateien; Computer/„mittel“ 10,1 bis 11,5 s und 9,8 bis 10,7 s). Die Zeit steckt im Aufbau
+  der Welt auf der Startstufe; auf dem iPad ungemessen.
 - **Automatik:** Sie beginnt jetzt auf der zuletzt erreichten Stufe (Touch-Geräte ohne gemerkten Wert auf „niedrig“)
   und misst nicht mehr während eines Stufenwechsels oder des Nachladens. Ob ein Hochstufen auf dem iPad das
   Messfenster noch reißt und wie lange der Start dort dauert, kann nur dort gemessen werden.

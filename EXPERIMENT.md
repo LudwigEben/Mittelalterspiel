@@ -137,6 +137,6 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
 - **Nachbesserung nach der Gegenprüfung (Z, Leistung und Inhalt):** Die Automatik der Grafik beginnt auf der zuletzt
   erreichten Stufe (Touch-Geräte beim ersten Start auf „niedrig“) und misst nicht während eines Stufenwechsels oder
   des Nachladens; beim Abstufen wird die Schattenkarte freigegeben; Bewohner und Kinder werfen nur im Umkreis von
-  15 m Schatten; der Startbildschirm wartet nicht mehr auf Probedateien. Kodex und Texte: Abendgesang, Eis, Knappe
+  15 m Schatten. Kodex und Texte: Abendgesang, Eis, Knappe
   und Wald mit vermerkter Abweichung, Aufträge und Sätze passend zu jeder Jahreszeit, Apfelbäume als eigene Baumart.
   Offenes: `experiment/etappen/Z-abschluss.md`.
