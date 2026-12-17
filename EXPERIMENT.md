@@ -114,3 +114,12 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
   Die Fundstellen ließen sich in dieser Sitzung nicht öffnen (Netzfreigabe), sie stehen zum Nachprüfen in
   `experiment/notizen/kodex-quellen.md`. Keine fremden Dateien, keine Kosten für die Grafik. Einzelheiten:
   `experiment/etappen/E7-kodex.md`.
+- **Oberfläche und Musik (E11):** Menüs, Startbildschirm, Kodex, Journal, Inventar und Baukasten sehen aus wie ein
+  Pergamentblatt (Tinte, rote Überschriften, schlichte Linienrahmen), mit den freien Schriften Vollkorn und Uncial
+  Antiqua als Dateien im Projekt. Die Knöpfe im Spielbild tragen gezeichnete Symbole, leuchten bei der Berührung auf
+  und liegen, wo sie lagen; Uhr, Wetter und Ausdauer sind kleiner, und die neue Einstellung „Anzeigen ausblenden,
+  wenn nichts zu tun ist“ lässt sie verschwinden, solange es keinen Anlass gibt. Musik gibt es nur, wo sie sich
+  belegen ließ: Am Abend nach dem Läuten singt eine Männerstimme in der Kapelle das „Salve Regina“ (Tonfolge aus
+  einer CC0-Quelle, die Stimme erzeugt das Spiel selbst; Regler und Ausschalter „Musik“). Weggelassen sind Musik auf
+  dem Startbildschirm und ein Spielmann: Eine weltliche Melodie der Zeit mit klarer Lizenz war nicht erreichbar.
+  Ungeprüft bleibt das Alter der Melodie in dieser Fassung. Einzelheiten: `experiment/etappen/E11-oberflaeche-musik.md`.

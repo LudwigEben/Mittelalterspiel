@@ -67,7 +67,18 @@ wandeln, mono, 96–128 kbit/s; Schleifen mit kurzer Überblendung abspielen.
 ElevenLabs (Geräuscherzeugung über das Konto des Nutzers) ist als Werkzeug vorhanden, wurde aber nicht benutzt: Jede
 Erzeugung kostet Guthaben, und die echten Aufnahmen oben decken den Bedarf.
 
+## Musik und Schrift (Etappe E11)
+
+- Choralmelodien als gabc- und LilyPond-Dateien: `eRgo35/graduale-romanum` (CC0 1.0, Umschriften aus GregoBase),
+  Abruf über `raw.githubusercontent.com` mit festem Commit; verwendet: `shared/gabc/salve-regina.gabc` und
+  `shared/scores/salve-regina.ly` (Commit `0d310f83e7dd9eddef34d4f7040a1d958d5b7cf1`). Der Dateikopf nennt je Stück
+  die Choralbücher, teils eine Datierung (Kyrie XI: 14. bis 16. Jahrhundert, deshalb nicht verwendet).
+- Weltliche Lieder der Zeit: im Mutopia-Archiv (`MutopiaProject/MutopiaProject`, Dateiliste über einen Klon ohne
+  Inhalte) kein Treffer für Walther, Neidhart, Hildegard, Carmina, Cantigas, Estampie. Die GitHub-Suche ist aus der
+  Sitzung nicht nutzbar (nur das eigene Repository), andere Notenarchive sind nicht erreichbar.
+- Schriften: `@fontsource/vollkorn` und `@fontsource/uncial-antiqua` (SIL OFL 1.1, Lizenztext im Paket).
+
 ## Noch nicht erkundet
 
-Musik der Zeit als Notenfolgen (Palästinalied u. a.), freie Schriften über npm (`@fontsource/…`), gemeinfreier
+Weltliche Musik der Zeit als Notenfolgen (Palästinalied u. a.), gemeinfreier
 Bildschmuck aus Handschriften (Wikimedia ist von hier nicht erreichbar), historische Vorlagen für Dorf und Alltag.

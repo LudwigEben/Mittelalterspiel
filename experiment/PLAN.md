@@ -24,6 +24,6 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | E8 | Aufträge und Ruf | kleine Aufträge im Dorf, Journal, Belohnung, Eigentum | fertig |
 | E9 | Tätigkeiten | Lagerfeuer anlegen, Pferd rufen und anbinden, Angeln und Braten, Mühle (Brettspiel), Glocke läuten | fertig |
 | E10 | Figuren | glattere Figur, Stoffstruktur, Pferd mit Sattel, Bewohner in Tracht der Zeit | fertig |
-| E11 | Oberfläche und Musik | Pergament-Optik, Schrift, Melodien der Zeit | offen |
+| E11 | Oberfläche und Musik | Pergament-Optik, Schrift, Symbole der Bedienelemente, Gesang aus der Kapelle | fertig |
 | E12 | Himmel und Wetter | Höhennebel, Regenbogen, Glühwürmchen, fallendes Laub | offen |
 | Z | Abschluss | Gegenprüfung, Leistungsvergleich, EXPERIMENT.md, CREDITS.md, Bericht | offen |

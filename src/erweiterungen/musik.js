@@ -47,12 +47,16 @@ export default {
       const pegel = C.pegel * wert(), kl = klang(), k = K.ton.kontext;
       zustand.letzterPegel = 0;
       if (pegel > 0 && kl && k && !K.ton.zustand.stumm && Math.hypot(f.pos.x - ort.x, f.pos.z - ort.z) < C.weite) {
-        const daten = erzeugeGesang(b.toene, { ...C.stimme, rate: C.rate, saat: 11 + zustand.bogen });
-        const p = k.createBuffer(1, daten.length, C.rate);
-        p.getChannelData(0).set(daten);
-        kl.maschine.registrierePuffer('gesang', p);
-        const info = kl.maschine.spiele('gesang', { pegel, ort, weite: C.weite, nah: C.nah, tiefpass: C.tiefpass, rang: 4, streuPegel: 0, streuTon: 0 });
-        zustand.erzeugt++;
+        // (lehnt ein Browser die halbe Abtastrate ab, bleibt es bei diesem Bogen still)
+        let info = null;
+        try {
+          const daten = erzeugeGesang(b.toene, { ...C.stimme, rate: C.rate, saat: 11 + zustand.bogen });
+          const p = k.createBuffer(1, daten.length, C.rate);
+          p.getChannelData(0).set(daten);
+          kl.maschine.registrierePuffer('gesang', p);
+          info = kl.maschine.spiele('gesang', { pegel, ort, weite: C.weite, nah: C.nah, tiefpass: C.tiefpass, rang: 4, streuPegel: 0, streuTon: 0 });
+          zustand.erzeugt++;
+        } catch { zustand.fehler = (zustand.fehler || 0) + 1; }
         if (info) { zustand.letzterPegel = info.pegel; if (info.hoerbar) zustand.hoerbar++; }
       }
       zustand.rest += dauerGesang(b.toene, C.stimme) + C.pause[b.ende];

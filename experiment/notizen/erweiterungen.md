@@ -65,6 +65,7 @@ wendeStandAn, neuesSpiel`.
 | `pferd` | Etappe E9: `{ art: 'pfiff', ergebnis: 'ok' \| 'fern' \| 'weg' \| 'nah' \| 'angebunden' }`, `{ art: 'angebunden' \| 'losgebunden' }` |
 | `fang`, `gebraten` | Etappe E9: `{ art (Fischart), wo: 'teich' \| 'bach' }`, `{ art: 'fisch' }` |
 | `muehle`, `glocke` | Etappe E9: `{ art: 'beginn' \| 'ende', sieger (1 Spieler, 2 Gegner, 3 unentschieden), einsatz }`, `{ art: 'gelaeutet' }` |
+| `musik` | Etappe E11: `{ art: 'beginn' \| 'ende' \| 'abbruch', stueck, grund }` (Gesang aus der Kapelle) |
 | `kodex` | Etappe E7: Eintrag freigeschaltet `{ id, titel, rubrik }`; Einträge und Auslöser in `src/daten/kodex.js`, von außen `K.erweiterungen.kodex.schalte(id)` |
 
 ## Eigene Interaktionen (`K.interaktion`)

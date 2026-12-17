@@ -6,7 +6,7 @@
 @font-face { font-family: 'Uncial Antiqua'; font-style: normal; font-weight: 400; font-display: swap; src: url('/medien/schrift/uncial-antiqua-latin-400-normal.woff2') format('woff2'); }
 /* Oberfläche (Etappe E11): Menüs und Seiten als Pergamentblatt (Papierton, feine Körnung, Tinte, rote Auszeichnung
    wie eine Rubrizierung, schlichte Linienrahmen), Anzeigen im Spielbild dunkel und ruhig. Alles prozedural aus CSS
-   und SVG. Lesbarkeit geht vor Schmuck: Tinte auf Pergament hat ein Kontrastverhältnis über 12 : 1, Rot über 6 : 1. */
+   und SVG. Lesbarkeit geht vor Schmuck: Tinte auf Pergament hat ein Kontrastverhältnis von rund 12 : 1, Rot über 6 : 1. */
 :root {
   --dunkel: #1c1712;
   --tafel: rgba(28, 23, 18, 0.88);
@@ -147,9 +147,10 @@ button.an { background: var(--akzent); color: var(--auf-akzent); font-weight: 60
 #hud.ruhig #hud-rechts { opacity: 0.3; }
 #hud.ruhig #touch { opacity: 0.5; }
 
+/* Kurzhinweis: bleibt zwischen Stick und Sprint-Knopf (hochkant schmaler, dafür mehr Zeilen) */
 #hinweis {
   position: absolute; left: 50%; bottom: calc(22px + var(--su)); transform: translateX(-50%);
-  max-width: min(560px, 62vw); padding: 10px 16px; border-radius: 6px;
+  max-width: max(240px, min(560px, 62vw, 100vw - 452px)); padding: 10px 16px; border-radius: 6px;
   background: var(--tafel); border: 1px solid var(--rand); text-align: center; pointer-events: auto;
 }
 #meldungen { position: absolute; left: 50%; top: calc(58px + var(--so)); transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; width: min(620px, 80vw); }
