@@ -23,7 +23,7 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | E7 | Kodex | Einträge durch Entdecken, mit Quellenstatus | offen |
 | E8 | Aufträge und Ruf | kleine Aufträge im Dorf, Journal, Belohnung, Eigentum | fertig |
 | E9 | Tätigkeiten | Lagerfeuer anlegen, Angeln, Mühle (Brettspiel), Pferd rufen und füttern | offen |
-| E10 | Figuren | glattere Figur, Stoffstruktur, Pferd mit Sattel, Bewohner in Tracht der Zeit | offen |
+| E10 | Figuren | glattere Figur, Stoffstruktur, Pferd mit Sattel, Bewohner in Tracht der Zeit | fertig |
 | E11 | Oberfläche und Musik | Pergament-Optik, Schrift, Melodien der Zeit | offen |
 | E12 | Himmel und Wetter | Höhennebel, Regenbogen, Glühwürmchen, fallendes Laub | offen |
 | Z | Abschluss | Gegenprüfung, Leistungsvergleich, EXPERIMENT.md, CREDITS.md, Bericht | offen |

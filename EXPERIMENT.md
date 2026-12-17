@@ -86,3 +86,12 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
   Modelle mit Skelett (CC0 bzw. CC BY 4.0, zusammen 1 MB), alle übrigen Tiere eigene einfache Formen; „einfach“
   zeigt nur diese und weniger Tiere. Neu im Gelände: eine Weide mit Zaun am Nordwestrand des Dorfs. Einzelheiten:
   `experiment/etappen/E6-tiere.md`.
+- **Figuren (E10):** Spielfigur, Pferd und Dorfbewohner haben eine glatte Gestalt statt der Grundkörper: Kopf mit
+  Gesicht, Hals, Hände, Schuhe, runde Gelenke, Haar und Bart mit Volumen, Kleidung mit Saum, Falten, Gürtel und
+  Stoffstruktur (Wolle, Leinen, Leder, Kettengeflecht; auf „einfach“ ohne). Der Mantel schwingt im Lauf, im Ritt und
+  im Wind. Das Pferd hat Gelenke, Fessel und Huf, Mähne und Schweif aus Langhaar, einen Sattel mit hohen Zwieseln und
+  Zaumzeug. Die Dorfbewohner tragen Kotte oder knöchellanges Kleid, Bundhaube, Strohhut, Kapuze oder Kopftuch, der
+  Schmied einen Lederschurz; drei Kinder spielen am Tag unter der Linde Fangen (Abweichung von der `CLAUDE.md`: Die
+  Stufe 4a kennt acht Bewohner). Bewegung, Gelenke, Maße und Teilenamen sind unverändert; je Gelenk ein Netz, dadurch
+  halb so viele Zeichenaufrufe je Figur und Pferd wie zuvor, aber mehr Dreiecke. Keine fremden Dateien. Die
+  Datierung der Kopfbedeckungen ist nur teilweise geprüft. Einzelheiten: `experiment/etappen/E10-figuren.md`.
