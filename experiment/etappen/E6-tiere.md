@@ -20,7 +20,6 @@
   Pferd einen Apfel geben (das Pferd erholt sich; ein gefütterter Hund folgt länger und bellt nachts nicht mehr).
 - Tiere bleiben auf begehbarem Gelände, meiden tiefes Wasser, Häuser und Hindernisse; gerechnet wird nur im
   Umkreis von 170 m um die Figur. Ihr Zustand wird nicht gespeichert.
-
 **Grafikstufen:** Jede Art ist ein Netz aus eigener Geometrie mit Instanzen (Beine, Kopf, Schwanz drehen sich im
 Shader um ihr Gelenk): ein Zeichenaufruf je Art. Ab „niedrig“ tragen Rind, Hirsch und Fuchs ein Modell mit Skelett
 (höchstens 7 Tiere), „einfach“ zeigt nur die einfachen Formen. Je Stufe (einfach/niedrig/mittel/hoch) 15/19/27/32
@@ -31,10 +30,9 @@ Eckenfarben, Rind rotbraun umgefärbt: 444 und 374 KB), Fuchs (Khronos-Beispielm
 Bewegungen CC BY 4.0, 163 KB), Gebell und Quaken aus dem Oculus Audio Pack (CC BY 4.0, 4 Dateien, 56 KB). Für
 Schaf, Schwein, Hund, Huhn, Hase und Ente war kein passendes freies Modell erreichbar.
 **Leistung** (`renderer.info`, ohne → mit Tieren am selben Standort): „einfach“ Hof 65 → 73 Zeichenaufrufe und
-311 → 319 Tsd. Dreiecke, Weide 50 → 54, Waldrand 49 → 53. „hoch“ Hof 197 → 224 Aufrufe und 432 → 484 Tsd.
-Dreiecke, Weide 172 → 194, Waldrand 134 → 157 (samt Schattendurchgängen; gemessen, bevor der Schattenwurf der
-Modelle auf den Umkreis der Schattenkarte begrenzt wurde). Die Animation der Modelle ruht jenseits von 60 m.
-
+311 → 319 Tsd. Dreiecke, Weide 50 → 54, Waldrand 49 → 53. „hoch“ Hof 177 → 204 Aufrufe und 439 → 491 Tsd.
+Dreiecke, Weide 152 → 173, Waldrand 101 → 122 (samt Schattendurchgängen). Modelle werfen nur im Umkreis der
+Schattenkarte Schatten, ihre Animation ruht jenseits von 60 m.
 **Abweichungen:** neue Hindernisse (Weidezaun, etwa 1 m hoch, nicht überspringbar; das Gatter steht offen). Die
 Prüfung der Hoftier-Rufe in `tests/x-klang.mjs` erlaubt nun 60 statt 40 m Abstand zur Dorfmitte (Rufe am Tier).
 Tiere haben keinen Körper für die Figur: Sie weichen aus, lassen sich aber durchschreiten.
