@@ -1,4 +1,7 @@
-# Etappenplan des Experiments
+# Etappenplan des Experiments (Hauptlinie des Spiels)
+
+Der Branch `experiment` ist seit dem 17.12.2026 die Hauptlinie des Spiels; der Weiterbau läuft seitdem mit Opus 5.5
+nach dem Auftrag `experiment/auftraege/M-auftrag.md` (Etappen M0 bis M10, Reihenfolge nach Nutzen).
 
 Ziel: das Spiel so schön, glaubwürdig und spielbar wie möglich machen, iPad zuerst. Jede Etappe endet lauffähig,
 getestet, committet und gepusht; ihre Notiz steht unter `experiment/etappen/`. Reihenfolge nach sichtbarem Gewinn je
@@ -27,11 +30,22 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | E11 | Oberfläche und Musik | Pergament-Optik, Schrift, Symbole der Bedienelemente, Gesang aus der Kapelle | fertig |
 | E12 | Himmel und Wetter | Höhennebel, Regenbogen, Glühwürmchen, fallendes Laub | fertig |
 | Z | Abschluss | Gegenprüfung, Leistungsvergleich, EXPERIMENT.md, CREDITS.md, Bericht | fertig, gekürzt |
+| M0 | Vorbereitung | Ausgangsstand prüfen, Auftrag ablegen, Modellwechsel in EXPERIMENT.md, Plan ergänzen | fertig |
+| M1 | Bedienung und Steuerung | Tasche und Aktionsknopf, Aktionsregister, Zoom, figurbezogene Steuerung, Menü „Zeit und Wetter“, Kodex-Erklärung, offene Bedienungsbefunde | offen |
+| M2 | Robustheit auf dem iPad | Grafikkontext, Ton nach Unterbrechung, Home-Bildschirm, Automatik, Startzeit, Speicherabfall | offen |
+| M3 | Fehler an Figur, Pferd, Tieren und Kindern | Mantel, Greifsystem, Ausstieg aus dem Wasser, Doppeltreppe, Aufsitzen, Zügel, Kinder, Tiere, Aufträge, Laub | offen |
+| M4 | Licht, Wasser und weiche Übergänge | Feuerlicht, Bachbett, Überblendung der Detailstufen, Ufer- und Ackerrand | offen |
+| M5 | Tätigkeiten mit Sinn | Lagerfeuer, Trinken, Pferd trinkt, Brunnen, Hunde | offen |
+| M6 | Häuser, Dorf und Gasthof | alle Gebäude begehbar, Gasthof, Dorfkirche, Äcker | offen |
+| M7 | Geld und Ruf | Münzen, Preise, Ruf −10 bis +10, Räubersiedlungen, Wachposten | offen |
+| M8 | Alltag, Minispiele, Überraschungen | Tagesabläufe, Hirte, Kinder, Glocke, Bogenschießen, Würfel, Einfälle | offen |
+| M9 | Dichter Wald | Dickicht, Axt, Verstecke des Wilds | offen |
+| M10 | Abschluss | Testlauf, Nachweise, Kodex, Unterlagen, Schlussbericht | offen |
 
-## Endstand
+## Stand vor dem Weiterbau (Etappen G0 bis Z)
 
-Alle Etappen sind abgeschlossen; das Experiment endet auf Wunsch des Auftraggebers ohne weitere Nachbesserungen.
-E11 und E12 gelten als abgeschlossen, wie sie sind; über den einen Gesang aus der Kapelle hinaus gibt es keine Musik.
+Die Etappen G0 bis E12 sind abgeschlossen. E11 und E12 gelten als abgeschlossen, wie sie sind; über den einen Gesang
+aus der Kapelle hinaus gibt es keine Musik.
 Der Abschluss (Z) ist gekürzt: Von der Gegenprüfung in vier Durchgängen sind die Befunde zu Inhalt und Leistung
 nachgebessert, die Befunde zu Bedienung und Safari auf dem iPad nur festgehalten
 (`experiment/etappen/Z-abschluss.md`). Letzter vollständiger Testlauf: alle 21 Läufe bestanden (Commit `3052d52`);

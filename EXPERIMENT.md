@@ -1,14 +1,16 @@
-# Experiment: getrennte Fassung
+# Experiment: Hauptlinie des Spiels
 
-Dieser Branch (`experiment`) ist eine eigene Fassung des Spiels neben dem Hauptspiel. Er wird nicht nach `main`
-zusammengeführt. Das Hauptspiel bleibt davon unberührt; sein Stand vor dem Experiment ist als Branch
-`vor-experiment` gesichert.
+Dieser Branch (`experiment`) ist seit dem 17.12.2026 die Hauptlinie des Spiels. Er entstand als eigene Fassung neben
+dem Hauptspiel und wird weiterhin nicht nach `main` zusammengeführt; `main` und der Branch `vor-experiment` bleiben
+unberührt. Weiterbau seit 17.12.2026 mit Opus 5.5 nach dem Auftrag in `experiment/auftraege/M-auftrag.md`
+(Etappen M0 bis M10, Stand in `experiment/PLAN.md`).
 
 - Adresse: `https://ludwigeben.github.io/Mittelalterspiel/experiment/` (Hauptspiel: ohne `experiment/`)
 - Eigener Speicherschlüssel im Browser (`mittelalterspiel-experiment.*`): Experiment und Hauptspiel überschreiben
   sich keine Spielstände.
 - Spielstand-Codes des Experiments beginnen mit `MAX`. Codes des Hauptspiels (`MAS`) lassen sich im Experiment
-  einlesen; umgekehrt weist das Hauptspiel Codes des Experiments ab.
+  einlesen; umgekehrt weist das Hauptspiel Codes des Experiments ab. Jede Änderung am Spielstandformat bekommt eine
+  Migration; alte `MAX`- und `MAS`-Codes bleiben einlesbar.
 
 ## Regeln des Experiments (Auftrag)
 
@@ -22,6 +24,61 @@ Für diesen Branch gilt die `CLAUDE.md` mit folgenden Abweichungen:
   Jede externe Datei steht mit Urheber, Quelle, Lizenz und Abrufdatum in `CREDITS.md`.
 - Die Qualitätsanpassung bleibt erhalten; dazu kommt eine einfache Grafikstufe für schwächere Geräte.
 - Die `CLAUDE.md` wird nicht geändert. Abweichungen und Neuerungen stehen in dieser Datei.
+
+### Weiterbau seit 17.12.2026 (Auftrag M0 bis M10)
+
+Reihenfolge der Geltung: Auftrag `experiment/auftraege/M-auftrag.md`, dann diese Datei, dann die `CLAUDE.md`.
+
+- Gearbeitet wird direkt auf `experiment`; jede Etappe endet lauffähig, getestet, committet und gepusht (jeder Push
+  wird veröffentlicht). Keine neuen Pull Requests; der Entwurf Nr. 9 bleibt offen. `.github/workflows/pages.yml`
+  bleibt unverändert.
+- Zusätzlich aufgehoben: „Warte nach jeder Stufe auf meine Freigabe der nächsten“, eigener Branch und Pull Request je
+  Stufe, die Liste historischer Angaben vor einer Stufe (die Angaben stehen in den Etappennotizen). Keine Rückfragen:
+  Offenes entscheidet der Standardwert des Auftrags (Abschnitt 4) oder die beste eigene Entscheidung, vermerkt unter
+  „Entscheidungen“ in der Etappennotiz.
+- Festlegungen des Auftraggebers (gehen der `CLAUDE.md` vor): Ausdauerleiste bleibt; Laufen ist Standard; der Stick
+  liegt fest unten links; das Gewicht der Ausrüstung wirkt nur beim Schwimmen der Figur zu Fuß; Springen und
+  Hochziehen kosten Ausdauer; die Hitze-Regel ist abgeschafft; eine Jahreszeit dauert 8 Spielstunden; tragendes Eis
+  bleibt; Aufsitzen im Wasser geht beim Waten und in Furten, nicht im Schwimmbereich; keine Fußspuren auf Straßen.
+- Leitsatz: Nichts darf nur Beschäftigung sein. Jede neue Funktion hat einen Zweck im Spiel (in der Etappennotiz in
+  einem Satz), dazu sind kleine Überraschungen erwünscht.
+- `VERSION` (`src/config.js`) steigt je Etappe (M1 = 0.5.0, M2 = 0.6.0 …); die Diagnoseanzeige zeigt sie mit dem
+  Baustand.
+- Leitplanken: kein Kampf, kein Töten; nicht gebaut werden Verhaftung und Strafen, Städte, größere Karte, Jagd,
+  Überfälle, Aufgebot, Musikausbau, Storyline (Auftrag, Abschnitt 7).
+- Externe Dateien: gemeinfrei, CC0, CC BY, freie Software- und Schriftlizenzen; CC BY-SA nur ohne Alternative; keine
+  NC- oder ND-Lizenzen, kein Material unklarer Herkunft.
+
+## Modellwechsel: wann Fable gebraucht wird
+
+Du arbeitest mit Opus 5.5 auf maximalen Einstellungen. Das Modell Fable ist stärker, aber im Kontingent knapp. Arbeite mit voller Kraft und ohne falsche Bescheidenheit. Schätze deine Grenzen nicht nach Gefühl ein, sondern nach den folgenden festen Auslösern. Ein Auslöser genügt.
+
+Auslöser
+
+1. Dieselbe Aufgabe oder derselbe Fehler ist nach drei grundverschiedenen Lösungsversuchen nicht behoben (deckt sich mit Arbeitsweise 8 der CLAUDE.md).
+2. Ein behobener Fehler kehrt zweimal zurück, oder jede Behebung bricht etwas anderes.
+3. Eine Änderung an einem Kernsystem (Figurbewegung, Pferd, Physik, Darstellung, Spielstandformat) lässt Tests brechen, die du in zwei Versuchen nicht wieder grün bekommst.
+4. Bei einer Animation oder Optik zeigen zwei aufeinanderfolgende Bildkontrollen keinen sichtbaren Fortschritt.
+5. Die Bildrate liegt nach zwei Optimierungsversuchen weiter unter dem Ziel der Grafikstufe.
+
+Kein Fable-Bedarf
+
+Normale Fehler, die sich in zwei Versuchen beheben lassen, Fleißarbeit, Daten, Texte, Tests, Umbenennungen. Rufe Fable nicht aus Vorsicht.
+
+Vorgehen bei einem Auslöser
+
+1. Höre mit dieser Aufgabe auf. Kein weiterer Versuch.
+2. Lass den Zweig lauffähig: Nimm die unfertige Änderung zurück oder sichere sie auf einem eigenen Hilfszweig „fable-bedarf-<Name>“, und pushe.
+3. Lege im Hauptverzeichnis die Datei FABLE-BEDARF.md an oder ergänze sie, je Aufgabe ein Eintrag: Aufgabe, Symptom, Versuche mit Ergebnis, Vermutung, betroffene Dateien, Reproduktion, Nummer des Auslösers.
+4. Beginne deine nächste Antwort an mich mit „FABLE-BEDARF:“, nenne die Aufgabe in einem Satz, den Grund in einem Satz und den Hinweis, dass ich dafür eine neue Sitzung mit Fable starten soll, die nur diese Datei bearbeitet.
+5. Arbeite an unabhängigen Aufgaben weiter. Bleibe nicht stehen.
+
+Ehrlichkeit
+
+Täusche keine Lösung vor. Was du nicht prüfen konntest, nenne im Bericht „ungeprüft“. Behaupte aber auch keine Grenze, die du nicht erreicht hast.
+
+(Das Vorgehen bei einem Auslöser gilt anstelle des Satzes „höre auf und berichte mir“ in Arbeitsweise 8 der
+`CLAUDE.md`.)
 
 ## Ausgangsstand
 
@@ -141,10 +198,10 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
   und Wald mit vermerkter Abweichung, Aufträge und Sätze passend zu jeder Jahreszeit, Apfelbäume als eigene Baumart.
   Offenes: `experiment/etappen/Z-abschluss.md`.
 
-## Stand zum Abschluss
+## Stand nach den Etappen G0 bis E12 und Z (vor dem Weiterbau)
 
-Das Experiment endet auf Wunsch des Auftraggebers ohne weitere Nachbesserungen. Alle Etappen (G0, G1, E1 bis E12)
-sind umgesetzt; der Abschluss (Z) ist gekürzt. Über den einen Gesang aus der Kapelle (E11) hinaus gibt es keine
+Alle Etappen (G0, G1, E1 bis E12) sind umgesetzt; der Abschluss (Z) war gekürzt. Seit dem 17.12.2026 geht der
+Weiterbau mit den Etappen M0 bis M10 weiter (siehe unten). Über den einen Gesang aus der Kapelle (E11) hinaus gibt es keine
 Musik. Letzter vollständiger Testlauf: alle 21 Läufe bestanden (Nachweisprüfung und 20 Testdateien, Commit
 `3052d52`); danach wurden nur noch Unterlagen geändert.
 
@@ -195,3 +252,9 @@ Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichti
 - Gelände in Kacheln, Fernstufe für das Pferd, Überblendung zwischen Bildtafel und Baum.
 - Bewohner mit Tagesablauf in den Häusern, Stimmen für Kinder und Wild, Wege der Tiere um Hindernisse.
 - Wiederherstellen nach verlorenem Grafikkontext, Ton nach Unterbrechung, Hinweis zum Speicher des Home-Bildschirms.
+
+## Weiterbau (Etappen M0 bis M10)
+
+- **Vorbereitung (M0):** Ausgangsstand Commit `14e147a`: `npm test` mit allen 21 Läufen bestanden (833 Einzelprüfungen,
+  41 Minuten). Auftrag unter `experiment/auftraege/M-auftrag.md` abgelegt, Abschnitt „Modellwechsel“ übernommen, Plan
+  um M0 bis M10 ergänzt. Einzelheiten: `experiment/etappen/M0-vorbereitung.md`.
