@@ -12,13 +12,13 @@
   volle Stunde (Glocke); im Takt von 0,4 s geprüfte Zustände (Galopp, Trab, Furt, Schwimmen, Eis, Schnee, Gewitter,
   Nacht, Nacht im Haus, Fackel bei Nacht, Kälte, Sprint, Wald, offenes Feld, Teich, Fährte, 250 Schritte), dazu der
   erste Wechsel der Jahreszeit. Im Zeitraffer wird nichts freigeschaltet. Drei Einträge sind von Anfang an lesbar.
-- **Meldung** „Neuer Eintrag im Kodex: …“ (mehrere zugleich zusammengefasst), abschaltbar, antippbar.
-- **Seite „Kodex“** (Hauptmenü, Taste K): Rubriken mit Zähler „n von m“ und Punkt für Neues, Einträge als Karten
-  (zuletzt Entdecktes zuerst, Neues markiert bis zum Ansehen), Verborgenes nur als Zahl, Legende der fünf Status.
-  iPad: breite Tafel (bis 940 Bildpunkte) mit Rubrikspalte links, unter 720 Bildpunkten Breite eine Rubrikleiste zum
-  Wischen; die Kopfzeile mit „Zurück“ bleibt beim Rollen stehen; Schrift 16, Knöpfe mindestens 46 Bildpunkte hoch.
-- **Spielstand:** Freischaltungen in ihrer Reihenfolge und die Markierungen „neu“ (Codes des Hauptspiels und ältere
-  Stände laden mit den drei Einträgen des Anfangs). Neues Ereignis `kodex`; Zugriff `K.erweiterungen.kodex`.
+- **Meldung** „Neuer Eintrag im Kodex: …“ (mehrere zugleich zusammengefasst), abschaltbar, antippbar. **Seite
+  „Kodex“** (Hauptmenü, Taste K): Rubriken mit Zähler „n von m“ und Punkt für Neues, Einträge als Karten (zuletzt
+  Entdecktes zuerst, Neues markiert bis zum Ansehen), Verborgenes nur als Zahl, Legende der fünf Status. iPad: breite
+  Tafel (bis 940 Bildpunkte) mit Rubrikspalte links, unter 720 Bildpunkten Breite eine Rubrikleiste zum Wischen;
+  die Kopfzeile mit „Zurück“ bleibt beim Rollen stehen; Schrift 16, Knöpfe mindestens 46 Bildpunkte hoch.
+- **Spielstand:** Freischaltungen und Markierungen „neu“ (ältere Stände und Codes des Hauptspiels beginnen mit den
+  drei Einträgen des Anfangs). Neues Ereignis `kodex`; Zugriff `K.erweiterungen.kodex`.
 
 **Quellenstatus:** erfunden 14, Rekonstruktion 4, umstritten 2, ungeprüft 40, **gesichert 0**. Die Websuche lieferte
 nur Trefferlisten mit Auszügen; keine Fundstelle ließ sich öffnen und lesen (außerhalb der Netzfreigabe). Nach der
