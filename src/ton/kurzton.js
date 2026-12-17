@@ -1,0 +1,42 @@
+// Kurze prozedurale Geräusche der Tätigkeiten (Experiment, Etappe E9): Feuerstahl, Pfiff, Platschen, Spielstein.
+// Ohne laufenden Ton-Kontext (vor der ersten Berührung, stumm) geschieht nichts; gezählt wird trotzdem (Tests).
+export function erzeugeKurzton(ton) {
+  const zaehler = { stahl: 0, pfiff: 0, platsch: 0, stein: 0, seil: 0 };
+  let puffer = null;
+  const kontext = () => { const k = ton.kontext; return !k || ton.zustand.stumm || k.state !== 'running' ? null : k; };
+  function rausch(k, t, { dauer, typ = 'bandpass', freq, q = 0.8, pegel }) {
+    if (!puffer) { puffer = k.createBuffer(1, k.sampleRate, k.sampleRate); const d = puffer.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const q0 = k.createBufferSource(), f = k.createBiquadFilter(), g = k.createGain();
+    q0.buffer = puffer; q0.loop = true; f.type = typ; f.Q.value = q; f.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pegel, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+    q0.connect(f).connect(g).connect(ton.ausgang);
+    q0.start(t, Math.random() * 0.5); q0.stop(t + dauer + 0.02);
+  }
+  function klang(k, t, { punkte, dauer, pegel, form = 'sine' }) {
+    const o = k.createOscillator(), g = k.createGain();
+    o.type = form; o.frequency.setValueAtTime(punkte[0][1], t);
+    for (const [zeit, hz] of punkte.slice(1)) o.frequency.linearRampToValueAtTime(hz, t + zeit);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pegel, t + 0.02); g.gain.setValueAtTime(pegel, t + Math.max(0.03, dauer - 0.06)); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
+    o.connect(g).connect(ton.ausgang); o.start(t); o.stop(t + dauer + 0.02);
+  }
+  return {
+    zaehler,
+    // Feuerstahl am Stein: kurzes, helles Klicken
+    stahl(staerke = 1) { zaehler.stahl++; const k = kontext(); if (!k) return; rausch(k, k.currentTime, { dauer: 0.05, typ: 'highpass', freq: 3800, pegel: 0.22 * staerke }); klang(k, k.currentTime, { punkte: [[0, 2900], [0.04, 2500]], dauer: 0.06, pegel: 0.05 * staerke, form: 'triangle' }); },
+    // Pfiff auf zwei Fingern: erst steigend, dann gehalten
+    pfiff() { zaehler.pfiff++; const k = kontext(); if (!k) return; const t = k.currentTime; klang(k, t, { punkte: [[0, 1500], [0.16, 2500], [0.5, 2600], [0.62, 2100]], dauer: 0.64, pegel: 0.16 }); rausch(k, t, { dauer: 0.6, freq: 2500, q: 6, pegel: 0.05 }); },
+    // Platschen (Schwimmer fällt ins Wasser, Fisch schlägt)
+    platsch(staerke = 1) { zaehler.platsch++; const k = kontext(); if (!k) return; rausch(k, k.currentTime, { dauer: 0.22 + 0.2 * staerke, typ: 'lowpass', freq: 900 + 900 * staerke, pegel: 0.16 * staerke }); },
+    // Spielstein auf dem Brett
+    stein() { zaehler.stein++; const k = kontext(); if (!k) return; rausch(k, k.currentTime, { dauer: 0.05, freq: 1100, q: 2, pegel: 0.2 }); },
+    // Zug am Glockenseil: dumpfes Knarren
+    seil() { zaehler.seil++; const k = kontext(); if (!k) return; rausch(k, k.currentTime, { dauer: 0.3, typ: 'lowpass', freq: 380, pegel: 0.1 }); },
+  };
+}
+
+// Ein gemeinsamer Satz je Spiel (die Tätigkeiten teilen sich Zähler und Rauschpuffer)
+const saetze = new WeakMap();
+export function kurztonVon(K) {
+  if (!saetze.has(K.ton)) saetze.set(K.ton, erzeugeKurzton(K.ton));
+  return saetze.get(K.ton);
+}

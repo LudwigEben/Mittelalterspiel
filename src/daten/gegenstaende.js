@@ -68,7 +68,7 @@ export const SACHEN = {
   brot:       { name: 'Brot',       kg: 0.5,  reichbar: true, essbar: true },
   krug:       { name: 'Krug',       kg: 0.9,  reichbar: true },
   apfel:      { name: 'Apfel',      kg: 0.15, reichbar: true, essbar: true },
-  holzscheit: { name: 'Holzscheit', kg: 1.2,  reichbar: true },
+  holzscheit: { name: 'Holzscheit', kg: 1.2,  reichbar: true, nutzen: ['feuerAnlegen', 'Feuer anlegen'] },   // (nutzen: eigener Knopf im Inventar, Etappe E9)
   messer:     { name: 'Messer',     kg: 0.2 },
   seil:       { name: 'Seil',       kg: 1.1 },
   beutel:     { name: 'Beutel',     kg: 0.3 },

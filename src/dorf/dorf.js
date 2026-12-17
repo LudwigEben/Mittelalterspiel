@@ -736,7 +736,8 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   function aktualisiere(dt, o) {
     zeit += dt;
     const fern = Math.hypot(o.kamera.x - M.x, o.kamera.z - M.z);
-    const nah = fern < K.aktivRadius;
+    // (Experiment, Etappe E9: Ein Lagerfeuer in der Liste (fremd) hält Licht und Flackern auch fern des Dorfs in Gang)
+    const nah = fern < K.aktivRadius || feuer.some((q) => q.fremd);
     // Türen, Läden und Truhen bewegen sich immer zu Ende (auch für Tests ohne Kamera)
     for (const q of objekte.values()) {
       if (q.wert === q.soll) continue;
@@ -754,6 +755,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     lichtUhr -= dt;
     if (lichtUhr <= 0) {
       lichtUhr = 0.6;
+      nachNaehe.length = 0; for (const q of feuer) nachNaehe.push(q);
       nachNaehe.sort((a, b) => (a.x - o.kamera.x) ** 2 + (a.z - o.kamera.z) ** 2 - (b.x - o.kamera.x) ** 2 - (b.z - o.kamera.z) ** 2);
       lichter.forEach((l, i) => { const f = i < stufe.lichter ? nachNaehe[i] : null; if (l.userData.f !== f) { l.userData.f = f; if (f) l.position.set(f.x, f.y + 0.75, f.z); } });
     }
@@ -763,7 +765,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       f.aussen.scale.set(f.flackern, 0.8 + (f.flackern - 1) * 2.4 + 0.12 * Math.sin(t * 1.7), f.flackern);
       f.kern.scale.y = 0.9 + 0.25 * Math.sin(t * 2.1 + 1);
     }
-    for (const l of lichter) l.intensity = l.userData.f ? K.feuer.staerke * l.userData.f.flackern : 0;
+    for (const l of lichter) l.intensity = l.userData.f && feuer.includes(l.userData.f) ? K.feuer.staerke * l.userData.f.flackern * (l.userData.f.kraft ?? 1) : 0;
     // Rauch: steigt auf und zieht mit dem Wind (im Haus nur bis unter die Decke)
     const wx = Math.sin(o.windRichtung) * o.windStaerke, wz = Math.cos(o.windRichtung) * o.windStaerke;
     rauchstellen.forEach((f, fi) => {
