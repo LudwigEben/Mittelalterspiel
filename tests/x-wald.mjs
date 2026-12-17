@@ -116,7 +116,7 @@ try {
   };
   const F = { mittel: await fernBei('mittel') };
   const vorher = { aufrufe: F.mittel.einfachAufrufe, dreiecke: F.mittel.einfachDreiecke }, nachher = { aufrufe: F.mittel.fern.sichtbar + F.mittel.nahAufrufe, dreiecke: F.mittel.fern.dreiecke + F.mittel.dreiecke };
-  pruefe('Fernstufe greift: jenseits des Umkreises Bildtafeln, die einfachen Formen sind ausgeblendet', F.mittel.fern.aktiv && F.mittel.tafelSichtbar && !F.mittel.einfachSichtbar && F.mittel.fern.kante === C.tafel.mittel && F.mittel.fern.baeume > 500 && F.mittel.fern.kacheln > 20 && Object.keys(F.mittel.fern.masse).length === 7,
+  pruefe('Fernstufe greift: jenseits des Umkreises Bildtafeln, die einfachen Formen sind ausgeblendet', F.mittel.fern.aktiv && F.mittel.tafelSichtbar && !F.mittel.einfachSichtbar && F.mittel.fern.kante === C.tafel.mittel && F.mittel.fern.baeume > 500 && F.mittel.fern.kacheln > 20 && Object.keys(F.mittel.fern.masse).length === 8,     // (sieben Arten des Walds und der Apfelbaum am Dorfrand)
     `${F.mittel.fern.baeume} Bäume als Tafeln in ${F.mittel.fern.sichtbar} Kacheln, ${F.mittel.baeume} ausgearbeitet`);
   pruefe('Wald auf „mittel“: Dreiecke und Zeichenaufrufe höchstens das Anderthalbfache von vorher', nachher.dreiecke <= vorher.dreiecke * 1.5 && nachher.aufrufe <= vorher.aufrufe * 1.5,
     `vorher ${vorher.aufrufe} Aufrufe und ${vorher.dreiecke} Dreiecke, jetzt ${nachher.aufrufe} Aufrufe und ${nachher.dreiecke} Dreiecke`);

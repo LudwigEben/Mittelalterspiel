@@ -86,12 +86,14 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
       default: return eigene[t.art] ? eigene[t.art].text(t) : null;
     }
   }
+  const listen = [null, null, null];     // (einmal angelegt: suche läuft in jedem Schritt)
   function suche() {
     if (z.ablauf) return;
+    listen[0] = dorf.ziele; listen[1] = extra; listen[2] = eigeneZiele;
     let best = null, bw = Infinity;
     if (f.amBoden && !f.schwimmt && !f.klettert && f.wattiefe < 0.4) {
       const fx = Math.sin(f.gier), fz = Math.cos(f.gier);
-      for (const liste of [dorf.ziele, extra, eigeneZiele]) for (const t of liste) {
+      for (const liste of listen) for (const t of liste) {
         if (!t.aktiv || t.besetzt || (!ABLAUF[t.art] && !eigene[t.art])) continue;
         const dx = t.x - f.pos.x, dz = t.z - f.pos.z;
         if (Math.abs(dx) > 2 || Math.abs(dz) > 2) continue;

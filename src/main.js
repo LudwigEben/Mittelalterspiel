@@ -305,7 +305,10 @@ function baue() {
     medien.setzeStufe(q);
     if (erweiterungen) erweiterungen.qualitaet(q, q.name);
     ereignisse.melde('qualitaet', q);
-  }, () => eingabe.zustand.geraet === 'touch');
+    // Die von der Automatik erreichte Stufe merken: Die nächste Sitzung beginnt dort statt wieder auf dem Startwert
+    if (qualitaet.zustand.modus === 'auto' && einstellungen.autoStufe !== q.name) { einstellungen.autoStufe = q.name; sichereEinstellungen(); }
+  }, () => eingabe.zustand.geraet === 'touch',
+  einstellungen.autoStufe || (eingabe.zustand.geraet === 'touch' ? CONFIG.qualitaet.startTablet : CONFIG.qualitaet.start));
 
   function passeGroesseAn() {
     const b = innerWidth, h = innerHeight;
@@ -345,8 +348,12 @@ function baue() {
 
   // Einstellungen anwenden
   function wendeEinstellungenAn() {
-    qualitaet.setzeModus(einstellungen.qualitaet);
-    if (einstellungen.qualitaet === 'auto') qualitaet.setzeStufe(qualitaet.zustand.stufe);
+    // Die Grafikstufe nur anwenden, wenn sich die Wahl geändert hat: Sonst baut jede Einstellung (auch die Lautstärke)
+    // Pflanzenfelder und Texturen neu
+    if (!stufe || qualitaet.zustand.modus !== einstellungen.qualitaet) {
+      qualitaet.setzeModus(einstellungen.qualitaet);
+      if (einstellungen.qualitaet === 'auto') qualitaet.setzeStufe(qualitaet.zustand.stufe);
+    }
     ton.setzeLautstaerke(einstellungen.lautstaerke);
     ton.setzeStumm(einstellungen.stumm);
     eingabe.zustand.empfindlichkeit = einstellungen.empfindlichkeit;
@@ -691,7 +698,7 @@ function baue() {
     letzte = jetzt;
     const dt = Math.min(echtDt, 0.05);
     const aktiv = spiel.laeuft && !spiel.pausiert;
-    qualitaet.messe(rohDt, !aktiv || document.hidden);   // (ungekappt: sehr langsame Bilder zählen als solche)
+    qualitaet.messe(rohDt, !aktiv || document.hidden, medien.zustand.offen > 0);   // (ungekappt: sehr langsame Bilder zählen als solche)
 
     if (aktiv) {
       const e = eingabe.lies();

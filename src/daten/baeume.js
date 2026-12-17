@@ -46,5 +46,15 @@ export const BAUMARTEN = {
     kroneR: 2.7, kroneH: 0.5, lappen: 0.25, flach: 0.75, karten: 30, karte: 2.5, haengt: 0,
     laubTon: [1.0, 1.12, 1.15],
   },
+  // Apfelbaum (Gegenprüfung): nur die beiden Bäume am Dorfrand (src/daten/dorf.js), im Wald kommt die Art nicht vor.
+  // Kein eigenes Blattbild: das ungelappte Laubfeld der Buche; niedrige, breite Krone (gebaut wird er halb so groß).
+  // Er steht am Ende, damit die Saat der übrigen Arten (Stelle in BAUMFOLGE) gleich bleibt. Mit ihm sind alle acht
+  // Felder des Tafelbilds der Fernstufe belegt (src/welt/baeume.js: SPALTEN × ZEILEN).
+  apfel: {
+    name: 'Apfelbaum', form: 'krone', feld: 'buche', rinde: 0, rindeTon: [1.05, 1.0, 0.95],
+    hoehe: 8.2, stammH: 2.3, stammR: 0.3, knick: 0.45, aeste: 6, astWinkel: 0.6,
+    kroneR: 4.0, kroneH: 0.5, lappen: 0.14, karten: 50, karte: 2.5, haengt: 0.1,
+    laubTon: [1.12, 1.22, 0.88], herbst: [0xc8a83a, 0xa07a2c], herbstVerzug: 0.15,
+  },
 };
 export const BAUMFOLGE = Object.keys(BAUMARTEN);

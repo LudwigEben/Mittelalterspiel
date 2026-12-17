@@ -552,22 +552,27 @@ export default {
       return null;
     }
     const RICHTUNGEN = ['Süden', 'Südosten', 'Osten', 'Nordosten', 'Norden', 'Nordwesten', 'Westen', 'Südwesten'];
+    const zTitel = anzeige.querySelector('b'), zText = anzeige.querySelector('.text'), zRichtung = anzeige.querySelector('.richtung'), zPfeil = zRichtung.querySelector('i'), zWeite = zRichtung.querySelector('em');
+    let richtungAn = false, gradAlt = null, weiteAlt = null;
     function zeigeZiel() {
       const a = verfolgter(), an = !!a && einst('zielanzeige', true);
       const text = an ? `${a.titel}|${zielText(a)}` : '';
       if (text !== hudAlt) {
         hudAlt = text;
         anzeige.classList.toggle('versteckt', !an);
-        if (an) { anzeige.querySelector('b').textContent = a.titel; anzeige.querySelector('.text').textContent = zielText(a); }
+        if (an) { zTitel.textContent = a.titel; zText.textContent = zielText(a); }
       }
-      const r = anzeige.querySelector('.richtung'), o = an && einst('zielrichtung', false) ? ortVon(schrittVon(a).ort) : null;
-      r.classList.toggle('versteckt', !o);
+      const r = zRichtung, o = an && einst('zielrichtung', false) ? ortVon(schrittVon(a).ort) : null;
+      if (richtungAn !== !!o) { richtungAn = !!o; r.classList.toggle('versteckt', !o); }
       if (!o) return;
       const dx = o.x - f.pos.x, dz = o.z - f.pos.z, d = Math.hypot(dx, dz), gier = K.kam.zustand.gier;
       // (Pfeil im Verhältnis zur Blickrichtung der Kamera; dazu Himmelsrichtung und grobe Entfernung)
       const winkel = Math.atan2(-dx * Math.cos(gier) + dz * Math.sin(gier), dx * Math.sin(gier) + dz * Math.cos(gier));
-      r.querySelector('i').style.transform = `rotate(${Math.round((winkel * 180) / Math.PI)}deg)`;
-      r.querySelector('em').textContent = d < 12 ? 'ganz nah' : `${RICHTUNGEN[((Math.round(Math.atan2(dx, dz) / (Math.PI / 4)) % 8) + 8) % 8]}, etwa ${d < 100 ? Math.round(d / 10) * 10 : Math.round(d / 50) * 50} Schritt`;
+      // (nur bei geänderter Anzeige schreiben: Die Funktion läuft in jedem Bild)
+      const grad = Math.round((winkel * 180) / Math.PI);
+      if (grad !== gradAlt) { gradAlt = grad; zPfeil.style.transform = `rotate(${grad}deg)`; }
+      const weite = d < 12 ? 'ganz nah' : `${RICHTUNGEN[((Math.round(Math.atan2(dx, dz) / (Math.PI / 4)) % 8) + 8) % 8]}, etwa ${d < 100 ? Math.round(d / 10) * 10 : Math.round(d / 50) * 50} Schritt`;
+      if (weite !== weiteAlt) { weiteAlt = weite; zWeite.textContent = weite; }
     }
     function oeffneJournal() {
       if (!K.spiel.laeuft) return;

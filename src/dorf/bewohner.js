@@ -129,7 +129,7 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
     }
     wurzel.scale.setScalar(d.massstab || (d.frau ? 0.95 : 1.02));
     // schritt: Frauen gehen im langen Rock mit kürzeren Schritten
-    return { wurzel, koerper, kopf, arme, beine, rock, schritt: d.frau ? 0.55 : 1 };
+    return { wurzel, koerper, kopf, arme, beine, rock, schritt: d.frau ? 0.55 : 1, wirft: true };
   }
   // Beine und Rock je nach Gang und Sitzen stellen
   function stelleBeine(m, phase, geht, sitzt) {
@@ -198,15 +198,23 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
     return false;
   }
 
+  // Schattenwurf einer Figur an- oder abschalten (jedes Gelenknetz wird für den Schatten ein zweites Mal gezeichnet)
+  function setzeSchatten(m, an) {
+    if (m.wirft === an) return;
+    m.wirft = an;
+    m.wurzel.traverse((o) => { if (o.isMesh) o.castShadow = an; });
+  }
+
   // f: Position der Figur, kamera: Position der Kamera
   function aktualisiere(dt, f, kamera) {
     if (sprech.rest > 0) { sprech.rest -= dt; if (sprech.rest <= 0) sprech.bewohner = null; }
     const fern = Math.hypot(kamera.x - M.x, kamera.z - M.z) > CONFIG.dorf.aktivRadius;
     for (const b of liste) {
-      const m = b.modell, an = !fern && b.nr < anzahl && Math.hypot(kamera.x - b.pos.x, kamera.z - b.pos.z) < sicht;
+      const m = b.modell, ab = Math.hypot(kamera.x - b.pos.x, kamera.z - b.pos.z), an = !fern && b.nr < anzahl && ab < sicht;
       b.ziel.aktiv = an;
       if (an !== b.sichtbar) { b.sichtbar = an; m.wurzel.visible = an; }
       if (!an) continue;
+      setzeSchatten(m, ab < B.schattenWeite);     // (nur im Nahbereich: Dort fällt der Schatten auf)
       b.haelt = Math.max(0, b.haelt - dt); b.angesprochen = Math.max(0, b.angesprochen - dt);
       const fx = f.x - b.pos.x, fz = f.z - b.pos.z, fd = Math.hypot(fx, fz), nah = fd < B.blickAb && Math.abs(f.y - b.ziel.y) < 1.5;
       b.tempo = 0;
@@ -285,7 +293,7 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
     // Experiment (Etappe E8): eigener Satz in der Sprechblase; Platzhalterfigur für weitere Leute (Hirte an der Furt)
     sage, baueFigur: baue,
     // Experiment (Etappe E10): Beine und Rock einer Figur stellen (für weitere Leute, etwa die Kinder)
-    stelleBeine,
+    stelleBeine, setzeSchatten,
     setzeQualitaet(q) { anzahl = q.bewohner; sicht = q.bewohnerSicht; },
   };
 }

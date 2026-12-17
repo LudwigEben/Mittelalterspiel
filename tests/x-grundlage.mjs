@@ -129,7 +129,7 @@ try {
     const s = window.__spiel, m = s.medien, aus = {};
     aus.textur = { geladen: window.T1.userData.geladen, breite: window.T1.image.width, dieselbe: m.textur('probeBild') === window.T1 };
     const puffer = await m.ton('probeTon'); aus.ton = puffer ? { dauer: puffer.duration, fertig: m.tonFertig('probeTon') === puffer } : null;
-    aus.adresse = m.adresse('x'); aus.vorgeladen = await m.lade('start');
+    aus.adresse = m.adresse('x'); aus.vorgeladen = await m.lade('probe');
     s.qualitaet.setzeModus('einfach'); s.simuliere(0.1);
     aus.einfach = { textur: m.textur('probeBild'), an: m.zustand.texturenAn, schatten: s.stufe.schatten, stufe: s.qualitaet.zustand.stufe, pixel: s.renderer.getPixelRatio() };
     s.qualitaet.setzeModus('mittel'); s.simuliere(0.1);
@@ -150,6 +150,34 @@ try {
     return aus;
   });
   pruefe('Die Grafikstufen lassen sich in beide Richtungen durchschalten', stufen.length === 7 && stufen[2].startsWith('einfach') && stufen[6].startsWith('mittel'), stufen.join(' '));
+  // Gegenprüfung (Etappe Z): Schattenkarte beim Abschalten frei; nur eine geänderte Wahl der Grafik wendet die Stufe an;
+  // die Automatik merkt sich ihre Stufe; Bewohner werfen nur im Nahbereich Schatten
+  const sparsam = await z(seite, async () => {
+    const s = window.__spiel, aus = {}, L = s.himmel.sonnenlicht, M = s.DORF.mitte, alt = { x: s.f.pos.x, z: s.f.pos.z, gier: s.f.gier, laut: s.einstellungen.lautstaerke };
+    const bilder = (n) => new Promise((r) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
+    s.qualitaet.setzeModus('hoch'); s.simuliere(0.1); await bilder(2);
+    aus.karteHoch = !!L.shadow.map;
+    s.qualitaet.setzeModus('einfach'); s.simuliere(0.1); await bilder(1);
+    aus.karteEinfach = L.shadow.map === null;
+    let n = 0; s.ereignisse.an('qualitaet', () => n++);
+    s.aktion('einstellung', { name: 'qualitaet', wert: 'mittel' }); aus.wahl = n;
+    s.aktion('einstellung', { name: 'laut', wert: 0.4 }); s.aktion('einstellung', { name: 'empf', wert: 1 }); aus.andere = n;
+    s.aktion('einstellung', { name: 'qualitaet', wert: 'auto' });
+    aus.auto = { n, modus: s.qualitaet.zustand.modus, stufe: s.qualitaet.zustand.stufe, gemerkt: JSON.parse(localStorage.getItem(s.CONFIG.speichern.einstellungenSchluessel)).autoStufe };
+    s.aktion('einstellung', { name: 'laut', wert: alt.laut });
+    s.qualitaet.setzeModus('mittel');
+    s.setzeFigur(M.x, M.z, 0); s.simuliere(0.3);
+    const W = s.CONFIG.bewohner.schattenWeite, da = s.bewohner.liste.filter((b) => b.sichtbar);
+    const wirft = (b) => { let ja = 0, nein = 0; b.modell.wurzel.traverse((o) => { if (o.isMesh) { if (o.castShadow) ja++; else nein++; } }); return ja && !nein ? true : nein && !ja ? false : null; };
+    const ab = (b) => Math.hypot(b.pos.x - s.f.pos.x, b.pos.z - s.f.pos.z);
+    aus.bewohner = { da: da.length, nah: da.filter((b) => ab(b) < W - 0.5).length, fern: da.filter((b) => ab(b) > W + 0.5).length,
+      stimmt: da.every((b) => Math.abs(ab(b) - W) < 0.5 || wirft(b) === ab(b) < W) };
+    s.setzeFigur(alt.x, alt.z, alt.gier); s.simuliere(0.1);
+    return aus;
+  });
+  pruefe('Abstufen gibt die Schattenkarte frei; Lautstärke und Empfindlichkeit wenden die Grafikstufe nicht neu an', sparsam.karteHoch && sparsam.karteEinfach && sparsam.wahl === 1 && sparsam.andere === 1, JSON.stringify({ karte: [sparsam.karteHoch, sparsam.karteEinfach], angewandt: [sparsam.wahl, sparsam.andere] }));
+  pruefe('Die Automatik merkt sich ihre Stufe in den Einstellungen', sparsam.auto.modus === 'auto' && sparsam.auto.stufe === 'mittel' && sparsam.auto.gemerkt === 'mittel' && sparsam.auto.n === 2, JSON.stringify(sparsam.auto));
+  pruefe('Bewohner werfen nur im Nahbereich Schatten', sparsam.bewohner.da >= 4 && sparsam.bewohner.nah >= 1 && sparsam.bewohner.fern >= 1 && sparsam.bewohner.stimmt, JSON.stringify(sparsam.bewohner));
   // Fehlerabschirmung: Eine Erweiterung, die in jedem Schritt scheitert, hält das Spiel nicht an
   const schirm = await z(seite, () => {
     const s = window.__spiel; let n = 0;

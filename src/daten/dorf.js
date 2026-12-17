@@ -112,10 +112,10 @@ export const DORF = {
   // stamm: Radius der Kollision; groesse: Maßstab gegenüber der Grundform der Art (src/daten/baeume.js)
   baeume: [
     { id: 'dorflinde', sorte: 'linde', x: -5.6, z: 10.2, groesse: 1.25, stamm: 0.5, dreh: 0.6 },
-    // Experiment (Etappe E8): zwei Apfelbäume am Dorfrand für den Auftrag „Äpfel auflesen“. Eine eigene Baumart gibt
-    // es nicht; sie sind als kleine Bäume der Art „eiche“ gebaut, die Früchte hängt die Erweiterung „auftraege“ an.
-    { id: 'apfelbaum1', sorte: 'eiche', x: 22, z: -3, groesse: 0.5, stamm: 0.22, dreh: 1.9 },
-    { id: 'apfelbaum2', sorte: 'eiche', x: -21.5, z: -3.5, groesse: 0.5, stamm: 0.22, dreh: 0.4 },
+    // Experiment (Etappe E8): zwei Apfelbäume am Dorfrand für den Auftrag „Äpfel auflesen“. Sie sind kleine
+    // Bäume der Art „apfel“ (src/daten/baeume.js), die Früchte hängt die Erweiterung „auftraege“ an.
+    { id: 'apfelbaum1', sorte: 'apfel', x: 22, z: -3, groesse: 0.5, stamm: 0.22, dreh: 1.9 },
+    { id: 'apfelbaum2', sorte: 'apfel', x: -21.5, z: -3.5, groesse: 0.5, stamm: 0.22, dreh: 0.4 },
   ],
   // Wege im Dorf (Weltkoordinaten, wie in den Weltdaten)
   wege: [

@@ -51,7 +51,8 @@ oben rechts oder P), Antworten im Gespräch (antippen oder Tasten 1 bis 4). Alle
 
 ### Grafikstufen
 
-„Automatisch“ wählt die Stufe nach der Bildrate. Von Hand: **Einfach** (ohne Texturen und Schatten, für schwache
+„Automatisch“ wählt die Stufe nach der Bildrate (auf dem iPad beginnt sie mit „Niedrig“ und merkt sich die
+erreichte Stufe für den nächsten Start). Von Hand: **Einfach** (ohne Texturen und Schatten, für schwache
 Geräte), **Niedrig**, **Mittel**, **Hoch**. Ruckelt das Spiel, in den Einstellungen „Einfach (schwache Geräte)“ wählen.
 Die Bildrate auf dem iPad ist nicht gemessen; sie lässt sich nur dort prüfen (Menü → Diagnoseanzeige).
 

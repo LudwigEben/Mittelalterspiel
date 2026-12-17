@@ -177,9 +177,10 @@ export default {
 
     // --- Je Bild: Instanzen der sichtbaren Tiere schreiben ---
     const m4 = new THREE.Matrix4(), qu = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, 'YXZ'), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
-    const gezeigt = { gesamt: 0, skelette: 0 };
+    const gezeigt = { gesamt: 0, skelette: 0 }, zahl = new Map();
     function bild(dt) {
-      const kam = K.kam.kamera.position, weit = C.sichtWeite[stufe] ?? 120, zahl = new Map(), mitModell = modellAn();
+      const kam = K.kam.kamera.position, weit = C.sichtWeite[stufe] ?? 120, mitModell = modellAn();
+      zahl.clear();
       let gesamt = 0, skelette = 0;
       for (const t of tiere) {
         const ab = Math.hypot(t.pos.x - kam.x, t.pos.z - kam.z), sichtbar = t.an && !t.versteckt && ab <= weit;
@@ -226,13 +227,13 @@ export default {
 
     // --- Zuwendung: Hund, Schafe und Rinder streicheln, dem Hund Brot und dem Pferd einen Apfel geben ---
     const Z = C.zuwendung, zuwendung = { gestreichelt: 0, gefuettert: 0, letzte: null }, pz = K.pferd.zustand;
-    const HANDHOEHE = { hund: 0.62, schaf: 0.66, rind: 1.12 };
+    const HANDHOEHE = { hund: 0.62, schaf: 0.66, rind: 1.12 }, UNRUHIG = ['weicht', 'heim', 'raus', 'bellt', 'stall'];
     const sachen = () => K.inventar.zustand.sachen;
     K.interaktion.registriere('tier', {
       text(ziel) {
         if (ziel.pferd) return K.reiten.zustand.zustand === 'frei' && sachen().apfel && pz.tempo < 0.3 ? 'Apfel geben' : null;
         const t = ziel.tier;
-        if (!t.an || t.versteckt || t.tempo > 1.2 || ['weicht', 'heim', 'raus', 'bellt', 'stall'].includes(t.zustand)) return null;
+        if (!t.an || t.versteckt || t.tempo > 1.2 || UNRUHIG.includes(t.zustand)) return null;
         return t.art === 'hund' && sachen().brot ? 'Brot geben' : 'Streicheln';
       },
       naehe: Z.naehe,

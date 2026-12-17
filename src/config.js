@@ -657,6 +657,7 @@ export const CONFIG = {
     ansprechWeite: 2.0,     // m
     pauseSek: [3, 8],       // s, Pause an den Wegpunkten
     hammerSek: 0.95,        // s je Hammerschlag
+    schattenWeite: 15,      // m um die Kamera: nur so nah werfen Bewohner und Kinder Schatten (Experiment)
   },
 
   qualitaet: {
@@ -671,6 +672,7 @@ export const CONFIG = {
     },
     reihenfolge: ['einfach', 'niedrig', 'mittel', 'hoch'],
     start: 'mittel',
+    startTablet: 'niedrig',   // Touch-Geräte beginnen ohne gemerkte Stufe darunter und stufen sich hoch (Experiment)
     auto: {
       zielTablet: 30,       // Bilder pro Sekunde
       zielComputer: 60,
@@ -678,6 +680,8 @@ export const CONFIG = {
       hochNachSek: 12,      // so lange muss die Bildrate komfortabel sein, bevor hochgestuft wird
       sperreNachAbstufungSek: 180,
       langsamBilder: 3,     // so viele Bilder in Folge über einer halben Sekunde stufen sofort ab (Experiment)
+      ruheNachWechselSek: 3, // so lange ruht die Messung nach einem Stufenwechsel (Experiment)
+      ruheHoechstSek: 12,   // so lange ruht sie höchstens, während Medien nachgeladen werden
     },
   },
 

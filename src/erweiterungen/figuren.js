@@ -68,6 +68,7 @@ export default {
         const an = da && k.nr < anzahl && Math.hypot(f.x - k.x, f.z - k.z) < sicht;
         if (an !== k.sichtbar) { k.sichtbar = an; k.modell.wurzel.visible = an; }
         if (!an) continue;
+        K.bewohner.setzeSchatten(k.modell, (f.x - k.x) ** 2 + (f.z - k.z) ** 2 < B.schattenWeite ** 2);
         k.tempo = 0; k.pause -= dt;
         const jagt = k.nr === faenger, opfer = kinder[0].nr === faenger ? kinder[1] : kinder[0];
         if (k.pause <= 0) {

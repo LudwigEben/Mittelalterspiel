@@ -281,6 +281,7 @@ export default {
         else for (const id of klang.saetze.get(name) || [name]) klang.fordere(id);
       }
     }
+    const SCHLEIFEN_FLAECHIG = ['voegel', 'grillen', 'wind', 'laub', 'aeste', 'regen_leicht', 'regen_stark'], SCHLEIFEN_ORT = ['bach', 'teich', 'feuer'];
     function bild(dt) {
       if (!geladenAn) { ladeUhr -= dt; if (ladeUhr <= 0) { geladenAn = true; ladeAlles(); } }
       klang.setzeHoerer(f.pos.x, augen(), f.pos.z, K.kam.zustand.gier);
@@ -288,8 +289,8 @@ export default {
       // (Wald- und Wassernähe ändern sich langsam: nicht in jedem Bild neu bestimmen)
       taktUhr -= dt;
       if (taktUhr <= 0 || !soll) { taktUhr = U.wasserTakt; soll = sollwerte(); }
-      for (const name of ['voegel', 'grillen', 'wind', 'laub', 'aeste', 'regen_leicht', 'regen_stark']) klang.setzeSchleife(name, soll[name]);
-      for (const name of ['bach', 'teich', 'feuer']) { const q = soll[name]; if (q) klang.setzeSchleife(name, q.pegel, q, q.bus || null); else klang.setzeSchleife(name, 0); }
+      for (const name of SCHLEIFEN_FLAECHIG) klang.setzeSchleife(name, soll[name]);
+      for (const name of SCHLEIFEN_ORT) { const q = soll[name]; if (q) klang.setzeSchleife(name, q.pegel, q, q.bus || null); else klang.setzeSchleife(name, 0); }
       klang.setzeInnen(drinnen ? 1 : 0, drinnen ? offenheit(drinnen) : 0);
       klang.aktualisiere(dt);
       // Was die Aufnahmen übernehmen, lässt der prozedurale Rückfall weg

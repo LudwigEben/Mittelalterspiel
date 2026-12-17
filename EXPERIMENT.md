@@ -27,6 +27,9 @@ Für diesen Branch gilt die `CLAUDE.md` mit folgenden Abweichungen:
 
 Stand von `main` zu Beginn (Commit `927d9ab`), dazu die beiden zu diesem Zeitpunkt noch nicht zusammengeführten
 Pull Requests 6 (Korrekturen nach dem vierten Test) und 7 (Stufe 4a: Dorf und Interaktion).
+Das ist Commit `4bc5873`. Für Vergleiche von Leistung und Aussehen gilt er als Ausgangsstand, nicht der Branch
+`vor-experiment` (`927d9ab`): Dort fehlt das Dorf (`src/dorf/`), an den Dorf-Standorten sähe es sonst wie ein Zuwachs
+des Experiments aus.
 
 ## Neuerungen und Abweichungen
 
@@ -131,3 +134,9 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
   über Sommerwiesen, Staub auf trockenen Wegen; Böen laufen durchs Gras. Jede Einzelheit ist je Grafikstufe an oder
   aus, auf „einfach“ bleibt nur der Mond mit Phasen; die Nacht bleibt dunkel. Keine fremden Dateien. Nicht gebaut:
   tropfende Dachkanten, Pfützenringe an Land. Einzelheiten: `experiment/etappen/E12-himmel-wetter.md`.
+- **Nachbesserung nach der Gegenprüfung (Z, Leistung und Inhalt):** Die Automatik der Grafik beginnt auf der zuletzt
+  erreichten Stufe (Touch-Geräte beim ersten Start auf „niedrig“) und misst nicht während eines Stufenwechsels oder
+  des Nachladens; beim Abstufen wird die Schattenkarte freigegeben; Bewohner und Kinder werfen nur im Umkreis von
+  15 m Schatten; der Startbildschirm wartet nicht mehr auf Probedateien. Kodex und Texte: Abendgesang, Eis, Knappe
+  und Wald mit vermerkter Abweichung, Aufträge und Sätze passend zu jeder Jahreszeit, Apfelbäume als eigene Baumart.
+  Offenes: `experiment/etappen/Z-abschluss.md`.

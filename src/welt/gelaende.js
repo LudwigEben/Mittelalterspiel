@@ -164,7 +164,8 @@ export function erzeugeGelaende(W) {
     }
     for (const b of baeche) {
       const a = abstandZuLinie(b.linie, x, z);
-      if (a.d < b.breite / 2 + UFER_BREITE) pegel = Math.max(pegel, bachWerte(b, a).pegel);
+      // (nur der Pegel: ohne das Ergebnisobjekt von bachWerte, die Abfrage läuft je Schritt für jedes Tier)
+      if (a.d < b.breite / 2 + UFER_BREITE) pegel = Math.max(pegel, mische(b.pegelStart, b.pegelEnde, a.t));
     }
     return pegel;
   }

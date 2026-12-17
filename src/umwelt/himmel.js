@@ -316,9 +316,10 @@ export function erzeugeHimmel(szene, tageslauf) {
     const an = q.schatten > 0;
     if (sonnenlicht.castShadow !== an || sonnenlicht.shadow.mapSize.x !== q.schatten) {
       sonnenlicht.castShadow = an;
+      // (auch beim Abschalten freigeben: Die Karte bliebe sonst bis zum Ende der Sitzung im Grafikspeicher)
+      if (sonnenlicht.shadow.map) { sonnenlicht.shadow.map.dispose(); sonnenlicht.shadow.map = null; }
       if (an) {
         sonnenlicht.shadow.mapSize.set(q.schatten, q.schatten);
-        if (sonnenlicht.shadow.map) { sonnenlicht.shadow.map.dispose(); sonnenlicht.shadow.map = null; }
         const k = sonnenlicht.shadow.camera;
         k.left = -q.schattenRadius; k.right = q.schattenRadius;
         k.top = q.schattenRadius; k.bottom = -q.schattenRadius;
