@@ -25,7 +25,7 @@ try {
     const F = s.erweiterungen.feinheiten;
     window.T = {
       // Stelle im Jahreslauf (0 … 1), Uhrzeit und Spieltag (der Tag bestimmt die Mondphase)
-      jahr(f, uhr, tage = 1) { const J = s.CONFIG.jahr, h = uhr + 24 * tage; J.startAnteil = (((f - (h - s.CONFIG.zeit.startStunde) / (4 * J.jahreszeitStunden)) % 1) + 1) % 1; s.tageslauf.setzeStunden(h); s.jahr.aktualisiere(); s.wetter.aktualisiere(0, 0); s.setzeUmweltSofort(); return s.jahr.werte.jahreszeit; },
+      jahr(f, uhr, tage = 1) { const J = s.CONFIG.jahr, h = uhr + 24 * tage; J.startAnteil = (((f - (h - s.CONFIG.zeit.startStunde) / (4 * J.jahreszeitStunden)) % 1) + 1) % 1; s.tageslauf.zustand.versatz = 0; s.tageslauf.setzeStunden(h); s.jahr.aktualisiere(); s.wetter.aktualisiere(0, 0); s.setzeUmweltSofort(); return s.jahr.werte.jahreszeit; },
       wetter(art, werte = {}) { const w = s.wetter.zustand; s.wetter.halteFest(art); Object.assign(w, s.CONFIG.wetter.lagen[art], { name: s.CONFIG.wetter.lagen[art].name, bodenNass: 0, matsch: 0, schneedecke: 0, eis: 0 }, werte); s.wetter.aktualisiere(0, 0); Object.assign(w, werte); s.setzeUmweltSofort(); },
       blick(x, zz, zx, zz2, neigung = -0.1) { const g = Math.atan2(zx - x, zz2 - zz); s.setzeFigur(x, zz, g); s.kam.zustand.gier = g; s.kam.zustand.neigung = neigung; s.simuliere(0.3); },
       // Teilchen: Zahl der seit dem letzten Aufruf losgeschickten und der lebenden je Art

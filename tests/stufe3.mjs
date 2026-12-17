@@ -157,7 +157,8 @@ try {
   const alt = await z(seite, () => { const s = window.__spiel; return { laeuft: s.spiel.laeuft, x: s.f.pos.x, groesse: s.figur.masse.groesse, m: s.merkmale, inv: s.inventar.lies(), kg: s.f.lastKg }; });
   pruefe('Fortsetzungscode der Vorversion (Format 2) lädt mit der Standardfigur des Knappen', alt.laeuft && Math.abs(alt.x + 33) < 0.01 && Math.abs(alt.groesse - 1.78) < 0.001 && alt.m.haarfarbe === 'braun' && alt.inv.ausruestung.join() === 'uebungsschwert' && alt.inv.kleidung.kotte === 'waidblau' && !alt.inv.kleidung.mantel);
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="einstellungen"]');
-  pruefe('Der vorläufige Gewichtsumschalter ist durch das Inventar ersetzt', await z(seite, () => !document.querySelector('#e-ausruestung') && !!document.querySelector('#e-wetter')));
+  // (Etappe M1: Die Wetterwahl zum Testen steht jetzt in „Zeit, Wetter und Ruf“)
+  pruefe('Der vorläufige Gewichtsumschalter ist durch das Inventar ersetzt', await z(seite, () => !document.querySelector('#e-ausruestung') && !!document.querySelector('#e-hinweise')));
   pruefe('Computer: keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();
 

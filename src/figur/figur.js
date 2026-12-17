@@ -386,11 +386,14 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
 
   function setzeEgo(ego) { kopf.visible = !ego; }
 
-  // Hand des rechten Arms (trägt die Fackel)
-  const rechts = arme.find((a) => a.seite === -1);
+  // Hände: rechts für Gegenstände in der Hand, links für die Fackel (Etappe M1; vorher trug die Rechte die Fackel)
+  const rechts = arme.find((a) => a.seite === -1), links = arme.find((a) => a.seite === 1);
   const hand = new THREE.Group();
   hand.position.y = -0.165 * H;
   rechts.ellbogen.add(hand);
+  const handLinks = new THREE.Group();
+  handLinks.position.y = -0.165 * H;
+  links.ellbogen.add(handLinks);
 
   // Ruhehaltung ohne Beinanimation (Vorschau im Figurenbaukasten): Beine gerade unter der Hüfte
   function stelleHin() {
@@ -406,5 +409,5 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   // Namen der sichtbaren Teile (für Tests und Anzeige)
   function teile() { const n = []; wurzel.traverse((o) => { if (o.name) n.push(o.name); }); return n; }
 
-  return { wurzel, rumpf, kopf, arme, beinGruppe, beine, masse, mantel, setzeEgo, hand, armRechts: rechts, stelleHin, entsorge, teile, merkmale: m, kleidung: kl, ausruestung: [...ausruestung] };
+  return { wurzel, rumpf, kopf, arme, beinGruppe, beine, masse, mantel, setzeEgo, hand, handLinks, armRechts: rechts, armLinks: links, stelleHin, entsorge, teile, merkmale: m, kleidung: kl, ausruestung: [...ausruestung] };
 }

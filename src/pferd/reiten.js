@@ -64,28 +64,59 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     gelaende.gefaelle(pz.pos.x, pz.pos.z, g);
     if (Math.hypot(g.x, g.z) > AU.neigungMax) return { nah, ok: false, grund: 'steil' };
     if (!f.amBoden || f.klettert || pz.tempo > AU.tempoMax || pz.springt) return { nah, ok: false, grund: null };
+    // (Etappe M1: nur, wenn der Weg an die Pferdeseite frei ist; jenseits des Anbindebalkens etwa nicht)
+    if (!erreichbar()) return { nah, ok: false, grund: null };
     return { nah, ok: true, grund: null };
   }
+  // Wegpunkte zur Seite des Aufsitzens (um das Pferd herum, wenn die Figur auf der anderen Seite steht)
+  function route(seite, aus) {
+    links(L3);
+    const fx = Math.sin(pz.gier), fz = Math.cos(pz.gier);
+    const rx = f.pos.x - pz.pos.x, rz = f.pos.z - pz.pos.z;
+    const quer = (rx * L3.x + rz * L3.z) * seite, laengs = rx * fx + rz * fz;
+    aus.length = 0;
+    if (quer < 0.35) {
+      // um das nähere Ende des Pferdes herum (hinten bzw. vorn mit Abstand)
+      const ende = (laengs >= 0 ? 1 : -1) * AU.umgehung;
+      if (Math.abs(laengs) < AU.umgehung - 0.3 && quer < -0.2) aus.push({ x: pz.pos.x + fx * ende - L3.x * seite * 0.85, z: pz.pos.z + fz * ende - L3.z * seite * 0.85 });
+      aus.push({ x: pz.pos.x + fx * ende + L3.x * seite * 0.85, z: pz.pos.z + fz * ende + L3.z * seite * 0.85 });
+    }
+    nebenPferd(seite, seitlich);
+    aus.push({ x: seitlich.x, z: seitlich.z });
+    return aus;
+  }
+  const probeWeg = [], probe = new THREE.Vector3();
+  function wegFrei(seite) {
+    route(seite, probeWeg);
+    let ax = f.pos.x, az = f.pos.z;
+    for (const p of probeWeg) {
+      const l = Math.hypot(p.x - ax, p.z - az), n = Math.max(1, Math.ceil(l / 0.25));
+      for (let i = 1; i <= n; i++) { const x = ax + ((p.x - ax) * i) / n, zz = az + ((p.z - az) * i) / n; if (physik.blockiert(x, zz, f.pos.y, 0.12)) return false; }
+      ax = p.x; az = p.z;
+    }
+    return true;
+  }
+  // Seite zum Aufsitzen: links, wie üblich; ist dort kein Platz oder kommt die Figur nicht hin, von rechts.
+  // (0: keine Seite frei; null: frei, aber nicht erreichbar)
+  function waehleSeite() {
+    let frei = false;
+    for (const s of [1, -1]) {
+      if (!standFrei(nebenPferd(s, probe))) continue;
+      frei = true;
+      if (wegFrei(s)) return s;
+    }
+    return frei ? null : 0;
+  }
+  function erreichbar() { return waehleSeite() !== null; }
 
   // Aufsitzen beginnen: Die Figur tritt an die linke Pferdeseite (ist dort kein Platz, an die rechte).
   // Steht sie auf der anderen Seite, wird sie um das Pferd herumgeführt.
   function sitzeAuf() {
     if (!pruefeAufsitzen().ok) return false;
-    z.seite = standFrei(nebenPferd(1, seitlich)) ? 1 : standFrei(nebenPferd(-1, seitlich)) ? -1 : 0;
+    const seite = waehleSeite();
+    z.seite = seite || (standFrei(nebenPferd(1, seitlich)) ? 1 : standFrei(nebenPferd(-1, seitlich)) ? -1 : 0);
     if (!z.seite) return 'eng';
-    links(L3);
-    const fx = Math.sin(pz.gier), fz = Math.cos(pz.gier);
-    const rx = f.pos.x - pz.pos.x, rz = f.pos.z - pz.pos.z;
-    const quer = (rx * L3.x + rz * L3.z) * z.seite, laengs = rx * fx + rz * fz;
-    weg.length = 0;
-    if (quer < 0.35) {
-      // um das nähere Ende des Pferdes herum (hinten bzw. vorn mit Abstand)
-      const ende = (laengs >= 0 ? 1 : -1) * AU.umgehung;
-      if (Math.abs(laengs) < AU.umgehung - 0.3 && quer < -0.2) weg.push({ x: pz.pos.x + fx * ende - L3.x * z.seite * 0.85, z: pz.pos.z + fz * ende - L3.z * z.seite * 0.85 });
-      weg.push({ x: pz.pos.x + fx * ende + L3.x * z.seite * 0.85, z: pz.pos.z + fz * ende + L3.z * z.seite * 0.85 });
-    }
-    nebenPferd(z.seite, seitlich);
-    weg.push({ x: seitlich.x, z: seitlich.z });
+    route(z.seite, weg);
     z.zustand = 'heran'; t = 0;
     return true;
   }

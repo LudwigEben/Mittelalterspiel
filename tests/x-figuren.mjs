@@ -70,7 +70,7 @@ try {
   console.log('\n— Spielfigur im Spiel —');
   const fig = await z(seite, () => {
     const s = window.__spiel, aus = {};
-    const netze = (f) => { let n = 0; for (const w of [f.beinGruppe, f.wurzel]) w.traverse((o) => { let fackel = false; for (let p = o.parent; p; p = p.parent) if (p === f.hand) fackel = true; if (o.isMesh && !fackel) n++; }); return n; };
+    const netze = (f) => { let n = 0; for (const w of [f.beinGruppe, f.wurzel]) w.traverse((o) => { let fackel = false; for (let p = o.parent; p; p = p.parent) if (p === f.hand || p === f.handLinks) fackel = true; if (o.isMesh && !fackel) n++; }); return n; };
     const karten = () => { let mit = 0, ohne = 0; for (const w of [s.figur.wurzel, s.figur.beinGruppe, s.pferd.modell.wurzel, s.bewohner.gruppe]) w.traverse((o) => { if (o.isMesh && o.material.userData.stoff) { if (o.material.map) mit++; else ohne++; } }); return { mit, ohne }; };
     const ALLES = ['gambeson', 'kettenhemd', 'kettenhaube', 'helm', 'schild', 'schwert', 'axt', 'speer', 'kolben', 'dolch', 'bogen', 'armbrust'];
     aus.knappe = netze(s.figur);

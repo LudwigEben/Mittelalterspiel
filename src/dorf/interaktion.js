@@ -67,7 +67,11 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
   }
 
   // --- Ziele suchen und beschriften ---
+  // (Etappe M1: Was die Figur in der Hand hält, reicht sie zuerst; siehe setzeReichQuelle)
+  let reichQuelle = null;
   function reichbares() {
+    const r = reichQuelle ? reichQuelle() : null;
+    if (r) return r;
     for (const art of Object.keys(inventar.zustand.sachen)) if (SACHEN[art].reichbar) return art;
     return null;
   }
@@ -86,14 +90,41 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
       default: return eigene[t.art] ? eigene[t.art].text(t) : null;
     }
   }
+  // Symbol des Aktionsknopfs je Ziel (Etappe M1; Namen aus src/oberflaeche/symbole.js)
+  const SYMBOL_JE_ART = { sache: 'hand', sitz: 'sitzen', tuer: 'tuer', truhe: 'truhe', laden: 'laden', bett: 'schlafen', leiter: 'leiter', brunnen: 'eimer', feuer: 'fackel', bewohner: 'sprechen' };
+  function symbolVon(t) {
+    if (!t) return null;
+    if (t.art === 'bewohner' && t.bewohner.angesprochen > 0 && reichbares()) return 'geben';
+    if (t.art === 'laden' && t.obj.soll !== 0) return 'auge';
+    const e = eigene[t.art], s = e && e.symbol ? (typeof e.symbol === 'function' ? e.symbol(t) : e.symbol) : null;
+    return s || t.symbol || SYMBOL_JE_ART[t.art] || 'hand';
+  }
   const listen = [null, null, null];     // (einmal angelegt: suche läuft in jedem Schritt)
+  // Experiment (Etappe M1): Angebote. Liegen mehrere Ziele in Reichweite oder bietet ein Ziel mehrere Aktionen
+  // (Aktionsregister, siehe registriereAktion), stehen bis zu vier Angebote bereit: das beste auf dem Bedienelement,
+  // die übrigen in der Auswahlleiste. Ziel und Figur müssen im selben Haus bzw. beide im Freien sein (Türen
+  // ausgenommen): So lässt sich nichts durch eine Hauswand anwählen.
+  const kandidaten = [], angebote = [], aktionen = [], stellvertreter = new Map();
+  for (let i = 0; i < 12; i++) kandidaten.push({ t: null, wert: 0 });
+  const MAX_ANGEBOTE = 4;
+  let innenFigur = null;
+  // (feste Ziele des Dorfs merken sich ihr Haus; alle übrigen können wandern und werden je Suche neu bestimmt;
+  // undefined: gilt drinnen wie draußen)
+  function hausVon(t, fest) {
+    if (t.art === 'tuer' || t.ueberall) return undefined;
+    if (!fest) return dorf.innen(t.x, t.z);
+    if (t.haus === undefined) t.haus = dorf.innen(t.x, t.z);
+    return t.haus;
+  }
   function suche() {
     if (z.ablauf) return;
     listen[0] = dorf.ziele; listen[1] = extra; listen[2] = eigeneZiele;
-    let best = null, bw = Infinity;
+    let n = 0;
+    angebote.length = 0;
     if (f.amBoden && !f.schwimmt && !f.klettert && f.wattiefe < 0.4) {
       const fx = Math.sin(f.gier), fz = Math.cos(f.gier);
-      for (const liste of listen) for (const t of liste) {
+      innenFigur = dorf.innen(f.pos.x, f.pos.z);
+      for (let li = 0; li < listen.length; li++) for (const t of listen[li]) {
         if (!t.aktiv || t.besetzt || (!ABLAUF[t.art] && !eigene[t.art])) continue;
         const dx = t.x - f.pos.x, dz = t.z - f.pos.z;
         if (Math.abs(dx) > 2 || Math.abs(dz) > 2) continue;
@@ -102,14 +133,70 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
         const d = Math.hypot(dx, dz);
         if (d > (t.r || I.reichweite) || (t.art === 'feuer' && fackelAn())) continue;
         if (eigene[t.art] && eigene[t.art].text(t) == null) continue;
+        const haus = hausVon(t, li === 0);
+        if (haus !== undefined && (haus || null) !== innenFigur) continue;
         let wert = d - 0.45 * (d > 0.05 ? (dx * fx + dz * fz) / d : 1);
         if (t.art === 'sache') wert -= 0.35; else if (t.art === 'bewohner') wert -= 0.2;
         if (t.vorrang) wert -= t.vorrang;   // (Experiment: eigene Ziele dürfen sich vor benachbarte schieben)
-        if (wert < bw) { bw = wert; best = t; }
+        // (die besten Kandidaten aufsteigend einsortieren)
+        let i = Math.min(n, kandidaten.length - 1);
+        if (i === kandidaten.length - 1 && n >= kandidaten.length && wert >= kandidaten[i].wert) continue;
+        const frei = kandidaten[i];
+        while (i > 0 && kandidaten[i - 1].wert > wert) { kandidaten[i] = kandidaten[i - 1]; i--; }
+        kandidaten[i] = frei; frei.t = t; frei.wert = wert;
+        if (n < kandidaten.length) n++;
       }
     }
+    // Angebote: das beste Ziel mit seinen weiteren Aktionen, dann die übrigen Ziele
+    for (let k = 0; k < n && angebote.length < MAX_ANGEBOTE; k++) {
+      const t = kandidaten[k].t;
+      angebote.push(t);
+      if (k === 0 || angebote.length < MAX_ANGEBOTE) {
+        for (const a of aktionen) {
+          if (angebote.length >= MAX_ANGEBOTE) break;
+          if (!a.fuer.includes(t.art)) continue;
+          const s = stellvertreterVon(t, a);
+          if (a.text(s) == null) continue;
+          angebote.push(s);
+        }
+      }
+    }
+    const best = angebote[0] || null;
     z.kandidat = best;
     z.text = best ? beschrifte(best) : null;
+  }
+  // Stellvertreter: ein Ziel, das an einem anderen hängt und eine weitere Aktion daran ausführt
+  function stellvertreterVon(t, a) {
+    let m = stellvertreter.get(t);
+    if (!m) { m = new Map(); stellvertreter.set(t, m); }
+    let s = m.get(a.id);
+    if (!s) {
+      s = {
+        art: `aktion:${a.id}`, id: `${t.id}:${a.id}`, basis: t, aktion: a, aktiv: true, symbol: a.symbol,
+        get x() { return t.x; }, get y() { return t.y; }, get z() { return t.z; }, get r() { return t.r; },
+        get bewohner() { return t.bewohner; }, get tier() { return t.tier; }, get pferd() { return t.pferd; }, get hoehe() { return t.hoehe; },
+      };
+      m.set(a.id, s);
+    }
+    return s;
+  }
+  // Aktion im Register eintragen: { id, fuer: [Arten der Ziele], symbol, text(stellvertreter) → Beschriftung oder null,
+  // anker, naehe, ablauf(c), ende } (wie registriere). Nur friedliche Aktionen; der Stellvertreter (c.ziel) kennt
+  // sein Ziel als basis.
+  function registriereAktion(def) {
+    if (!def || !def.id || !Array.isArray(def.fuer)) throw new Error('Aktion ohne id oder fuer');
+    const alt = aktionen.findIndex((a) => a.id === def.id);
+    if (alt >= 0) aktionen.splice(alt, 1);
+    aktionen.push(def);
+    registriere(`aktion:${def.id}`, def);
+  }
+  // Ein Angebot aus der Auswahlleiste wählen (i: Stelle in der Liste) und den Ablauf beginnen
+  function waehle(i) {
+    if (z.ablauf) return false;
+    const t = angebote[i];
+    if (!t) return false;
+    z.kandidat = t;
+    return starte();
   }
 
   // --- Beginn: Ankerpunkt bestimmen ---
@@ -117,7 +204,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     if (z.ablauf) { gedrueckt = true; return true; }
     const t = z.kandidat;
     if (!t) return false;
-    z.ziel = t; z.ablauf = t.art; z.pose = false; z.text = null; gedrueckt = false; still = 0; gleit = null; weg = [];
+    z.ziel = t; z.ablauf = t.art; z.pose = false; z.text = null; z.symbol = symbolVon(t); gedrueckt = false; still = 0; gleit = null; weg = [];
     ctx.daten = {};
     weiter('hin');
     if (t.art === 'tuer') {
@@ -377,9 +464,9 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
       return false;
     },
 
-    // Feuer: die Fackel an die Flammen halten
+    // Feuer: die Fackel (in der linken Hand) an die Flammen halten
     feuer() {
-      const q = z.ziel.feuer, r = rechts(), dauer = D.anzuenden * 2, k = Math.sin(Math.PI * klemme(z.t / dauer, 0, 1));
+      const q = z.ziel.feuer, r = 1 - rechts(), dauer = D.anzuenden * 2, k = Math.sin(Math.PI * klemme(z.t / dauer, 0, 1));
       stehpose();
       S.y -= 0.16 * k; S.neigung = 0.55 * k;
       S.hand[r].set(q.x, q.y + 0.1, q.z); S.handGewicht[r] = k;
@@ -474,6 +561,9 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
 
   return {
     zustand: z, suche, starte, schritt, lege, abbrechen: () => beende(false), registriere, fuegeZielHinzu, entferneZiel,
+    // Experiment (Etappe M1): Angebote (bestes zuerst), Wahl aus der Auswahlleiste, Aktionsregister
+    angebote, waehle, registriereAktion, aktionen, beschrifte, symbolVon,
+    setzeReichQuelle(fn) { reichQuelle = fn; },
     setzeZiele(liste) { extra = liste; },
     get aktiv() { return z.ablauf !== null; },
   };

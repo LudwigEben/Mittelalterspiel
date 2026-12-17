@@ -25,7 +25,7 @@ function HILFEN() {
   s.qualitaet.setzeModus('mittel'); s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false;
   const k = s.erweiterungen.klang, m = k.maschine;
   window.T = {
-    jahr(f, uhr) { const J = s.CONFIG.jahr, h = uhr + 24; J.startAnteil = (((f - (h - s.CONFIG.zeit.startStunde) / (4 * J.jahreszeitStunden)) % 1) + 1) % 1; s.tageslauf.setzeStunden(h); s.jahr.aktualisiere(); s.wetter.aktualisiere(0, 0); s.setzeUmweltSofort(); return s.jahr.werte.jahreszeit; },
+    jahr(f, uhr) { const J = s.CONFIG.jahr, h = uhr + 24; J.startAnteil = (((f - (h - s.CONFIG.zeit.startStunde) / (4 * J.jahreszeitStunden)) % 1) + 1) % 1; s.tageslauf.zustand.versatz = 0; s.tageslauf.setzeStunden(h); s.jahr.aktualisiere(); s.wetter.aktualisiere(0, 0); s.setzeUmweltSofort(); return s.jahr.werte.jahreszeit; },
     wetter(art, werte = {}) { const w = s.wetter.zustand; s.wetter.halteFest(art); Object.assign(w, s.CONFIG.wetter.lagen[art], { name: s.CONFIG.wetter.lagen[art].name, bodenNass: 0, matsch: 0, schneedecke: 0, eis: 0 }, werte); s.wetter.aktualisiere(0, 0); Object.assign(w, werte); s.setzeUmweltSofort(); s.bewegung.pruefeUntergrund(); },
     start(x, zz, gier = 0) { if (s.reiten.zustand.zustand !== 'frei') s.setzePferd(60, 60, 0, false); s.kam.zustand.modus = 'schulter'; s.kam.zustand.gier = gier; s.setzeFigur(x, zz, gier); s.f.ausdauer = 100; s.f.erschoepft = false; s.wirkung.wende({}); m.setzeHoerer(s.f.pos.x, s.f.pos.y + 1.66, s.f.pos.z, gier); },
     haus(id, lx, lz, gier = 0) { const g = s.dorf.gebaeude.find((q) => q.id === id), p = s.dorf.welt(g, lx, lz); this.start(p.x, p.z, gier); return g; },

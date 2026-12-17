@@ -1,0 +1,18 @@
+// Aktionen gegenüber Figuren (Etappe M1): Hand schütteln und umarmen. Inhalte: src/daten/aktionen.js
+export default {
+  aktionen: {
+    armLaenge: 0.535,       // m, Schulter bis Handmitte der Gegenfiguren (vor dem Maßstab der Figur)
+    handschlag: {
+      abstand: 0.8,         // m zwischen beiden
+      dauer: 1.9,           // s
+      hoehe: 0.58,          // Anteil der Körpergröße der Figur: Höhe, in der sich die Hände treffen
+      hub: 0.035,           // m, Auf und Ab beim Schütteln
+      takt: 14,             // rad/s
+      ruf: 1,               // Ruf beim ersten Händedruck mit jemandem (kennenlernen)
+    },
+    umarmen: {
+      abstand: 0.46,        // m
+      dauer: 2.4,           // s
+    },
+  },
+};

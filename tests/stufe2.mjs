@@ -27,7 +27,7 @@ try {
     window.T = {
       // (Jahresanteil und Uhrzeit frei wählbar: Dafür wird der Jahresanteil des Spielbeginns verschoben)
       startAnteil0: s.CONFIG.jahr.startAnteil,
-      jahr(f, uhr) { const J = s.CONFIG.jahr, h = uhr + 24; J.startAnteil = (((f - (h - s.CONFIG.zeit.startStunde) / (4 * J.jahreszeitStunden)) % 1) + 1) % 1; s.tageslauf.setzeStunden(h); s.jahr.aktualisiere(); s.wetter.aktualisiere(0, 0); s.setzeUmweltSofort(); return s.jahr.werte.jahreszeit; },
+      jahr(f, uhr) { const J = s.CONFIG.jahr, h = uhr + 24; J.startAnteil = (((f - (h - s.CONFIG.zeit.startStunde) / (4 * J.jahreszeitStunden)) % 1) + 1) % 1; s.tageslauf.zustand.versatz = 0; s.tageslauf.setzeStunden(h); s.jahr.aktualisiere(); s.wetter.aktualisiere(0, 0); s.setzeUmweltSofort(); return s.jahr.werte.jahreszeit; },
       wetter(art, werte = {}) { const w = s.wetter.zustand; s.wetter.halteFest(art); Object.assign(w, s.CONFIG.wetter.lagen[art], { name: s.CONFIG.wetter.lagen[art].name, bodenNass: 0, matsch: 0, schneedecke: 0, eis: 0 }, werte); s.wetter.aktualisiere(0, 0); Object.assign(w, werte); s.setzeUmweltSofort(); s.bewegung.pruefeUntergrund(); },
       start(x, zz, gier) { s.kam.zustand.modus = 'schulter'; s.kam.zustand.gier = gier; s.setzeFigur(x, zz, gier); s.f.ausdauer = 100; s.f.erschoepft = false; s.wirkung.wende({}); },
       bild() { s.umweltBild(0.016); return s.himmel.aktualisiere(s.kam.kamera, s.f.pos); },
@@ -61,11 +61,14 @@ try {
     await z(seite, ({ f, wetter, werte }) => { const s = window.__spiel; window.T.jahr(f, 13); window.T.wetter(wetter, werte); window.T.start(-8, 20, 2.6); s.kam.zustand.neigung = -0.02; }, { f, wetter, werte });
     await warte(900); await seite.screenshot({ path: `${AUFNAHMEN}/${name}.png` });
   }
-  // Zeitraffer zur nächsten Jahreszeit (Einstellungen, zum Testen)
+  // Zur nächsten Jahreszeit (Testhilfe „Zeit, Wetter und Ruf“; Etappe M1: sofort und ohne die Uhrzeit zu verstellen)
   await z(seite, () => { window.T.jahr(0.3, 10); window.T.wetter('sonne'); window.__spiel.wetter.halteFest(null); });
-  await seite.keyboard.press('KeyM'); await seite.click('button[data-s="einstellungen"]'); await seite.click('button[data-a="jahreszeitWeiter"]');
-  const gewechselt = await seite.waitForFunction(() => window.__spiel.jahr.werte.jahreszeit === 'sommer' && !window.__spiel.tageslauf.imZeitraffer, null, { timeout: 150000 }).then(() => true, () => false);
-  pruefe('„Zur nächsten Jahreszeit“ führt im Zeitraffer in den Sommer, Wetter und Welt laufen weiter', gewechselt && await z(seite, () => /Sommer/.test(document.querySelector('#umwelt').textContent)), await z(seite, () => document.querySelector('#umwelt').textContent));
+  const uhrVor = await z(seite, () => window.__spiel.tageslauf.werte.uhr);
+  await seite.keyboard.press('KeyM'); await seite.click('button[data-s="zeitwetter"]'); await seite.click('button[data-a="jahreszeitWeiter"]');
+  await seite.click('button[data-a="weiter"]');
+  const gewechselt = await seite.waitForFunction(() => window.__spiel.jahr.werte.jahreszeit === 'sommer' && !window.__spiel.tageslauf.imZeitraffer, null, { timeout: 15000 }).then(() => true, () => false);
+  const uhrNach = await z(seite, () => window.__spiel.tageslauf.werte.uhr);
+  pruefe('„Zur nächsten Jahreszeit“ führt sofort in den Sommer, die Uhrzeit bleibt, Wetter und Welt laufen weiter', gewechselt && Math.abs(uhrNach - uhrVor) < 0.2 && await z(seite, () => /Sommer/.test(document.querySelector('#umwelt').textContent)), await z(seite, () => document.querySelector('#umwelt').textContent));
 
   // ======================= Wetter =======================
   console.log('\n— Wetter —');

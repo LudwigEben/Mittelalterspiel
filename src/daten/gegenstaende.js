@@ -82,10 +82,19 @@ export const SACHEN = {
   angel:     { name: 'Angel',            kg: 0.6 },
   fisch:     { name: 'Fisch (roh)',      kg: 0.5, reichbar: true },
   bratfisch: { name: 'Gebratener Fisch', kg: 0.4, reichbar: true, essbar: true },
+  // Etappe M1: Trinkbecher (Grundausstattung der Figur; bleibt am Gürtel, lässt sich nicht ablegen)
+  becher:    { name: 'Becher',           kg: 0.25, fest: true },
+};
+// Symbol je Gegenstand in der Tasche (Namen aus src/oberflaeche/symbole.js; Etappe M1)
+export const SACHEN_SYMBOL = {
+  brot: 'essen', krug: 'krug', apfel: 'apfel', holzscheit: 'holz', messer: 'messer', seil: 'zuegel', beutel: 'tasche',
+  eimer: 'eimer', wassereimer: 'eimer', fundbeutel: 'tasche', angel: 'angel', fisch: 'fisch', bratfisch: 'fisch', becher: 'becher',
 };
 
-// Ausstattung des Knappen zu Spielbeginn: einfache Kleidung und Übungswaffe
+// Ausstattung des Knappen zu Spielbeginn: einfache Kleidung und Übungswaffe; dazu der Becher (Etappe M1: wird von der
+// Erweiterung „tasche“ ergänzt, auch in älteren Spielständen)
 export const AUSSTATTUNG_KNAPPE = {
   kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: null, kapuze: null, mantel: null },
   ausruestung: ['uebungsschwert'],
+  sachen: { becher: 1 },
 };

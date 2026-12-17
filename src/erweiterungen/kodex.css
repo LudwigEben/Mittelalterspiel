@@ -49,3 +49,8 @@
 
 /* Meldung beim Freischalten: schmal und ruhig, mit Akzentkante */
 .meldung.kodex { pointer-events: auto; cursor: pointer; border-color: var(--rand); border-left: 3px solid var(--akzent); font-size: 15px; padding: 7px 14px; color: var(--pergament); background: rgba(28, 23, 18, 0.8); }
+
+/* Erklärung beim ersten Öffnen (Etappe M1) */
+.kodex .erklaerung { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--rubrik); border-radius: 3px; background: rgba(255, 246, 214, 0.8); }
+.kodex .erklaerung p { margin: 0; flex: 1; font-size: 16.5px; line-height: 1.45; }
+.kodex .erklaerung button { flex: 0 0 auto; min-height: 46px; }

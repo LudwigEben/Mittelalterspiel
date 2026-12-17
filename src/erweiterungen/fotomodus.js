@@ -16,7 +16,8 @@ export default {
     }
     // (bei der Berührung auslösen und das Ereignis verbrauchen, damit darunter nichts anderes reagiert)
     knopf.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); setze(false); });
-    addEventListener('keydown', (e) => { if (an && e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); setze(false); } }, true);
+    // (Esc und M beenden den Fotomodus; vorher öffnete M ein unsichtbares Menü)
+    addEventListener('keydown', (e) => { if (an && (e.code === 'Escape' || e.code === 'KeyM')) { e.preventDefault(); e.stopPropagation(); setze(false); } }, true);
     K.ui.registriereMenuepunkt({ text: 'Fotomodus (Oberfläche ausblenden)', aktion: 'fotomodus' });
     return {
       get an() { return an; },

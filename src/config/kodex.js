@@ -15,5 +15,7 @@ export default {
     schneeAb: 0.2,           // Schneedecke (0 … 1), ab der „Schnee“ gilt
     kaelteAb: 0.45,          // Auskühlung der Figur (0 … 1), ab der „Kälte“ gilt
     schritte: 250,           // Schritte zu Fuß, nach denen der Eintrag zu den Schuhen erscheint
+    // Etappe M1: kurze Erklärung beim ersten Öffnen (nur einmal)
+    erklaerung: 'Der Kodex ist ein freiwilliges Nachschlagewerk. Seine Einträge erscheinen von selbst, wenn Sie etwas entdecken oder erleben: Orte, Dinge, Bräuche, Tiere, Wetter. Nichts davon wird abgefragt; lesen Sie, wann und was Sie mögen.',
   },
 };

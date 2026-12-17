@@ -25,6 +25,7 @@ import { erzeugeHimmel } from './umwelt/himmel.js';
 import { erzeugeFackel } from './umwelt/fackel.js';
 import { erzeugeEingabe } from './eingabe/eingabe.js';
 import { erzeugeOberflaeche } from './oberflaeche/oberflaeche.js';
+import { tippe } from './oberflaeche/tippen.js';
 import { erzeugeSpeicher } from './speichern/speicher.js';
 import { erzeugeQualitaet } from './kern/qualitaet.js';
 import { erzeugeDiagnose } from './kern/diagnose.js';
@@ -58,7 +59,7 @@ const einstellungen = {
   qualitaet: 'auto', lautstaerke: CONFIG.ton.lautstaerke, stumm: false, empfindlichkeit: 1,
   stundenDauer: CONFIG.zeit.echtSekundenProSpielstunde / 60,   // Echtminuten je Spielstunde
   nachtHelligkeit: CONFIG.nacht.helligkeit,
-  hinweise: true, gesehen: {}, diagnose: false, kameraFolgt: false,
+  hinweise: true, gesehen: {}, diagnose: false, kameraFolgt: false, figurSteuerung: false,
   ...speicher.ladeEinstellungen(),
 };
 if (!CONFIG.zeit.stundenDauerWahl.includes(einstellungen.stundenDauer)) einstellungen.stundenDauer = CONFIG.zeit.echtSekundenProSpielstunde / 60;
@@ -339,8 +340,8 @@ function baue() {
     perspektive: kam.zustand.modus, geraet: eingabe.zustand.geraet,
     speicher: speicher.status, grafik,
   }));
-  diagnose.knopfZu.addEventListener('click', () => aktion('diagnose'));
-  diagnose.knopfKopieren.addEventListener('click', async () => {
+  tippe(diagnose.knopfZu, () => aktion('diagnose'));
+  tippe(diagnose.knopfKopieren, async () => {
     const ok = await diagnose.kopiere();
     ui.meldung(ok ? 'Fehlerbericht kopiert.' : 'Kopieren nicht möglich. Bitte den Text im Feld von Hand kopieren.', ok ? 'gut' : 'schlecht');
   });
@@ -375,7 +376,7 @@ function baue() {
       },
       dorf: dorf.lies(),
       kamera: { modus: egoVor || kam.zustand.modus, gier: kam.zustand.gier, neigung: kam.zustand.neigung },
-      zeit: { stunden: tageslauf.zustand.stunden },
+      zeit: { stunden: tageslauf.zustand.stunden, versatz: tageslauf.zustand.versatz },
       wetter: wetter.lies(), umwelt: wirkung.lies(), spuren: spuren.lies(),
       erweiterungen: erweiterungen.lies(),
       spielzeit: spiel.spielzeit,
@@ -429,6 +430,7 @@ function baue() {
     f.erschoepft = f.ausdauer <= 0;
     ui.setzeFackel(fackel.setze(!!sp.fackel));
     wendePferdAn(s.pferd || {});
+    tageslauf.zustand.versatz = (s.zeit && Number.isFinite(Number(s.zeit.versatz)) && s.zeit.versatz !== null) ? Number(s.zeit.versatz) : 0;
     tageslauf.setzeStunden((s.zeit && Number(s.zeit.stunden)) || CONFIG.zeit.startStunde);
     // Wetter, Zustand der Figur und Spuren (fehlen sie in älteren Ständen, gelten Standardwerte)
     jahr.aktualisiere(); wetter.wende(s.wetter || {}); wirkung.wende(s.umwelt || {}); spuren.wende(s.spuren);
@@ -451,6 +453,7 @@ function baue() {
     ui.setzeFackel(fackel.setze(false));
     wendePferdAn({});
     spuren.leere();
+    tageslauf.zustand.versatz = 0;
     tageslauf.setzeStunden(CONFIG.zeit.startStunde);
     jahr.aktualisiere(); wetter.wende({}); wirkung.wende({});
     setzeUmweltSofort();
@@ -540,6 +543,27 @@ function baue() {
     dorfton.knistern(dt, spiel.laeuft && !spiel.pausiert ? Math.max(0, 1 - feuerAbstand / CONFIG.dorf.feuer.knisternWeite) : 0);
   }
 
+  // Aktionsknopf und Auswahlleiste (Etappe M1): das beste Angebot auf dem Knopf, weitere in der Leiste
+  const weitere = [{ text: '', symbol: '' }, { text: '', symbol: '' }, { text: '', symbol: '' }], weitereListe = [];
+  function zeigeAngebote(an) {
+    const iz = interaktion.zustand;
+    if (!an || !iz.text) { ui.setzeAktionTaste(null); return; }
+    if (interaktion.aktiv) { ui.setzeAktionTaste(iz.text, iz.symbol); return; }
+    weitereListe.length = 0;
+    // (keine Leiste, solange ein Gespräch läuft: Dann gelten die Ziffern den Antworten)
+    const af = erweiterungen && erweiterungen.nach.auftraege, gespraech = af && af.gespraech && af.gespraech.b;
+    if (!gespraech) {
+      for (let i = 1; i < interaktion.angebote.length && weitereListe.length < weitere.length; i++) {
+        const t = interaktion.angebote[i], text = interaktion.beschrifte(t);
+        if (!text) continue;
+        const w = weitere[weitereListe.length];
+        w.text = text; w.symbol = interaktion.symbolVon(t); w.nr = i;
+        weitereListe.push(w);
+      }
+    }
+    ui.setzeAktionTaste(iz.text, interaktion.symbolVon(iz.kandidat), weitereListe);
+  }
+
   // --- Hinweise ---
   let hinweisSperre = 0;
   function zeigeHinweis(id) {
@@ -572,6 +596,22 @@ function baue() {
   // --- Hauptschleife ---
   const leer = { x: 0, y: 0, laufen: false, sprint: false, schleichen: false, springen: false, tempoMax: 0 };
   let seitBlick = 9, stillSeit = 0, folgeGewicht = 0;
+  // Bezugsrichtung der Steuerung (Etappe M1): Schwenkt die Kamera von selbst nach („Kamera folgt der Blickrichtung“),
+  // bleibt die Richtung, in die der Stick die Figur schickt, so lange fest. So kann das Nachschwenken die Richtung der
+  // Figur nicht verstellen (keine Rückkopplung). Ohne Nachschwenken gilt die Blickrichtung der Kamera.
+  let folgeFest = null;
+  const steuerRichtung = () => (folgeGewicht > 0 && folgeFest !== null ? folgeFest : kam.zustand.gier);
+  // Figurbezogene Steuerung (Einstellung, Etappe M1): Stick hoch vorwärts, runter rückwärts, links und rechts drehen
+  const figurEin = { x: 0, y: 0, laufen: false, sprint: false, schleichen: false, springen: false, tempoMax: 0 };
+  function figurEingabe(dt, ein, ego) {
+    const ST = CONFIG.steuerung, ax = Math.abs(ein.x);
+    const dreh = ax > ST.seitAb ? -Math.sign(ein.x) * (ax - ST.seitAb) / (1 - ST.seitAb) : 0;
+    if (ego) kam.zustand.gier += dreh * ST.drehRateEgo * dt; else f.gier += dreh * ST.drehRate * dt;
+    const vor = Math.abs(ein.y) > ST.vorAb ? Math.sign(ein.y) : 0;
+    figurEin.x = 0; figurEin.y = vor; figurEin.laufen = ein.laufen; figurEin.schleichen = ein.schleichen; figurEin.springen = ein.springen;
+    figurEin.sprint = vor > 0 && ein.sprint; figurEin.tempoMax = vor < 0 ? ST.rueckwaerts : 0;
+    return figurEin;
+  }
   let letzte = performance.now(), warRaffer = false;
 
   // Ein Simulationsschritt: Bewegung von Figur und Pferd, Animation, Zeit, Hinweise, Speichern
@@ -584,13 +624,15 @@ function baue() {
     if (rz.zustand === 'reitet') {
       // Reiten: dieselbe Eingabe steuert das Pferd. Leichte Auslenkung: Schritt, volle: Trab
       // (Tastatur: Umschalt), Sprint-Knopf: Galopp.
-      const pe = pferdEingabe, st = Math.hypot(ein.x, ein.y);
-      pe.x = rz.willAbsteigen ? 0 : ein.x; pe.y = rz.willAbsteigen ? 0 : ein.y;
+      const pe = pferdEingabe, st = Math.hypot(ein.x, ein.y), figurBezug = !!einstellungen.figurSteuerung;
+      pe.x = rz.willAbsteigen ? 0 : ein.x; pe.y = rz.willAbsteigen ? 0 : ein.y; pe.zurueck = false;
+      // (figurbezogen: Stick runter lässt das Pferd zurücktreten, zur Seite lenkt es im Bogen)
+      if (figurBezug && pe.y < -CONFIG.steuerung.vorAb) { pe.x = 0; pe.y = 0; pe.zurueck = !rz.willAbsteigen; } else if (figurBezug) pe.y = Math.max(0, pe.y);
       pe.trab = ein.trab !== undefined ? !!ein.trab : eingabe.zustand.geraet === 'touch' ? st >= P.trabAbAuslenkung : !!ein.laufen;
       pe.galopp = ein.galopp !== undefined ? !!ein.galopp : !!ein.sprint;
       pe.springen = !!ein.springen;
       pz.anhalten = rz.willAbsteigen;
-      pBewegung.aktualisiere(dt, pe, kam.zustand.gier);
+      pBewegung.aktualisiere(dt, pe, figurBezug ? pz.gier : steuerRichtung());
       e.springen = false;
       if (pz.galoppLeer) { eingabe.sprintErschoepft(); zeigeHinweis('pferdErschoepft'); }
       // Die Figur verbraucht im Sattel keine eigene Ausdauer
@@ -606,7 +648,8 @@ function baue() {
       if (rz.zustand === 'frei') {
         // Während eines Ablaufs (hinsetzen, aufheben, Tür …) führt die Interaktion die Figur
         if (interaktion.aktiv) { interaktion.schritt(dt, ein, raffer); e.springen = false; }
-        else { bewegung.aktualisiere(dt, ein, kam.zustand.gier, ego); bewohner.stosse(f.pos, f.pos.y); reiten.stossAb(); }
+        else if (einstellungen.figurSteuerung) { bewegung.aktualisiere(dt, figurEingabe(dt, ein, ego), ego ? kam.zustand.gier : f.gier, true); bewohner.stosse(f.pos, f.pos.y); reiten.stossAb(); }
+        else { bewegung.aktualisiere(dt, ein, steuerRichtung(), ego); bewohner.stosse(f.pos, f.pos.y); reiten.stossAb(); }
         if (f.sprintLeer) eingabe.sprintErschoepft();
         if (f.gerettet) {
           // Im tiefen Wasser untergegangen: zurück am letzten sicheren Uferpunkt
@@ -639,7 +682,7 @@ function baue() {
     dorf.aktualisiere(dt, { kamera: f.pos, figur: f.pos, windRichtung: wz.windRichtung, windStaerke: wz.windStaerke });
     bewohner.aktualisiere(dt, f.pos, f.pos);
     if (rz.zustand === 'frei' && !raffer) interaktion.suche();
-    ui.setzeAktionTaste(rz.zustand === 'frei' && (!raffer || interaktion.aktiv) ? interaktion.zustand.text : null);
+    zeigeAngebote(rz.zustand === 'frei' && (!raffer || interaktion.aktiv));
     if (rz.zustand === 'frei' && interaktion.zustand.kandidat && !raffer) zeigeHinweis('interaktion');
     if (auf.nah && !auf.ok && auf.grund) zeigeHinweis(auf.grund === 'wasser' ? 'aufsitzenWasser' : 'aufsitzenSteil');
 
@@ -702,22 +745,34 @@ function baue() {
 
     if (aktiv) {
       const e = eingabe.lies();
-      // Kamera folgt der Blickrichtung (wahlweise): nur bei Stick nach vorn oder im Stand, nie beim Wischen
+      // Zoom (zwei Finger, Mausrad); gezoomt dreht die Kamera entsprechend feiner
+      if (e.zoomFaktor !== 1) { kam.zoome(e.zoomFaktor); e.zoomFaktor = 1; }
+      // Kamera folgt der Blickrichtung (wahlweise): nur bei Stick nach vorn oder im Stand, nie beim Wischen.
+      // Bei figurbezogener Steuerung folgt sie immer gedämpft (die Richtung der Figur hängt dann nicht an ihr).
       if (e.blickX !== 0 || e.blickY !== 0) seitBlick = 0; else seitBlick += echtDt;
-      if (einstellungen.kameraFolgt && !tageslauf.imZeitraffer && (rz.zustand === 'frei' || rz.zustand === 'reitet')) {
-        const KF = CONFIG.kamera.folgen, reitet = rz.zustand === 'reitet', st = Math.hypot(e.x, e.y), tempo = reitet ? pz.tempo : f.tempo;
+      const KF = CONFIG.kamera.folgen, reitet = rz.zustand === 'reitet', st = Math.hypot(e.x, e.y), tempo = reitet ? pz.tempo : f.tempo;
+      const kannFolgen = !tageslauf.imZeitraffer && (rz.zustand === 'frei' || reitet) && !(kam.zustand.modus === 'ego' && !reitet);
+      let gewicht = 0;
+      if (kannFolgen && einstellungen.figurSteuerung) {
+        if (seitBlick >= CONFIG.steuerung.kameraPauseSek) gewicht = CONFIG.steuerung.kameraRate / KF.rate;
+      } else if (kannFolgen && einstellungen.kameraFolgt) {
         stillSeit = st < 0.01 && tempo < 0.3 ? stillSeit + echtDt : 0;
-        let gewicht = 0;
         if (st >= 0.01) gewicht = Math.max(0, Math.min(1, (e.y / st - KF.vornAb) / (1 - KF.vornAb)));
         else gewicht = tempo >= 0.3 || stillSeit > KF.ruheNachSek ? 1 : 0;
-        if (seitBlick < KF.pauseSek || (kam.zustand.modus === 'ego' && !reitet)) gewicht = 0;
-        kam.folge(echtDt, reitet ? pz.gier : f.gier, gewicht);
-        folgeGewicht = gewicht;
-      } else folgeGewicht = 0;
-      kam.drehe(e.blickX, e.blickY);
+        if (seitBlick < KF.pauseSek) gewicht = 0;
+      }
+      // (die Bezugsrichtung bleibt fest, solange die Kamera bei gehaltenem Stick nachschwenkt)
+      if (gewicht > 0 && st >= 0.01 && !einstellungen.figurSteuerung) { if (folgeFest === null) folgeFest = kam.zustand.gier; } else folgeFest = null;
+      if (gewicht > 0) kam.folge(echtDt, reitet ? pz.gier : f.gier, gewicht);
+      folgeGewicht = gewicht;
+      const fein = 1 / Math.max(1, kam.zustand.bildZoom || 1);
+      kam.drehe(e.blickX * fein, e.blickY * fein);
       e.blickX = 0; e.blickY = 0;
       simSchritt(dt, e);
     }
+    // Fernblick beim starken Heranzoomen: Der Kopf der Figur wird wie in der Ego-Sicht ausgeblendet
+    const egoSicht = kam.zustand.modus === 'ego' || kam.zustand.fernblick;
+    if (figur.kopf.visible === egoSicht) figur.setzeEgo(egoSicht);
 
     const reit = rz.anteil > 0 ? {
       anteil: rz.anteil, basisY: pz.pos.y + pz.sprungY + pModell.masse.mitteHoch + pModell.masse.sattel.y,
@@ -744,9 +799,15 @@ function baue() {
   const K = {
     renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, bewegung, inventar, aendereInventar, dorf, bewohner, interaktion, dorfton,
     get figur() { return figur; }, get beine() { return beine; }, get fackel() { return fackel; }, get reiten() { return reiten; }, get merkmale() { return merkmale; },
-    pferd, pferdeton, spuren, spritzer, ringe, jahr, wetter, wirkung, niederschlag, umweltton, natur: NATUR, setzeUmweltSofort, umweltBild, get folgeGewicht() { return folgeGewicht; }, setzePferd, faerbePferd, zeigeHinweis,
+    pferd, pferdeton, spuren, spritzer, ringe, jahr, wetter, wirkung, niederschlag, umweltton, natur: NATUR, setzeUmweltSofort, umweltBild,
+    // Zeitsprung der Testhilfen (Etappe M1): Umwelt sofort anpassen, keine nachgeholten Stundenwechsel
+    zeitSprung() {
+      const vor = jahreszeitAlt;
+      jahr.aktualisiere(); setzeUmweltSofort(); stundeAlt = null;
+      if (vor !== null && vor !== jahr.werte.jahreszeit) ereignisse.melde('jahreszeit', { jahreszeit: jahr.werte.jahreszeit, name: jahr.werte.name });
+    }, get folgeGewicht() { return folgeGewicht; }, setzePferd, faerbePferd, zeigeHinweis,
     absprung() { ui.setzeReiten(false); eingabe.beendeSprint(); mitteOffen = true; },
-    kam, eingabe, qualitaet, f, standDaten, wendeStandAn, neuesSpiel, speichere, wendeEinstellungenAn, simuliere, setzeFigur,
+    kam, eingabe, qualitaet, f, standDaten, wendeStandAn, neuesSpiel, speichere, wendeEinstellungenAn, simuliere, setzeFigur, weitereAngebote: weitereListe,
     ereignisse, medien, ui, ton, speicher, einstellungen, spiel, CONFIG, WELT, DORF, aktion,
     get erweiterungen() { return erweiterungen ? erweiterungen.nach : {}; }, get stufe() { return stufe; },
     erweiterungen_aktion: (name, wert) => (erweiterungen ? erweiterungen.aktion(name, wert) : false),
@@ -860,7 +921,16 @@ function aktion(name, wert) {
       if (S.tageslauf.imZeitraffer && !S.interaktion.aktiv) break;
       S.interaktion.starte();
       break;
+    case 'angebot': {
+      // Auswahlleiste (Etappe M1): wert = Nummer der angezeigten weiteren Aktion (1 …)
+      if (!spiel.laeuft || spiel.pausiert || S.reiten.zustand.zustand !== 'frei' || S.interaktion.aktiv || S.tageslauf.imZeitraffer) break;
+      const w = S.weitereAngebote[Number(wert) - 1];
+      if (w) S.interaktion.waehle(w.nr);
+      break;
+    }
     case 'ablegen':
+      // (feste Gegenstände wie der Becher bleiben am Gürtel)
+      if (SACHEN[wert] && SACHEN[wert].fest) { ui.meldung(`${SACHEN[wert].name}: bleibt am Gürtel.`, '', 2500); break; }
       if (S.reiten.zustand.zustand !== 'frei' || S.interaktion.aktiv || !S.f.amBoden || S.f.schwimmt) { ui.meldung('Ablegen ist nur im Stand zu Fuß möglich.', 'schlecht'); break; }
       if (S.interaktion.lege(String(wert))) { S.ereignisse.melde('abgelegt', { art: String(wert) }); S.speichere('auto'); ui.aktualisiereInventar(); }
       break;
@@ -877,12 +947,8 @@ function aktion(name, wert) {
       if (S.f.schwimmt || S.f.sinkt) { ui.meldung('Im Wasser lässt sich keine Fackel halten.'); break; }
       ui.setzeFackel(S.fackel.schalte());
       break;
-    case 'jahreszeitWeiter':
-      // zum Testen: im Zeitraffer bis zum Beginn der nächsten Jahreszeit
-      if (S.f.schwimmt || S.f.sinkt || (S.reiten.zustand.zustand !== 'frei' && S.reiten.zustand.zustand !== 'reitet')) break;
-      ui.schliesseMenue(); pausiere(false);
-      S.tageslauf.vergehen(S.jahr.stundenBisWechsel() + 0.3);
-      break;
+    // (zum Testen: „Zur nächsten Jahreszeit“ und die übrigen Zeit- und Wetterhilfen stehen in der Erweiterung
+    // „testhilfen“ (Etappe M1): Die Jahreszeit wechselt dort sofort, die Uhrzeit bleibt)
     case 'zeitrafferAbbrechen': S.tageslauf.abbrechen(); break;
     case 'codeErzeugen': ui.codeFeld().value = speicher.exportiere(S.standDaten()); break;
     case 'codeKopieren': {
@@ -916,6 +982,7 @@ function aktion(name, wert) {
       else if (n === 'fell') { S.faerbePferd(String(w), S.pferd.farbe.maehne); S.speichere('auto'); break; }
       else if (n === 'maehne') { S.faerbePferd(S.pferd.farbe.fell, String(w)); S.speichere('auto'); break; }
       else if (n === 'kamerafolgt') einstellungen.kameraFolgt = !!w;
+      else if (n === 'figursteuerung') einstellungen.figurSteuerung = !!w;
       else if (n === 'hinweise') { einstellungen.hinweise = !!w; if (!w) ui.verbergeHinweis(); }
       else einstellungen[n] = w;      // Einstellungen der Erweiterungen
       S.wendeEinstellungenAn();

@@ -68,6 +68,9 @@ wendeStandAn, neuesSpiel`.
 | `muehle`, `glocke` | Etappe E9: `{ art: 'beginn' \| 'ende', sieger (1 Spieler, 2 Gegner, 3 unentschieden), einsatz }`, `{ art: 'gelaeutet' }` |
 | `musik` | Etappe E11: `{ art: 'beginn' \| 'ende' \| 'abbruch', stueck, grund }` (Gesang aus der Kapelle) |
 | `kodex` | Etappe E7: Eintrag freigeschaltet `{ id, titel, rubrik }`; Einträge und Auslöser in `src/daten/kodex.js`, von außen `K.erweiterungen.kodex.schalte(id)` |
+| `hand` | Etappe M1: Gegenstand in die rechte Hand genommen bzw. weggesteckt `{ art (oder null), vorher }` |
+| `geste` | Etappe M1: `{ art: 'handschlag' \| 'umarmen', wer, neu, abgelehnt }` |
+| `getrunken` | Etappe M1: `{ wo: 'wasser' }` (am Ufer getrunken) |
 
 ## Eigene Interaktionen (`K.interaktion`)
 
@@ -83,7 +86,18 @@ const ziel = K.interaktion.fuegeZielHinzu({ art: 'angeln', id: 'teich1', x, y, z
 K.interaktion.entferneZiel(ziel);
 ```
 
-Ein Ziel mit `vorrang: 1` schiebt sich vor benachbarte Ziele (z. B. vor Sitze am selben Feuer). `K.bewohner.sage(b,
+Ein Ziel mit `vorrang: 1` schiebt sich vor benachbarte Ziele (z. B. vor Sitze am selben Feuer). Etappe M1: Ziele in
+einem Haus sind nur von drinnen wählbar, Ziele im Freien nur von draußen (Türen ausgenommen; `ueberall: true` hebt das
+für ein eigenes Ziel auf). `registriere` nimmt zusätzlich `symbol` (Name aus `src/oberflaeche/symbole.js` oder
+Funktion `(ziel) → Name`) für den Aktionsknopf.
+
+**Angebote und Aktionsregister (Etappe M1)**: `K.interaktion.angebote` (bis zu vier Ziele, das beste zuerst; das erste
+steht auf dem Aktionsknopf, die übrigen in der Auswahlleiste), `K.interaktion.waehle(i)` startet das Angebot `i`.
+`K.interaktion.registriereAktion({ id, fuer: [Arten der Ziele], symbol, text(stellvertreter), naehe, anker, ablauf,
+ende })` trägt eine weitere Aktion für Ziele dieser Arten ein (etwa `fuer: ['bewohner']`); der Stellvertreter (`c.ziel`)
+kennt sein Ziel als `basis` und reicht `bewohner`, `tier`, `x/y/z` durch. Nur friedliche Aktionen. Gesten der
+Gegenfigur: `b.geste = (b, modell, dt) => …` (true: läuft weiter), siehe `erweiterungen/aktionen.js` (`zielArm`).
+`K.interaktion.setzeReichQuelle(fn)`: welcher Gegenstand einem Bewohner zuerst gereicht wird. `K.bewohner.sage(b,
 text)` zeigt einen eigenen Satz in der Sprechblase; `K.bewohner.baueFigur(daten)` baut eine weitere Platzhalterfigur.
 Gegenstände (`src/daten/gegenstaende.js`): `essbar` (Knopf „Essen“ im Inventar), `fest` (lässt sich nicht ablegen),
 `nutzen: [aktion, text]` (eigener Knopf im Inventar, löst `aktion(name, art)` der Erweiterungen aus).
@@ -110,6 +124,13 @@ Zugriff über `K.erweiterungen.tiere` (`tiere`, `verhalten`, `voegel`, `zuwendun
 - `registriereEinstellung({ name, zeile, standard })`: Zeile der Einstellungen mit einem Bedienelement `e-<name>`;
   der Wert steht in `K.einstellungen[name]`, wird gespeichert und als Ereignis `einstellung` gemeldet.
 - `K.ui.hud` (Element für eigene Anzeigen), `K.ui.meldung(text, art, dauer)`, `K.zeigeHinweis(id)`.
+- Etappe M1: `K.ui.meldungen` (Ebene der Meldungen über allem), `K.ui.setzeAktionTaste(text, symbol, weitere)`.
+  Knöpfe nie mit `click` anbinden: `beiBeruehrung(el, fn)` (Spielbild, löst bei der Berührung aus) bzw. `tippbar(wurzel,
+  finde, fn)` / `tippe(el, fn)` (rollbare Seiten, löst beim Loslassen ohne Wischen aus) aus `src/oberflaeche/tippen.js`.
+- Etappe M1: Tasche und Hand: `K.erweiterungen.tasche` (`zustand.hand`, `nimmInHand(art)`, `leereHand()`, `schalte()`);
+  Formen und Haltungen der Gegenstände in `src/figur/handgegenstaende.js`; `K.figur.hand` (rechts), `K.figur.handLinks`
+  (Fackel). Zeit: `K.tageslauf.setzeJahresanteil(a)`, `setzeUhrzeit(h)`, danach `K.zeitSprung()`; Wetter sofort:
+  `K.wetter.setzeSofort(art)`. Kamera: `K.kam.zoome(faktor)`, `K.kam.setzeZoom(wert)`, `K.kam.zustand.fernblick`.
 
 ## Konfiguration und Daten
 

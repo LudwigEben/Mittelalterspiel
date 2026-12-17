@@ -1,12 +1,12 @@
 // Fackel: vorläufig ein Umschalter (als Gegenstand ab Stufe 4).
-// Punktlicht mit leichtem Flackern in der rechten Hand der Figur.
+// Punktlicht mit leichtem Flackern in der linken Hand der Figur (Etappe M1: Die Rechte bleibt frei für Gegenstände).
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 
 export function erzeugeFackel(figur) {
   const K = CONFIG.fackel, H = figur.masse.groesse;
   const gruppe = new THREE.Group();          // Ursprung in der Hand, steht etwa senkrecht
-  figur.hand.add(gruppe);
+  (figur.handLinks || figur.hand).add(gruppe);
   const teile = new THREE.Group();           // sichtbare Teile (Stiel und Flamme)
   teile.visible = false;
   gruppe.add(teile);
@@ -39,14 +39,14 @@ export function erzeugeFackel(figur) {
   function setze(an) { zustand.an = !!an; teile.visible = zustand.an; return zustand.an; }
   function schalte() { return setze(!zustand.an); }
 
-  // Nach der Körperanimation aufrufen: hebt den rechten Arm und lässt das Licht flackern
+  // Nach der Körperanimation aufrufen: hebt den linken Arm und lässt das Licht flackern
   function aktualisiere(dt, ego = false) {
     zeit += dt;
     const ziel = zustand.an ? 1 : 0;
     staerke += (ziel - staerke) * (1 - Math.exp(-dt * 7));
     if (staerke < 0.004) { licht.intensity = 0; return; }
     // Arm nach vorn oben, die Fackel steht etwa senkrecht
-    const arm = figur.armRechts;
+    const arm = figur.armLinks || figur.armRechts;
     // (in der Ego-Sicht tiefer und weiter außen, damit sie nicht die Sicht verdeckt)
     const h = ego ? K.armEgo : K.arm;
     arm.schulter.rotation.x += (h.schulter - arm.schulter.rotation.x) * staerke;

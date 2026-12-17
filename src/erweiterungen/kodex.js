@@ -46,7 +46,7 @@ export default {
       K.ui.meldung(`Neuer Eintrag im Kodex: ${nach[id].titel}${weitere ? ` (und ${weitere} ${weitere === 1 ? 'weiterer' : 'weitere'})` : ''}`, 'kodex', C.meldungDauer);
       meldUhr = C.meldungAbstand;
       // Die Meldung lässt sich antippen: Sie öffnet den Kodex beim neuen Eintrag (löst bei der Berührung aus)
-      const el = K.ui.hud.querySelector('#meldungen .meldung.kodex:last-child');
+      const el = K.ui.meldungen.querySelector('.meldung.kodex:last-child');
       if (el) el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); el.remove(); oeffne(); });
     }
 
@@ -181,7 +181,12 @@ export default {
         return `<button type="button" data-a="kodexRubrik" data-w="${r.id}" class="${r.id === rubrik ? 'an' : ''}"><span class="name">${esc(r.name)}</span><span class="zahl">${n} von ${alle.length}</span>${neu ? '<i class="punkt" aria-label="neu"></i>' : ''}</button>`;
       }).join('');
       const r = RUBRIKEN.find((q) => q.id === rubrik);
+      // Etappe M1: Beim ersten Öffnen erklärt eine kurze Notiz, was der Kodex ist (danach nicht mehr)
+      const gesehen = K.einstellungen.gesehen || (K.einstellungen.gesehen = {});
+      const erklaerung = !gesehen.kodexErklaerung;
+      if (erklaerung) { gesehen.kodexErklaerung = true; if (K.speicher) K.speicher.speichereEinstellungen(K.einstellungen); }
       return `<div class="kodex"><div class="kopf"><h2>Kodex</h2><p class="summe" id="kodex-summe"><b>${zahlFrei()} von ${EINTRAEGE.length}</b> Einträgen entdeckt</p><button data-s="haupt" type="button" id="kodex-zurueck">Zurück</button></div>
+        ${erklaerung ? `<div class="erklaerung" id="kodex-erklaerung"><p>${esc(C.erklaerung)}</p><button type="button" data-a="kodexErklaert">Verstanden</button></div>` : ''}
         <div class="spalten"><nav class="rubriken" id="kodex-rubriken">${knoepfe}</nav>
         <section class="eintraege" id="kodex-eintraege"><h3 class="rubrik">${esc(r.name)}</h3>
           ${frei.length ? frei.map(karte).join('') : '<p class="klein leer">Hier ist noch nichts entdeckt.</p>'}
@@ -232,6 +237,7 @@ export default {
       },
       aktion(name, wert) {
         if (name === 'kodex') { oeffne(); return true; }
+        if (name === 'kodexErklaert') { const el = K.ui.tafel.querySelector('#kodex-erklaerung'); if (el) el.remove(); return true; }
         if (name === 'kodexRubrik') { if (RUBRIKEN.some((r) => r.id === wert)) { rubrik = wert; gewaehlt = true; } K.ui.zeigeMenue('kodex'); return true; }
         return false;
       },

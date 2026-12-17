@@ -142,14 +142,14 @@ try {
     return aus;
   });
   pruefe('Am Tisch erscheint „Brot aufheben“; die Figur beugt sich vor, greift zu und richtet sich auf', heben.text === 'Brot aufheben' && heben.phasen === 'hin>drehen>runter>hoch' && heben.neigung > 0.2 && heben.hand < 0.25, `${heben.phasen}, Rumpfneigung ${f2(heben.neigung)} rad, Hand bis ${f2(heben.hand)} m am Brot`);
-  pruefe('Das Brot liegt im Inventar und nicht mehr auf dem Tisch; sein Gewicht hat keine Wirkung', heben.inv.brot === 1 && heben.weg && Math.abs(heben.kg - 0.5) < 0.001 && heben.frei, `mitgeführt ${heben.kg} kg, Traglast für das Schwimmen ${f2(heben.last)} kg`);
+  pruefe('Das Brot liegt im Inventar und nicht mehr auf dem Tisch; sein Gewicht hat keine Wirkung', heben.inv.brot === 1 && heben.weg && Math.abs(heben.kg - 0.75) < 0.001 && heben.frei, `mitgeführt ${heben.kg} kg, Traglast für das Schwimmen ${f2(heben.last)} kg`);
   await z(seite, () => window.T.stell('wohnhaus1', 2.1, 1.3, 0));
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="inventar"]');
   const menue = await z(seite, () => ({ text: document.querySelector('#i-sachen').textContent, knopf: !!document.querySelector('button[data-a="ablegen"][data-w="brot"]') }));
   await seite.click('button[data-a="ablegen"][data-w="brot"]');
   const abgelegt = await z(seite, () => { const s = window.__spiel; const a = s.dorf.sachen.find((q) => !q.fest); return { inv: { ...s.inventar.zustand.sachen }, da: !!a, abstand: a ? Math.hypot(a.x - s.f.pos.x, a.z - s.f.pos.z) : 9, text: document.querySelector('#i-sachen').textContent }; });
   await seite.keyboard.press('KeyM');
-  pruefe('Das Inventarmenü zeigt das Brot mit Gewicht; „Ablegen“ legt es vor die Figur', menue.text.includes('Brot') && menue.text.includes('0,5 kg') && menue.knopf && !abgelegt.inv.brot && abgelegt.da && abgelegt.abstand < 0.8 && abgelegt.text.includes('Nichts aufgehoben'), `Abstand ${f2(abgelegt.abstand)} m`);
+  pruefe('Das Inventarmenü zeigt das Brot mit Gewicht; „Ablegen“ legt es vor die Figur', menue.text.includes('Brot') && menue.text.includes('0,5 kg') && menue.knopf && !abgelegt.inv.brot && abgelegt.da && abgelegt.abstand < 0.8 && !abgelegt.text.includes('Brot') && abgelegt.text.includes('Becher'), `Abstand ${f2(abgelegt.abstand)} m`);
 
   // ----- Sitzen am Tisch -----
   const sitz = await z(seite, () => {
@@ -424,8 +424,8 @@ try {
     aus.alt = { x: s.f.pos.x, z: s.f.pos.z, boden: Math.abs(s.f.pos.y - s.gelaende.hoehe(s.f.pos.x, s.f.pos.z)) < 0.06, offen: Object.keys(s.dorf.lies().offen).length, sachen: Object.keys(s.inventar.zustand.sachen).length, teile: s.figur.teile().includes('waffenrock'), gambeson: s.inventar.lies().ausruestung.includes('gambeson') };
     return aus;
   }, VORVERSION4);
-  pruefe('Spielstand im Format 5: Standort im Obergeschoss, mitgeführte Gegenstände, geöffnete Türen, aufgehobene und abgelegte Dinge', stand.format === 'MAX1.' && stand.vorOffen >= 2 && stand.vorGenommen >= 2 && stand.vorAbgelegt === 1 && stand.neu.offen === 0 && stand.neu.genommen === 0 && stand.neu.sachen === 0 && stand.pos && Math.abs(stand.hoch - 2.6) < 0.02 && stand.inv && stand.dorf && stand.tuer.aus && stand.brotWeg && stand.brotDa, `${stand.vorOffen} offen, ${stand.vorGenommen} aufgehoben, ${stand.vorAbgelegt} abgelegt; Höhe ${f2(stand.hoch)} m`);
-  pruefe('Ein Code der Vorversion 0.3.1 (Format 4) lädt: Standort, Aussehen und Ausrüstung bleiben, das Dorf ist im Grundzustand', Math.abs(stand.alt.x + 26) < 0.01 && Math.abs(stand.alt.z - 88) < 0.01 && stand.alt.boden && stand.alt.offen === 0 && stand.alt.sachen === 0 && stand.alt.teile && stand.alt.gambeson);
+  pruefe('Spielstand im Format 5: Standort im Obergeschoss, mitgeführte Gegenstände, geöffnete Türen, aufgehobene und abgelegte Dinge', stand.format === 'MAX1.' && stand.vorOffen >= 2 && stand.vorGenommen >= 2 && stand.vorAbgelegt === 1 && stand.neu.offen === 0 && stand.neu.genommen === 0 && stand.neu.sachen === 1 && stand.pos && Math.abs(stand.hoch - 2.6) < 0.02 && stand.inv && stand.dorf && stand.tuer.aus && stand.brotWeg && stand.brotDa, `${stand.vorOffen} offen, ${stand.vorGenommen} aufgehoben, ${stand.vorAbgelegt} abgelegt; Höhe ${f2(stand.hoch)} m`);
+  pruefe('Ein Code der Vorversion 0.3.1 (Format 4) lädt: Standort, Aussehen und Ausrüstung bleiben, das Dorf ist im Grundzustand', Math.abs(stand.alt.x + 26) < 0.01 && Math.abs(stand.alt.z - 88) < 0.01 && stand.alt.boden && stand.alt.offen === 0 && stand.alt.sachen === 1 && stand.alt.teile && stand.alt.gambeson);
   pruefe('Computer: keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();
 
@@ -436,9 +436,10 @@ try {
   const touch = (type, punkte) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: punkte.map(([x, y, id]) => ({ x, y, id })) });
   await seite.tap('#s-neu'); await seite.tap('#b-start');
   await z(seite, HILFEN);
-  await seite.tap('#k-menue'); await seite.tap('button[data-s="einstellungen"]'); await seite.tap('button[data-a="zumDorf"]');
+  // (Etappe M1: „Zum Dorf“ steht in der Testhilfe „Zeit, Wetter und Ruf“)
+  await seite.tap('#k-menue'); await seite.tap('button[data-s="zeitwetter"]'); await seite.tap('button[data-a="zumDorf"]');
   const dort = await z(seite, () => { const s = window.__spiel; return { nah: Math.hypot(s.f.pos.x - s.dorf.ankunft.x, s.f.pos.z - s.dorf.ankunft.z) < 0.5, laeuft: s.spiel.laeuft && !s.spiel.pausiert, menue: s.ui.menueOffen }; });
-  pruefe('Einstellungen: „Zum Dorf“ versetzt die Figur und schließt das Menü', dort.nah && dort.laeuft && !dort.menue);
+  pruefe('Testhilfe: „Zum Dorf“ versetzt die Figur und schließt das Menü', dort.nah && dort.laeuft && !dort.menue);
   await z(seite, () => { const s = window.__spiel, q = s.dorf.sachen.find((x) => x.id === 's-scheit2'); s.setzeFigur(q.x, q.z + 0.8, Math.PI); s.kam.zustand.gier = Math.PI; });
   await warte(300);
   const mitte = (sel) => z(seite, (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);

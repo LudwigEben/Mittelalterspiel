@@ -39,6 +39,7 @@ export default {
 
     const ziel = I.fuegeZielHinzu({ art: 'gelaeut', id: 'glockenseil', x: unten.x, y: y0, z: unten.z, r: 1.3, vorrang: 0.4 });
     I.registriere('gelaeut', {
+      symbol: 'glocke',
       text: () => (klang() && klang().glocke.rest > 0 ? null : 'Glocke läuten'),
       anker: () => ({ x: stand.x, z: stand.z, gier: hinein }),
       ablauf(c2) {

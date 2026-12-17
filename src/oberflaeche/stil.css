@@ -114,17 +114,17 @@ button.an { background: var(--akzent); color: var(--auf-akzent); font-weight: 60
 #touch button.gesperrt { opacity: 0.4; }
 /* Symbole (src/oberflaeche/symbole.js) als Maske in der Schriftfarbe; ohne Masken bleibt es beim Text */
 @supports ((mask-image: none) or (-webkit-mask-image: none)) {
-  #hud-rechts button::before, #touch button::before, #k-pferd::before, #k-aktion::before {
+  #hud-rechts button::before, #touch button::before, #k-pferd::before, #k-aktion::before, #k-auswahl button::before {
     content: ""; flex: 0 0 auto; width: 22px; height: 22px; background: currentColor;
     -webkit-mask: var(--sym) center / contain no-repeat; mask: var(--sym) center / contain no-repeat;
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
   }
-  #hud-rechts button.an::before, #touch button.an::before, #k-pferd::before, #k-aktion::before { filter: none; }
+  #hud-rechts button.an::before, #touch button.an::before, #k-pferd::before, #k-aktion::before, #k-auswahl button::before { filter: none; }
   #touch button::before { width: 30px; height: 30px; }
   #touch #k-springen::before { width: 38px; height: 38px; }
   #k-fackel { --sym: var(--sym-fackel); } #k-sicht { --sym: var(--sym-auge); } #k-menue { --sym: var(--sym-buch); } #k-pfiff { --sym: var(--sym-ruf); }
   #k-springen { --sym: var(--sym-sprung); } #k-sprint { --sym: var(--sym-sprint); } #k-sprint.galopp { --sym: var(--sym-hufeisen); } #k-schleichen { --sym: var(--sym-schleichen); }
-  #k-pferd { --sym: var(--sym-sattel); } #k-aktion { --sym: var(--sym-hand); }
+  #k-pferd { --sym: var(--sym-sattel); } #k-aktion { --sym: var(--sym-hand); } #k-tasche { --sym: var(--sym-tasche); }
 }
 /* Deutliche Rückmeldung bei der Berührung (Klasse aus der Oberfläche: :active greift nicht verlässlich, weil die
    Knöpfe schon bei der Berührung auslösen). Die Größe bleibt gleich, es wechseln nur Helligkeit und Rand. */
@@ -153,7 +153,8 @@ button.an { background: var(--akzent); color: var(--auf-akzent); font-weight: 60
   max-width: max(240px, min(560px, 62vw, 100vw - 452px)); padding: 10px 16px; border-radius: 6px;
   background: var(--tafel); border: 1px solid var(--rand); text-align: center; pointer-events: auto;
 }
-#meldungen { position: absolute; left: 50%; top: calc(58px + var(--so)); transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; width: min(620px, 80vw); }
+/* Meldungen (Etappe M1): eigene oberste Ebene über Spielbild, Tafeln, Startbildschirm und Spielbrett */
+#meldungen { position: absolute; z-index: 60; left: 50%; top: calc(58px + var(--so)); transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; width: min(620px, 80vw); }
 .meldung { padding: 7px 14px; border-radius: 5px; background: var(--tafel); border: 1px solid var(--rand); text-align: center; }
 .meldung.gut { border-color: var(--gruen); }
 .meldung.schlecht { border-color: var(--rot); }
@@ -164,10 +165,12 @@ button.an { background: var(--akzent); color: var(--auf-akzent); font-weight: 60
 #diagnose { position: absolute; left: calc(10px + var(--sl)); top: calc(64px + var(--so)); max-width: min(520px, 92vw); padding: 10px 12px; border-radius: 6px; background: rgba(12, 10, 8, 0.9); border: 1px solid var(--rand); pointer-events: auto; }
 #diagnose pre { margin: 0 0 8px; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
 #diagnose .reihe { display: flex; gap: 8px; }
-#diagnose button { min-height: 40px; padding: 6px 12px; font-size: 14.5px; }
+#diagnose button { min-height: 44px; padding: 6px 12px; font-size: 14.5px; }
 #diagnose textarea { width: 100%; height: 90px; margin-top: 8px; background: #000; border: 1px solid var(--rand); -webkit-user-select: text; user-select: text; font-size: 11px; }
 
 /* --- Tafeln (Start, Menü) --- */
+#menue { z-index: 20; }
+#start.unter-menue > .tafel { visibility: hidden; }
 .schleier { position: absolute; inset: 0; background: rgba(12, 10, 8, 0.58); display: flex; align-items: center; justify-content: center; pointer-events: auto !important; padding: calc(18px + var(--so)) calc(18px + var(--sr)) calc(18px + var(--su)) calc(18px + var(--sl)); }
 #start.schleier { background: linear-gradient(rgba(12, 10, 8, 0.25), rgba(12, 10, 8, 0.75)); }
 .tafel { width: min(480px, 100%); max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 22px 26px 22px; }
@@ -189,7 +192,7 @@ button.an { background: var(--akzent); color: var(--auf-akzent); font-weight: 60
 }
 .zeile { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 6px 0; min-height: 52px; border-bottom: 1px dotted rgba(85, 64, 34, 0.38); }
 .zeile label { flex: 1; }
-.zeile select, .zeile input[type="range"] { pointer-events: auto; flex: 1.2; min-height: 42px; touch-action: manipulation; }
+.zeile select, .zeile input[type="range"] { pointer-events: auto; flex: 1.2; min-height: 44px; touch-action: manipulation; }
 .zeile select { background: var(--blatt-hell); color: var(--tinte); border: 1px solid var(--linie); border-radius: 4px; padding: 6px 8px; }
 .zeile input[type="checkbox"] { width: 28px; height: 28px; accent-color: var(--rubrik); }
 input[type="range"] { accent-color: var(--rubrik); }
@@ -227,5 +230,10 @@ h1 .fassung { font: 600 0.4em/1 var(--text); letter-spacing: 0.1em; text-transfo
 .inventar .zeile button { min-height: 44px; padding: 6px 14px; }
 
 /* Interaktion (Stufe 4a): Bedienelement über der Pferdetaste, Sprechblase der Dorfbewohner */
-#k-aktion { position: absolute; right: calc(26px + var(--sr)); bottom: calc(300px + var(--su)); min-width: 132px; max-width: 60vw; height: 52px; padding: 0 18px 0 14px; border-radius: 26px; background: var(--akzent); color: #1c1712; font-weight: 600; border-color: transparent; white-space: nowrap; }
+#k-aktion { position: absolute; right: calc(var(--aktion-rechts, 26px) + var(--sr)); bottom: calc(var(--aktion-unten, 300px) + var(--su)); min-width: var(--aktion-breite, 140px); max-width: 60vw; height: var(--aktion-hoehe, 54px); padding: 0 18px 0 14px; border-radius: 27px; background: var(--akzent); color: #1c1712; font-weight: 600; border-color: transparent; white-space: nowrap; }
+/* Auswahlleiste (Etappe M1): weitere Aktionen über dem Aktionsknopf, rechtsbündig gestapelt */
+#k-auswahl { position: absolute; right: calc(var(--aktion-rechts, 26px) + var(--sr)); bottom: calc(var(--aktion-unten, 300px) + var(--aktion-hoehe, 54px) + var(--auswahl-abstand, 8px) + var(--su)); display: flex; flex-direction: column-reverse; align-items: flex-end; gap: var(--auswahl-abstand, 8px); pointer-events: none; }
+#k-auswahl button { pointer-events: auto; display: flex; align-items: center; gap: 8px; min-width: 120px; max-width: 60vw; height: var(--auswahl-hoehe, 48px); padding: 0 16px 0 12px; border-radius: 24px; white-space: nowrap; font-size: 15.5px; background: rgba(244, 234, 208, 0.94); color: var(--tinte); border: 1px solid var(--linie); border-left: 4px solid var(--rubrik); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+#sprechblase { z-index: 6; }
 #sprechblase { position: absolute; left: 0; top: 0; max-width: 250px; padding: 8px 13px; border-radius: 5px; background: rgba(244, 234, 208, 0.97); color: var(--tinte); border: 1px solid var(--linie); font-size: 16px; line-height: 1.3; text-align: center; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+.zeile label small.unter { display: block; margin: 2px 0 0; }

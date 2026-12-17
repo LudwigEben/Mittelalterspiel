@@ -9,6 +9,7 @@ export function erzeugeEingabe(flaeche, ereignis) {
     x: 0, y: 0,               // Bewegung: x rechts, y vorwärts (−1 … 1)
     laufen: false, sprint: false, schleichen: false, springen: false,
     blickX: 0, blickY: 0,     // aufgelaufene Kameradrehung (Bogenmaß)
+    zoomFaktor: 1,            // aufgelaufener Zoom (Faktor; zwei Finger oder Mausrad, Etappe M1)
     geraet: matchMedia('(pointer: coarse)').matches ? 'touch' : 'tastatur',
     aktiv: false,             // Spiel nimmt Eingaben an (kein Menü offen)
     empfindlichkeit: 1,
@@ -17,6 +18,9 @@ export function erzeugeEingabe(flaeche, ereignis) {
   // Jeder Finger bleibt bei dem Bedienelement, auf dem er aufgesetzt wurde
   const stick = { id: null, mx: 0, my: 0, dx: 0, dy: 0 };   // dx, dy: Auslenkung −1 … 1
   const wisch = { id: null, x: 0, y: 0 };
+  // Zweiter Finger auf dem Spielbild: Zoom mit zwei Fingern (Etappe M1). Solange beide liegen, dreht die Kamera nicht.
+  const wisch2 = { id: null, x: 0, y: 0 };
+  let pinchAbstand = 0;
   let schleichSchalter = false, sprintSchalter = false, mausGedrueckt = false;
   let sprintSperre = false;       // Ausdauer unter der Mindestschwelle: kein neuer Sprint
   let letzteBewegung = 0;
@@ -125,17 +129,30 @@ export function erzeugeEingabe(flaeche, ereignis) {
       lenkeStick(e.clientX, e.clientY);
     });
   }
-  // Alle anderen Berührungen des Spielbilds steuern ausschließlich die Kamera
+  // Alle anderen Berührungen des Spielbilds steuern ausschließlich die Kamera (ein Finger: umsehen, zwei: zoomen)
   flaeche.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse') { setzeGeraet('tastatur'); return; }
     setzeGeraet('touch');
     if (!z.aktiv) return;
     e.preventDefault();
     if (wisch.id === null) { wisch.id = e.pointerId; wisch.x = e.clientX; wisch.y = e.clientY; }
+    else if (wisch2.id === null && e.pointerId !== wisch.id) { wisch2.id = e.pointerId; wisch2.x = e.clientX; wisch2.y = e.clientY; pinchAbstand = Math.hypot(wisch2.x - wisch.x, wisch2.y - wisch.y); }
   });
+  // Mausrad: zoomen
+  flaeche.addEventListener('wheel', (e) => {
+    if (!z.aktiv) return;
+    e.preventDefault();
+    z.zoomFaktor *= Math.exp(-e.deltaY * (e.deltaMode === 1 ? 16 : 1) * CONFIG.zoom.mausrad);
+  }, { passive: false });
   const bewegt = (e) => {
     if (e.pointerId === stick.id) lenkeStick(e.clientX, e.clientY);
-    else if (e.pointerId === wisch.id) {
+    else if (wisch2.id !== null && (e.pointerId === wisch.id || e.pointerId === wisch2.id)) {
+      const w = e.pointerId === wisch.id ? wisch : wisch2;
+      w.x = e.clientX; w.y = e.clientY;
+      const d = Math.hypot(wisch2.x - wisch.x, wisch2.y - wisch.y);
+      if (pinchAbstand > 20 && d > 20) z.zoomFaktor *= d / pinchAbstand;
+      pinchAbstand = d;
+    } else if (e.pointerId === wisch.id) {
       const k = CONFIG.kamera.empfindlichkeitTouch * z.empfindlichkeit;
       z.blickX -= (e.clientX - wisch.x) * k;
       z.blickY -= (e.clientY - wisch.y) * k;
@@ -144,7 +161,11 @@ export function erzeugeEingabe(flaeche, ereignis) {
   };
   const los = (e) => {
     if (e.pointerId === stick.id) { stick.id = null; stick.dx = 0; stick.dy = 0; ereignis('stick', { an: false, dx: 0, dy: 0 }); }
-    if (e.pointerId === wisch.id) wisch.id = null;
+    if (e.pointerId === wisch2.id) wisch2.id = null;
+    if (e.pointerId === wisch.id) {
+      // (liegt der zweite Finger noch, dreht er von hier aus weiter: kein Sprung der Kamera)
+      if (wisch2.id !== null) { wisch.id = wisch2.id; wisch.x = wisch2.x; wisch.y = wisch2.y; wisch2.id = null; } else wisch.id = null;
+    }
   };
   addEventListener('pointermove', bewegt, { passive: true });
   addEventListener('pointerup', los);
@@ -193,7 +214,7 @@ export function erzeugeEingabe(flaeche, ereignis) {
   function setzeAktiv(an) {
     z.aktiv = an;
     if (!an) {
-      stick.id = null; stick.dx = 0; stick.dy = 0; wisch.id = null; z.springen = false; z.blickX = 0; z.blickY = 0;
+      stick.id = null; stick.dx = 0; stick.dy = 0; wisch.id = null; wisch2.id = null; z.springen = false; z.blickX = 0; z.blickY = 0; z.zoomFaktor = 1;
       ereignis('stick', { an: false, dx: 0, dy: 0 });
       if (document.pointerLockElement === flaeche) document.exitPointerLock();
     }
@@ -211,5 +232,6 @@ export function erzeugeEingabe(flaeche, ereignis) {
     get sprintSperre() { return sprintSperre; },
     get stickFinger() { return stick.id; },
     get kameraFinger() { return wisch.id; },
+    get zoomFinger() { return wisch2.id; },
   };
 }

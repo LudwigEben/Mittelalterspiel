@@ -58,9 +58,18 @@ export default {
       gebunden = b; V.binde(b ? b.platz : null);
       K.ereignisse.melde('pferd', { art: b ? 'angebunden' : 'losgebunden' });
     }
+    // (Etappe M1: nur anbieten, wenn der Weg zum Standpunkt am Balken frei ist; von der anderen Seite des Balkens aus
+    // käme die Figur nicht hin, und der Ablauf bräche wirkungslos ab)
+    const wegFrei = (a) => {
+      const l = Math.hypot(a.x - f.pos.x, a.z - f.pos.z), n = Math.max(1, Math.ceil(l / 0.25));
+      for (let i = 1; i <= n; i++) if (K.physik.blockiert(f.pos.x + ((a.x - f.pos.x) * i) / n, f.pos.z + ((a.z - f.pos.z) * i) / n, f.pos.y, 0.12)) return false;
+      return true;
+    };
     I.registriere('anbinden', {
+      symbol: 'zuegel',
       text(ziel) {
         if (!frei()) return null;
+        if (!wegFrei(ziel.balken.anker)) return null;
         if (gebunden === ziel.balken) return 'Pferd losbinden';
         if (gebunden || pz.schwimmt) return null;
         return Math.hypot(pz.pos.x - ziel.balken.x, pz.pos.z - ziel.balken.z) < C.bindeWeite && pz.tempo < 0.4 ? 'Pferd anbinden' : null;

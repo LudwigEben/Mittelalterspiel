@@ -1,13 +1,15 @@
 // Kamera: Ego- und Schulterperspektive, jederzeit umschaltbar.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { klemme, mische } from '../kern/rauschen.js';
+import { klemme, mische, glattstufe } from '../kern/rauschen.js';
 
 export function erzeugeKamera(physik, gelaende) {
-  const K = CONFIG.kamera, Wa = CONFIG.wasser, R = K.reiten;
+  const K = CONFIG.kamera, Wa = CONFIG.wasser, R = K.reiten, Z = CONFIG.zoom;
   let sichtfeld = K.sichtfeld;
   const kamera = new THREE.PerspectiveCamera(K.sichtfeld, 1, K.nahGrenze, 600);
-  const z = { modus: 'schulter', gier: 0, neigung: -0.12, abstand: K.schulterAbstand, frei: K.schulterAbstand, seite: K.schulterSeite, hub: 0 };
+  // zoom: gewünschter Zoom (1 = Normalsicht), zoomIst: weich nachgeführt; fernblick: Die Kamera blickt beim starken
+  // Heranzoomen aus Augenhöhe (die Figur ist dann wie in der Ego-Sicht ausgeblendet)
+  const z = { modus: 'schulter', gier: 0, neigung: -0.12, abstand: K.schulterAbstand, frei: K.schulterAbstand, seite: K.schulterSeite, hub: 0, zoom: 1, zoomIst: 1, fern: 0, fernblick: false, bildZoom: 1 };
   let nah = K.nahGrenze, tempoAbstand = 0;
   const setzeNah = (wert, dt) => {
     nah += (wert - nah) * (dt > 0 ? 1 - Math.exp(-dt * K.durchblickRate) : 1);
@@ -28,14 +30,21 @@ export function erzeugeKamera(physik, gelaende) {
     z.gier = (z.gier + schritt) % (Math.PI * 2);
   }
   function wechsle() { z.modus = z.modus === 'ego' ? 'schulter' : 'ego'; return z.modus; }
+  // Zoom (Etappe M1): faktor > 1 heran, < 1 weg; in der Ego-Sicht nur heran (enger Bildwinkel)
+  function zoome(faktor) { if (Number.isFinite(faktor) && faktor > 0) z.zoom = klemme(z.zoom * faktor, Z.min, Z.max); }
+  function setzeZoom(wert) { z.zoom = klemme(wert, Z.min, Z.max); }
 
   // reit (beim Reiten): { anteil: 0 … 1, basisY: Höhe des Beckens im Sattel ohne Wippen,
   //   augen: Augenhöhe über dem Becken, wippen: Auf und Ab des Pferdes (m), galopp: 0 … 1 }
   function aktualisiere(dt, f, groesse, augenhoehe, reit = null) {
     const ra = reit ? reit.anteil : 0;
+    // Zoom weich nachführen; die Ego-Sicht kennt nur das Heranzoomen
+    z.zoomIst += (z.zoom - z.zoomIst) * (dt > 0 ? 1 - Math.exp(-dt * Z.rate) : 1);
+    const zf = z.modus === 'ego' ? Math.max(1, z.zoomIst) : Math.max(z.zoomIst, ra > 0.5 ? Z.reitenMin : Z.min);
+    z.bildZoom = z.modus === 'ego' ? zf : Math.max(1, zf / Z.heranBis);
     // Die Kamera schwankt dezent mit dem Gang (begrenzt), der Blickwinkel weitet sich im Galopp leicht
     const schwank = reit ? klemme(reit.wippen * R.schwanken, -R.schwankenMax, R.schwankenMax) * ra : 0;
-    const feldZiel = K.sichtfeld + (reit ? R.sichtfeldGalopp * reit.galopp * ra : 0);
+    const feldZiel = (K.sichtfeld + (reit ? R.sichtfeldGalopp * reit.galopp * ra : 0)) / z.bildZoom;
     sichtfeld += (feldZiel - sichtfeld) * (1 - Math.exp(-dt * 2.5));
     if (Math.abs(kamera.fov - sichtfeld) > 0.03) { kamera.fov = sichtfeld; kamera.updateProjectionMatrix(); }
     const cn = Math.cos(z.neigung);
@@ -51,6 +60,7 @@ export function erzeugeKamera(physik, gelaende) {
       ziel.copy(kamera.position).add(blick);
       kamera.lookAt(ziel);
       setzeNah(K.nahGrenze, 0); z.frei = z.abstand;
+      z.fern = 0; z.fernblick = false;
       return;
     }
     // Schulterperspektive: Anker über der rechten Schulter, Kamera dahinter
@@ -58,7 +68,8 @@ export function erzeugeKamera(physik, gelaende) {
     // Beim Reiten liegt die Schulterkamera höher und weiter hinten
     let ankerY = mische(f.sichtY + groesse * K.schulterHoehe - duck, wasser + Wa.schulterUeberWasser, f.schwimmAnteil);
     if (ra > 0) ankerY = mische(ankerY, f.sichtY + R.hoehe, ra) + schwank;
-    const seite = mische(K.schulterSeite, R.seite, ra), abstandSoll = mische(K.schulterAbstand, R.abstand, ra);
+    // (Zoom: weiter weg bzw. näher heran, beim Heranzoomen höchstens bis zum Nahabstand)
+    const seite = mische(K.schulterSeite, R.seite, ra), abstandSoll = Math.max(mische(Z.nahAbstand, R.minAbstand * 0.8, ra), mische(K.schulterAbstand, R.abstand, ra) / Math.min(zf, Z.heranBis));
     // Seitlicher Anker darf nicht in einer Wand stecken: Er weicht weich zur Figur hin aus (kein Sprung)
     const seiteZiel = physik.punktInHindernis(f.pos.x + rx * seite, ankerY, f.pos.z + rz * seite, 0.15) ? 0 : seite;
     z.seite += (seiteZiel - z.seite) * (1 - Math.exp(-dt * K.seitenRate));
@@ -93,7 +104,17 @@ export function erzeugeKamera(physik, gelaende) {
     // Steht ein Hindernis näher als die Kamera, blickt sie hindurch: Die Nahgrenze des Bildes rückt
     // bis vor das Hindernis, aber nie in die Figur.
     const durch = frei < z.abstand - 0.05 ? Math.min(z.abstand - frei + 0.3, z.abstand - K.figurFrei) : K.nahGrenze;
-    setzeNah(Math.max(K.nahGrenze, durch), durch > nah ? 0 : dt);
+    // Fernblick (starkes Heranzoomen): Die Kamera wandert in Augenhöhe der Figur; die Figur verdeckt dann nichts
+    z.fern = glattstufe(Z.fernAb - Z.fernUebergang, Z.fernAb + Z.fernUebergang, zf);
+    z.fernblick = z.fern > 0.5;
+    if (z.fern > 0.001) {
+      let ay = mische(f.sichtY + augenhoehe - duck, wasser + Wa.augenUeberWasser, f.schwimmAnteil);
+      if (ra > 0) ay = mische(ay, reit.basisY + reit.augen, ra) + schwank;
+      kamera.position.x = mische(kamera.position.x, f.pos.x + Math.sin(z.gier) * 0.12, z.fern);
+      kamera.position.y = mische(kamera.position.y, ay, z.fern);
+      kamera.position.z = mische(kamera.position.z, f.pos.z + Math.cos(z.gier) * 0.12, z.fern);
+    }
+    setzeNah(z.fern > 0.5 ? K.nahGrenze : Math.max(K.nahGrenze, durch), durch > nah && z.fern <= 0.5 ? 0 : dt);
     ziel.copy(kamera.position).add(blick);
     kamera.lookAt(ziel);
   }
@@ -101,5 +122,5 @@ export function erzeugeKamera(physik, gelaende) {
   function setzeGroesse(b, h) { kamera.aspect = b / h; kamera.updateProjectionMatrix(); }
   function setzeSichtweite(w) { kamera.far = w + 40; kamera.updateProjectionMatrix(); }
 
-  return { kamera, zustand: z, drehe, folge, wechsle, aktualisiere, setzeGroesse, setzeSichtweite };
+  return { kamera, zustand: z, drehe, folge, wechsle, aktualisiere, setzeGroesse, setzeSichtweite, zoome, setzeZoom };
 }

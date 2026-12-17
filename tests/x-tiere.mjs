@@ -250,8 +250,8 @@ try {
     return aus;
   });
   pruefe('Die Rufe der Hoftiere erklingen am Tier (Klang-Wiedergabe aus E1)', zuw.rufAmTier < 1.5, `Schafruf ${zuw.rufAmTier.toFixed(1)} m vom nächsten Schaf`);
-  pruefe('Der Hund lässt sich streicheln und mit Brot füttern; danach bellt er die Figur nachts nicht mehr an', zuw.textHund === 'Streicheln' && zuw.gestreichelt === 1 && zuw.hundBleibt < 2.2 && zuw.textBrot === 'Brot geben' && zuw.gefuettert === 1 && zuw.brotWeg && zuw.bekannt && zuw.bellen === 0, `„${zuw.textHund}“, „${zuw.textBrot}“, nachts ${zuw.bellen}-mal gebellt`);
-  pruefe('Schafe lassen sich streicheln und halten dabei still', zuw.textSchaf === 'Streicheln' && zuw.schafGestreichelt === 1 && zuw.schafBleibt < 0.6, `„${zuw.textSchaf}“, ${zuw.schafBleibt.toFixed(2)} m bewegt`);
+  pruefe('Der Hund lässt sich streicheln und mit Brot füttern; danach bellt er die Figur nachts nicht mehr an', zuw.textHund === 'Hund streicheln' && zuw.gestreichelt === 1 && zuw.hundBleibt < 2.2 && zuw.textBrot === 'Dem Hund Brot geben' && zuw.gefuettert === 1 && zuw.brotWeg && zuw.bekannt && zuw.bellen === 0, `„${zuw.textHund}“, „${zuw.textBrot}“, nachts ${zuw.bellen}-mal gebellt`);
+  pruefe('Schafe lassen sich streicheln und halten dabei still', zuw.textSchaf === 'Schaf streicheln' && zuw.schafGestreichelt === 1 && zuw.schafBleibt < 0.6, `„${zuw.textSchaf}“, ${zuw.schafBleibt.toFixed(2)} m bewegt`);
   pruefe('Das Pferd nimmt einen Apfel aus dem Beutel (nur mit Apfel angeboten) und erholt sich', zuw.ohneApfel !== 'Apfel geben' && zuw.textPferd === 'Apfel geben' && zuw.pferdGefuettert === 1 && zuw.apfelWeg && zuw.ausdauer > 0.95, `ohne Apfel „${zuw.ohneApfel}“, mit „${zuw.textPferd}“`);
 
   console.log('\n— Grafikstufen —');

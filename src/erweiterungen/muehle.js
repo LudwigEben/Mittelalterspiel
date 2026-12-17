@@ -95,7 +95,7 @@ export default {
     function knopf(text, tu, haupt = false, aus = false) {
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = text; if (haupt) b.className = 'haupt'; b.disabled = aus;
-      K.eingabe.taste(b, () => { if (!b.disabled) tu(); });
+      K.eingabe.taste(b, () => { if (!b.disabled && !K.spiel.pausiert) tu(); });
       knoepfe.append(b);
     }
     function zeichne() {
@@ -169,7 +169,7 @@ export default {
     }
     // Antippen eines Punkts
     function tippe(i) {
-      if (modus !== 'spiel' || !partie || partie.sieger || partie.am !== 1) return false;
+      if (K.spiel.pausiert || modus !== 'spiel' || !partie || partie.sieger || partie.am !== 1) return false;
       if (partie.nimmt) { if (!M.nimm(partie, i)) return false; nach(); return true; }
       if (M.phase(partie, 1) === 'setzen') { if (!M.ziehe(partie, { von: -1, nach: i })) return false; nach(); return true; }
       if (partie.feld[i] === 1) { gewaehlt = gewaehlt === i ? -1 : i; zeichne(); return true; }
@@ -195,6 +195,7 @@ export default {
     // --- Platz am Spieltisch ---
     const ziel = I.fuegeZielHinzu({ art: 'muehle', id: 'muehle', x: sx, y: sy, z: sz, r: 1.3, vorrang: 0.4 });
     I.registriere('muehle', {
+      symbol: 'brett',
       text: () => (gegnerDa() ? 'Mühle spielen' : null),
       anker: () => ({ x: sx + Math.sin(blick) * 0.42, z: sz + Math.cos(blick) * 0.42, gier: blick }),
       ablauf(c) {

@@ -8,7 +8,7 @@ export default {
   reihenfolge: 940,
   erzeuge(K) {
     const C = K.CONFIG.anzeigen, hud = K.ui.hud;
-    const umwelt = hud.querySelector('#umwelt'), meldungen = hud.querySelector('#meldungen'), hinweis = hud.querySelector('#hinweis');
+    const umwelt = hud.querySelector('#umwelt'), meldungen = K.ui.meldungen, hinweis = hud.querySelector('#hinweis');
     const zustand = { ruhig: false, seit: 0, anlass: 'beginn' };
     K.ui.registriereEinstellung({ name: 'anzeigenRuhig', standard: false, zeile: '<div class="zeile"><label for="e-anzeigenRuhig">Anzeigen ausblenden, wenn nichts zu tun ist</label><input id="e-anzeigenRuhig" type="checkbox"></div>' });
     function anlass(grund = 'aufruf') { zustand.seit = 0; zustand.anlass = grund; }

@@ -20,7 +20,7 @@ export default {
     }
     K.ui.registriereSeite('ueber', {
       titel: 'Über das Spiel', hauptmenue: 'Über das Spiel', start: 'Über das Spiel',
-      baue: () => `<div class="ueber"><h2>Über das Spiel</h2>
+      baue: () => `<div class="ueber"><div class="kopf"><h2>Über das Spiel</h2><button data-s="zurueck" type="button" id="ueber-zurueck">Zurück</button></div>
         <p>Mittelalterspiel, Fassung „${sicher(FASSUNG)}“, Version ${sicher(VERSION)}<br><small>Stand: ${sicher(BAUSTAND)}</small></p>
         <p class="klein">Ein Abenteuer in der Stauferzeit. Diese Fassung ist ein Experiment neben dem Hauptspiel: Sie probiert aus, wie schön, glaubwürdig und spielbar die Welt werden kann.</p>
         <h3>Fremdes Material</h3>

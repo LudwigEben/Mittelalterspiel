@@ -4,7 +4,8 @@ import { SACHEN, KLEIDUNG, RUESTUNG, WAFFEN } from '../daten/gegenstaende.js';
 import './stil.css';
 import { VERSION, STUFE, CONFIG, BAUSTAND, FASSUNG } from '../config.js';
 import { FELLFARBEN, MAEHNENFARBEN } from '../daten/pferde.js';
-import { richteSymboleEin } from './symbole.js';
+import { richteSymboleEin, SYMBOLE } from './symbole.js';
+import { beiBeruehrung, tippbar, tippe } from './tippen.js';
 
 const STANDARD_STUNDE = CONFIG.zeit.echtSekundenProSpielstunde; // Sekunden, Auslieferungswert
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -32,9 +33,9 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       <button id="k-springen" type="button">Sprung</button>
     </div>
     <button id="k-pferd" class="versteckt" type="button">Aufsitzen</button>
+    <div id="k-auswahl" class="versteckt"></div>
     <button id="k-aktion" class="versteckt" type="button"></button>
     <div id="sprechblase" class="versteckt"></div>
-    <div id="meldungen"></div>
     <div id="hinweis" class="versteckt"></div>
     <div id="zeitraffer" class="versteckt"><div>Zeit vergeht …</div><div class="gross" id="zr-uhr"></div><button id="zr-abbrechen" type="button">Abbrechen</button></div>
   </div>`);
@@ -52,16 +53,24 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     <p class="klein" id="start-tipp">iPad: Über „Teilen“ → „Zum Home-Bildschirm“ läuft das Spiel im Vollbild.</p>
   </div></div>`);
   const menue = h('<div id="menue" class="schleier versteckt"><div class="tafel rollbar" id="menue-tafel"></div></div>');
-  wurzel.append(hud, diagnose, start, menue);
+  // Meldungen liegen über allem (Spielbild, Tafeln, Startbildschirm, Spielbrett): Rückmeldungen verschwinden nie
+  // hinter einer Tafel (Etappe M1)
+  const meldungenEl = h('<div id="meldungen"></div>');
+  wurzel.append(hud, diagnose, start, menue, meldungenEl);
 
   const $ = (sel) => wurzel.querySelector(sel);
   const tafel = $('#menue-tafel');
   let geraet = 'tastatur', hinweisUhr = null, einstellungen = {}, menueSeite = null;
 
   // --- HUD ---
-  $('#k-menue').addEventListener('click', () => aktion('menue'));
-  // (Sicht, Fackel und Aufsitzen/Absteigen reagieren schon auf die Berührung: Ein Klick entsteht auf dem
-  // Tablet nicht, solange ein anderer Finger den Stick hält; siehe main.js)
+  // (alle Knöpfe des Spielbilds reagieren schon auf die Berührung: Ein Klick entsteht auf dem Tablet nicht, solange
+  // ein anderer Finger den Stick hält; Sicht, Fackel und Aufsitzen/Absteigen siehe main.js)
+  beiBeruehrung($('#k-menue'), () => aktion('menue'));
+  // Lage und Größe des Aktionsknopfs und der Auswahlleiste aus der Konfiguration
+  const BD = CONFIG.bedienung;
+  for (const [name, wert] of [['--aktion-rechts', BD.aktion.rechts], ['--aktion-unten', BD.aktion.unten], ['--aktion-hoehe', BD.aktion.hoehe], ['--aktion-breite', BD.aktion.breiteMin], ['--auswahl-hoehe', BD.auswahl.hoehe], ['--auswahl-abstand', BD.auswahl.abstand]]) {
+    hud.style.setProperty(name, `${wert}px`);
+  }
   // Stick: Lage und Größe aus der Konfiguration (Abstand zum Rand zusätzlich zur Safe-Area)
   const ST = CONFIG.touch.stick;
   for (const [name, wert] of [['--stick-links', ST.mitteLinks], ['--stick-unten', ST.mitteUnten], ['--stick-radius', ST.radius], ['--stick-fang', ST.fangRadius], ['--stick-knopf', ST.knopfRadius]]) {
@@ -74,8 +83,8 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     b.classList.add('gedrueckt');
     setTimeout(() => b.classList.remove('gedrueckt'), 190);
   }, true);
-  $('#zr-abbrechen').addEventListener('click', () => aktion('zeitrafferAbbrechen'));
-  $('#hinweis').addEventListener('click', () => verbergeHinweis());
+  beiBeruehrung($('#zr-abbrechen'), () => aktion('zeitrafferAbbrechen'));
+  beiBeruehrung($('#hinweis'), () => verbergeHinweis());
 
   let reitet = false, pferdTaste = null;
   function beschriftePferdTaste() {
@@ -86,6 +95,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     geraet = g;
     $('#touch').classList.toggle('versteckt', g !== 'touch');
     beschriftePferdTaste();
+    aktionText = null; auswahlText = '';     // (Beschriftungen mit bzw. ohne Tastenangabe neu setzen)
   }
   // Der Stick ist fest verankert; nur der Knopf folgt dem Finger
   function setzeStick(s) {
@@ -111,14 +121,41 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     $('#k-pferd').classList.toggle('versteckt', !art);
     beschriftePferdTaste();
   }
-  // Bedienelement der Interaktion: Beschriftung je nach Ziel (null: verborgen)
-  let aktionText = null;
-  function setzeAktionTaste(text) {
-    if (text === aktionText) return;
-    aktionText = text;
-    $('#k-aktion').classList.toggle('versteckt', !text);
-    if (text) $('#k-aktion').textContent = text + (geraet === 'touch' ? '' : ' (E)');
+  // Aktionsknopf (Bedienelement der Interaktion): Beschriftung und Symbol je nach Lage (null: verborgen).
+  // Etappe M1: Sind mehrere Aktionen möglich, stehen die weiteren in der Auswahlleiste darüber (weitere: Liste von
+  // { text, symbol }); antippen löst aus, auf der Tastatur die Ziffern 1 bis 3.
+  let aktionText = null, aktionSymbol = null, auswahlText = '';
+  const symbolName = (n) => (n && SYMBOLE[n] ? n : 'hand');
+  function setzeAktionTaste(text, symbol = null, weitere = null) {
+    const knopf = $('#k-aktion'), sym = symbolName(symbol);
+    if (text !== aktionText) {
+      aktionText = text;
+      knopf.classList.toggle('versteckt', !text);
+      if (text) knopf.textContent = text + (geraet === 'touch' ? '' : ' (E)');
+    }
+    if (sym !== aktionSymbol) { aktionSymbol = sym; knopf.style.setProperty('--sym', `var(--sym-${sym})`); }
+    const liste = text && weitere ? weitere.slice(0, BD.auswahl.hoechstens) : [];
+    const kennung = liste.map((w) => `${w.symbol}|${w.text}`).join('§') + geraet;
+    if (kennung === auswahlText) return;
+    auswahlText = kennung;
+    const leiste = $('#k-auswahl');
+    leiste.textContent = '';
+    liste.forEach((w, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.nr = String(i + 1);
+      b.textContent = w.text + (geraet === 'touch' ? '' : ` (${i + 1})`);
+      b.style.setProperty('--sym', `var(--sym-${symbolName(w.symbol)})`);
+      leiste.appendChild(b);
+    });
+    leiste.classList.toggle('versteckt', !liste.length);
   }
+  // (die Leiste löst bei der Berührung aus wie alle Knöpfe des Spielbilds)
+  $('#k-auswahl').addEventListener('pointerdown', (e) => {
+    const b = e.target instanceof Element ? e.target.closest('button') : null;
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    aktion('angebot', Number(b.dataset.nr));
+  });
   // Sprechblase über einem Dorfbewohner (Bildschirmkoordinaten)
   let blaseText = null;
   function setzeSprechblase(text, x = 0, y = 0) {
@@ -153,7 +190,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   function meldung(text, art = '', dauer = 4500) {
     const el = h(`<div class="meldung ${art}"></div>`);
     el.textContent = text;
-    const kasten = $('#meldungen');
+    const kasten = meldungenEl;
     kasten.append(el);
     while (kasten.children.length > 3) kasten.firstElementChild.remove();
     setTimeout(() => el.remove(), dauer);
@@ -169,7 +206,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
 
   // --- Start ---
   function zeigeStart(hatStand) {
-    start.classList.remove('versteckt');
+    start.classList.remove('versteckt', 'unter-menue');
     hud.classList.add('versteckt');
     $('#start-text').textContent = 'Ein Knappe, ein Übungsplatz, ein Stück Land zum Erkunden.';
     $('#start-balken').classList.add('versteckt');
@@ -177,9 +214,9 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     $('#s-fortsetzen').classList.toggle('versteckt', !hatStand);
     $('#s-neu').classList.toggle('haupt', !hatStand);
   }
-  $('#s-fortsetzen').addEventListener('click', () => aktion('fortsetzen'));
-  $('#s-neu').addEventListener('click', () => aktion('baukasten'));
-  $('#s-code').addEventListener('click', () => { zeigeMenue('code'); });
+  tippe($('#s-fortsetzen'), () => aktion('fortsetzen'));
+  tippe($('#s-neu'), () => aktion('baukasten'));
+  tippe($('#s-code'), () => { zeigeMenue('code'); });
   function zeigeSpiel() {
     start.classList.add('versteckt');
     hud.classList.remove('versteckt');
@@ -247,13 +284,10 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       <div class="zeile"><label for="e-stumm">Ton aus</label><input id="e-stumm" type="checkbox"></div>
       <div class="zeile"><label for="e-empf">Kamera-Empfindlichkeit</label><input id="e-empf" type="range" min="0.4" max="2" step="0.1"></div>
       <div class="zeile"><label for="e-kamerafolgt">Kamera folgt der Blickrichtung</label><input id="e-kamerafolgt" type="checkbox"></div>
+      <div class="zeile"><label for="e-figursteuerung">Steuerung nach Blickrichtung der Figur<small class="unter">Stick hoch: vorwärts, runter: rückwärts, zur Seite: drehen</small></label><input id="e-figursteuerung" type="checkbox"></div>
       <div class="zeile"><label for="e-nacht">Nachthelligkeit</label><input id="e-nacht" type="range" min="${CONFIG.nacht.helligkeitMin}" max="${CONFIG.nacht.helligkeitMax}" step="0.1"></div>
       <div class="zeile"><label for="e-tag">Dauer einer Spielstunde</label><select id="e-tag">
         ${CONFIG.zeit.stundenDauerWahl.map((m) => `<option value="${m}">${m} ${m === 1 ? 'Minute' : 'Minuten'}${m * 60 === STANDARD_STUNDE ? ' (Standard)' : ''}</option>`).join('')}</select></div>
-      <div class="zeile"><label for="e-wetter">Wetter (zum Testen)</label><select id="e-wetter">
-        <option value="auto">von selbst</option>${Object.entries(CONFIG.wetter.lagen).map(([id, l]) => `<option value="${id}">${l.name}</option>`).join('')}</select></div>
-      <div class="zeile"><label>Jahreszeit (zum Testen)</label><button data-a="jahreszeitWeiter" type="button">Zur nächsten Jahreszeit</button></div>
-      <div class="zeile"><label>Dorf (zum Testen)</label><button data-a="zumDorf" type="button">Zum Dorf</button></div>
       <div class="zeile"><label for="e-fell">Pferd: Fell</label><select id="e-fell">
         ${Object.entries(FELLFARBEN).map(([id, f]) => `<option value="${id}">${f.name}</option>`).join('')}</select></div>
       <div class="zeile"><label for="e-maehne">Pferd: Mähne und Schweif</label><select id="e-maehne">
@@ -265,11 +299,12 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       <p class="klein">iPad / Touch</p>
       <dl class="steuerung">
         <dt>Stick unten links</dt><dd>laufen (fest verankert, reagiert nur innerhalb des Rings; jede Auslenkung ergibt Lauftempo)</dd>
-        <dt>Übriges Bild</dt><dd>wischen: umsehen</dd>
+        <dt>Übriges Bild</dt><dd>wischen: umsehen; zwei Finger auseinander: heranzoomen, zusammen: wegzoomen</dd>
         <dt>Sprung · Schleichen</dt><dd>Tasten unten rechts</dd>
         <dt>Sprint</dt><dd>Taste links neben „Sprung“: antippen schaltet ein und wieder aus; endet auch nach ${CONFIG.bewegung.sprintNachlaufSek} s Stillstand und bei leerer Ausdauer</dd>
         <dt>Aufsitzen · Absteigen</dt><dd>Taste rechts über den Bewegungstasten, erscheint am Pferd</dd>
-        <dt>Aktion</dt><dd>Taste darüber, erscheint an Dingen, Türen, Sitzen und Leuten (aufheben, setzen, öffnen, ansprechen)</dd>
+        <dt>Aktion</dt><dd>Taste darüber, erscheint an Dingen, Türen, Sitzen, Tieren und Leuten, mit Symbol und Beschriftung; sind mehrere Aktionen möglich, stehen die weiteren darüber (etwa „Hand schütteln“)</dd>
+        <dt>Tasche</dt><dd>Taste oben rechts: Gegenstände ansehen, in die Hand nehmen, benutzen, essen, ablegen; was die Figur in der Hand hält, bietet passende Aktionen an</dd>
         <dt>Reiten</dt><dd>Stick leicht: Schritt, voll: Trab; „Galopp“ (Sprint-Taste); „Sprung“</dd>
         <dt>Fackel · Sicht · Menü</dt><dd>Tasten oben rechts</dd>
         <dt>Pfiff</dt><dd>Taste oben rechts: ruft das Pferd</dd>
@@ -277,11 +312,13 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       <p class="klein">Tastatur und Maus</p>
       <dl class="steuerung">
         <dt>W A S D / Pfeile</dt><dd>laufen</dd>
-        <dt>Maus</dt><dd>umsehen (vorher ins Bild klicken)</dd>
+        <dt>Maus</dt><dd>umsehen (vorher ins Bild klicken); Mausrad: zoomen</dd>
         <dt>R</dt><dd>Sprint ein/aus</dd>
         <dt>C</dt><dd>schleichen ein/aus</dd>
         <dt>Leertaste</dt><dd>springen</dd>
         <dt>E</dt><dd>Aktion (aufheben, setzen, öffnen, ansprechen); am Pferd: aufsitzen, im Sattel: absteigen</dd>
+        <dt>1 bis 3</dt><dd>weitere Aktion aus der Auswahlleiste (außerhalb von Gesprächen)</dd>
+        <dt>T</dt><dd>Tasche</dd>
         <dt>Reiten</dt><dd>W: Schritt, mit Umschalt: Trab, R: Galopp, Leertaste: Sprung</dd>
         <dt>F</dt><dd>Fackel ein/aus</dd>
         <dt>V</dt><dd>Ego-/Schulterperspektive</dd>
@@ -292,6 +329,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
         <dt>1 bis 4</dt><dd>Antwort im Gespräch wählen</dd>
         <dt>I</dt><dd>Diagnoseanzeige</dd>
       </dl>
+      <p class="klein">Einstellung „Steuerung nach Blickrichtung der Figur“: Stick bzw. W und S gehen vorwärts und rückwärts in Blickrichtung der Figur, links und rechts dreht sie sich; die Kamera folgt von selbst.</p>
       <div class="knoepfe"><button data-s="haupt" type="button">Zurück</button></div>`,
   };
   let vomStart = false;
@@ -302,7 +340,10 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     if (menueSeite === null) vomStart = !start.classList.contains('versteckt');
     menueSeite = seite;
     tafel.innerHTML = SEITEN[seite]();
+    tafel.scrollTop = 0;
     menue.classList.remove('versteckt');
+    // (vom Startbildschirm aus: Die Seite deckt ihn ganz ab, sein Blatt scheint nicht durch)
+    start.classList.toggle('unter-menue', vomStart);
     if (seite === 'einstellungen') fuelleEinstellungen();
     if (eigeneSeiten[seite] && eigeneSeiten[seite].eingerichtet) eigeneSeiten[seite].eingerichtet(tafel);
   }
@@ -314,7 +355,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     if (def.start) {
       const b = document.createElement('button');
       b.type = 'button'; b.textContent = def.start; b.id = `s-${id}`;
-      b.addEventListener('click', () => zeigeMenue(id));
+      tippe(b, () => zeigeMenue(id));
       $('#start-knoepfe').appendChild(b);
     }
   }
@@ -327,11 +368,10 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     $('#start-balken').firstElementChild.style.transform = `scaleX(${Math.max(0, Math.min(1, anteil))})`;
     if (anteil < 1) $('#start-text').textContent = `Das Spiel wird geladen … ${Math.round(anteil * 100)} %`;
   }
-  function schliesseMenue() { menue.classList.add('versteckt'); menueSeite = null; }
+  function schliesseMenue() { menue.classList.add('versteckt'); menueSeite = null; start.classList.remove('unter-menue'); }
 
-  tafel.addEventListener('click', (e) => {
-    const b = e.target instanceof HTMLElement ? e.target.closest('button') : null;
-    if (!b) return;
+  // Knöpfe der Tafel lösen beim Antippen aus (Loslassen ohne Wischen), nicht beim Klick (Etappe M1)
+  tippbar(tafel, (t) => (t instanceof Element ? t.closest('button') : null), (b) => {
     if (b.dataset.s) zeigeMenue(b.dataset.s);
     else if (b.dataset.a) aktion(b.dataset.a, b.dataset.w);
   });
@@ -343,9 +383,9 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     $('#e-stumm').checked = e.stumm;
     $('#e-empf').value = e.empfindlichkeit;
     $('#e-kamerafolgt').checked = !!e.kameraFolgt;
+    $('#e-figursteuerung').checked = !!e.figurSteuerung;
     $('#e-nacht').value = e.nachtHelligkeit;
     $('#e-tag').value = String(e.stundenDauer);
-    $('#e-wetter').value = wetterFest() || 'auto';
     const pf = pferdFarbe();
     $('#e-fell').value = pf.fell; $('#e-maehne').value = pf.maehne;
     $('#e-hinweise').checked = e.hinweise;
@@ -384,7 +424,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     setzeWetterQuelle(fn) { wetterFest = fn; },
     setzeInventarQuelle(fn) { inventarQuelle = fn; }, aktualisiereInventar,
     stick: $('#stick'),
-    meldung, hinweis, verbergeHinweis,
+    meldung, hinweis, verbergeHinweis, meldungen: meldungenEl,
     zeigeStart, zeigeSpiel, startFehler, zeigeMenue, schliesseMenue,
     setzeEinstellungen(e) { einstellungen = e; },
     get menueOffen() { return menueSeite !== null; },

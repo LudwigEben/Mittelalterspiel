@@ -76,6 +76,7 @@ export default {
     // --- Ablauf: auswerfen, warten, anschlagen ---
     function ring(o, staerke, groesse) { if (K.ringe) K.ringe.ring(o.x, o.pegel, o.z, staerke, groesse); }
     I.registriere('angeln', {
+      symbol: 'angel',
       text: () => (stelle ? 'Angel auswerfen' : null),
       anker: () => ({ x: f.pos.x, z: f.pos.z, gier: stelle ? stelle.gier : f.gier }),
       ablauf(c) {
@@ -136,6 +137,7 @@ export default {
 
     // --- Braten: den Fisch am Stecken über die Glut halten ---
     I.registriere('braten', {
+      symbol: 'feuer',
       text: () => (hat('fisch') ? 'Fisch braten' : null),
       naehe: 1.15,
       ablauf(c) {

@@ -258,3 +258,13 @@ Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichti
 - **Vorbereitung (M0):** Ausgangsstand Commit `14e147a`: `npm test` mit allen 21 Läufen bestanden (833 Einzelprüfungen,
   41 Minuten). Auftrag unter `experiment/auftraege/M-auftrag.md` abgelegt, Abschnitt „Modellwechsel“ übernommen, Plan
   um M0 bis M10 ergänzt. Einzelheiten: `experiment/etappen/M0-vorbereitung.md`.
+- **Bedienung und Steuerung (M1, Version 0.5.0):** Tasche (Knopf oben rechts, Taste T) mit allen Gegenständen,
+  Pfennigen und Ausrüstung; Gegenstände in die rechte Hand nehmen (die Fackel steckt jetzt links), daraus essen, trinken,
+  Feuer anlegen; Becher in der Grundausstattung. Aktionsknopf mit Symbol je Lage und Auswahlleiste für weitere Aktionen
+  (Tasten 1 bis 3), Aktionsregister mit „Hand schütteln“ und „Umarmen“ als Bewegung beider Figuren. Zoom mit zwei Fingern
+  und Mausrad bis zum Fernblick aus Augenhöhe. Figurbezogene Steuerung als Einstellung (zu Fuß und zu Pferd);
+  „Kamera folgt der Blickrichtung“ ohne Rückkopplung. Testhilfe „Zeit, Wetter und Ruf“ im Hauptmenü. Erklärung beim
+  ersten Öffnen des Kodex. Bedienungsbefunde der Gegenprüfung behoben (Berührung statt Klick, Meldungen über Tafeln,
+  „Über das Spiel“, Mühle, Startbildschirm, Fotomodus, 44 Bildpunkte, Anbindebalken, nichts durch Hauswände anwählbar).
+  Abweichungen von der `CLAUDE.md`: Die Testhilfen der Einstellungen stehen jetzt in einem eigenen Menü; „Zur nächsten
+  Jahreszeit“ springt ohne Zeitraffer. Keine fremden Dateien. Einzelheiten: `experiment/etappen/M1-bedienung.md`.

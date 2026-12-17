@@ -225,6 +225,7 @@ export default {
       return false;
     }
     I.registriere('feueranlegen', {
+      symbol: 'feuer',
       text: () => null,
       anker: () => ({ x: f.pos.x, z: f.pos.z, gier: f.gier }),
       ablauf(c) {
@@ -241,6 +242,7 @@ export default {
       zurMitte(q, 0.22, S.hand[r]); S.handGewicht[r] = k;
     }
     I.registriere('lagerfeuer', {
+      symbol: 'feuer',
       text(ziel) {
         const q = ziel.q;
         if (q.zustand === 'erloschen') return hat('holzscheit') ? 'Feuer neu entfachen' : null;
@@ -267,6 +269,7 @@ export default {
 
     // --- Sitzstein: am Feuer rasten (Zeitraffer um eine Stunde; Bedienelement oder Stick beendet es) ---
     I.registriere('lagerrast', {
+      symbol: 'sitzen',
       text: (ziel) => (ziel.q.zustand === 'brennt' ? 'Am Feuer rasten' : 'Hinsetzen'),
       anker(ziel) { const q = ziel.q, gier = Math.atan2(q.x - q.sitzX, q.z - q.sitzZ); return { x: q.sitzX + Math.sin(gier) * 0.42, z: q.sitzZ + Math.cos(gier) * 0.42, gier }; },
       ablauf(c) {

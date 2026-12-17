@@ -1,0 +1,20 @@
+/* Tasche (Etappe M1): Gegenstände als Kacheln mit Symbol, Kopfzeile mit Pfennigen bleibt beim Rollen stehen */
+.tafel:has(.tasche) { width: min(720px, 100%); padding: 18px 22px; }
+.tasche .kopf { position: sticky; top: -18px; z-index: 3; display: flex; align-items: center; gap: 14px; margin: -18px -22px 10px; padding: 12px 22px 10px; background: var(--blatt) var(--koernung); border-bottom: 1px solid rgba(140, 42, 26, 0.55); }
+.tasche .kopf h2 { margin: 0; padding: 0; border: 0; }
+.tasche .kopf .summe { margin: 0 auto 0 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tasche .kopf .summe small { color: var(--tinte-matt); font-size: 14px; }
+.tasche .kopf button { min-height: 46px; min-width: 112px; }
+.tasche .muenze { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 38% 35%, #f3e3b0, #c9a54e 55%, #8a6a24); box-shadow: inset 0 0 0 2px rgba(110, 80, 24, 0.55); }
+.tasche .hand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.tasche .hand button { min-height: 44px; padding: 6px 14px; }
+.tasche .kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.tasche .kachel { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 92px; padding: 8px 6px; text-align: center; line-height: 1.15; }
+.tasche .kachel i { display: block; width: 34px; height: 34px; background: currentColor; -webkit-mask: var(--sym) center / contain no-repeat; mask: var(--sym) center / contain no-repeat; }
+.tasche .kachel span { font-size: 15px; }
+.tasche .kachel small { font-size: 13.5px; color: var(--tinte-matt); }
+.tasche .kachel em { position: absolute; top: 4px; right: 5px; font-size: 11.5px; font-style: normal; padding: 0 5px; border-radius: 3px; background: var(--rubrik); color: var(--auf-akzent); }
+.tasche .kachel.gewaehlt { outline: 3px solid var(--rubrik); outline-offset: -1px; }
+.tasche .wahl { margin: 12px 0 4px; padding: 10px 12px; border: 1px solid var(--rand); border-left: 3px solid var(--rubrik); border-radius: 3px; background: rgba(255, 250, 232, 0.45); }
+.tasche .wahl h3 { margin: 0 0 4px; }
+.tasche .wahl .knoepfe button { min-height: 46px; }

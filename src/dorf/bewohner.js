@@ -164,8 +164,9 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
     if (r.art === 'schmied') {
       const hammer = new THREE.Mesh(fuege([farbig(glatt(new THREE.BoxGeometry(0.035, 0.3, 0.035).translate(0, -0.66, 0)), 0x5a432e), farbig(glatt(new THREE.BoxGeometry(0.07, 0.08, 0.16).translate(0, -0.8, 0)), 0x36363a)]), material);
       m.arme[0].add(hammer);
+      hammer.name = 'hammer'; b.werkzeug = hammer;     // (Etappe M1: bei Gesten weggelegt)
     } else if (r.art === 'wasser') {
-      m.arme[1].add(new THREE.Mesh(fuege([farbig(glatt(new THREE.CylinderGeometry(0.13, 0.1, 0.22, 9, 1, true).translate(0, -0.72, 0)), 0x7a5a3a), farbig(glatt(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 9).translate(0, -0.82, 0)), 0x5a4230), farbig(glatt(new THREE.TorusGeometry(0.12, 0.008, 4, 10, Math.PI).translate(0, -0.61, 0)), 0x5a4230)]), material));
+      m.arme[1].add(b.eimer = new THREE.Mesh(fuege([farbig(glatt(new THREE.CylinderGeometry(0.13, 0.1, 0.22, 9, 1, true).translate(0, -0.72, 0)), 0x7a5a3a), farbig(glatt(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 9).translate(0, -0.82, 0)), 0x5a4230), farbig(glatt(new THREE.TorusGeometry(0.12, 0.008, 4, 10, Math.PI).translate(0, -0.61, 0)), 0x5a4230)]), material));
     }
     b.ziel = { art: 'bewohner', id: d.id, x: b.pos.x, y: b.pos.y, z: b.pos.z, r: B.ansprechWeite, bewohner: b, aktiv: true };
     gruppe.add(m.wurzel);
@@ -264,6 +265,9 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
           a.rotation.x = ziel;
         } else a.rotation.x += (ziel - a.rotation.x) * (1 - Math.exp(-dt * 9));
       });
+      // Experiment (Etappe M1): Eine Geste (Hand schütteln, umarmen …) stellt Arme und Haltung, solange sie läuft;
+      // gibt sie false zurück, ist sie vorbei
+      if (b.geste) { let weiter = false; try { weiter = b.geste(b, m, dt) !== false; } catch (e) { console.error('Geste:', e); } if (!weiter) b.geste = null; }
       b.kopfGier += ((nah ? Math.max(-1.1, Math.min(1.1, winkelDiff(b.gier, Math.atan2(fx, fz)))) : 0) - b.kopfGier) * (1 - Math.exp(-dt * 5));
       m.kopf.rotation.y = b.kopfGier;
       m.koerper.position.y = geht ? Math.abs(s) * 0.025 : 0;

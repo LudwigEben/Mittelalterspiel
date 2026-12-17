@@ -49,6 +49,6 @@ export default {
       dorfWeite: 170,        // m: Schwalben nur, wenn die Figur so nah am Dorf ist
     },
     // Füttern und Streicheln
-    zuwendung: { naehe: 1.15, dauer: 2.2, bekanntSek: 600 },
+    zuwendung: { naehe: 1.15, dauer: 2.2, bekanntSek: 600, namen: { hund: 'Hund', schaf: 'Schaf', rind: 'Rind' } },   // (namen: Beschriftung „… streicheln“, Etappe M1)
   },
 };

@@ -45,6 +45,7 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
     galoppLeer: false,              // Galopp endete in diesem Bild, weil die Ausdauer leer ist
     abgesprungen: false, gelandet: false,   // je ein Bild lang
     strecke: 0,
+    rueckwaerts: false,             // tritt zurück (figurbezogene Steuerung, Etappe M1); tempo zählt dann rückwärts
   };
   const g = { x: 0, z: 0 }, p = { x: 0, z: 0 };
   let sprung = null;                // { t, dauer, hoehe }
@@ -71,7 +72,7 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
   function setze(x, zz, gier = 0) {
     z.pos.set(x, gelaende.hoehe(x, zz), zz);
     z.gier = gier; z.tempo = 0; z.drehrate = 0; z.gang = 'stand'; z.wunsch = 'stand';
-    z.sprungY = 0; z.springt = false; z.sprungAnteil = 0; sprung = null;
+    z.sprungY = 0; z.springt = false; z.sprungAnteil = 0; sprung = null; z.rueckwaerts = false;
     z.schwimmt = false; z.schwimmAnteil = 0; z.neigung = 0; z.blockiert = false;
     artX = Infinity; auslauf = null; z.bremsung = 0; hoehenVersatz = 0; z.sichtY = z.pos.y; z.aufStufen = false;
     // steht es im tiefen Wasser (geladener Spielstand), schwimmt es sofort
@@ -100,6 +101,9 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
       staerke = Math.min(1, Math.hypot(e.x, e.y));
       if (staerke > 0.01) { const l = Math.hypot(wx, wz); wx /= l; wz /= l; }
     }
+    // Zurücktreten (Etappe M1): langsam rückwärts, ohne zu lenken; erst aus dem Stand
+    const zurueck = !!(e && e.zurueck) && !z.anhalten && !z.schwimmt && !sprung && (z.rueckwaerts || z.tempo < 0.15);
+    if (zurueck) { staerke = 0; }
     const lenkt = staerke > 0.01 && !z.anhalten;
     if (z.anhalten) staerke = 0;
 
@@ -165,7 +169,13 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
     // Tempo nähert sich dem Ziel. Ohne Bewegungseingabe läuft das Pferd zügig und ohne Ruck aus:
     // Das Tempo fällt in der vorgesehenen Zeit weich (ohne Sprung in der Verzögerung) auf null.
     const vorher = z.tempo;
-    if (!sprung) {
+    if (zurueck || z.rueckwaerts) {
+      // Zurücktreten: langsamer Schritt rückwärts; ohne Eingabe bleibt es gleich stehen
+      const zielR = zurueck ? CONFIG.steuerung.pferdRueckwaerts : 0;
+      z.tempo += klemme(zielR - z.tempo, -P.bremsen * dt, 1.5 * dt);
+      if (z.tempo <= 0.02 && !zurueck) { z.tempo = 0; z.rueckwaerts = false; } else z.rueckwaerts = true;
+      auslauf = null;
+    } else if (!sprung) {
       if (ziel === 0 && !z.schwimmt && z.tempo > 0) {
         if (!auslauf) auslauf = { v0: z.tempo, t: 0, dauer: auslaufDauer(z.tempo) / Math.max(0.35, z.griff) };
         auslauf.t += dt;
@@ -213,15 +223,16 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
       if (u >= 1) { sprung = null; z.springt = false; z.sprungY = 0; z.sprungAnteil = 0; z.gelandet = true; }
     }
 
-    // Bewegung in Blickrichtung
-    let nx = z.pos.x + fx * z.tempo * dt, nz = z.pos.z + fz * z.tempo * dt;
+    // Bewegung in Blickrichtung (beim Zurücktreten entgegen)
+    const rich = z.rueckwaerts ? -1 : 1;
+    let nx = z.pos.x + fx * z.tempo * dt * rich, nz = z.pos.z + fz * z.tempo * dt * rich;
 
     // Zu steile Hänge sind nicht begehbar
     if (!z.schwimmt && !sprung && z.tempo > 0) {
-      const vx = nx + fx * P.kreisAbstand, vz = nz + fz * P.kreisAbstand;
+      const vx = nx + fx * P.kreisAbstand * rich, vz = nz + fz * P.kreisAbstand * rich;
       gelaende.gefaelle(vx, vz, g);
       const n = Math.hypot(g.x, g.z);
-      if (n > maxSteigung && g.x * fx + g.z * fz > 0) { nx = z.pos.x; nz = z.pos.z; z.gesperrt = 'steil'; }
+      if (n > maxSteigung && (g.x * fx + g.z * fz) * rich > 0) { nx = z.pos.x; nz = z.pos.z; z.gesperrt = 'steil'; }
     }
     // Rand des Geländes
     const rand = grenze - P.kreisAbstand;
@@ -247,7 +258,7 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
     }
 
     // Wie weit kam es tatsächlich voran? Vor einem Hindernis bleibt es stehen, statt hineinzulaufen.
-    const soll = z.tempo * dt, ist = (nx - altX) * fx + (nz - altZ) * fz;
+    const soll = z.tempo * dt, ist = ((nx - altX) * fx + (nz - altZ) * fz) * rich;
     z.blockiert = soll > 1e-5 && (ist < soll * 0.5 || z.gesperrt !== null);
     if (z.blockiert) z.tempo = Math.min(z.tempo, Math.max(0, ist) / dt + 0.4);
     z.pos.x = nx; z.pos.z = nz;
@@ -276,7 +287,7 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
 
     // Gangart nach dem tatsächlichen Tempo
     const v = z.tempo;
-    z.gang = z.schwimmt ? 'schwimmen' : v < 0.1 ? 'stand' : v < (P.schritt + P.trab) / 2 ? 'schritt' : v < (P.trab + P.galopp) / 2 ? 'trab' : 'galopp';
+    z.gang = z.schwimmt ? 'schwimmen' : v < 0.1 ? 'stand' : z.rueckwaerts || v < (P.schritt + P.trab) / 2 ? 'schritt' : v < (P.trab + P.galopp) / 2 ? 'trab' : 'galopp';
     z.strecke += Math.hypot(z.pos.x - altX, z.pos.z - altZ);
 
     // Ausdauer: Schritt und Trab kosten nichts, nur Galopp (bergauf mehr), schwieriger Untergrund und Schwimmen

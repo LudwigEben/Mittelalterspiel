@@ -135,7 +135,7 @@ export default {
     K.ui.hud.appendChild(feld);
     const g = { b: null, wer: null, optionen: [], handel: false, x: null, y: null };
     // (im Gespräch stehen die Meldungen unten in der Mitte, damit sie das Auswahlfeld nicht verdecken)
-    const meldungen = K.ui.hud.querySelector('#meldungen');
+    const meldungen = K.ui.meldungen;
     let anstehend = null;
     const nameVon = (wer) => (LEUTE[wer] ? `${LEUTE[wer].name}, ${LEUTE[wer].rolle}` : '');
     // Satz in der Sprechblase; lange Sätze bleiben länger stehen
@@ -309,6 +309,7 @@ export default {
     const stellen = [];
     const stelleFrei = (t) => (z.geholt[t.id] === undefined || z.geholt[t.id] < heute()) && (t.sache !== 'apfel' || K.jahr.werte.jahreszeit === 'herbst');
     K.interaktion.registriere('sammeln', {
+      symbol: (t) => (t.sache === 'holzscheit' ? 'holz' : t.sache === 'apfel' ? 'apfel' : 'hand'),
       text: (t) => (stelleFrei(t) ? t.text : null), naehe: 0.5,
       ablauf: (c) => bueckAblauf(c, (t) => {
         z.geholt[t.id] = heute(); zeigeStelle(t, false); nimm(t.sache);
@@ -389,6 +390,7 @@ export default {
     const beutelDa = () => wartetAuf('fund') && !hat('fundbeutel');
     const fundZiel = K.interaktion.fuegeZielHinzu({ art: 'fund', id: 'fundbeutel', x: fund.x, y: beutelNetz.position.y, z: fund.z, r: 1.4 });
     K.interaktion.registriere('fund', {
+      symbol: 'tasche',
       text: () => (beutelDa() ? 'Beutel aufheben' : null), naehe: 0.5,
       ablauf: (c) => bueckAblauf(c, () => { nimm('fundbeutel'); melde(TEXTE.fund, 'gut'); ereignis('fund'); }),
     });
@@ -439,6 +441,7 @@ export default {
     const nachts = () => { const u = uhrzeit(); return u >= FW.ab || u < FW.bis; };
     K.interaktion.fuegeZielHinzu({ art: 'feuerwache', id: 'feuerwache', x: feuerOrt.x, y: gel.hoehe(feuerOrt.x, feuerOrt.z), z: feuerOrt.z, r: 2.0, vorrang: 1.2 });
     K.interaktion.registriere('feuerwache', {
+      symbol: 'feuer',
       text: () => (wartetAuf('feuerGehuetet') && nachts() ? 'Feuer hüten' : null),
       anker: () => ({ x: wachOrt.x, z: wachOrt.z, gier: 0 }),
       ablauf(c) {
@@ -475,6 +478,7 @@ export default {
       return b;
     })();
     K.interaktion.registriere('leute', {
+      symbol: 'sprechen',
       text: () => 'Ansprechen', naehe: 1.2,
       ablauf(c) { const b = c.ziel.bewohner; sage(b, TEXTE[b.rolle][b.satz++ % TEXTE[b.rolle].length]); anstehend = b; return true; },
     });

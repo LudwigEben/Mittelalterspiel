@@ -24,7 +24,7 @@ const SEITEN = {
   zeit: ['[data-a="rasten"]', '[data-a="warten"]'],
   code: ['#code-feld', '[data-a="codeErzeugen"]', '[data-a="codeEinlesen"]'],
   inventar: ['#i-summe', '#i-last', '#i-sachen', '[data-teil]', '[data-kleidung]'],
-  einstellungen: ['#e-qualitaet', '#e-laut', '#e-stumm', '#e-empf', '#e-kamerafolgt', '#e-nacht', '#e-tag', '#e-wetter', '#e-hinweise', '#e-umgebung', '#e-kodexMeldung', '#e-zielanzeige', '#e-anzeigenRuhig', '#e-musik', '#e-musikAus'],
+  einstellungen: ['#e-qualitaet', '#e-laut', '#e-stumm', '#e-empf', '#e-kamerafolgt', '#e-figursteuerung', '#e-nacht', '#e-tag', '#e-hinweise', '#e-umgebung', '#e-kodexMeldung', '#e-zielanzeige', '#e-anzeigenRuhig', '#e-musik', '#e-musikAus'],
   steuerung: ['dl.steuerung'],
   journal: ['.journal', '#j-summe'],
   kodex: ['.kodex', '#kodex-summe', '#kodex-rubriken', '#kodex-eintraege', '#kodex-zurueck'],

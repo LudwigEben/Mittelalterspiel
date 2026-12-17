@@ -1,0 +1,267 @@
+// Tasche und Hand (Etappe M1). Ein Knopf „Tasche“ (Leiste oben rechts, Taste T) öffnet jederzeit ein Fenster mit
+// allem, was die Figur mitführt und besitzt: Gegenstände als Kacheln, Pfennige, getragene Ausrüstung. Aus der Tasche
+// lässt sich ein Gegenstand in die rechte Hand nehmen (Krug, Becher, Angel, Axt, Holzscheit, Brot …), benutzen
+// (etwa „Feuer anlegen“ beim Holzscheit), essen oder ablegen; die Fackel lässt sich dort anzünden und löschen (sie
+// steckt in der linken Hand). Die Ausrüstungswahl des Menüs bleibt als Testhilfe erreichbar.
+// Sinn: Was die Figur in der Hand hält, öffnet am Aktionsknopf passende Aktionen: Brot oder Apfel essen, mit Becher oder
+// Krug am Wasser trinken (erfrischt die Ausdauer), mit dem Holzscheit ein Feuer anlegen; einem Dorfbewohner wird
+// zuerst gereicht, was die Figur in der Hand hält.
+import './tasche.css';
+import { SACHEN, SACHEN_SYMBOL, KLEIDUNG, RUESTUNG, WAFFEN, AUSSTATTUNG_KNAPPE } from '../daten/gegenstaende.js';
+import { HALTEN, HALTUNGEN, handNetz, kannHalten } from '../figur/handgegenstaende.js';
+import { beiBeruehrung } from '../oberflaeche/tippen.js';
+
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const kg = (v) => `${v.toFixed(1).replace('.', ',')} kg`;
+const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
+const weich = (t) => { t = klemme(t, 0, 1); return t * t * (3 - 2 * t); };
+const mische = (a, b, t) => a + (b - a) * t;
+
+export default {
+  id: 'tasche', reihenfolge: 320,
+  erzeuge(K) {
+    const C = K.CONFIG.tasche, BD = K.CONFIG.bedienung, inv = K.inventar, f = K.f, I = K.interaktion;
+    const zustand = { hand: null, gewaehlt: null };
+    const hat = (art) => (art === 'axt' ? (inv.traegt('axt') ? 1 : 0) : inv.zustand.sachen[art] || 0);
+    const frei = () => K.reiten.zustand.zustand === 'frei';
+    const pfennige = () => (K.erweiterungen.auftraege ? K.erweiterungen.auftraege.zustand.pf : 0);
+    const nameVon = (art) => (art === 'axt' ? WAFFEN.axt.name : art === 'fackel' ? 'Fackel' : SACHEN[art] ? SACHEN[art].name : art);
+    const melde = (text, art = '', dauer = 3000) => K.ui.meldung(text, art, dauer);
+    // (die Eimer der Aufträge belegen die rechte Hand: Dann bleibt der gewählte Gegenstand in der Tasche)
+    const eimerInHand = () => hat('eimer') > 0 || hat('wassereimer') > 0;
+
+    // ------------------------------------------------------------------ Hand
+    function nimmInHand(art) {
+      if (!art || !kannHalten(art) || !hat(art)) return false;
+      zustand.hand = art;
+      K.ereignisse.melde('hand', { art });
+      return true;
+    }
+    function leereHand() { if (zustand.hand) { const a = zustand.hand; zustand.hand = null; K.ereignisse.melde('hand', { art: null, vorher: a }); } }
+    // Wer den letzten Gegenstand einer Art abgibt, hat ihn nicht mehr in der Hand
+    function pruefeHand() { if (zustand.hand && !hat(zustand.hand)) leereHand(); }
+
+    // Darstellung: Netz an der rechten Hand, Arm in Tragehaltung, Gegenstand gegen die Armhaltung aufrecht gedreht
+    let netz = null, gewicht = 0;
+    function zeigeHand(dt) {
+      const figur = K.figur;
+      if (!figur) return;
+      const art = zustand.hand;
+      const sichtbar = !!art && frei() && !f.schwimmt && !eimerInHand() && !(K.erweiterungen.angeln && (K.erweiterungen.angeln.lauf || K.erweiterungen.angeln.gruppe.visible));
+      const soll = sichtbar ? handNetz(art) : null;
+      if (netz !== soll) { if (netz && netz.parent) netz.parent.remove(netz); netz = soll; gewicht = 0; }
+      if (netz && netz.parent !== figur.hand) figur.hand.add(netz);
+      if (!netz) return;
+      // (während eines Ablaufs führt die Interaktion die Arme; dann folgt der Gegenstand der Hand, wo sie ist)
+      const ablauf = I.zustand.pose, arm = figur.armRechts, ego = K.kam.zustand.modus === 'ego';
+      gewicht += ((ablauf ? 0 : 1) - gewicht) * (1 - Math.exp(-dt * 9));
+      if (gewicht > 0.002) {
+        const h = ego ? HALTUNGEN.ego : HALTUNGEN[(HALTEN[art] || {}).haltung || 'vorn'];
+        arm.schulter.rotation.x = mische(arm.schulter.rotation.x, h.schulter, gewicht);
+        arm.schulter.rotation.z = mische(arm.schulter.rotation.z, arm.seite * h.aussen, gewicht);
+        arm.ellbogen.rotation.x = mische(arm.ellbogen.rotation.x, h.ellbogen, gewicht);
+      }
+      netz.rotation.set(-(arm.schulter.rotation.x + arm.ellbogen.rotation.x) - figur.rumpf.rotation.x + ((HALTEN[art] || {}).neigung || 0), 0, -arm.schulter.rotation.z);
+    }
+
+    // ------------------------------------------------------------------ Aktionen mit dem Gegenstand in der Hand
+    // (Ziele an der Figur: Sie erscheinen am Aktionsknopf bzw. in der Auswahlleiste, solange sie möglich sind)
+    const spaeter = [];
+    const essZiel = I.fuegeZielHinzu({ art: 'handessen', id: 'handessen', x: 0, y: -999, z: 0, r: 1.5, vorrang: -1, aktiv: false, ueberall: true });
+    const feuerZiel = I.fuegeZielHinzu({ art: 'handfeuer', id: 'handfeuer', x: 0, y: -999, z: 0, r: 1.5, vorrang: -1.5, aktiv: false });
+    const trinkZiel = I.fuegeZielHinzu({ art: 'trinken', id: 'trinken', x: 0, y: -999, z: 0, r: 1.8, vorrang: 0.2, aktiv: false });
+    I.registriere('handessen', {
+      text: () => (zustand.hand && SACHEN[zustand.hand] && SACHEN[zustand.hand].essbar ? `${nameVon(zustand.hand)} essen` : null), symbol: 'essen',
+      anker: () => ({ x: f.pos.x, z: f.pos.z, gier: f.gier }),
+      ablauf(c) {
+        const S = c.pose, r = c.rechts(), m = c.masse(), art = zustand.hand, D = C.essen.dauer;
+        if (c.phase === 'beginn') { if (!art) return true; c.daten.art = art; c.weiter('essen'); }
+        // drei Bissen: die Hand zum Mund und zurück
+        const k = Math.min(1, c.t / 0.35) * Math.min(1, (D - c.t) / 0.35), biss = 0.5 + 0.5 * Math.cos(c.t * (Math.PI * 2 * 3) / D);
+        S.hand[r].set(f.pos.x + Math.sin(f.gier) * (0.16 + 0.1 * (1 - biss)), f.pos.y + m.augen - 0.1 - 0.16 * (1 - biss), f.pos.z + Math.cos(f.gier) * (0.16 + 0.1 * (1 - biss)));
+        S.handGewicht[r] = klemme(k, 0, 1);
+        S.neigung = 0.06;
+        if (c.t >= D) { spaeter.push(() => K.aktion('essen', c.daten.art)); return true; }
+        return false;
+      },
+    });
+    I.registriere('handfeuer', {
+      text: () => (zustand.hand === 'holzscheit' && !K.dorf.innen(f.pos.x, f.pos.z) ? 'Feuer anlegen' : null), symbol: 'feuer',
+      anker: () => ({ x: f.pos.x, z: f.pos.z, gier: f.gier }),
+      ablauf() { spaeter.push(() => K.aktion('feuerAnlegen', 'holzscheit')); return true; },
+    });
+    // Trinken am Wasser: ans Ufer knien, schöpfen, trinken (die Etappe M5 baut den Ablauf aus)
+    let wasser = null;
+    function sucheWasser() {
+      const g = K.gelaende;
+      if (!frei() || !f.amBoden || f.schwimmt || f.wattiefe > 0.35 || K.dorf.innen(f.pos.x, f.pos.z)) return null;
+      for (const dw of [0, 0.5, -0.5]) {
+        const gi = f.gier + dw, sx = Math.sin(gi), sz = Math.cos(gi);
+        for (const d of C.trinken.weiten) {
+          const x = f.pos.x + sx * d, z = f.pos.z + sz * d;
+          if (g.wassertiefe(x, z) < C.trinken.tiefeMin || g.untergrund(x, z) === 'eis') continue;
+          // (Ufer: der letzte Punkt vor dem Wasser, auf dem die Figur noch trocken steht)
+          let ux = f.pos.x, uz = f.pos.z;
+          for (let s = 0; s < d; s += 0.15) { const px = f.pos.x + sx * s, pz = f.pos.z + sz * s; if (g.wassertiefe(px, pz) > 0.05) break; ux = px; uz = pz; }
+          return { x, z, ux, uz, gier: gi, pegel: g.wasserpegel(x, z) };
+        }
+      }
+      return null;
+    }
+    I.registriere('trinken', {
+      text: () => (wasser && (zustand.hand === 'becher' || zustand.hand === 'krug' || hat('becher')) ? 'Wasser trinken' : null), symbol: 'becher',
+      anker: () => (wasser ? { x: wasser.ux, z: wasser.uz, gier: wasser.gier } : { x: f.pos.x, z: f.pos.z, gier: f.gier }),
+      ablauf(c) {
+        const S = c.pose, r = c.rechts(), m = c.masse(), D = C.trinken.dauer, w = c.daten.w || (c.daten.w = wasser);
+        if (!w) return true;
+        if (c.phase === 'beginn') { c.daten.vorher = zustand.hand; if (zustand.hand !== 'krug') { if (hat('becher')) zustand.hand = 'becher'; } c.weiter('knien'); }
+        // knien, schöpfen, zum Mund führen, trinken, aufstehen
+        const t = c.t, knie = t < 0.5 ? weich(t / 0.5) : t > D - 0.5 ? weich((D - t) / 0.5) : 1;
+        S.y -= 0.45 * knie; S.neigung = 0.35 * knie;
+        const fx = Math.sin(f.gier), fz = Math.cos(f.gier);
+        const schoepf = t > 0.5 && t < 1.3 ? Math.sin(Math.PI * (t - 0.5) / 0.8) : 0, mund = t > 1.3 ? weich((t - 1.3) / 0.5) * (t > D - 0.7 ? weich((D - 0.2 - t) / 0.5) : 1) : 0;
+        const hx = mische(f.pos.x + fx * 0.25, w.x - fx * 0.2, schoepf), hz = mische(f.pos.z + fz * 0.25, w.z - fz * 0.2, schoepf), hy = mische(f.pos.y + 0.55, w.pegel + 0.02, schoepf);
+        S.hand[r].set(mische(hx, f.pos.x + fx * 0.16, mund), mische(hy, f.pos.y - 0.45 * knie + m.augen - 0.1, mund), mische(hz, f.pos.z + fz * 0.16, mund));
+        S.handGewicht[r] = Math.max(knie * 0.9, mund);
+        if (t > 1.0 && !c.daten.platsch) { c.daten.platsch = true; if (K.ringe) K.ringe.ring(w.x - fx * 0.2, w.pegel, w.z - fz * 0.2, 0.5, 0.6); }
+        if (t > D - 0.6 && !c.daten.getrunken) {
+          c.daten.getrunken = true;
+          f.ausdauer = Math.min(f.ausdauerMax, f.ausdauer + C.trinken.ausdauer);
+          melde(K.wetter.zustand.temperatur < 6 ? 'Das Wasser ist eiskalt.' : 'Das Wasser ist kühl und erfrischt.', 'gut', 2500);
+          K.ereignisse.melde('getrunken', { wo: 'wasser' });
+        }
+        return t >= D;
+      },
+      ende(c) { if (c.daten && c.daten.vorher !== undefined && zustand.hand === 'becher' && c.daten.vorher !== 'becher') zustand.hand = c.daten.vorher; },
+    });
+
+    // Einem Dorfbewohner reicht die Figur zuerst, was sie in der Hand hält
+    if (I.setzeReichQuelle) I.setzeReichQuelle(() => (zustand.hand && SACHEN[zustand.hand] && SACHEN[zustand.hand].reichbar && hat(zustand.hand) ? zustand.hand : null));
+
+    // ------------------------------------------------------------------ Knopf im Spielbild
+    const knopf = document.createElement('button');
+    knopf.id = 'k-tasche'; knopf.type = 'button'; knopf.textContent = 'Tasche';
+    knopf.style.minWidth = `${BD.tasche.breite}px`;
+    const leiste = K.ui.hud.querySelector('#hud-rechts');
+    if (leiste) leiste.insertBefore(knopf, leiste.children[BD.tasche.stelle] || null);
+    beiBeruehrung(knopf, () => schalte());
+    addEventListener('keydown', (e) => {
+      if (e.code !== 'KeyT' || e.repeat || !K.spiel.laeuft) return;
+      if (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      e.preventDefault(); schalte();
+    });
+    function schalte() {
+      if (!K.spiel.laeuft) return;
+      if (K.ui.seite === 'tasche') { K.aktion('weiter'); return; }
+      if (K.tageslauf.imZeitraffer) return;
+      if (!K.ui.menueOffen) K.aktion('menue');
+      if (K.ui.menueOffen) K.ui.zeigeMenue('tasche');
+    }
+
+    // ------------------------------------------------------------------ Seite „Tasche“
+    function liste() {
+      const aus = [];
+      for (const art of Object.keys(SACHEN)) if (hat(art)) aus.push(art);
+      if (hat('axt')) aus.push('axt');
+      return aus;
+    }
+    function kachel(art) {
+      const n = art === 'axt' ? 1 : hat(art), sym = art === 'axt' ? 'axt' : SACHEN_SYMBOL[art] || 'hand';
+      return `<button type="button" class="kachel${zustand.gewaehlt === art ? ' gewaehlt' : ''}${zustand.hand === art ? ' inhand' : ''}" data-a="tascheWahl" data-w="${art}">
+        <i style="--sym: var(--sym-${sym})"></i><span>${esc(nameVon(art))}</span>${n > 1 ? `<small>× ${n}</small>` : ''}${zustand.hand === art ? '<em>in der Hand</em>' : ''}</button>`;
+    }
+    function wahlKnoepfe(art) {
+      const k = [];
+      if (art === 'fackel') {
+        k.push(`<button type="button" class="haupt" data-a="fackelTasche">${K.fackel.zustand.an ? 'Fackel löschen' : 'Fackel anzünden'}</button>`);
+        return k.join('');
+      }
+      const S = SACHEN[art] || {};
+      if (kannHalten(art)) k.push(zustand.hand === art ? '<button type="button" data-a="handLeer">In die Tasche stecken</button>' : `<button type="button" class="haupt" data-a="handNimm" data-w="${art}">In die Hand nehmen</button>`);
+      if (S.nutzen) k.push(`<button type="button" data-a="${S.nutzen[0]}" data-w="${art}">${esc(S.nutzen[1])}</button>`);
+      if (S.essbar) k.push(`<button type="button" data-a="essen" data-w="${art}">Essen</button>`);
+      if (SACHEN[art] && !S.fest) k.push(`<button type="button" data-a="ablegen" data-w="${art}">Ablegen</button>`);
+      return k.join('');
+    }
+    function wahlText(art) {
+      if (art === 'fackel') return 'Die Fackel steckt am Gürtel. Angezündet trägt die Figur sie in der linken Hand; sie brennt auch im Regen, nur nicht im Wasser.';
+      if (art === 'axt') return `${kg(WAFFEN.axt.kg)}. Ein Werkzeug zum Holzhacken.`;
+      const S = SACHEN[art], t = [kg(S.kg)];
+      if (S.essbar) t.push('Lässt sich essen: Die Ausdauer erholt sich danach eine Weile schneller.');
+      if (art === 'becher' || art === 'krug') t.push('In der Hand: am Ufer eines Bachs oder Teichs Wasser trinken.');
+      if (art === 'holzscheit') t.push('In der Hand oder über „Feuer anlegen“: im Freien ein Lagerfeuer machen.');
+      if (art === 'angel') t.push('Am Ufer zum Wasser blicken: Die Angel lässt sich auswerfen.');
+      if (S.reichbar) t.push('Lässt sich einem Dorfbewohner reichen.');
+      if (S.fest) t.push('Bleibt am Gürtel.');
+      return t.join(' ');
+    }
+    function getragen() {
+      const q = inv.zustand, teile = [];
+      for (const [id, k] of Object.entries(KLEIDUNG)) if (q.kleidung[id]) teile.push(`${k.name} (${k.farben[q.kleidung[id]] ? k.farben[q.kleidung[id]].name : q.kleidung[id]})`);
+      for (const id of q.ausruestung) { const t = RUESTUNG[id] || WAFFEN[id]; if (t) teile.push(t.name); }
+      return teile.join(', ');
+    }
+    K.ui.registriereSeite('tasche', {
+      titel: 'Tasche', hauptmenue: 'Tasche (Gegenstände)',
+      baue() {
+        pruefeHand();
+        const arten = liste();
+        if (zustand.gewaehlt && zustand.gewaehlt !== 'fackel' && !arten.includes(zustand.gewaehlt)) zustand.gewaehlt = null;
+        const w = inv.werte(), pf = pfennige(), g = zustand.gewaehlt;
+        const fackelKachel = `<button type="button" class="kachel${g === 'fackel' ? ' gewaehlt' : ''}${K.fackel.zustand.an ? ' inhand' : ''}" data-a="tascheWahl" data-w="fackel"><i style="--sym: var(--sym-fackel)"></i><span>Fackel</span>${K.fackel.zustand.an ? '<em>brennt</em>' : ''}</button>`;
+        return `<div class="tasche"><div class="kopf"><h2>Tasche</h2><p class="summe"><i class="muenze"></i><b id="tasche-pfennige">${pf} ${pf === 1 ? 'Pfennig' : 'Pfennige'}</b><small>${kg(w.kgSachen)} mitgeführt</small></p><button data-a="weiter" type="button" class="haupt">Schließen</button></div>
+          <p class="hand" id="tasche-hand">${zustand.hand ? `In der rechten Hand: <b>${esc(nameVon(zustand.hand))}</b>` : 'Die rechte Hand ist frei.'}${zustand.hand ? ' <button data-a="handLeer" type="button">In die Tasche stecken</button>' : ''}</p>
+          <div class="kacheln" id="tasche-kacheln">${fackelKachel}${arten.map(kachel).join('')}</div>
+          ${g ? `<div class="wahl" id="tasche-wahl"><h3>${esc(nameVon(g))}</h3><p class="klein">${esc(wahlText(g))}</p><div class="knoepfe">${wahlKnoepfe(g)}</div></div>` : '<p class="klein">Einen Gegenstand antippen: Dann lässt er sich in die Hand nehmen, benutzen, essen oder ablegen.</p>'}
+          <h3>Getragen</h3><p class="klein">${esc(getragen())}</p>
+          <div class="knoepfe"><button data-s="inventar" type="button">Ausrüstung wählen (Testhilfe)</button></div></div>`;
+      },
+    });
+    // Seite nach Änderungen frisch aufbauen (Gegenstände aufgehoben, gegessen, abgelegt …)
+    const auffrischen = () => { if (K.ui.seite === 'tasche') { const t = K.ui.tafel, oben = t.scrollTop; K.ui.zeigeMenue('tasche'); t.scrollTop = oben; } };
+    const alt = K.ui.aktualisiereInventar;
+    K.ui.aktualisiereInventar = () => { alt(); auffrischen(); };
+    for (const name of ['aufgehoben', 'abgelegt', 'gegessen', 'handel', 'gereicht', 'auftrag', 'ruf']) K.ereignisse.an(name, () => { pruefeHand(); auffrischen(); });
+
+    // Grundausstattung: der Becher (auch in älteren Spielständen)
+    function ausstatten() { for (const [art, n] of Object.entries(AUSSTATTUNG_KNAPPE.sachen || {})) while (hat(art) < n) inv.nimm(art); }
+
+    return {
+      zustand, knopf, nimmInHand, leereHand, schalte, zeigeHand, sucheWasser,
+      get netz() { return netz; },
+      schritt(dt) {
+        while (spaeter.length) spaeter.shift()();
+        pruefeHand();
+        // Ziele an der Figur nachführen
+        const da = frei() && !I.aktiv && f.amBoden && !f.schwimmt;
+        essZiel.aktiv = da && !!zustand.hand && !!(SACHEN[zustand.hand] && SACHEN[zustand.hand].essbar);
+        feuerZiel.aktiv = da && zustand.hand === 'holzscheit';
+        for (const z of [essZiel, feuerZiel]) { z.x = f.pos.x + Math.sin(f.gier) * 0.3; z.z = f.pos.z + Math.cos(f.gier) * 0.3; z.y = f.pos.y; }
+        // (während eines Ablaufs bleibt die gefundene Stelle stehen: Der Ablauf „Trinken“ braucht sie)
+        if (!I.aktiv) wasser = da ? sucheWasser() : null;
+        trinkZiel.aktiv = !!wasser && !I.aktiv;
+        if (wasser) { trinkZiel.x = wasser.ux; trinkZiel.z = wasser.uz; trinkZiel.y = f.pos.y; }
+        zeigeHand(dt);
+      },
+      neu() { zustand.hand = null; zustand.gewaehlt = null; ausstatten(); },
+      lies: () => ({ v: 1, hand: zustand.hand }),
+      wende(d) {
+        ausstatten();
+        zustand.gewaehlt = null; zustand.hand = null;
+        if (d && typeof d.hand === 'string' && kannHalten(d.hand) && hat(d.hand)) zustand.hand = d.hand;
+      },
+      aktion(name, wert) {
+        if (name === 'tasche') { schalte(); return true; }
+        if (name === 'tascheWahl') { zustand.gewaehlt = zustand.gewaehlt === wert ? null : String(wert); auffrischen(); return true; }
+        if (name === 'handNimm') { if (nimmInHand(String(wert))) melde(`${nameVon(String(wert))} in der Hand.`, '', 2000); auffrischen(); return true; }
+        if (name === 'handLeer') { leereHand(); auffrischen(); return true; }
+        if (name === 'fackelTasche') {
+          if (f.schwimmt || f.sinkt) melde('Im Wasser lässt sich keine Fackel halten.');
+          else K.ui.setzeFackel(K.fackel.schalte());
+          auffrischen(); return true;
+        }
+        return false;
+      },
+    };
+  },
+};

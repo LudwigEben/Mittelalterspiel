@@ -20,7 +20,7 @@ export function erzeugeJahr(tageslauf) {
     w.name = JAHRESZEITEN[w.jahreszeit];
     const beginn = G[w.jahreszeit], seit = ((f - beginn) % 1 + 1) % 1;
     w.fortschritt = seit / 0.25;
-    w.jahr = 1 + Math.floor((J.startAnteil + (tageslauf.zustand.stunden - CONFIG.zeit.startStunde) / (4 * J.jahreszeitStunden)));
+    w.jahr = 1 + Math.floor((J.startAnteil + (tageslauf.zustand.stunden - CONFIG.zeit.startStunde + (tageslauf.zustand.versatz || 0)) / (4 * J.jahreszeitStunden)));
     // Laub: treibt im Frühling aus, färbt sich im Herbst und fällt bis zum Winter
     const austrieb = glattstufe(G.fruehling + 0.02, G.fruehling + 0.12, f);
     const fall = glattstufe(G.herbst + 0.12, G.winter - 0.01, f);

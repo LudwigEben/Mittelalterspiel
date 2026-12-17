@@ -2,6 +2,8 @@
 // eingesetzt (CSS-Variable --sym-<name>), damit sie die Schriftfarbe des Knopfs annehmen; die Beschriftung der
 // Knöpfe bleibt Text (die Tests und Bildschirmleser lesen ihn weiter).
 const STRICH = "fill='none' stroke='black' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'";
+// (Strich mit eigener Breite: ein Attribut darf in SVG nicht doppelt stehen, sonst bleibt das Symbol leer)
+const strich = (b) => `fill='none' stroke='black' stroke-width='${b}' stroke-linecap='round' stroke-linejoin='round'`;
 
 export const SYMBOLE = {
   // Fackel: Flamme über einem Schaft
@@ -24,6 +26,59 @@ export const SYMBOLE = {
   buch: "<path fill-rule='evenodd' d='M12 6.200C9.400 4.300 5.800 4 2.500 5.100v14.200c3.300-1.100 6.900-.8 9.500 1.100 2.600-1.900 6.200-2.200 9.500-1.100V5.100C18.200 4 14.600 4.300 12 6.200zm-.7 1.600v10.300c-2.100-1.100-4.600-1.400-7-.9V6.600c2.500-.6 5-.200 7 1.200zm1.400 0c2-1.400 4.500-1.800 7-1.200v10.600c-2.400-.5-4.900-.2-7 .9z'/>",
   // Ruf: Schallbögen (Pfiff nach dem Pferd)
   ruf: `<circle cx='5.600' cy='12' r='2.600'/><g ${STRICH}><path d='M11 8.200a5.400 5.400 0 0 1 0 7.600'/><path d='M14.600 5.400a9.400 9.400 0 0 1 0 13.200'/><path d='M18.200 2.800a13.200 13.200 0 0 1 0 18.400'/></g>`,
+  // --- Etappe M1: Tasche und Symbole des Aktionsknopfs ---
+  // Tasche: Beutel mit Tragschlaufe
+  tasche: `<path d='M6.400 9.200h11.200l2.300 9a3.300 3.300 0 0 1-3.200 4.100H7.300a3.300 3.300 0 0 1-3.200-4.100z'/><g ${STRICH}><path d='M8.800 9.200V7.600a3.200 3.200 0 0 1 6.400 0v1.600'/></g>`,
+  // Sprechblase: ansprechen
+  sprechen: "<path d='M4.200 3.600h15.600a2.200 2.200 0 0 1 2.200 2.200v8.800a2.200 2.200 0 0 1-2.200 2.200h-7.400l-5.200 4.200v-4.200H4.200A2.200 2.200 0 0 1 2 14.600V5.800a2.200 2.200 0 0 1 2.200-2.200z'/>",
+  // Handschlag: zwei Unterarme, die Hände greifen ineinander
+  handschlag: `<g ${strich(3)}><path d='M1.800 17.200l5.400-4.600'/><path d='M22.200 17.200l-5.400-4.600'/></g><ellipse cx='12' cy='11.600' rx='5.200' ry='3.400' transform='rotate(-12 12 11.600)'/><rect x='9.600' y='6.800' width='2.200' height='3.400' rx='1.100' transform='rotate(-20 10.700 8.500)'/>`,
+  // Umarmen: zwei Köpfe dicht beieinander über einem gemeinsamen Körper
+  umarmen: "<circle cx='8.600' cy='6.200' r='2.700'/><circle cx='15.400' cy='6.200' r='2.700'/><path d='M3.400 21.400c0-6 3.300-9.600 8.600-9.600s8.600 3.600 8.600 9.600z'/>",
+  // Streicheln: Hand über einem gewölbten Rücken
+  streicheln: `<rect x='7.400' y='2.600' width='2' height='6.800' rx='1'/><rect x='9.900' y='1.800' width='2' height='7.800' rx='1'/><rect x='12.400' y='2.300' width='2' height='7.600' rx='1'/><path d='M6.800 7.800h8.400v2.600a4.200 4.200 0 0 1-4.200 4.200 4.200 4.200 0 0 1-4.200-4.200z'/><g ${STRICH}><path d='M2.400 21c3.400-4 15.800-4 19.200 0'/></g>`,
+  // Geben: Hand mit einer Gabe darauf
+  geben: "<circle cx='13.400' cy='6.200' r='3.400'/><path d='M2.200 13.600h4.400l2.600 1.600h5.400a1.600 1.600 0 0 1 0 3.200H10l5.600.2 5.200-3.800a1.600 1.600 0 0 1 2 2.400l-5.800 4.600H6.600l-4.400-1.600z'/>",
+  // Becher: trinken
+  becher: "<path d='M5.600 3.800h12.800l-1.700 15.200a2.400 2.400 0 0 1-2.400 2.200H9.700a2.400 2.400 0 0 1-2.400-2.200z'/>",
+  // Lagerfeuer: Flamme über gekreuzten Scheiten
+  feuer: "<path d='M12 1.800c.5 2.800 3.900 4 3.900 7.100a3.900 3.900 0 0 1-7.800 0c0-1.800 1.200-2.600 1.600-4.300.9.700 1.200 1.700 1.200 1.700.4-1.300.7-2.900 1.100-4.500z'/><rect x='2.800' y='16.200' width='18.400' height='2.800' rx='1.400' transform='rotate(-13 12 17.600)'/><rect x='2.800' y='16.200' width='18.400' height='2.800' rx='1.400' transform='rotate(13 12 17.600)'/>",
+  // Holz: zwei Scheite
+  holz: "<rect x='2.400' y='12.800' width='19.200' height='4.200' rx='2.100' transform='rotate(-8 12 14.900)'/><rect x='3.600' y='6.200' width='16.800' height='4.200' rx='2.100' transform='rotate(6 12 8.300)'/>",
+  // Axt: Stiel und Blatt
+  axt: `<g ${strich(2.6)}><path d='M6 21.500L16.400 4.600'/></g><path d='M13.600 2.600c2.800-.6 6 .6 7.600 3.200-1.400 2.700-4 4-6.800 3.700z'/>`,
+  // Angel: Rute, Schnur, Schwimmer
+  angel: `<g ${STRICH}><path d='M2.600 21.400L19.400 3.200'/></g><g fill='none' stroke='black' stroke-width='1.400' stroke-linecap='round'><path d='M19.400 3.200c1.400 4.400 1.300 8.800.6 12.600'/></g><ellipse cx='19.900' cy='18' rx='1.600' ry='2.300'/>`,
+  // Glocke
+  glocke: "<path d='M12 2.400a1.500 1.500 0 0 1 1.500 1.500v.7c3 .8 4.600 3.300 4.600 6.500v3.900l2.100 2.400v1.200H3.800v-1.200l2.100-2.400v-3.900c0-3.200 1.600-5.700 4.600-6.500v-.7A1.500 1.500 0 0 1 12 2.400z'/><circle cx='12' cy='20.500' r='1.900'/>",
+  // Tür mit Rundbogen und Ring
+  tuer: "<path fill-rule='evenodd' d='M5.600 22V9.200a6.400 6.400 0 0 1 12.800 0V22zm9.200-8.600a1.200 1.200 0 1 0 .01 0z'/>",
+  // Truhe
+  truhe: "<path d='M2.800 10.400h18.400v9.800H2.800z'/><path d='M2.800 9.200a4 4 0 0 1 4-4h10.400a4 4 0 0 1 4 4z'/>",
+  // Fensterladen: Öffnung mit aufgeklapptem Laden
+  laden: "<path fill-rule='evenodd' d='M3 4h11v16H3zm2.200 2.200v11.600h6.600V6.200z'/><path d='M15.400 4.600l5.600 1.600v11.600l-5.600 1.600z'/>",
+  // Sitzen: Schemel
+  sitzen: "<rect x='3' y='8.600' width='18' height='3.200' rx='1.200'/><rect x='5.200' y='11.400' width='2.400' height='9.800' rx='.8'/><rect x='16.400' y='11.400' width='2.400' height='9.800' rx='.8'/>",
+  // Schlafen: Mondsichel
+  schlafen: "<path d='M15.200 2.600a8.800 8.800 0 1 0 6.400 14A7.200 7.200 0 0 1 15.200 2.600z'/>",
+  // Leiter
+  leiter: "<rect x='5' y='1.800' width='2.400' height='20.400' rx='.8'/><rect x='16.600' y='1.800' width='2.400' height='20.400' rx='.8'/><path d='M7 5h10v2.200H7zm0 5.400h10v2.200H7zm0 5.400h10V18H7z'/>",
+  // Eimer: Wasser schöpfen
+  eimer: `<path d='M4.800 9.400h14.400l-1.700 10.800a2 2 0 0 1-2 1.700H8.500a2 2 0 0 1-2-1.700z'/><g ${strich(2)}><path d='M5.800 9.400a6.200 6.200 0 0 1 12.400 0'/></g>`,
+  // Mühlebrett
+  brett: "<g fill='none' stroke='black' stroke-width='1.900'><rect x='3' y='3' width='18' height='18'/><rect x='7.300' y='7.300' width='9.400' height='9.400'/><path d='M12 3v4.300M12 16.700V21M3 12h4.300M16.700 12H21'/></g>",
+  // Strick mit Schlinge: anbinden
+  zuegel: `<g ${STRICH}><circle cx='8' cy='9' r='4.600'/><path d='M11.400 12.200L21 21.200'/><path d='M3 21.200l4.600-7.400'/></g>`,
+  // Krug mit Henkel
+  krug: `<path d='M8.400 3h7.200v2.400l1.400 1.800c.9 1.200 1.400 2.700 1.400 4.300v6.300a3.200 3.200 0 0 1-3.200 3.200H8.800a3.200 3.200 0 0 1-3.200-3.200v-6.300c0-1.600.5-3.100 1.400-4.300l1.400-1.800z'/><g ${STRICH}><path d='M18.100 9.200c2.500 0 3.300 1.400 3.300 3.200s-1.300 3.300-3.400 3.600'/></g>`,
+  // Apfel
+  apfel: "<path d='M12 7.400c-2-1.300-6.400-1.200-7.800 2.600-1.300 3.700.4 9.600 4.200 11 1.200.4 2.400 0 3.600-.5 1.200.5 2.400.9 3.600.5 3.800-1.400 5.500-7.300 4.200-11-1.400-3.800-5.800-3.900-7.800-2.600z'/><path d='M11.400 7.200c.2-2.100.9-3.700 2.400-4.800l1 .9c-1.300 1-1.800 2.300-2 4z'/><path d='M13 5.200c1.400-1.700 3.600-2 5-1.300-.7 1.600-2.800 2.400-5 1.300z'/>",
+  // Messer
+  messer: "<path d='M3 19.600l9.400-9.400 1.600 1.600-9.400 9.400a1.100 1.100 0 0 1-1.600 0 1.100 1.100 0 0 1 0-1.600z'/><path d='M13.200 9.400L20.800 3c.9 2.400.2 5.600-2.600 8.400l-3.600 1.400z'/>",
+  // Fisch
+  fisch: "<path d='M2.200 12c2.600-3.400 6-5.200 9.600-5.200 3 0 5.600 1.300 7.400 3.400l2.600-2.600v8.800l-2.600-2.600c-1.800 2.100-4.400 3.400-7.400 3.400-3.600 0-7-1.800-9.600-5.200zm5.400-1.600a1.200 1.200 0 1 0 .01 0z' fill-rule='evenodd'/>",
+  // Essen: Brotlaib
+  essen: "<path fill-rule='evenodd' d='M2.400 15.200c0-4.800 4.300-8.200 9.600-8.200s9.600 3.400 9.600 8.200V19H2.400zm5.700-4.900l-1.600 3.100 1.300.7 1.600-3.100zm4.600-.6l-1.300 3.400 1.400.5 1.300-3.400zm4.300.9l-1.200 2.900 1.300.6 1.200-2.900z'/>",
 };
 
 export const symbolAdresse = (name) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'>${SYMBOLE[name]}</svg>`)}")`;

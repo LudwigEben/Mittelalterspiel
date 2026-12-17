@@ -230,11 +230,13 @@ export default {
     const HANDHOEHE = { hund: 0.62, schaf: 0.66, rind: 1.12 }, UNRUHIG = ['weicht', 'heim', 'raus', 'bellt', 'stall'];
     const sachen = () => K.inventar.zustand.sachen;
     K.interaktion.registriere('tier', {
+      symbol(ziel) { return ziel.pferd || (ziel.tier && ziel.tier.art === 'hund' && sachen().brot) ? 'geben' : 'streicheln'; },
       text(ziel) {
         if (ziel.pferd) return K.reiten.zustand.zustand === 'frei' && sachen().apfel && pz.tempo < 0.3 ? 'Apfel geben' : null;
         const t = ziel.tier;
         if (!t.an || t.versteckt || t.tempo > 1.2 || UNRUHIG.includes(t.zustand)) return null;
-        return t.art === 'hund' && sachen().brot ? 'Brot geben' : 'Streicheln';
+        // (Etappe M1: Beschriftung mit dem Tier, etwa „Hund streicheln“)
+        return t.art === 'hund' && sachen().brot ? 'Dem Hund Brot geben' : `${Z.namen[t.art] || 'Tier'} streicheln`;
       },
       naehe: Z.naehe,
       ablauf(c) {
