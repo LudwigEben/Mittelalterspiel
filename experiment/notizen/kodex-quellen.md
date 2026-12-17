@@ -20,13 +20,12 @@ für die mit ◆ markierten Zeilen der Status auf „gesichert“ heben (nur das
 
 ## Vergabe des Status
 
-- **erfunden** (15): der Weiler, seine Bewohner und ihre Namen sowie reine Spielregeln (Ausdauer, Schwimmen, Ruf,
-  geraffte Jahreszeiten, Schnee, Eis, Kälte, Nacht, Feuer und Rauch, Abspringen, Pfiff und Strick, Hofhund, der
-  Kodex selbst).
+- **erfunden** (14): der Weiler, seine Bewohner und ihre Namen sowie reine Spielregeln (Ausdauer, Schwimmen, Ruf,
+  geraffte Jahreszeiten, Schnee, Eis, Kälte, Nacht, Feuer und Rauch, Abspringen, Pfiff und Strick, der Kodex selbst).
 - **Rekonstruktion** (4): Kapelle, Pfostenbau, Herd ohne Schornstein, Glockenzeiten (Annahmen der Etappen E1 und E5).
 - **umstritten** (2): Waffenrock mit Kreuz und Nasalhelm/Topfhelm, beide so von der `CLAUDE.md` vorgegeben
   (Datierung uneinheitlich); die Suche stützt das (Angabe 1244 nur aus einer Fundstelle; Helmformen um 1180 bis 1240).
-- **ungeprüft** (39): alles Übrige.
+- **ungeprüft** (40): alles Übrige.
 
 ## Fundstellen (nur Trefferauszüge gelesen)
 
@@ -58,6 +57,7 @@ für die mit ◆ markierten Zeilen der Status auf „gesichert“ heben (nur das
 ## Nicht nachgeschlagen
 
 Steinhaus auf dem Land, Furt in Ortsnamen, Dorflinde als Versammlungs- und Gerichtsort, Leiter, Bett, Truhe, Backofen,
+Mühlespiel (Alter, Name, Spielgerät), Fischarten und Fischrechte (zu den Arten siehe `src/daten/taetigkeiten.js`),
 Brunnen, Fackel, Äpfel, Mantel und Kapuze, Kettenhemd und Gambeson, Tracht der Bewohner (siehe Etappe E10), Reitpferd,
 Zaum, Baumarten und Waldnutzung, Teich, Fährtenbilder, Jagdrecht, Hase, Fuchs, Kaninchen und Fasan, Größe und Farbe
 des Viehs, Vogelarten, Tageseinteilung ohne Uhr, Gewitter, der Stand des Knappen.

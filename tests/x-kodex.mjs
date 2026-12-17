@@ -157,6 +157,10 @@ try {
     aus.feuerVor = window.T.frei('feuerschlagen');
     s.ereignisse.melde('lagerfeuer', { art: 'genaehrt', id: 'x' }); aus.feuerFalsch = window.T.frei('feuerschlagen');
     s.ereignisse.melde('lagerfeuer', { art: 'entzuendet', id: 'x', x: 0, z: 0 }); aus.feuer = window.T.frei('feuerschlagen');
+    aus.e9Vor = window.T.frei('angeln') || window.T.frei('muehle');
+    s.ereignisse.melde('muehle', { art: 'ende', sieger: 1, einsatz: 0 }); aus.muehleFalsch = window.T.frei('muehle');
+    s.ereignisse.melde('muehle', { art: 'beginn', einsatz: 0 }); s.ereignisse.melde('fang', { art: 'hecht', wo: 'teich' });
+    aus.e9 = window.T.frei('angeln') && window.T.frei('muehle');
     // Tier: Rotwild in Sichtweite (es steht am Waldrand: Der Wald kann dabei schon mit erscheinen)
     aus.waldVor = window.T.frei('wald');
     const hirsch = s.erweiterungen.tiere.tiere.find((t) => t.art === 'hirsch' || t.art === 'hirschkuh');
@@ -175,7 +179,7 @@ try {
   });
   pruefe('Glocke: Die volle Stunde 18 in Hörweite der Kapelle schaltet frei, eine andere Stunde und der Zeitraffer nicht', !mehr.glockeVor && mehr.glocke);
   pruefe('Ausrüstung: Wer den Waffenrock mit Kreuz anlegt, bekommt den Eintrag dazu (Status „umstritten“)', !mehr.rockVor && !!mehr.traegt && mehr.rock, `trägt: ${mehr.traegt}`);
-  pruefe('Ereignis einer anderen Erweiterung: Ein entzündetes Lagerfeuer bringt „Feuer schlagen“, Nachlegen nicht', !mehr.feuerVor && !mehr.feuerFalsch && mehr.feuer);
+  pruefe('Ereignisse der Tätigkeiten (E9): Ein entzündetes Lagerfeuer bringt „Feuer schlagen“ (Nachlegen nicht), ein Fang „Angeln“, eine begonnene Partie „Mühle“', !mehr.feuerVor && !mehr.feuerFalsch && mehr.feuer && !mehr.e9Vor && !mehr.muehleFalsch && mehr.e9);
   pruefe('Tiere und Wald: Rotwild in Sichtweite und eine Stelle tief im Wald schalten ihre Einträge frei', !mehr.wildVor && mehr.wild && !mehr.waldVor && mehr.wald, `Wald bei ${mehr.waldOrt}; ${mehr.hirsch}`);
 
   const jahr = await z(seite, () => {

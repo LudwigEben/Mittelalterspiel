@@ -2,13 +2,13 @@
 
 **Neu** (Erweiterung `src/erweiterungen/kodex.js` + `.css`, Einträge `src/daten/kodex.js`, Stellschrauben
 `src/config/kodex.js`, Fundstellen `experiment/notizen/kodex-quellen.md`)
-- **60 Einträge in acht Rubriken** (Orte 7, Bauen und Wohnen 8, Alltag 12, Kleidung 7, Pferd und Reiten 6, Natur und
+- **60 Einträge in acht Rubriken** (Orte 7, Bauen und Wohnen 7, Alltag 13, Kleidung 7, Pferd und Reiten 6, Natur und
   Tiere 8, Zeit und Wetter 8, Spielregeln 4), je höchstens 60 Wörter, mit Quellenstatus und, wo das Spiel abweicht,
   dem Absatz „Abweichung vom Realismus“. Behandelt wird nur, was es im Experiment gibt; aus E9 sind Lagerfeuer
-  („Feuer schlagen“) sowie Pfiff und Anbinden aufgenommen (Angeln, Mühle, Glockenläuten lagen noch nicht vor).
+  („Feuer schlagen“), Pfiff und Anbinden, Angeln, Mühlespiel und das Läuten der Glocke aufgenommen.
 - **Auslöser** über Ereignisse und Zustände: Haus betreten; Nähe zu Gebäude, Außenanlage, Baum oder Punkt; Ding
   benutzt (Brunnen, Leiter, Bett, Laden, Feuer); Gegenstand aufgehoben; Gespräch; beliebiges Ereignis mit Bedingung
-  (Truhe, Reiten, Handel, Auftrag, Ruf, Lagerfeuer, Pferd); angelegte Kleidung und Rüstung; Tier in Sichtweite;
+  (Truhe, Reiten, Handel, Auftrag, Ruf, Lagerfeuer, Pferd, Fang, Mühle); angelegte Kleidung und Rüstung; Tier in Sichtweite;
   volle Stunde (Glocke); im Takt von 0,4 s geprüfte Zustände (Galopp, Trab, Furt, Schwimmen, Eis, Schnee, Gewitter,
   Nacht, Nacht im Haus, Fackel bei Nacht, Kälte, Sprint, Wald, offenes Feld, Teich, Fährte, 250 Schritte), dazu der
   erste Wechsel der Jahreszeit. Im Zeitraffer wird nichts freigeschaltet. Drei Einträge sind von Anfang an lesbar.
@@ -21,7 +21,7 @@
 - **Spielstand:** Freischaltungen in ihrer Reihenfolge und die Markierungen „neu“ (Codes des Hauptspiels und ältere
   Stände laden mit den drei Einträgen des Anfangs). Neues Ereignis `kodex`; Zugriff `K.erweiterungen.kodex`.
 
-**Quellenstatus:** erfunden 15, Rekonstruktion 4, umstritten 2, ungeprüft 39, **gesichert 0**. Die Websuche lieferte
+**Quellenstatus:** erfunden 14, Rekonstruktion 4, umstritten 2, ungeprüft 40, **gesichert 0**. Die Websuche lieferte
 nur Trefferlisten mit Auszügen; keine Fundstelle ließ sich öffnen und lesen (die Rechner liegen außerhalb der
 Netzfreigabe der Sitzung). Nach der Regel der Etappe bleibt damit alles Historische „ungeprüft“, soweit es nicht
 Annahme (Rekonstruktion), Vorgabe der `CLAUDE.md` (umstritten: Waffenrock mit Kreuz, Helmformen) oder erfunden ist.
@@ -34,8 +34,8 @@ Netzfreigabe voraussichtlich „gesichert“ möglich (dann ist nur das Feld `st
 **Abweichungen von der `CLAUDE.md`:** keine (der Kodex war dort für Stufe 6 vorgesehen und ist hier vorgezogen).
 
 **Weggelassen und Mängel**
-- Kein Eintrag zur Musik (im Experiment gibt es noch keine), zu Angeln, Mühlespiel und Glockenläuten (E9 unfertig).
-- Kein Verweis vom Ding im Spielbild auf seinen Eintrag, keine Suche, keine heutigen Ortsnamen (kein realer Ort).
+- Kein Eintrag zur Musik (es gibt noch keine). Backofen und Hofhund stehen in „Brot und Brei“ und „Vieh im
+  Weiler“, damit es bei 60 Einträgen bleibt. Kein Verweis vom Ding im Spielbild auf seinen Eintrag, keine Suche.
 - „Vieh im Weiler“ erscheint oft zugleich mit dem Weiler; das Rotwild steht am Waldrand und bringt den Wald mit.
 - „Fährte“ zählt nur Tierfährten, nicht die eigenen Fußspuren. Die Lage der Flur steht als Koordinate im Eintrag.
 
