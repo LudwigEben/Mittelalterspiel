@@ -4,6 +4,7 @@ import { SACHEN, KLEIDUNG, RUESTUNG, WAFFEN } from '../daten/gegenstaende.js';
 import './stil.css';
 import { VERSION, STUFE, CONFIG, BAUSTAND, FASSUNG } from '../config.js';
 import { FELLFARBEN, MAEHNENFARBEN } from '../daten/pferde.js';
+import { richteSymboleEin } from './symbole.js';
 
 const STANDARD_STUNDE = CONFIG.zeit.echtSekundenProSpielstunde; // Sekunden, Auslieferungswert
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -19,6 +20,7 @@ function inventarSachen(q) {
 
 export function erzeugeOberflaeche(wurzel, aktion) {
   wurzel.innerHTML = '';
+  richteSymboleEin();
   const hud = h(`<div id="hud" class="versteckt">
     <div id="hud-links"><div id="uhr"></div><div id="umwelt"></div><div id="ausdauer" class="balken" title="Ausdauer"><div id="ausdauer-balken"></div></div>
       <div id="pferd-ausdauer" class="balken versteckt" title="Ausdauer des Pferdes"><div id="pferd-balken"></div><span>Pferd</span></div></div>
@@ -41,6 +43,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     <h1>Mittelalterspiel <small class="fassung">${FASSUNG}</small></h1>
     <p class="klein">Version ${VERSION} · Stufe ${STUFE}: Dorf und Interaktion (Übungsgelände)<br>Stand: ${BAUSTAND}</p>
     <p id="start-text">Das Gelände wird aufgebaut …</p>
+    <div id="start-balken"><div></div></div>
     <div class="liste versteckt" id="start-knoepfe">
       <button class="haupt versteckt" id="s-fortsetzen" type="button">Fortsetzen</button>
       <button id="s-neu" type="button">Neues Spiel</button>
@@ -64,6 +67,13 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   for (const [name, wert] of [['--stick-links', ST.mitteLinks], ['--stick-unten', ST.mitteUnten], ['--stick-radius', ST.radius], ['--stick-fang', ST.fangRadius], ['--stick-knopf', ST.knopfRadius]]) {
     hud.style.setProperty(name, `${wert}px`);
   }
+  // Rückmeldung bei der Berührung: Der getroffene Knopf leuchtet kurz auf (auch Knöpfe der Erweiterungen im HUD)
+  hud.addEventListener('pointerdown', (e) => {
+    const b = e.target instanceof Element ? e.target.closest('button') : null;
+    if (!b) return;
+    b.classList.add('gedrueckt');
+    setTimeout(() => b.classList.remove('gedrueckt'), 190);
+  }, true);
   $('#zr-abbrechen').addEventListener('click', () => aktion('zeitrafferAbbrechen'));
   $('#hinweis').addEventListener('click', () => verbergeHinweis());
 
@@ -92,6 +102,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     reitet = !!an;
     $('#k-schleichen').classList.toggle('versteckt', reitet);
     $('#k-sprint').textContent = reitet ? 'Galopp' : 'Sprint';
+    $('#k-sprint').classList.toggle('galopp', reitet);
   }
   // Bedienelement zum Auf- und Absitzen: art 'auf' | 'ab' | null (verborgen)
   function setzePferdTaste(art) {
@@ -161,6 +172,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     start.classList.remove('versteckt');
     hud.classList.add('versteckt');
     $('#start-text').textContent = 'Ein Knappe, ein Übungsplatz, ein Stück Land zum Erkunden.';
+    $('#start-balken').classList.add('versteckt');
     $('#start-knoepfe').classList.remove('versteckt');
     $('#s-fortsetzen').classList.toggle('versteckt', !hatStand);
     $('#s-neu').classList.toggle('haupt', !hatStand);
@@ -172,7 +184,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     start.classList.add('versteckt');
     hud.classList.remove('versteckt');
   }
-  function startFehler(text) { $('#start-text').textContent = text; }
+  function startFehler(text) { $('#start-text').textContent = text; $('#start-balken').classList.add('versteckt'); }
 
   // --- Menü ---
   const kgText = (v) => `${v.toFixed(1).replace('.', ',')} kg`;
@@ -181,7 +193,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   // Experiment: Menüseiten, Menüpunkte und Einstellungen der Erweiterungen
   const eigeneSeiten = {}, eigenePunkte = [], eigeneEinstellungen = [];
   const SEITEN = {
-    haupt: () => `<h2>Menü</h2><div class="liste">
+    haupt: () => `<h2>Menü</h2><div class="liste menue-haupt">
         <button class="haupt" data-a="weiter" type="button">Weiterspielen</button>
         <button data-a="speichern" type="button">Speichern</button>
         <button data-a="laden" type="button">Laden (letzter eigener Spielstand)</button>
@@ -307,7 +319,10 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   // Eigene Einstellung: { name, zeile (HTML einer Zeile mit einem Bedienelement der Kennung e-<name>), standard }
   function registriereEinstellung(def) { eigeneEinstellungen.push(def); }
   // Fortschritt beim Laden der Medien auf dem Startbildschirm (0 … 1)
-  function startFortschritt(anteil) { if (anteil < 1) $('#start-text').textContent = `Das Spiel wird geladen … ${Math.round(anteil * 100)} %`; }
+  function startFortschritt(anteil) {
+    $('#start-balken').firstElementChild.style.transform = `scaleX(${Math.max(0, Math.min(1, anteil))})`;
+    if (anteil < 1) $('#start-text').textContent = `Das Spiel wird geladen … ${Math.round(anteil * 100)} %`;
+  }
   function schliesseMenue() { menue.classList.add('versteckt'); menueSeite = null; }
 
   tafel.addEventListener('click', (e) => {
