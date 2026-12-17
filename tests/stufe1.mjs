@@ -145,12 +145,13 @@ try {
   await seite.keyboard.press('KeyM');
   await seite.click('button[data-s="einstellungen"]');
   await seite.selectOption('#e-qualitaet', 'hoch');
-  const qh = await z(seite, () => { const s = window.__spiel; return { stufe: s.qualitaet.zustand.stufe, modus: s.qualitaet.zustand.modus, fern: s.kam.kamera.far, schatten: s.himmel.sonnenlicht.castShadow, karte: s.himmel.sonnenlicht.shadow.mapSize.x, gras: s.gras.netz.count }; });
-  pruefe('Qualität „hoch“ von Hand', qh.stufe === 'hoch' && qh.modus === 'hoch' && qh.schatten && qh.karte === 2048 && qh.gras === 9000 && qh.fern === 470, JSON.stringify(qh));
+  // (Etappe M4: Zahl der Grasbüschel je Stufe aus der Konfiguration; sie ist mit dem größeren Grasfeld gestiegen)
+  const qh = await z(seite, () => { const s = window.__spiel; return { stufe: s.qualitaet.zustand.stufe, modus: s.qualitaet.zustand.modus, fern: s.kam.kamera.far, schatten: s.himmel.sonnenlicht.castShadow, karte: s.himmel.sonnenlicht.shadow.mapSize.x, gras: s.gras.netz.count, grasSoll: s.CONFIG.qualitaet.stufen.hoch.pflanzen }; });
+  pruefe('Qualität „hoch“ von Hand', qh.stufe === 'hoch' && qh.modus === 'hoch' && qh.schatten && qh.karte === 2048 && qh.gras === qh.grasSoll && qh.fern === 470, JSON.stringify(qh));
   await warte(600); await seite.screenshot({ path: `${AUFNAHMEN}/04-einstellungen.png` });
   await seite.selectOption('#e-qualitaet', 'niedrig');
-  const qn = await z(seite, () => { const s = window.__spiel; return { stufe: s.qualitaet.zustand.stufe, fern: s.kam.kamera.far, schatten: s.himmel.sonnenlicht.castShadow, gras: s.gras.netz.count }; });
-  pruefe('Qualität „niedrig“ von Hand', qn.stufe === 'niedrig' && !qn.schatten && qn.gras === 1200 && qn.fern === 230, JSON.stringify(qn));
+  const qn = await z(seite, () => { const s = window.__spiel; return { stufe: s.qualitaet.zustand.stufe, fern: s.kam.kamera.far, schatten: s.himmel.sonnenlicht.castShadow, gras: s.gras.netz.count, grasSoll: s.CONFIG.qualitaet.stufen.niedrig.pflanzen }; });
+  pruefe('Qualität „niedrig“ von Hand', qn.stufe === 'niedrig' && !qn.schatten && qn.gras === qn.grasSoll && qn.fern === 230, JSON.stringify(qn));
   await seite.fill('#e-laut', '0.3'); await seite.dispatchEvent('#e-laut', 'change');
   await seite.check('#e-stumm');
   const ton = await z(seite, () => { const t = window.__spiel.ton; return { ...t.zustand, kontext: !!t.kontext, pegel: t.ausgang ? t.ausgang.gain.value : null }; });

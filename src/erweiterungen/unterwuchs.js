@@ -33,15 +33,15 @@ export default {
 
     // Material: Feld aus dem Pflanzenbild je Instanz (aPflanze: u0, v0, ±Kantenlänge (negativ = flach am Boden),
     // Saison + Zufall), Erscheinen nach Jahreszeit, Ausblenden am Rand des Umkreises, Wind, Schnee
-    function material(textur, bereich) {
+    function material(textur, bereich, band) {
       const m = new THREE.MeshLambertMaterial({ map: textur, alphaTest: C.alphaTest, side: THREE.DoubleSide });
       m.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, gemeinsam, { uPflBereich: bereich });
+        Object.assign(shader.uniforms, gemeinsam, { uPflBereich: bereich, uPflBand: band });
         for (const k of ['uWind', 'uZeit', 'uKahl', 'uSchnee', 'uHerbst']) shader.uniforms[k] = N[k];
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', /* glsl */ `#include <common>
             attribute vec4 aPflanze; attribute float aBlatt;
-            uniform vec4 uSaison; uniform vec3 uPflBereich; uniform vec3 uPflKahl; uniform vec3 uWind; uniform float uZeit; uniform float uKahl; uniform float uSchnee; uniform float uPflWind;
+            uniform vec4 uSaison; uniform vec3 uPflBereich; uniform vec3 uPflBand; uniform vec3 uPflKahl; uniform vec3 uWind; uniform float uZeit; uniform float uKahl; uniform float uSchnee; uniform float uPflWind;
             varying vec2 vPflUv; varying float vPflHoch; varying float vPflArt; varying float vPflKahl;`)
           .replace('#include <begin_vertex>', /* glsl */ `
             vec3 transformed = vec3(position);
@@ -65,8 +65,11 @@ export default {
             vec3 pflWind = vec3(uWind.x, 0.0, uWind.z) * mat3(instanceMatrix) / dot(pflQuer, pflQuer);
             float pflWelle = sin(uZeit * 2.6 + pflOrt.x * 0.7 + pflOrt.z * 0.5) + 0.5 * sin(uZeit * 5.3 + pflOrt.x * 1.3);
             transformed.xz += pflWind.xz * (uWind.y * uPflWind * length(instanceMatrix[1].xyz) * (0.3 + pflWelle) * uv.y * uv.y) * (aPflanze.z < 0.0 ? 0.0 : 1.0);
-            // erscheinen, vergehen und am Rand des Umkreises verschwinden
-            float pflFern = 1.0 - smoothstep(uPflBereich.z * 0.8, uPflBereich.z * 0.98, distance(pflOrt.xz, uPflBereich.xy));
+            // erscheinen, vergehen und zum Rand des Umkreises allmählich lichter werden (Etappe M4; vorher wuchsen alle
+            // Pflanzen zwischen 80 und 98 % des Halbmessers zugleich aus dem Boden): jede mit eigener Grenze
+            float pflGrenzZufall = fract(sin(dot(floor(pflOrt.xz * 4.0), vec2(12.9898, 78.233))) * 43758.5453);
+            float pflGrenze = uPflBereich.z * mix(uPflBand.x, uPflBand.y, pflGrenzZufall);
+            float pflFern = 1.0 - smoothstep(pflGrenze - uPflBand.z, pflGrenze, distance(pflOrt.xz, uPflBereich.xy));
             transformed *= vec3(0.35 + 0.65 * pflDa, pflDa, 0.35 + 0.65 * pflDa) * step(0.02, pflDa) * pflFern;`);
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', /* glsl */ `#include <common>
@@ -101,6 +104,7 @@ export default {
       }
     }
     const buschBereich = { value: new THREE.Vector3(0, 0, 1) }, feldBereich = { value: new THREE.Vector3(0, 0, 1) };
+    const buschBand = { value: new THREE.Vector3(...C.buschBlende) }, feldBand = { value: new THREE.Vector3(...C.feldBlende) };
     const gruppe = new THREE.Group();
     gruppe.name = 'unterwuchs';
     K.szene.add(gruppe);
@@ -127,10 +131,12 @@ export default {
     }
 
     // --- Krautschicht: Feld, das mit der Figur mitwandert -----------------------------------------------------
-    const L = C.feldKachel, MAX = Math.max(...Object.values(C.feld));
+    // (Etappe M4: Kantenlänge je Grafikstufe; der Versatz der Pflanzen ist ein Anteil davon)
+    let L = typeof C.feldKachel === 'number' ? C.feldKachel : C.feldKachel.mittel;
+    const MAX = Math.max(...Object.values(C.feld));
     const rnd = zufallsgenerator(W.seed + 59);
     const versatz = new Float32Array(MAX * 2), zufall = new Float32Array(MAX * 2), kx = new Int16Array(MAX), kz = new Int16Array(MAX);
-    for (let i = 0; i < MAX; i++) { versatz[i * 2] = rnd() * L; versatz[i * 2 + 1] = rnd() * L; zufall[i * 2] = rnd(); zufall[i * 2 + 1] = rnd(); }
+    for (let i = 0; i < MAX; i++) { versatz[i * 2] = rnd(); versatz[i * 2 + 1] = rnd(); zufall[i * 2] = rnd(); zufall[i * 2 + 1] = rnd(); }
     let feldZahl = 0, uhr = 0;
     const gezaehlt = {};
     // Pflanze für einen Standort: nach Untergrund, großflächigem Muster und Zufall (oder keine)
@@ -150,7 +156,7 @@ export default {
       const angaben = feldNetz.geometry.attributes.aPflanze;
       let geaendert = false;
       for (let i = 0; i < feldZahl; i++) {
-        const ox = versatz[i * 2], oz = versatz[i * 2 + 1];
+        const ox = versatz[i * 2] * L, oz = versatz[i * 2 + 1] * L;
         const nx = Math.round((mitte.x - ox) / L), nz = Math.round((mitte.z - oz) / L);
         if (nx === kx[i] && nz === kz[i]) continue;
         kx[i] = nx; kz[i] = nz;
@@ -166,9 +172,9 @@ export default {
       for (const n of [buschNetz, feldNetz]) if (n) { gruppe.remove(n); n.geometry.dispose(); n.material.dispose(); n.dispose(); }
       buschNetz = feldNetz = null; buschZahl = feldZahl = 0;
     }
-    function netz(geo, anzahl, bereich, name) {
+    function netz(geo, anzahl, bereich, band, name) {
       geo.setAttribute('aPflanze', new THREE.InstancedBufferAttribute(new Float32Array(anzahl * 4), 4));
-      const n = new THREE.InstancedMesh(geo, material(textur, bereich), anzahl);
+      const n = new THREE.InstancedMesh(geo, material(textur, bereich, band), anzahl);
       n.setColorAt(0, farbe.set(0xffffff));    // (Farben je Instanz von Anfang an anlegen)
       n.frustumCulled = false; n.receiveShadow = true; n.count = 0; n.name = name;
       gruppe.add(n);
@@ -181,12 +187,13 @@ export default {
       textur = textur || K.medien.textur('pflanzen');
       buschWeite = C.buschWeite[name] || 0;
       if (buschWeite) {
-        buschNetz = netz(kartenGeometrie(3), Math.min(buesche.length, Math.ceil((Math.PI * buschWeite * buschWeite) / (C.buschRaster * C.buschRaster) * C.buschRand) + 8), buschBereich, 'buesche');
+        buschNetz = netz(kartenGeometrie(3), Math.min(buesche.length, Math.ceil((Math.PI * buschWeite * buschWeite) / (C.buschRaster * C.buschRaster) * C.buschRand) + 8), buschBereich, buschBand, 'buesche');
         fuelleBuesche(K.kam.kamera.position.x, K.kam.kamera.position.z);
       }
       feldZahl = C.feld[name] || 0;
+      if (typeof C.feldKachel === 'object' && C.feldKachel[name]) L = C.feldKachel[name];
       if (feldZahl) {
-        feldNetz = netz(kartenGeometrie(2), feldZahl, feldBereich, 'krautschicht');
+        feldNetz = netz(kartenGeometrie(2), feldZahl, feldBereich, feldBand, 'krautschicht');
         feldNetz.count = feldZahl; kx.fill(-9999);
         fuehreFeldNach(0, K.f.pos, true);
       }

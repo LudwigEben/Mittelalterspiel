@@ -290,3 +290,12 @@ Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichti
   Erle. Sprinthaltung vorgebeugter. Abweichungen von der `CLAUDE.md`: keine (die Stufengrenzen des Pferdes bleiben; die
   Treppe wurde angepasst). Keine fremden Dateien (die drei Laubfelder sind gezeichnet). Einzelheiten:
   `experiment/etappen/M3-fehler.md`.
+- **Licht, Wasser und weiche Übergänge (M4, Version 0.8.0):** Feuerlichter blenden weich ein und aus (beim Wechsel zu
+  einem anderen Feuer und mit dem Abstand), Reichweite 22 m, Hauswände im Feuerschein; Herdfeuer leuchten nur im eigenen
+  Haus (kein Licht durch Wände). Lichthof um jede Flamme, aus der Ferne ein heller Punkt. Bachbett aus Kies und Geröll,
+  Wege enden am Wasser, Bachwasser im Flachen klarer, Furten weiter begehbar. Bäume gehen über einen breiten Abstand in
+  die Bildtafeln über (festes Bildpunktmuster statt Umschalten), deutlich später als bisher; Tafeln in der Helligkeit an
+  die nahen Bäume angeglichen. Gras, Kraut und Büsche werden zur Ferne allmählich lichter (eigene Grenze je Pflanze),
+  größeres Grasfeld. Uferlinie rund (Tiefe zwischen den Rasterpunkten gekrümmt ergänzt), Ackerränder glatt mit offener
+  Erde am Rand. Abweichungen von der `CLAUDE.md`: keine (Zahl der Feuerlichter je Stufe unverändert). Keine fremden
+  Dateien. Einzelheiten: `experiment/etappen/M4-licht-wasser-uebergaenge.md`.

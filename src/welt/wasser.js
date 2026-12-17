@@ -53,7 +53,7 @@ export function erzeugeWasserGitter(G, W, C) {
     const x = -halb + ix * zelle, z = -halb + iz * zelle, p = G.wasserpegel(x, z);
     tief[iz * n1 + ix] = p === -Infinity ? -1 : p - G.grundhoehe(x, z);
   }
-  const koerper = new Map();
+  const koerper = new Map(), neig = { x: 0, z: 0 };
   const ecke = (k, ix, iz) => {
     const i = iz * n1 + ix;
     let nr = k.karte.get(i);
@@ -63,6 +63,8 @@ export function erzeugeWasserGitter(G, W, C) {
     // (Ecken außerhalb des Gewässers liegen über dem Pegel: Ihre negative Tiefe legt die Uferlinie fest)
     const pegel = g ? g.pegel : G.grundhoehe(x, z) - 0.4, t = pegel - G.grundhoehe(x, z);
     k.pos.push(x, pegel, z);
+    // (Etappe M4: Gefälle der Tiefe, damit die Uferlinie zwischen den Eckpunkten rund verläuft)
+    if (g && G.tiefeNeigung) { G.tiefeNeigung(x, z, neig); k.neig.push(neig.x, neig.z); } else k.neig.push(0, 0);
     if (k.art === 'bach' && g && g.art === 'bach') { const L = laeufe[g.index]; k.wasser.push(t, L.tempo(g.strecke), g.quer, L.tau(g.strecke)); }
     else k.wasser.push(t, k.art === 'bach' ? 1 : 0, x, z);
     k.tiefeMax = Math.max(k.tiefeMax, t);
@@ -74,7 +76,7 @@ export function erzeugeWasserGitter(G, W, C) {
     const g = G.gewaesser(-halb + (ix + 0.5) * zelle, -halb + (iz + 0.5) * zelle, 12);
     if (!g) continue;
     const name = `${g.art}${g.index}`;
-    if (!koerper.has(name)) koerper.set(name, { art: g.art, index: g.index, pos: [], wasser: [], idx: [], karte: new Map(), tiefeMax: 0 });
+    if (!koerper.has(name)) koerper.set(name, { art: g.art, index: g.index, pos: [], wasser: [], neig: [], idx: [], karte: new Map(), tiefeMax: 0 });
     const k = koerper.get(name);
     // (dieselbe Teilung wie das Geländenetz: Diagonale von (ix+1, iz) nach (ix, iz+1))
     const a = ecke(k, ix, iz), b = ecke(k, ix, iz + 1), c = ecke(k, ix + 1, iz + 1), d = ecke(k, ix + 1, iz);
@@ -84,6 +86,7 @@ export function erzeugeWasserGitter(G, W, C) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(k.pos, 3));
     geo.setAttribute('aWasser', new THREE.Float32BufferAttribute(k.wasser, 4));
+    geo.setAttribute('aWasserNeig', new THREE.Float32BufferAttribute(k.neig, 2));
     geo.setIndex(k.idx);
     geo.computeVertexNormals(); geo.computeBoundingSphere();
     return { art: k.art, index: k.index, geometrie: geo, tiefeMax: k.tiefeMax, dreiecke: k.idx.length / 3 };
@@ -132,14 +135,14 @@ export function erzeugeWellenTextur(n = 256) {
 }
 
 const KOPF_V = /* glsl */ `
-attribute vec4 aWasser; varying vec4 vWasser; varying vec3 vWasserWelt;`;
+attribute vec4 aWasser; attribute vec2 aWasserNeig; varying vec4 vWasser; varying vec3 vWasserWelt; varying vec3 vWasserTiefe;`;
 const KOPF_F = /* glsl */ `
 uniform vec3 uZenit, uHorizont, uSonne, uGlut; uniform float uDaemmerung, uAbendrot, uSchnee;
 uniform vec3 uWasserZug, uWasserEis, uWasserFlach, uWasserTief, uWasserBach, uWasserUfer, uWasserEisFarbe, uWasserEisDuenn; uniform vec4 uWasserWelle; uniform float uWasserGlanz;
 #if WASSER_STUFE > 1
   uniform sampler2D tWasserWelle;
 #endif
-varying vec4 vWasser; varying vec3 vWasserWelt;
+varying vec4 vWasser; varying vec3 vWasserWelt; varying vec3 vWasserTiefe;
 float wasserHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float wasserRausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(wasserHash(i), wasserHash(i + vec2(1.0, 0.0)), f.x), mix(wasserHash(i + vec2(0.0, 1.0)), wasserHash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -171,11 +174,15 @@ export function erzeugeWasserMaterial(C, stufe, himmel, textur) {
     if (stufe > 1) shader.uniforms.tWasserWelle = { value: textur };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${KOPF_V}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vWasser = aWasser; vWasserWelt = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vWasser = aWasser; vWasserWelt = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        // (halbes Gefälle: der Mittelwert aus geradliniger Ergänzung und Tangentenebenen ist für gekrümmte Böschungen genau)
+        vWasserTiefe = vec3(aWasser.x - 0.5 * dot(aWasserNeig, vWasserWelt.xz), 0.5 * aWasserNeig);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${KOPF_F}`)
       .replace('#include <color_fragment>', /* glsl */ `
-        float wTiefe = max(vWasser.x, 0.0), wStrom = vWasser.y, wBach = step(0.5, wStrom);
+        // Tiefe, zwischen den Eckpunkten gekrümmt ergänzt (Etappe M4: die Uferlinie verläuft rund statt eckig)
+        float wTiefeG = vWasserTiefe.x + dot(vWasserTiefe.yz, vWasserWelt.xz);
+        float wTiefe = max(wTiefeG, 0.0), wStrom = vWasser.y, wBach = step(0.5, wStrom);
         vec3 wBlick = normalize(cameraPosition - vWasserWelt);
         float wR0 = wasserRausch(vWasserWelt.xz * 0.37);
         // Eis: wächst vom Ufer (flaches Wasser) zur Mitte
@@ -211,11 +218,11 @@ export function erzeugeWasserMaterial(C, stufe, himmel, textur) {
         vec3 wN = normalize(vec3(-wGrad.x, 1.0, -wGrad.y));
         // Farbe und Durchsicht nach der Tiefe und dem Weg des Blicks durch das Wasser
         float wWeg = wTiefe / max(wBlick.y, 0.3);
-        float wDicht = 1.0 - exp(-wWeg * ${f(C.dichte)});
+        float wDicht = 1.0 - exp(-wWeg * mix(${f(C.dichte)}, ${f(C.bachDichte ?? C.dichte)}, wBach));
         vec3 wFarbe = mix(uWasserFlach, mix(uWasserTief, uWasserBach, wBach), 1.0 - exp(-wTiefe * ${f(C.farbTiefe)}));
-        float wRand = smoothstep(0.0, ${f(C.rand)}, vWasser.x);
+        float wRand = smoothstep(${f(C.randAb)}, ${f(C.randAb + C.rand)}, wTiefeG);
         // Schaumsaum am Ufer; im Bach Schaumstreifen, wo er schnell und flach fließt
-        float wSaum = (1.0 - smoothstep(${f(C.saum * 0.3)}, ${f(C.saum)}, vWasser.x + (wMuster - 0.5) * ${f(C.saum * 0.9)})) * mix(${f(C.saumTeich)}, ${f(C.saumBach)}, wBach);
+        float wSaum = (1.0 - smoothstep(${f(C.randAb + C.saum * 0.3)}, ${f(C.randAb + C.saum)}, wTiefeG + (wMuster - 0.5) * ${f(C.saum * 0.9)})) * mix(${f(C.saumTeich)}, ${f(C.saumBach)}, wBach);
         // (der Saum ist lückig und wandert langsam, sonst zeichnet er die Uferlinie als harten Strich nach)
         wSaum *= smoothstep(0.3, 0.62, wasserRausch(vWasserWelt.xz * 2.6 + vec2(wZ * 0.12, -wZ * 0.09)));
         float wSchnell = wBach * smoothstep(1.25, 2.1, wStrom);

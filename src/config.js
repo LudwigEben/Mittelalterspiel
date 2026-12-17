@@ -1,7 +1,7 @@
 // Zentrale Konfiguration: alle Stellschrauben des Spiels an einer Stelle.
 // Spielinhalte (Orte, Hindernisse, Texte) stehen in src/daten/.
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.0';
 export const STUFE = '4a';
 export const SPIELSTAND_VERSION = 5;
 // Experiment (getrennte Fassung neben dem Hauptspiel): eigene Kennung, eigenes Format der Spielstand-Codes
@@ -627,11 +627,16 @@ export const CONFIG = {
     abgelegtMax: 24,        // so viele abgelegte Gegenstände bleiben liegen (der älteste verschwindet)
     tuer: { breite: 0.9, hoehe: 2.05, winkel: 1.62, dauer: 0.6 },   // m, m, rad, s
     ladenWinkel: 1.9, ladenDauer: 0.5, truheWinkel: 1.25, truheDauer: 0.5,
+    // (Etappe M4: Reichweite 13 → 22 m und Abfall 1,5 → 1,6: Das Licht läuft weich aus und erreicht die Häuser)
     feuer: {
-      staerke: 15, reichweite: 13, abfall: 1.5, farbe: 0xff9a45, flackern: 0.2, flackerTempo: 9,
+      staerke: 15, reichweite: 22, abfall: 1.6, farbe: 0xff9a45, flackern: 0.2, flackerTempo: 9,
       waermeRadius: 3.6,    // m, bis hierhin wärmt und trocknet ein Feuer (volle Wirkung bis 1 m)
       knisternWeite: 14,    // m, bis hierhin ist das Knistern zu hören
     },
+    // Licht der Feuer (Etappe M4): Wechselt ein Licht das Feuer, blendet es aus und am neuen Feuer ein (s);
+    // die Auswahl wird alle wahlTakt s erneuert; ein Feuer mit Licht zählt so viel näher (halten), damit es nicht
+    // ständig wechselt; bis vollBis m Abstand zur Figur volles Licht, bis ausBei m weich schwächer werdend
+    feuerLicht: { blende: 0.9, wahlTakt: 0.3, halten: 0.6, vollBis: 30, ausBei: 75 },
     rauchHoehe: 5.5, rauchTempo: 0.16, rauchWind: 7,   // m, Umläufe je Sekunde, m Abdrift bei vollem Wind
     innenTon: 0.3,          // Anteil von Regen- und Windgeräusch im Haus
   },
@@ -673,12 +678,12 @@ export const CONFIG = {
       // Experiment: Stufe „einfach“ für schwache Geräte (keine Texturen, keine Schatten, verringerte Auflösung).
       // texturen: größte Kantenlänge der Texturen (0 = keine); anisotropie; nachbearbeitung (0/1);
       // schattenTakt: jedes wievielte Bild die Schatten neu berechnet werden; wasser, vegetation: Detailgrad 0–2
-      einfach: { name: 'einfach', sichtweite: 150, schatten: 0,    schattenRadius: 0,  pixel: 0.85, pflanzen: 500,  partikel: 250,  texturen: 0,    anisotropie: 1, nachbearbeitung: 0, schattenTakt: 1, wasser: 0, vegetation: 0 },
+      einfach: { name: 'einfach', sichtweite: 150, schatten: 0,    schattenRadius: 0,  pixel: 0.85, pflanzen: 700,  partikel: 250,  texturen: 0,    anisotropie: 1, nachbearbeitung: 0, schattenTakt: 1, wasser: 0, vegetation: 0 },
       // (pixelRetina, Etappe M2: auf Bildschirmen mit doppelter Pixeldichte etwas feiner, damit die Kanten nicht grob wirken;
       // echte Kantenglättung ließe sich nur beim Anlegen der Grafik wählen und gälte dann für alle Stufen)
-      niedrig: { name: 'niedrig', sichtweite: 190, schatten: 0,    schattenRadius: 0,  pixel: 1.0,  pixelRetina: 1.25, pflanzen: 1200, partikel: 500,  texturen: 512,  anisotropie: 2, nachbearbeitung: 0, schattenTakt: 1, wasser: 1, vegetation: 1 },
-      mittel:  { name: 'mittel',  sichtweite: 300, schatten: 1024, schattenRadius: 36, pixel: 1.5,  pflanzen: 4500, partikel: 1200, texturen: 1024, anisotropie: 4, nachbearbeitung: 0, schattenTakt: 2, wasser: 1, vegetation: 1 },
-      hoch:    { name: 'hoch',    sichtweite: 430, schatten: 2048, schattenRadius: 60, pixel: 2.0,  pflanzen: 9000, partikel: 2200, texturen: 1024, anisotropie: 8, nachbearbeitung: 1, schattenTakt: 1, wasser: 2, vegetation: 2 },
+      niedrig: { name: 'niedrig', sichtweite: 190, schatten: 0,    schattenRadius: 0,  pixel: 1.0,  pixelRetina: 1.25, pflanzen: 2400, partikel: 500,  texturen: 512,  anisotropie: 2, nachbearbeitung: 0, schattenTakt: 1, wasser: 1, vegetation: 1 },
+      mittel:  { name: 'mittel',  sichtweite: 300, schatten: 1024, schattenRadius: 36, pixel: 1.5,  pflanzen: 12000, partikel: 1200, texturen: 1024, anisotropie: 4, nachbearbeitung: 0, schattenTakt: 2, wasser: 1, vegetation: 1 },
+      hoch:    { name: 'hoch',    sichtweite: 430, schatten: 2048, schattenRadius: 60, pixel: 2.0,  pflanzen: 33000, partikel: 2200, texturen: 1024, anisotropie: 8, nachbearbeitung: 1, schattenTakt: 1, wasser: 2, vegetation: 2 },
     },
     reihenfolge: ['einfach', 'niedrig', 'mittel', 'hoch'],
     start: 'mittel',
@@ -720,7 +725,14 @@ export const CONFIG = {
 
   // Grasfeld: kachel = Kantenlänge des mitwandernden Felds (m). Experiment (E3): Horste (horst = Größe der Flecken
   // in m, horstStaerke = Abweichung der Wuchshöhe) und fleckiger Farbton zwischen saftig und trocken (Faktoren)
-  graswelt: { kachel: 64, horst: 9, horstStaerke: 0.9, farbfleck: 23, saftig: [0.8, 0.95, 0.78], trocken: [1.22, 1.1, 0.8] },
+  // Grasfeld um die Figur: Kantenlänge der mitwandernden Kachel je Grafikstufe (Etappe M4, vorher überall 64 m;
+  // die Zahl der Büschel steht als „pflanzen“ bei den Qualitätsstufen) und das allmähliche Ausdünnen zur Ferne:
+  // Jedes Büschel endet bei einem eigenen Anteil des Halbmessers zwischen von und bis und wächst auf weg Metern
+  graswelt: {
+    kachel: { einfach: 56, niedrig: 84, mittel: 104, hoch: 124 },
+    blende: { von: 0.4, bis: 0.97, weg: 4 },
+    horst: 9, horstStaerke: 0.9, farbfleck: 23, saftig: [0.8, 0.95, 0.78], trocken: [1.22, 1.1, 0.8],
+  },
 };
 
 // Experiment: Fragmente der Konfiguration. Jede Datei src/config/*.js exportiert als Standard ein Objekt mit

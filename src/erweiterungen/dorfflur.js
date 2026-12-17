@@ -28,18 +28,20 @@ export default {
     const streifen = [];
     const sb = FLUR.breite / FLUR.streifen, x0 = FLUR.x - FLUR.breite / 2, z0 = FLUR.z - FLUR.laenge / 2;
     for (let i = 0; i < FLUR.streifen; i++) streifen.push({ nr: i, art: namen.indexOf(FLUR.folge[i % FLUR.folge.length]), x0: x0 + i * sb + FLUR.rain / 2, x1: x0 + (i + 1) * sb - FLUR.rain / 2, ton: 0.9 + 0.2 * rnd() });
-    // Höhe der gewölbten Oberfläche: in der Mitte des Streifens am höchsten, am Rand knapp unter dem Gelände
+    // Höhe der gewölbten Oberfläche: in der Mitte des Streifens am höchsten, am Rand knapp über dem Gelände
     const woelbung = (s, x) => { const u = (x - s.x0) / (s.x1 - s.x0) * 2 - 1; return C.rand + (C.woelbung - C.rand) * Math.max(0, 1 - u * u) ** 0.8; };
     const hoehe = (s, x, z) => G.hoehe(x, z) + woelbung(s, x);
 
     // --- Boden der Streifen ----------------------------------------------------------------------------------
     {
-      const nz = Math.round(FLUR.laenge / C.schritt), nx = C.spalten, pos = [], farbe = [], art = [], uv = [], idx = [];
+      const nz = Math.round(FLUR.laenge / C.schritt), nx = C.spalten, pos = [], farbe = [], art = [], uv = [], idx = [], rand = [];
       for (const s of streifen) {
         const i0 = pos.length / 3;
         for (let iz = 0; iz <= nz; iz++) for (let ix = 0; ix <= nx; ix++) {
           const x = s.x0 + (s.x1 - s.x0) * ix / nx, z = z0 + FLUR.laenge * iz / nz;
           pos.push(x, hoehe(s, x, z), z); farbe.push(s.ton, s.ton, s.ton); art.push(s.art);
+          // (Abstand zum Rand des Streifens: Dort ist die Erde offen, die Frucht beginnt erst ein Stück weiter innen)
+          rand.push(Math.min(x - s.x0, s.x1 - x, z - z0, z0 + FLUR.laenge - z));
           uv.push((x - s.x0) / FLAECHEN.acker.meter + s.nr * 0.37, z / FLAECHEN.acker.meter);
         }
         for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
@@ -51,21 +53,23 @@ export default {
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 3));
       geo.setAttribute('aFlur', new THREE.Float32BufferAttribute(art, 1));
+      geo.setAttribute('aFlurRand', new THREE.Float32BufferAttribute(rand, 1));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       geo.setIndex(idx);
       geo.computeVertexNormals();
-      const mat = mitNatur(new THREE.MeshLambertMaterial({ vertexColors: true }), 'boden'), natur = mat.onBeforeCompile;
+      // (Etappe M4: leicht nach vorn versetzt, damit das Gelände am Rand nicht durchscheint und keine Zacken entstehen)
+      const mat = mitNatur(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 'boden'), natur = mat.onBeforeCompile;
       mat.defines = {};
       mat.onBeforeCompile = (shader, r) => {
         natur(shader, r);
         Object.assign(shader.uniforms, U, { uDorfKarte: DORFOPTIK.uDorfKarte });
         shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nattribute float aFlur; varying float vFlur; varying vec2 vFlurUv;')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlur = aFlur; vFlurUv = uv;');
+          .replace('#include <common>', '#include <common>\nattribute float aFlur; attribute float aFlurRand; varying float vFlur; varying vec2 vFlurUv; varying float vFlurRand;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlur = aFlur; vFlurUv = uv; vFlurRand = aFlurRand;');
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', /* glsl */ `#include <common>
             uniform highp sampler2DArray uDorfKarte; uniform vec4 uFlurDecke[${namen.length}]; uniform vec3 uFlurErde;
-            varying float vFlur; varying vec2 vFlurUv;`)
+            varying float vFlur; varying vec2 vFlurUv; varying float vFlurRand;`)
           .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
             vec3 flurErde = uFlurErde;
             #ifdef DORF_KARTE
@@ -74,7 +78,10 @@ export default {
             // Bodendecke der Frucht: fleckig, je dichter der Bestand, desto geschlossener
             vec4 flurDecke = uFlurDecke[int(vFlur + 0.5)];
             float flurFleck = naturRausch(vNaturWelt.xz * 1.9) * 0.6 + naturRausch(vNaturWelt.xz * 7.3) * 0.4;
-            diffuseColor.rgb = vColor.rgb * mix(flurErde, flurDecke.rgb * (0.8 + 0.4 * flurFleck), clamp(flurDecke.a * (0.5 + flurFleck), 0.0, 1.0));`);
+            // (Etappe M4: zum Rand hin offene Erde, unregelmäßig, statt Bodendecke bis an die Kante)
+            float flurRand = smoothstep(0.15, 0.9, vFlurRand + (flurFleck - 0.5) * 0.5);
+            diffuseColor.rgb = vColor.rgb * mix(flurErde, flurDecke.rgb * (0.8 + 0.4 * flurFleck), clamp(flurDecke.a * (0.5 + flurFleck), 0.0, 1.0) * flurRand);
+            diffuseColor.rgb *= 0.88 + 0.12 * smoothstep(0.0, 0.25, vFlurRand);`);
       };
       mat.customProgramCacheKey = () => 'dorfflur-boden';
       const netz = new THREE.Mesh(geo, mat);

@@ -7,8 +7,10 @@ export default {
     tief: 0x143233,         // … und in der Tiefe des Teichs
     bachTief: 0x24423c,     // der Bach ist klarer und heller
     dichte: 1.5,            // je Meter Weg durch das Wasser: Deckkraft 1 − e^(−Weg · dichte)
+    bachDichte: 0.9,        // im Bach (klares Wasser: Kies und Geröll sind im Flachen zu sehen; Etappe M4)
     farbTiefe: 1.3,         // je Meter Tiefe: Übergang von der flachen zur tiefen Farbe
-    rand: 0.045,            // m Wassertiefe, über die der Uferrand weich ausläuft
+    rand: 0.07,             // m Wassertiefe, über die der Uferrand weich ausläuft (Etappe M4, vorher 0,045) …
+    randAb: 0.025,          // … ab dieser Tiefe: Die Wasserkante liegt knapp innerhalb der Schnittlinie mit dem Gelände
     saum: 0.07,             // m Wassertiefe, bis zu der der Schaumsaum reicht
     saumTeich: 0.3,         // Deckkraft des Saums am Teich …
     saumBach: 0.45,         // … und am Bach

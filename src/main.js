@@ -327,7 +327,7 @@ async function baue() {
     kam.setzeSichtweite(q.sichtweite);
     himmel.setzeQualitaet(q);
     niederschlag.setzeQualitaet(q);
-    gras.setzeAnzahl(q.pflanzen);
+    gras.setzeAnzahl(q.pflanzen, q.name);
     dorf.setzeQualitaet(q.name); bewohner.setzeQualitaet(dorf.stufe);
     medien.setzeStufe(q);
     if (erweiterungen) erweiterungen.qualitaet(q, q.name);

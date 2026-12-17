@@ -32,11 +32,12 @@ export default {
     for (const b of W.baeume) anzahlJeArt[b.sorte] = (anzahlJeArt[b.sorte] || 0) + 1;
 
     const arten = {};          // sorte → { geo, holzMat, laubMat, holz, laub, zahl }
-    let radius = 0, platz = 0, stufenname = 'einfach';
+    // radius: Umkreis um die Mitte der letzten Auswahl, in dem die ausgearbeiteten Bäume angelegt werden; aussen und
+    // innen: Abstände von der Kamera, zwischen denen sie in die Tafeln übergehen (Etappe M4)
+    let radius = 0, aussen = 0, innen = 0, platz = 0, stufenname = 'einfach';
     const mitte = { x: 1e9, z: 1e9 };
     // Fernstufe: Bilder der Arten, Material und je Kachel ein Netz aus Tafeln
     const fern = { tafeln: null, mat: null, netze: [], veraltet: true, kante: 0, sichtbar: 0 };
-    const nahU = { value: new THREE.Vector3(0, 0, 0) };
     const IDS = ['baum_rinde', 'baum_laub', 'baum_nadel'];
     const geladen = {};        // Texturen, die schon angefordert wurden (zum Freigeben auf „einfach“)
     const textur = (id) => (geladen[id] ||= K.medien.textur(id));
@@ -88,7 +89,7 @@ export default {
       fern.tafeln = backeTafeln(K.renderer, liste, { rinde: textur('baum_rinde'), laub: textur('baum_laub'), nadel: textur('baum_nadel') }, fern.kante);
       fern.veraltet = false;
       if (fern.mat) { fern.mat.map = fern.tafeln.bilder.laub.texture; fern.mat.userData.eigen.uTafelKahl.value = fern.tafeln.bilder.kahl.texture; return; }
-      fern.mat = erzeugeTafelMaterial(fern.tafeln, liste, nahU, C.tafelAlpha);
+      fern.mat = erzeugeTafelMaterial(fern.tafeln, liste, BAUM.uWaldBlende, C.tafelAlpha);
       const kacheln = new Map();
       for (const b of W.baeume) {
         const ks = `${Math.floor(b.x / W.kachel)}:${Math.floor(b.z / W.kachel)}`;
@@ -135,13 +136,12 @@ export default {
         n.instanceMatrix.needsUpdate = true;
         if (n.instanceColor) n.instanceColor.needsUpdate = true;
       }
-      W.setzeNahbereich(0, x, z, radius); W.setzeNahbereich(1, x, z, radius);
-      nahU.value.set(x, z, radius);
     }
     function wende(q_, name) {
       stufenname = name;
       const r = K.medien.zustand.texturenAn ? (C.nah[name] || 0) : 0;
       if (!r) {
+        aussen = innen = 0; BAUM.uWaldBlende.value.set(0, 0, -2, -1);
         if (radius) { raeume(); for (const t of Object.values(geladen)) t.dispose(); }
         // (die Bilder der Fernstufe freigeben; sie werden bei Bedarf neu gezeichnet)
         if (fern.tafeln) { fern.tafeln.gibFrei(); fern.tafeln = null; }
@@ -150,7 +150,8 @@ export default {
         W.setzeNahbereich(0, 0, 0, 0); W.setzeNahbereich(1, 0, 0, 0);
         return;
       }
-      radius = r;
+      // (die Auswahl reicht so weit über den Übergang hinaus, wie sich die Kamera bis zur nächsten Auswahl bewegt)
+      aussen = r; innen = r * (1 - C.blende); radius = r * (1 + C.nachfuehren) + 1;
       if ((C.tafel[name] || 128) !== fern.kante) fern.veraltet = true;
       lege(name);
       const k = K.kam.kamera.position;
@@ -172,11 +173,14 @@ export default {
         BAUM.uBaumSchnee.value = C.schneeKrone;
         if (!radius) return;
         const k = K.kam.kamera.position;
-        if ((k.x - mitte.x) ** 2 + (k.z - mitte.z) ** 2 > (radius * C.nachfuehren) ** 2) fuelle(k.x, k.z);
+        if ((k.x - mitte.x) ** 2 + (k.z - mitte.z) ** 2 > (aussen * C.nachfuehren) ** 2) fuelle(k.x, k.z);
+        BAUM.uWaldBlende.value.set(k.x, k.z, innen, aussen);
         // Fernstufe: Tafeln, sobald die Bilder gezeichnet sind; bis dahin die einfachen Formen
         if (C.tafel[stufenname] && fern.veraltet && bereit()) backe();
         const tafeln = !!(C.tafel[stufenname] && fern.tafeln);
         gruppeFern.visible = tafeln; W.gruppe.visible = !tafeln;
+        // (solange die Tafeln fehlen, stehen in der Ferne die einfachen Formen: sie enden in der Mitte des Übergangs)
+        if (!tafeln) { W.setzeNahbereich(0, k.x, k.z, (innen + aussen) / 2); W.setzeNahbereich(1, k.x, k.z, (innen + aussen) / 2); }
         fern.sichtbar = 0;
         if (tafeln) for (const n of fern.netze) {
           n.visible = n.boundingSphere.center.distanceTo(k) - n.boundingSphere.radius < K.stufe.sichtweite;
@@ -195,7 +199,7 @@ export default {
           summe += a.zahl * dreiecke[sorte];
         }
         const fernBaeume = fern.netze.reduce((a, n) => a + (n.visible ? n.count : 0), 0);
-        return { radius, platz, mitte: { ...mitte }, nah, baeume, dreieckeJeBaum: dreiecke, dreiecke: summe, arten: { ...anzahlJeArt }, frisch: BAUM.uFrisch.value,
+        return { radius, aussen, innen, platz, mitte: { ...mitte }, nah, baeume, dreieckeJeBaum: dreiecke, dreiecke: summe, arten: { ...anzahlJeArt }, frisch: BAUM.uFrisch.value,
           fern: { aktiv: gruppeFern.visible, kante: fern.kante, kacheln: fern.netze.length, sichtbar: gruppeFern.visible ? fern.sichtbar : 0, baeume: gruppeFern.visible ? fernBaeume : 0, dreiecke: gruppeFern.visible ? fernBaeume * 2 : 0, masse: fern.tafeln ? fern.tafeln.masse : null } };
       },
       fuelle, arten, fern,

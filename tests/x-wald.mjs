@@ -93,8 +93,9 @@ try {
   const C = await z(seite, () => window.__spiel.CONFIG.wald);
   pruefe('„einfach“: nur die einfachen Baumformen, keine Texturen', S.einfach.radius === 0 && S.einfach.baeume === 0 && S.einfach.nahNetze === 0 && !S.einfach.texturenAn && S.einfach.gpuTexturen <= 3 && S.einfach.einfachAufrufe > 4,
     `${S.einfach.einfachAufrufe} Aufrufe, ${S.einfach.einfachDreiecke} Dreiecke, ${S.einfach.gpuTexturen} Texturen`);
-  pruefe('„niedrig“, „mittel“, „hoch“: ausgearbeitete Bäume im Umkreis nach Stufe', ['niedrig', 'mittel', 'hoch'].every((n) => S[n].radius === C.nah[n] && S[n].baeume > 5 && S[n].nahNetze >= 8) && S.niedrig.baeume < S.mittel.baeume && S.mittel.baeume < S.hoch.baeume,
-    ['niedrig', 'mittel', 'hoch'].map((n) => `${n}: ${S[n].baeume} Bäume in ${S[n].radius} m, ${S[n].dreiecke} Dreiecke`).join('; '));
+  // (Etappe M4: „nah“ ist das Ende des Übergangs zur Fernstufe; angelegt werden die Bäume etwas weiter)
+  pruefe('„niedrig“, „mittel“, „hoch“: ausgearbeitete Bäume im Umkreis nach Stufe', ['niedrig', 'mittel', 'hoch'].every((n) => S[n].aussen === C.nah[n] && S[n].radius > S[n].aussen && S[n].baeume > 5 && S[n].nahNetze >= 8) && S.niedrig.baeume < S.mittel.baeume && S.mittel.baeume < S.hoch.baeume,
+    ['niedrig', 'mittel', 'hoch'].map((n) => `${n}: ${S[n].baeume} Bäume bis ${S[n].aussen} m, ${S[n].dreiecke} Dreiecke`).join('; '));
   const D = S.mittel.dreieckeJeBaum;
   pruefe('Dreiecke je Baum bleiben im Rahmen', Object.values(D).every((d) => d > 80 && d < 420), Object.entries(D).map(([k, v]) => `${k} ${v}`).join(', '));
   await seite.screenshot({ path: `${AUFNAHMEN}/x-wald-01-wald-niedrig.png` });
@@ -102,11 +103,16 @@ try {
   const nach = await z(seite, () => {
     const s = window.__spiel; window.T.blick(-150, -120, -170, -150, 0); const e = s.erweiterungen.wald; e.bild(0);
     const w = e.zustand, k = s.kam.kamera.position, nah = s.wald.baeume.filter((b) => Math.hypot(b.x - w.mitte.x, b.z - w.mitte.z) < w.radius).length;
+    const fehlt = s.wald.baeume.filter((b) => Math.hypot(b.x - k.x, b.z - k.z) < w.aussen && Math.hypot(b.x - w.mitte.x, b.z - w.mitte.z) >= w.radius).length;
     const u = s.wald.netze[0].material.userData.nah.value;
-    return { abstand: Math.hypot(w.mitte.x - k.x, w.mitte.z - k.z), baeume: w.baeume, nah, grenze: w.radius * s.CONFIG.wald.nachfuehren, aus: [u.x, u.y, u.z], mitte: w.mitte, radius: w.radius };
+    return { abstand: Math.hypot(w.mitte.x - k.x, w.mitte.z - k.z), baeume: w.baeume, nah, fehlt, grenze: w.aussen * s.CONFIG.wald.nachfuehren, einfach: s.wald.gruppe.visible,
+      aus: [u.x, u.y, u.z], kamera: [k.x, k.z], uebergang: (w.innen + w.aussen) / 2 };
   });
-  pruefe('Die nahen Bäume folgen der Kamera; die einfachen Formen sind genau dort ausgeblendet', nach.abstand <= nach.grenze + 0.01 && nach.baeume === nach.nah && nach.baeume > 5 && nach.aus[0] === nach.mitte.x && nach.aus[1] === nach.mitte.z && nach.aus[2] === nach.radius,
-    `${nach.baeume} Bäume, Mitte ${nach.abstand.toFixed(1)} m von der Kamera`);
+  // (Etappe M4: Jeder Baum bis zum Ende des Übergangs gehört zur Auswahl; die einfachen Formen, die nur bis zum Laden
+  // der Bildtafeln stehen, enden in der Mitte des Übergangs um die Kamera)
+  pruefe('Die nahen Bäume folgen der Kamera und reichen über den Übergang hinaus; die einfachen Formen enden in seiner Mitte', nach.abstand <= nach.grenze + 0.01 && nach.baeume === nach.nah && nach.baeume > 5 && nach.fehlt === 0
+    && (!nach.einfach || (Math.abs(nach.aus[0] - nach.kamera[0]) < 1e-3 && Math.abs(nach.aus[1] - nach.kamera[1]) < 1e-3 && Math.abs(nach.aus[2] - nach.uebergang) < 1e-6)),
+    `${nach.baeume} Bäume, Mitte ${nach.abstand.toFixed(1)} m von der Kamera${nach.einfach ? ', einfache Formen sichtbar' : ''}`);
 
   // --- Fernstufe: Bildtafeln statt der einfachen Formen, weniger Dreiecke und Aufrufe als zuvor --------------
   const fernBei = async (name) => {

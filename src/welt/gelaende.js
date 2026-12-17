@@ -178,6 +178,17 @@ export function erzeugeGelaende(W) {
     }
     return pegel;
   }
+  // Gefälle der Wassertiefe vor der Teilung in Dreiecke (Etappe M4). Mit ihm ergänzen Boden und Wasser die Tiefe
+  // zwischen den Eckpunkten gekrümmt statt geradlinig: Die Uferlinie verläuft rund statt eckig an den Dreiecken entlang.
+  // (Pegel des nächsten Gewässers bis 12 m über seinen Bereich hinaus: Auch die Eckpunkte jenseits der Uferlinie
+  // brauchen das richtige Gefälle, sonst knickt die Linie dort)
+  const tiefeRoh = (x, z) => { const g = gewaesser(x, z, 12); return g ? g.pegel - rohHoehe(x, z) : null; };
+  function tiefeNeigung(x, z, aus) {
+    const e = 0.35, a = tiefeRoh(x + e, z), b = tiefeRoh(x - e, z), c = tiefeRoh(x, z + e), d = tiefeRoh(x, z - e);
+    if (a === null || b === null || c === null || d === null) { aus.x = 0; aus.z = 0; return aus; }
+    aus.x = (a - b) / (2 * e); aus.z = (c - d) / (2 * e);
+    return aus;
+  }
   // (trägt das Eis, gibt es dort kein offenes Wasser)
   function wassertiefe(x, z) {
     if (eisTraegt) return 0;
@@ -266,14 +277,15 @@ export function erzeugeGelaende(W) {
     gras: new THREE.Color(0x66883d), grasHell: new THREE.Color(0x86a04c),
     waldboden: new THREE.Color(0x4c5a2f), fels: new THREE.Color(0x85827a),
     weg: new THREE.Color(0x86704e), hof: new THREE.Color(0x978460),
-    ufer: new THREE.Color(0x857a5c), grund: new THREE.Color(0x4a5340),
+    ufer: new THREE.Color(0x857a5c), grund: new THREE.Color(0x4a5340), kies: new THREE.Color(0x7a7262),
     sand: new THREE.Color(0xcdb67c), matsch: new THREE.Color(0x5b4a36), schnee: new THREE.Color(0xe9edf0),
   };
   const pos = new Float32Array(n1 * n1 * 3);
   const col = new Float32Array(n1 * n1 * 3);
   // Anteile der Untergrundarten je Eckpunkt für den Boden mit Texturen (Experiment, src/welt/boden.js):
   // boden = (Wald, Hof, Wegsaum, Sand), boden2 = (Höhe unter dem Wasserpegel in m, Matschfläche)
-  const bod = new Float32Array(n1 * n1 * 4), bod2 = new Float32Array(n1 * n1 * 2);
+  const bod = new Float32Array(n1 * n1 * 4), bod2 = new Float32Array(n1 * n1 * 2), bod3 = new Float32Array(n1 * n1 * 2);
+  const neig = { x: 0, z: 0 };
   const c = new THREE.Color();
   for (let iz = 0; iz < n1; iz++) {
     for (let ix = 0; ix < n1; ix++) {
@@ -303,9 +315,13 @@ export function erzeugeGelaende(W) {
       const p = wasserpegel(x, z);
       bod[i * 4] = aWald; bod[i * 4 + 1] = aHof; bod[i * 4 + 2] = aWeg; bod[i * 4 + 3] = aSand;
       bod2[i * 2] = p === -Infinity ? -3 : klemme(p - h, -3, 3); bod2[i * 2 + 1] = aMatsch;
+      // (boden3: Gefälle der Tiefe, nur nahe am Wasser; s. tiefeNeigung)
+      if (p !== -Infinity && Math.abs(p - h) < 2.9) { tiefeNeigung(x, z, neig); bod3[i * 2] = neig.x; bod3[i * 2 + 1] = neig.z; }
       if (p !== -Infinity) {
         c.lerp(FARBEN.ufer, 1 - glattstufe(p + 0.1, p + 0.5, h));
-        c.lerp(FARBEN.grund, glattstufe(0.1, 0.8, p - h));
+        // (Etappe M4: Unter Wasser liegt Kies statt Weg und Erde, in der Tiefe dunkler Grund)
+        c.lerp(FARBEN.kies, glattstufe(0.0, 0.15, p - h));
+        c.lerp(FARBEN.grund, glattstufe(0.25, 1.2, p - h));
       }
       col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     }
@@ -324,6 +340,7 @@ export function erzeugeGelaende(W) {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setAttribute('boden', new THREE.BufferAttribute(bod, 4));
   geo.setAttribute('boden2', new THREE.BufferAttribute(bod2, 2));
+  geo.setAttribute('boden3', new THREE.BufferAttribute(bod3, 2));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
@@ -350,7 +367,8 @@ export function erzeugeGelaende(W) {
   }));
   const pl = { x: 0, z: 0, rx: 0, rz: 0 };
   // (alle Wege in einem Netz: ein Zeichenaufruf; weg = Abstand von der Mitte in m, Strecke in m, halbe Breite)
-  const p3 = [], c4 = [], ind = [], wq = [];
+  // (Etappe M4: Unter Wasser endet der Weg; aNass = Wassertiefe am Eckpunkt in m, über dem Pegel negativ)
+  const p3 = [], c4 = [], ind = [], wq = [], wn = [];
   for (const w of wege) {
     const schritte = Math.ceil(w.linie.laenge / 1.5), basis = p3.length / 3;
     const quer = [-w.breite / 2 - 0.7, -w.breite / 2 + 0.25, 0, w.breite / 2 - 0.25, w.breite / 2 + 0.7];
@@ -362,8 +380,10 @@ export function erzeugeGelaende(W) {
       for (let q = 0; q < 5; q++) {
         const x = pl.x - pl.rz * quer[q], z = pl.z + pl.rx * quer[q];
         p3.push(x, hoehe(x, z) + 0.05, z);
-        c4.push(FARBEN.weg.r * ton, FARBEN.weg.g * ton, FARBEN.weg.b * ton, alpha[q]);
+        const pg = wasserpegel(x, z), nass = pg === -Infinity ? -1 : pg - grundhoehe(x, z);
+        c4.push(FARBEN.weg.r * ton, FARBEN.weg.g * ton, FARBEN.weg.b * ton, alpha[q] * (1 - glattstufe(-0.05, 0.08, nass)));
         wq.push(quer[q], strecke, w.breite / 2);
+        wn.push(nass);
       }
       if (i > 0) {
         for (let q = 0; q < 4; q++) {
@@ -377,6 +397,7 @@ export function erzeugeGelaende(W) {
   wg.setAttribute('position', new THREE.Float32BufferAttribute(p3, 3));
   wg.setAttribute('color', new THREE.Float32BufferAttribute(c4, 4));
   wg.setAttribute('weg', new THREE.Float32BufferAttribute(wq, 3));
+  wg.setAttribute('wegNass', new THREE.Float32BufferAttribute(wn, 1));
   wg.setIndex(ind);
   wg.computeVertexNormals();
   const wegNetz = new THREE.Mesh(wg, wegMat);
@@ -433,7 +454,8 @@ export function erzeugeGelaende(W) {
   }
 
   return {
-    daten: W, gruppe, netz, wegNetz, umland, ebenen, teiche, grundhoehe, setzeEis, gewaesser, wasserNetze,
+    daten: W, gruppe, netz, wegNetz, umland, ebenen, teiche, grundhoehe, setzeEis, gewaesser, wasserNetze, tiefeNeigung,
+    tiefeGlatt: (x, z) => tiefeRoh(x, z),     // Wassertiefe vor der Teilung in Dreiecke (null fern vom Wasser)
     setzeUeberzug(fn) { ueberzug = fn; },
     get eisTraegt() { return eisTraegt; }, get eis() { return eisAnteil; },
     hoehe, gefaelle, wasserpegel, wassertiefe, wegAbstand, wegBaumfrei, inEbene, waldwert, untergrund, flaechenart: flaeche,

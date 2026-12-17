@@ -203,11 +203,16 @@ export const BAUM = {
   uFrisch: { value: 0 },                               // 1 = eben ausgetrieben (hellgrün), 0 = Sommerlaub
   uBaumWind: { value: new THREE.Vector2(0.42, 0.16) }, // Ausschlag der Krone, Flattern der Karten
   uBaumSchnee: { value: 0.85 },
+  // Überblendung zur Fernstufe (Etappe M4): Kamera x, z; ab z beginnt der Übergang, ab w steht nur noch die Tafel.
+  // Ausgearbeiteter Baum und Tafel teilen sich die Bildpunkte nach einem festen Muster (nie beide, nie keiner).
+  uWaldBlende: { value: new THREE.Vector4(0, 0, 1e6, 2e6) },
 };
+// Muster der Überblendung: je Bildpunkt ein fester Wert 0 … 1 (verschränktes Gradientenrauschen)
+const DITHER = 'float baumDither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }';
 
 const KOPF_V = /* glsl */ `
-uniform vec3 uWind; uniform float uZeit; uniform float uKahl; uniform vec2 uBaumWind;
-varying vec3 vBaumWelt; varying float vBaumOben; varying float vBaumHash;
+uniform vec3 uWind; uniform float uZeit; uniform float uKahl; uniform vec2 uBaumWind; uniform vec4 uWaldBlende;
+varying vec3 vBaumWelt; varying float vBaumOben; varying float vBaumHash; varying float vBaumNah;
 #ifdef BAUM_KARTE
   attribute vec3 aMitte; attribute float aZufall;
   varying float vZufall; varying float vKahl; varying vec2 vUvKahl;
@@ -215,7 +220,8 @@ varying vec3 vBaumWelt; varying float vBaumOben; varying float vBaumHash;
 const KOPF_F = /* glsl */ `
 uniform float uSchnee; uniform float uHerbst; uniform float uFrisch; uniform float uBaumSchnee;
 uniform vec3 uLaubTon; uniform vec3 uHerbstA; uniform vec3 uHerbstB; uniform float uHerbstVerzug;
-varying vec3 vBaumWelt; varying float vBaumOben; varying float vBaumHash;
+varying vec3 vBaumWelt; varying float vBaumOben; varying float vBaumHash; varying float vBaumNah;
+${DITHER}
 #ifdef BAUM_KARTE
   varying float vZufall; varying float vKahl; varying vec2 vUvKahl;
 #endif
@@ -245,6 +251,7 @@ export function erzeugeBaumMaterial(typ, textur, A = {}, alphaTest = 0.4) {
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
         vec3 baumOrt = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
         vBaumHash = fract(sin(dot(floor(baumOrt.xz * 3.0), vec2(12.9898, 78.233))) * 43758.5453);
+        vBaumNah = 1.0 - smoothstep(uWaldBlende.z, uWaldBlende.w, distance(baumOrt.xz, uWaldBlende.xy));
         #ifdef BAUM_KARTE
           vZufall = aZufall;
           vKahl = 0.0; vUvKahl = uv;
@@ -264,12 +271,15 @@ export function erzeugeBaumMaterial(typ, textur, A = {}, alphaTest = 0.4) {
         #ifdef BAUM_KARTE
           transformed += (baumWind * uBaumWind.y + vec3(0.0, 0.3 * uBaumWind.y, 0.0)) * (uWind.y * sin(uZeit * (2.2 + aZufall * 1.7) + aZufall * 40.0 + baumOrt.x) * (0.4 + aZufall));
         #endif`)
-      .replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>
+      .replace('#include <project_vertex>', /* glsl */ `
+        if (vBaumNah <= 0.0) transformed = vec3(0.0);     // jenseits des Übergangs steht nur die Tafel
+        #include <project_vertex>
         vBaumWelt = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
         vBaumOben = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal).y;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${KOPF_F}`)
       .replace('#include <map_fragment>', /* glsl */ `
+        if (vBaumNah < 0.999 && baumDither() >= vBaumNah) discard;
         #ifdef BAUM_LAUBFALL
           diffuseColor *= texture2D(map, vKahl > 0.5 ? vUvKahl : vMapUv);
         #else
@@ -329,7 +339,8 @@ function backMaterial(textur, karten, ton) {
         #ifdef KARTE
           if (uKahl > 0.5) { if (fract(aZufall * 7.31) >= 0.62) p = aMitte; vUv = ${KAHL_UV}; }
         #endif
-        vHell = 0.7 + 0.3 * normal.y; vFarbe = color;
+        // (Etappe M4: etwas schwächer abgedunkelt, vorher 0,7 + 0,3 · Normale: Die Tafeln waren dunkler als die nahen Bäume)
+        vHell = 0.76 + 0.24 * normal.y; vFarbe = color;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -412,7 +423,7 @@ export function erzeugeTafelMaterial(tafeln, arten, nah, alphaTest = 0.3) {
     uTafelHerbstA: { value: arten.map(({ A }) => new THREE.Color(A.herbst ? A.herbst[0] : 0xffffff)) },
     uTafelHerbstB: { value: arten.map(({ A }) => new THREE.Color(A.herbst ? A.herbst[1] : 0xffffff)) },
     uTafelVerzug: { value: arten.map(({ A }) => (A.nadel ? 9 : A.herbstVerzug || 0)) },
-    uWaldNah: nah,
+    uWaldBlende: nah,
   };
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, eigen);
@@ -421,7 +432,8 @@ export function erzeugeTafelMaterial(tafeln, arten, nah, alphaTest = 0.3) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', /* glsl */ `#include <common>
         attribute vec4 aTafel;
-        uniform vec3 uWind; uniform float uZeit; uniform float uKahl; uniform vec2 uBaumWind; uniform vec3 uWaldNah; uniform vec2 uTafelFeld;
+        uniform vec3 uWind; uniform float uZeit; uniform float uKahl; uniform vec2 uBaumWind; uniform vec4 uWaldBlende; uniform vec2 uTafelFeld;
+        varying float vTafelFern;
         uniform vec3 uTafelHerbstA[${n}]; uniform vec3 uTafelHerbstB[${n}]; uniform float uTafelVerzug[${n}];
         varying vec2 vTafelUv; varying vec2 vTafelLage; varying float vBaumHash; varying float vKahl; varying float vVerzug; varying vec3 vHerbstA; varying vec3 vHerbstB; varying vec3 vBaumWelt;`)
       .replace('#include <beginnormal_vertex>', /* glsl */ `
@@ -429,7 +441,8 @@ export function erzeugeTafelMaterial(tafeln, arten, nah, alphaTest = 0.3) {
         vec3 tafelOrt = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
         vec2 tafelZu = normalize(cameraPosition.xz - tafelOrt.xz + vec2(0.0001, 0.0));
         vec3 tafelRechts = vec3(tafelZu.y, 0.0, -tafelZu.x);
-        vec3 objectNormal = normalize(tafelRechts * position.x * 1.5 + vec3(0.0, (position.y - 0.3) * 1.3, 0.0) + vec3(tafelZu.x, 0.0, tafelZu.y) * 0.55);`)
+        // (Etappe M4: etwas mehr nach oben, damit die Tafel wie die Krone der nahen Bäume Himmelslicht bekommt)
+        vec3 objectNormal = normalize(tafelRechts * position.x * 1.5 + vec3(0.0, (position.y - 0.3) * 1.3 + 0.12, 0.0) + vec3(tafelZu.x, 0.0, tafelZu.y) * 0.55);`)
       .replace('#include <begin_vertex>', /* glsl */ `
         vec3 transformed = vec3(tafelRechts.x * position.x, position.y, tafelRechts.z * position.x);
         int tafelArt = int(aTafel.z + 0.5);
@@ -445,17 +458,22 @@ export function erzeugeTafelMaterial(tafeln, arten, nah, alphaTest = 0.3) {
         float baumWelle = sin(uZeit * 1.6 + tafelOrt.x * 0.31 + tafelOrt.z * 0.23) + 0.5 * sin(uZeit * 3.7 + tafelOrt.x * 0.9);
         transformed.xz += uWind.xz * (uWind.y * uBaumWind.x * (0.35 + baumWelle) * baumHoch * baumHoch / tafelMass);
         // im Nahbereich stehen die ausgearbeiteten Bäume
-        if (distance(tafelOrt.xz, uWaldNah.xy) < uWaldNah.z) transformed = vec3(0.0);`)
+        // (Etappe M4: im Übergang teilen sich Tafel und ausgearbeiteter Baum die Bildpunkte; vorher hartes Umschalten)
+        vTafelFern = smoothstep(uWaldBlende.z, uWaldBlende.w, distance(tafelOrt.xz, uWaldBlende.xy));
+        if (vTafelFern <= 0.0) transformed = vec3(0.0);`)
       .replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>
         vBaumWelt = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
         uniform sampler2D uTafelKahl; uniform float uSchnee; uniform float uHerbst; uniform float uFrisch; uniform float uBaumSchnee;
         varying vec2 vTafelUv; varying vec2 vTafelLage; varying float vBaumHash; varying float vKahl; varying float vVerzug; varying vec3 vHerbstA; varying vec3 vHerbstB; varying vec3 vBaumWelt;
+        varying float vTafelFern;
+        ${DITHER}
         float baumHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float baumRausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(baumHash(i), baumHash(i + vec2(1.0, 0.0)), f.x), mix(baumHash(i + vec2(0.0, 1.0)), baumHash(i + vec2(1.0, 1.0)), f.x), f.y); }`)
       .replace('#include <map_fragment>', /* glsl */ `
+        if (vTafelFern < 0.999 && baumDither() < 1.0 - vTafelFern) discard;
         vec4 tafelBild = vKahl > 0.5 ? texture2D(uTafelKahl, vTafelUv) : texture2D(map, vTafelUv);
         tafelBild.rgb *= tafelBild.rgb;
         diffuseColor *= tafelBild;`)

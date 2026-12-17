@@ -166,7 +166,9 @@ export function erzeugeWald(W, gelaende, physik) {
 
 export function erzeugeGras(W, gelaende) {
   const MAX = Math.max(...Object.values(CONFIG.qualitaet.stufen).map((s) => s.pflanzen));
-  const L = CONFIG.graswelt.kachel;
+  // (Etappe M4: Kantenlänge je Grafikstufe; vorher überall 64 m)
+  const KA = CONFIG.graswelt.kachel, B = CONFIG.graswelt.blende;
+  let L = typeof KA === 'number' ? KA : KA.mittel;
   const rnd = zufallsgenerator(W.seed + 99);
 
   // Ein Büschel: fünf schmale Halme. Jede Fläche doppelt (Vorder- und Rückseite)
@@ -189,17 +191,23 @@ export function erzeugeGras(W, gelaende) {
   for (let i = 1; i < normalen.length; i += 3) normalen[i] = 1;
   geo.setAttribute('normal', new THREE.BufferAttribute(normalen, 3));
 
-  const uniformen = { uMitte: { value: new THREE.Vector3() }, uRadius: { value: L / 2 } };
+  // Ausblenden zum Rand (Etappe M4; vorher wuchsen alle Büschel zwischen 60 und 97 % des Halbmessers zugleich aus
+  // dem Boden): Jedes Büschel hat seine eigene Grenze zwischen den Anteilen B.von und B.bis des Halbmessers und
+  // wächst nur auf den letzten B.weg Metern davor. Die Wiese wird so zur Ferne hin allmählich lichter.
+  const uniformen = { uMitte: { value: new THREE.Vector3() }, uRadius: { value: L / 2 }, uGrasBlende: { value: new THREE.Vector3(B.von, B.bis, B.weg) } };
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uMitte = uniformen.uMitte;
     shader.uniforms.uRadius = uniformen.uRadius;
+    shader.uniforms.uGrasBlende = uniformen.uGrasBlende;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uMitte;\nuniform float uRadius;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uMitte;\nuniform float uRadius;\nuniform vec3 uGrasBlende;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec4 ursprung = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         float entfernung = distance(ursprung.xz, uMitte.xz);
-        transformed *= 1.0 - smoothstep(uRadius * 0.6, uRadius * 0.97, entfernung);`);
+        float grasZufall = fract(sin(dot(floor(ursprung.xz * 5.0), vec2(12.9898, 78.233))) * 43758.5453);
+        float grasGrenze = uRadius * mix(uGrasBlende.x, uGrasBlende.y, grasZufall);
+        transformed *= 1.0 - smoothstep(grasGrenze - uGrasBlende.z, grasGrenze, entfernung);`);
   };
 
   mitNatur(mat, 'gras');
@@ -209,8 +217,9 @@ export function erzeugeGras(W, gelaende) {
   netz.name = 'gras';
   const versatz = new Float32Array(MAX * 2), groesse = new Float32Array(MAX), dreh = new Float32Array(MAX);
   const kx = new Int16Array(MAX).fill(-9999), kz = new Int16Array(MAX).fill(-9999);
+  // (Versatz als Anteil der Kantenlänge: Die Kachel kann je Grafikstufe verschieden groß sein)
   for (let i = 0; i < MAX; i++) {
-    versatz[i * 2] = rnd() * L; versatz[i * 2 + 1] = rnd() * L;
+    versatz[i * 2] = rnd(); versatz[i * 2 + 1] = rnd();
     groesse[i] = 0.8 + rnd() * 0.9; dreh[i] = rnd() * Math.PI * 2;
   }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
@@ -222,7 +231,10 @@ export function erzeugeGras(W, gelaende) {
   const SAFTIG = new THREE.Color(...G.saftig), TROCKEN = new THREE.Color(...G.trocken), farbe = new THREE.Color();
   for (let i = 0; i < MAX; i++) netz.setColorAt(i, farbe.setScalar(1));
 
-  function setzeAnzahl(n) { anzahl = Math.min(MAX, n); netz.count = anzahl; netz.visible = anzahl > 0; kx.fill(-9999); }
+  function setzeAnzahl(n, stufe) {
+    anzahl = Math.min(MAX, n); netz.count = anzahl; netz.visible = anzahl > 0; kx.fill(-9999);
+    if (typeof KA === 'object' && stufe && KA[stufe]) { L = KA[stufe]; uniformen.uRadius.value = L / 2; }
+  }
 
   function aktualisiere(dt, mitte) {
     uniformen.uMitte.value.copy(mitte);
@@ -231,7 +243,7 @@ export function erzeugeGras(W, gelaende) {
     uhr = 0.2;
     let geaendert = false;
     for (let i = 0; i < anzahl; i++) {
-      const ox = versatz[i * 2], oz = versatz[i * 2 + 1];
+      const ox = versatz[i * 2] * L, oz = versatz[i * 2 + 1] * L;
       const nx = Math.round((mitte.x - ox) / L), nz = Math.round((mitte.z - oz) / L);
       if (nx === kx[i] && nz === kz[i]) continue;
       kx[i] = nx; kz[i] = nz;

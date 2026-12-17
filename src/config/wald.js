@@ -1,9 +1,11 @@
 // Wald und Wiese (Experiment, Etappe E3): ausgearbeitete Bäume in der Nähe, einfache in der Ferne
 export default {
   wald: {
-    // Umkreis in Metern, in dem die Bäume mit Rinde und Laubkarten stehen (0 = nur die einfachen Formen)
-    nah: { einfach: 0, niedrig: 26, mittel: 42, hoch: 68 },
-    nachfuehren: 0.14,      // nach diesem Anteil des Umkreises wird die Auswahl der nahen Bäume erneuert
+    // Abstand von der Kamera in Metern, bis zu dem die Bäume mit Rinde und Laubkarten stehen (0 = nur die einfachen
+    // Formen). Etappe M4: deutlich weiter (vorher 26 / 42 / 68) und mit Überblendung statt hartem Umschalten
+    nah: { einfach: 0, niedrig: 38, mittel: 60, hoch: 92 },
+    blende: 0.3,            // Anteil des Abstands, über den ausgearbeiteter Baum und Bildtafel ineinander übergehen
+    nachfuehren: 0.14,      // nach diesem Anteil des Abstands wird die Auswahl der nahen Bäume erneuert
     schatten: { einfach: 0, niedrig: 0, mittel: 1, hoch: 1 },   // werfen die Laubkarten Schatten?
     alphaTest: 0.4,
     // Fernstufe: Kantenlänge eines Baumbilds in Bildpunkten (0 = keine Tafeln, einfache Formen in der Ferne)
@@ -17,13 +19,19 @@ export default {
   // Unterwuchs: Büsche im Umkreis der Kamera, Krautschicht (Farn, Blumen, Pilze, Grasbüschel) als mitwanderndes Feld
   unterwuchs: {
     buschWeite: { einfach: 0, niedrig: 50, mittel: 75, hoch: 115 },   // m, Umkreis der Büsche (0 = keine)
+    // (Etappe M4) Zum Rand hin lichter statt zugleich aus dem Boden wachsend: jede Pflanze endet bei einem eigenen
+    // Anteil des Halbmessers zwischen den ersten beiden Werten und wächst auf den letzten Metern davor (dritter Wert)
+    buschBlende: [0.72, 0.97, 4],
+    feldBlende: [0.42, 0.97, 3],
     buschRaster: 8,           // m, ein möglicher Busch je Rasterzelle
     buschRand: 0.4,           // Anteil besetzter Zellen am Waldrand …
     buschWald: 0.07,          // … im Wald
     buschWiese: 0.012,        // … und auf der Wiese
     holunder: 0.32,           // Anteil Holunder unter den Büschen (sonst Hasel)
-    feld: { einfach: 0, niedrig: 180, mittel: 460, hoch: 950 },       // Pflanzen der Krautschicht
-    feldKachel: 46,           // m, Kantenlänge des mitwandernden Felds
+    // Pflanzen der Krautschicht und Kantenlänge des mitwandernden Felds (Etappe M4: größer, vorher 180 / 460 / 950
+    // Pflanzen auf 46 m; die Dichte in der Nähe bleibt etwa gleich)
+    feld: { einfach: 0, niedrig: 420, mittel: 1700, hoch: 4200 },
+    feldKachel: { einfach: 46, niedrig: 70, mittel: 88, hoch: 100 },
     muster: 17,               // m, Größe der Teppiche und Bestände
     alphaTest: 0.42,
     wind: 0.1,                // Ausschlag je Meter Wuchshöhe bei voller Windstärke

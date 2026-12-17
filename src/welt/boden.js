@@ -35,6 +35,41 @@ const KOPF_F = /* glsl */ `
 uniform vec3 uTon; uniform float uSchnee; uniform float uNass; uniform float uHerbst;
 uniform vec3 uBodenHimmel; uniform float uBodenPfuetze; uniform float uBodenMatsch;
 varying vec3 vBodenWelt; varying vec3 vBodenNormal; varying vec3 vBodenGrob;${RAUSCHEN}
+// Bachbett und Gewässergrund (Etappe M4): dicht liegender Kies, dazwischen größeres Geröll, in den Fugen dunkler
+// Sand. Jeder Stein hat seinen Ton (grau, braun, ocker) und ist zur Mitte heller (gewölbt); die Felstextur gibt ihm
+// Körnung. Wo ein Stein kleiner als gut drei Bildpunkte würde, geht die Lage weich in ihren Mittelton über.
+vec4 bodenSteine(vec2 p, float zellen, float dichte, float hell) {
+  vec2 q = p * zellen, i = floor(q), f = fract(q);
+  float f1 = 9.0, f2 = 9.0; vec2 wahl = vec2(0.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y));
+    vec2 r = g + 0.1 + 0.8 * vec2(bodenHash(i + g), bodenHash(i + g + 17.3)) - f;
+    float d = dot(r, r);
+    if (d < f1) { f2 = f1; f1 = d; wahl = i + g; } else if (d < f2) f2 = d;
+  }
+  float kante = sqrt(f2) - sqrt(f1);               // 0 in der Fuge zwischen zwei Steinen
+  float stein = smoothstep(0.04, 0.14, kante) * step(bodenHash(wahl + 3.7), dichte);
+  float t1 = bodenHash(wahl + 9.1), t2 = bodenHash(wahl + 5.3);
+  vec3 ton = mix(mix(vec3(0.16, 0.155, 0.15), vec3(0.2, 0.15, 0.1), t1), vec3(0.32, 0.27, 0.19), t2 * t2);
+  ton *= (0.75 + 0.5 * hell) * (0.7 + 0.45 * smoothstep(0.0, 0.45, kante));
+  return vec4(ton, stein);
+}
+vec3 bodenKies(vec2 p, vec3 sand, vec3 fels) {
+  float fuss = length(fwidth(p)), hell = clamp(dot(fels, vec3(0.3, 0.55, 0.15)) * 3.0, 0.0, 1.5);
+  // (Sandbänke: stellenweise liegt weniger Kies, die Fugen sind heller)
+  float sandig = smoothstep(0.55, 0.85, bodenRausch(p * 0.42 + 5.1) * 0.75 + bodenRausch(p * 1.7) * 0.25);
+  vec3 fuge = sand * mix(0.5, 0.85, sandig);
+  float dichte = 0.93 - 0.65 * sandig;
+  vec3 mittel = mix(fuge, vec3(0.2, 0.17, 0.13) * (0.75 + 0.5 * hell) * 0.9, 0.88 * dichte);
+  vec3 farbe = mittel;
+  float deutlich = 1.0 - smoothstep(0.35, 0.8, fuss * 7.0);
+  if (deutlich > 0.0) { vec4 k = bodenSteine(p, 7.0, dichte, hell); farbe = mix(mittel, mix(fuge, k.rgb, k.a), deutlich); }
+  vec3 mittelG = mix(farbe, vec3(0.22, 0.19, 0.15) * (0.75 + 0.5 * hell), 0.25);
+  deutlich = 1.0 - smoothstep(0.35, 0.8, fuss * 2.6);
+  if (deutlich > 0.0) { vec4 g = bodenSteine(p + 13.1, 2.6, 0.38 * (1.0 - 0.6 * sandig), hell); farbe = mix(mittelG, mix(farbe, g.rgb, g.a), deutlich); }
+  else farbe = mittelG;
+  return farbe;
+}
 // Schneedecke wie in umwelt/natur.js (dieselben Flecken wie auf Bäumen und Steinen), an Hängen später
 float bodenSchnee(vec2 xz, float oben, float steil) {
   if (uSchnee < 0.001) return 0.0;
@@ -84,28 +119,33 @@ export function erzeugeBodenMaterial(medien, C, o) {
     texturUniformen(medien, TEXTUREN, shader, laub);
     if (o.normalen) { shader.uniforms.tFelsN = { value: medien.textur('boden_fels_n') }; shader.uniforms.tErdeN = { value: medien.textur('boden_erde_n') }; }
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec4 boden; attribute vec2 boden2; varying vec4 vBoden; varying vec2 vBoden2;${KOPF_V}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vBoden = boden; vBoden2 = boden2;${WELT_V}`);
+      .replace('#include <common>', `#include <common>\nattribute vec4 boden; attribute vec2 boden2; attribute vec2 boden3; varying vec4 vBoden; varying vec2 vBoden2; varying vec3 vBodenTiefe;${KOPF_V}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vBoden = boden; vBoden2 = boden2;${WELT_V}
+        // Tiefe unter dem Pegel, zwischen den Eckpunkten gekrümmt ergänzt (Etappe M4: runde statt eckiger Uferlinie)
+        // (halbes Gefälle: der Mittelwert aus geradliniger Ergänzung und Tangentenebenen ist für gekrümmte Böschungen genau)
+        vBodenTiefe = vec3(boden2.x - 0.5 * dot(boden3, vBodenWelt.xz), 0.5 * boden3);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D ${TEXTUREN.map((n) => `t${gross(n)}`).join(', ')};
         ${o.normalen ? 'uniform sampler2D tFelsN, tErdeN;' : ''}
-        varying vec4 vBoden; varying vec2 vBoden2;${KOPF_F}`)
+        varying vec4 vBoden; varying vec2 vBoden2; varying vec3 vBodenTiefe;${KOPF_F}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 bXZ = vBodenWelt.xz, bDx = dFdx(bXZ), bDy = dFdy(bXZ);
         float bR1 = vBodenGrob.x;                       // Flecken von gut zehn Metern
         float bR2 = bodenRausch(bXZ * 0.83);            // ausgefranste Ränder
         float bR3 = vBodenGrob.y;                       // große Flächen
-        float bOben = normalize(vBodenNormal).y, bTiefe = vBoden2.x;
+        float bOben = normalize(vBodenNormal).y, bTiefe = vBodenTiefe.x + dot(vBodenTiefe.yz, bXZ);
         // Anteile der Lagen, von oben nach unten
         float aFels = smoothstep(${f(C.felsAb)}, ${f(C.felsVoll)}, (1.0 - bOben) + (bR2 - 0.5) * 0.07 + (bR1 - 0.5) * 0.05);
         float aSchnee = bodenSchnee(bXZ, bOben, aFels * ${f(C.schneeHang)}) * (1.0 - smoothstep(0.02, 0.2, bTiefe));
         float aSand = smoothstep(0.3, 0.7, vBoden.a + (bR2 - 0.5) * 0.35);
-        float aUfer = smoothstep(-0.8, -0.2, bTiefe + (bR2 - 0.5) * 0.25);          // Uferstreifen und Gewässergrund: dunkle, nasse Erde
-        float aPlatz = smoothstep(0.3, 0.75, vBoden.g + (bR2 - 0.5) * 0.4 + (bR1 - 0.5) * 0.2);
+        // Gewässergrund (Etappe M4): Kies und Geröll statt Erde und Weg; der Weg endet am Wasser
+        float aBett = smoothstep(-0.02, 0.1, bTiefe + (bR2 - 0.5) * 0.08);
+        float aUfer = smoothstep(-0.8, -0.2, bTiefe + (bR2 - 0.5) * 0.25) * (1.0 - aBett);   // Uferstreifen: dunkle, nasse Erde
+        float aPlatz = smoothstep(0.3, 0.75, vBoden.g + (bR2 - 0.5) * 0.4 + (bR1 - 0.5) * 0.2) * (1.0 - aBett);
         float aHof = aPlatz;
-        float aSaum = smoothstep(0.35, 0.9, vBoden.b + (bR2 - 0.5) * 0.5) * 0.85;    // ausgetretener Saum der Wege
-        float aMatsch = max(max(vBoden2.y, aUfer), max(aSaum, aPlatz * 0.7) * smoothstep(0.25, 0.8, uBodenMatsch * 1.3 + (bR1 - 0.5) * 0.5 * min(1.0, uBodenMatsch * 4.0)));
+        float aSaum = smoothstep(0.35, 0.9, vBoden.b + (bR2 - 0.5) * 0.5) * 0.85 * (1.0 - aBett);    // ausgetretener Saum der Wege
+        float aMatsch = max(max(vBoden2.y * (1.0 - aBett), aUfer), max(aSaum, aPlatz * 0.7) * smoothstep(0.25, 0.8, uBodenMatsch * 1.3 + (bR1 - 0.5) * 0.5 * min(1.0, uBodenMatsch * 4.0)));
         float aWald = smoothstep(0.25, 0.75, vBoden.r + (bR2 - 0.5) * 0.3 + (bR1 - 0.5) * 0.25);
         float aLaub = aWald * smoothstep(0.0, 0.5, uHerbst) * (0.4 + 0.6 * smoothstep(0.3, 0.7, bR1 + (bR2 - 0.5) * 0.5));
         float aKraut = smoothstep(0.5, 0.72, bR3 * 0.7 + bR1 * 0.3 + (bR2 - 0.5) * 0.15);
@@ -122,6 +162,11 @@ export function erzeugeBodenMaterial(medien, C, o) {
         ${lage('kraut', 'aKraut')}
         ${lage('wiese', '1.0')}
         vec3 bFarbe = bGewicht > 0.0 ? bSumme / bGewicht : vec3(0.0);
+        if (aBett > 0.01) {
+          vec3 bSand = textureGrad(tSand, bXZ * ${sk('sand')}, bDx * ${sk('sand')}, bDy * ${sk('sand')}).rgb;
+          vec3 bFels = textureGrad(tFels, bXZ * ${sk('fels')} * 2.3, bDx * ${sk('fels')} * 2.3, bDy * ${sk('fels')} * 2.3).rgb;
+          bFarbe = mix(bFarbe, bodenKies(bXZ, bSand * vec3(0.78, 0.8, 0.82), bFels), aBett);
+        }
         // Gegen sichtbare Kachelung: dieselbe Wiesentextur noch einmal gedreht und sehr groß als Helligkeit,
         // dazu großflächige Abweichungen in Helligkeit und Farbton
         ${o.makro ? `vec2 bM = vec2(bXZ.x * 0.8 - bXZ.y * 0.6, bXZ.x * 0.6 + bXZ.y * 0.8) * ${f(1 / C.makroMeter)};
@@ -174,10 +219,10 @@ export function erzeugeWegMaterial(medien, C) {
     Object.assign(shader.uniforms, BODEN);
     texturUniformen(medien, ['weg', 'wiese', 'matsch'], shader);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec3 weg; varying vec3 vWeg;${KOPF_V}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vWeg = weg;${WELT_V}\n vBodenGrob.z = bodenRausch(vec2(weg.y * 0.06, weg.z * 7.0));`);
+      .replace('#include <common>', `#include <common>\nattribute vec3 weg; attribute float wegNass; varying vec3 vWeg; varying float vWegNass;${KOPF_V}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vWeg = weg; vWegNass = wegNass;${WELT_V}\n vBodenGrob.z = bodenRausch(vec2(weg.y * 0.06, weg.z * 7.0));`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform sampler2D tWeg, tWiese, tMatsch; varying vec3 vWeg;${KOPF_F}`)
+      .replace('#include <common>', `#include <common>\nuniform sampler2D tWeg, tWiese, tMatsch; varying vec3 vWeg; varying float vWegNass;${KOPF_F}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 bXZ = vBodenWelt.xz, bDx = dFdx(bXZ), bDy = dFdy(bXZ);
         float bQuer = vWeg.x, bHalb = vWeg.z, bRand = abs(bQuer) - bHalb;
@@ -185,6 +230,8 @@ export function erzeugeWegMaterial(medien, C) {
         float bOben = normalize(vBodenNormal).y;
         // unregelmäßiger Rand; an der Außenkante des Bandes sicher durchsichtig
         float bDeck = (1.0 - smoothstep(-0.5, 0.4, bRand + (bR2 - 0.5) * 0.7 + (bR4 - 0.5) * 0.5)) * (1.0 - smoothstep(0.3, 0.68, bRand));
+        // (Etappe M4: Im Wasser endet der Weg, darunter liegt das Bachbett)
+        bDeck *= 1.0 - smoothstep(-0.06, 0.06, vWegNass + (bR2 - 0.5) * 0.06);
         // Fahrspuren (Karrenspur) auf breiten Wegen, eine Trittspur auf schmalen Pfaden
         float bBreit = smoothstep(0.85, 1.15, bHalb);
         float bSpurMitte = min(${f(C.spurweite / 2)}, bHalb * 0.55) * bBreit;

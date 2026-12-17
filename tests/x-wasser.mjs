@@ -53,7 +53,10 @@ try {
   const mittel = await setze('mittel');
   pruefe('„mittel“: Netze für Teich und Bach mit dem Wasser-Shader (berechnete Wellen), einfache Fläche ausgeblendet', mittel.stufe === 1 && !mittel.einfachSichtbar && mittel.netze.length === 2 && mittel.netze.every((n) => n.sichtbar) && mittel.programme.includes('wasser-1') && !mittel.textur,
     mittel.netze.map((n) => `${n.name}: ${n.dreiecke} Dreiecke`).join(', '));
-  pruefe('Zeichenaufrufe wie zuvor (zwei Wasserflächen), keine zusätzliche Textur', mittel.netze.length === 2 && mittel.dreiecke - einfach.dreiecke < 60000, `${mittel.aufrufe} Aufrufe, ${mittel.dreiecke} Dreiecke`);
+  // (Etappe M4: Gezählt werden die Dreiecke der beiden Wassernetze selbst; der Unterschied des ganzen Bilds zwischen
+  // „einfach“ und „mittel“ enthält seit M4 auch das dichtere Gras und die weiteren nahen Bäume)
+  const wasserDreiecke = mittel.netze.reduce((a, n) => a + n.dreiecke, 0);
+  pruefe('Zeichenaufrufe wie zuvor (zwei Wasserflächen), keine zusätzliche Textur', mittel.netze.length === 2 && wasserDreiecke < 60000 && !mittel.textur, `${mittel.aufrufe} Aufrufe, Wasser ${wasserDreiecke} Dreiecke, ganzes Bild ${mittel.dreiecke}`);
   const fMittel = await farbe();
   await seite.screenshot({ path: `${AUFNAHMEN}/x-wasser-mittel.png` });
   const hoch = await setze('hoch');

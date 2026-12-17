@@ -87,7 +87,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     const a = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.55, 7).translate(0, 0.27, 0), new THREE.MeshBasicMaterial({ color: 0xff9a3c }));
     const b = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 6).translate(0, 0.17, 0), new THREE.MeshBasicMaterial({ color: 0xffe08a }));
     flamme.add(a, b);
-    const f = { id, x: p.x, y: g.y0 + fy + 0.3, z: p.z, innen, deckeY: g.y0 + deckeY, flamme, aussen: a, kern: b, versatz: feuer.length * 1.7 };
+    const f = { id, x: p.x, y: g.y0 + fy + 0.3, z: p.z, innen, haus: innen ? g : null, deckeY: g.y0 + deckeY, flamme, aussen: a, kern: b, versatz: feuer.length * 1.7 };
     feuer.push(f);
     ziel({ art: 'feuer', id, x: p.x, y: g.y0 + fy, z: p.z, r: 1.7, feuer: f });
     return flamme;
@@ -728,14 +728,54 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
 
   // --- Licht der Feuer (fester Vorrat, damit keine Shader neu übersetzt werden) und Rauch ---
   const lichter = [];
-  for (let i = 0; i < K.lichterMax; i++) { const l = new THREE.PointLight(K.feuer.farbe, 0, K.feuer.reichweite, K.feuer.abfall); l.userData.f = null; lichter.push(l); gruppe.add(l); }
+  for (let i = 0; i < K.lichterMax; i++) { const l = new THREE.PointLight(K.feuer.farbe, 0, K.feuer.reichweite, K.feuer.abfall); l.userData.f = null; l.userData.w = 0; lichter.push(l); gruppe.add(l); }
   const RJ = K.rauchJeFeuerMax, rauch = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshLambertMaterial({ color: 0xb8b3aa, emissive: 0x2a2826, transparent: true, opacity: 0.26, depthWrite: false }), (feuer.length + rauchloecher.length) * RJ);
   rauch.frustumCulled = false; rauch.count = (feuer.length + rauchloecher.length) * RJ;
   const rauchstellen = [...feuer, ...rauchloecher];     // Feuer und die Rauchlöcher der Häuser
   gruppe.add(rauch);
   const mat = new THREE.Matrix4(), qI = new THREE.Quaternion(), sk = new THREE.Vector3(), ps = new THREE.Vector3();
   let stufe = K.stufen.mittel, zeit = 0, lichtUhr = 0, warNah = true;
-  const nachNaehe = [...feuer];
+  const wunsch = [], LW = K.feuerLicht;
+  const glatt = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+  // Licht der Feuer (Etappe M4; vorher wechselten die Lichter alle 0,6 s hart zum nächsten Feuer und gingen am
+  // Rand des Dorfs schlagartig aus). Die Lichter des Vorrats gehören den nächsten Feuern; wechselt ein Licht das
+  // Feuer, blendet es dort aus und am neuen Feuer ein. Ein Feuer, das schon Licht hat, behält es, bis ein anderes
+  // deutlich näher ist. Mit dem Abstand zur Figur wird das Licht weich schwächer. Ein Herdfeuer leuchtet nur,
+  // solange die Figur im selben Haus ist: Die Lichter werfen keine Schatten und schienen sonst durch die Wände.
+  function lichtSchritt(dt, o, aktiv) {
+    lichtUhr -= dt;
+    if (lichtUhr <= 0) {
+      lichtUhr = LW.wahlTakt;
+      const imHaus = aktiv ? innen(o.figur.x, o.figur.z) : null;
+      wunsch.length = 0;
+      if (aktiv) for (const q of feuer) {
+        if (q.haus && q.haus !== imHaus) continue;
+        const d2 = (q.x - o.kamera.x) ** 2 + (q.z - o.kamera.z) ** 2;
+        if (d2 > LW.ausBei * LW.ausBei) continue;
+        q.lichtRang = d2 * (lichter.some((l) => l.userData.f === q && l.userData.w > 0) ? LW.halten : 1);
+        wunsch.push(q);
+      }
+      wunsch.sort((a, b) => a.lichtRang - b.lichtRang);
+      if (wunsch.length > stufe.lichter) wunsch.length = stufe.lichter;
+    }
+    for (const l of lichter) {
+      const u = l.userData, soll = !!u.f && wunsch.includes(u.f) && feuer.includes(u.f);
+      u.w = soll ? Math.min(1, u.w + dt / LW.blende) : Math.max(0, u.w - dt / LW.blende);
+      if (!soll && u.w === 0) u.f = null;
+    }
+    for (const q of wunsch) {
+      if (lichter.some((l) => l.userData.f === q)) continue;
+      const frei = lichter.find((l) => !l.userData.f);
+      if (!frei) break;
+      frei.userData.f = q; frei.userData.w = 0; frei.position.set(q.x, q.y + 0.75, q.z);
+    }
+    for (const l of lichter) {
+      const f = l.userData.f;
+      const fern = f ? 1 - glatt(LW.vollBis, LW.ausBei, hyp(f.x - o.kamera.x, f.z - o.kamera.z)) : 0;
+      l.intensity = f ? K.feuer.staerke * (f.flackern ?? 1) * (f.kraft ?? 1) * glatt(0, 1, l.userData.w) * fern : 0;
+    }
+  }
 
   // o: { kamera (Position), figur (Position), windRichtung, windStaerke }
   function aktualisiere(dt, o) {
@@ -751,26 +791,21 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       stelle(q);
     }
     if (!nah) {
-      if (warNah) { warNah = false; for (const l of lichter) l.intensity = 0; rauch.visible = false; for (const g of gebaeude) if (g.innenGruppe) g.innenGruppe.visible = false; }
+      // (die Lichter blenden aus, statt auszugehen)
+      if (lichter.some((l) => l.userData.f)) lichtSchritt(dt, o, false);
+      if (warNah) { warNah = false; rauch.visible = false; for (const g of gebaeude) if (g.innenGruppe) g.innenGruppe.visible = false; }
       return;
     }
     warNah = true; rauch.visible = true;
     for (const g of gebaeude) if (g.innenGruppe) g.innenGruppe.visible = hyp(o.figur.x - g.wx, o.figur.z - g.wz) < K.innenSicht;
     // Flammen flackern; die nächsten Feuer erhalten ein Licht
-    lichtUhr -= dt;
-    if (lichtUhr <= 0) {
-      lichtUhr = 0.6;
-      nachNaehe.length = 0; for (const q of feuer) nachNaehe.push(q);
-      nachNaehe.sort((a, b) => (a.x - o.kamera.x) ** 2 + (a.z - o.kamera.z) ** 2 - (b.x - o.kamera.x) ** 2 - (b.z - o.kamera.z) ** 2);
-      lichter.forEach((l, i) => { const f = i < stufe.lichter ? nachNaehe[i] : null; if (l.userData.f !== f) { l.userData.f = f; if (f) l.position.set(f.x, f.y + 0.75, f.z); } });
-    }
     for (const f of feuer) {
       const t = zeit * K.feuer.flackerTempo + f.versatz;
       f.flackern = 1 + K.feuer.flackern * (0.55 * Math.sin(t) + 0.3 * Math.sin(t * 2.31 + 1.3) + 0.15 * Math.sin(t * 5.17 + 0.4));
       f.aussen.scale.set(f.flackern, 0.8 + (f.flackern - 1) * 2.4 + 0.12 * Math.sin(t * 1.7), f.flackern);
       f.kern.scale.y = 0.9 + 0.25 * Math.sin(t * 2.1 + 1);
     }
-    for (const l of lichter) l.intensity = l.userData.f && feuer.includes(l.userData.f) ? K.feuer.staerke * l.userData.f.flackern * (l.userData.f.kraft ?? 1) : 0;
+    lichtSchritt(dt, o, true);
     // Rauch: steigt auf und zieht mit dem Wind (im Haus nur bis unter die Decke)
     const wx = Math.sin(o.windRichtung) * o.windStaerke, wz = Math.cos(o.windRichtung) * o.windStaerke;
     rauchstellen.forEach((f, fi) => {

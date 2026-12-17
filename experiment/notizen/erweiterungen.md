@@ -148,6 +148,14 @@ Zugriff über `K.erweiterungen.tiere` (`tiere`, `verhalten`, `voegel`, `zuwendun
   derzeit „Ansprechen“ aus `vompferd.js`). Personen-Ziele: `K.interaktion.personen()`. Zügel in eine Hand:
   `K.reiten.setzeZuegelHand((i, aus) => punkt | null)`. Pferd führen: `K.pferd.verhalten.fuehre(an)`,
   `K.erweiterungen.fuehren.fuehrt`. Spuren der Leute: `K.spuren.melde({ art: 'leute', …, groesse })` (eigener Puffer).
+- Etappe M4: Feuer in `K.dorf.feuer` (auch Lagerfeuer) bekommen weich überblendetes Licht (`CONFIG.dorf.feuerLicht`);
+  ein Feuer mit `haus` leuchtet nur, solange die Figur in diesem Haus ist. Lichthof aller Flammen: Erweiterung
+  `feuerschein` (liest `K.dorf.feuer`; `flamme`, `kraft`, `flackern`, `innen` je Feuer). Bäume: Übergang zur Fernstufe
+  über `BAUM.uWaldBlende` (Kamera x, z, Beginn, Ende; `src/welt/baeume.js`), Muster `baumDither()`. Gras und Unterwuchs
+  werden zur Ferne mit einer Grenze je Pflanze lichter (`CONFIG.graswelt.blende`, `unterwuchs.buschBlende/feldBlende`).
+  Wassertiefe gekrümmt zwischen den Rasterpunkten: `K.gelaende.tiefeNeigung(x, z, aus)` (Gefälle der Tiefe vor der
+  Teilung in Dreiecke); Attribute `boden3` (Gelände) und `aWasserNeig` (Wasser). Wege tragen `wegNass` (Tiefe, im Wasser
+  unsichtbar); Gewässergrund im Bodenshader: `bodenKies()`.
 
 ## Konfiguration und Daten
 

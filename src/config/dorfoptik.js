@@ -26,8 +26,10 @@ export default {
     // Flur: Ackerstreifen (Lage und Fruchtfolge in src/daten/dorfflur.js)
     flur: {
       woelbung: 0.2,        // m, Höhe der Streifenmitte über dem Gelände (Wölbacker; flach gehalten, weil die Füße dem Gelände folgen)
-      rand: -0.05,          // m, Rand des Streifens (knapp unter dem Gelände)
-      schritt: 2,           // m, Teilung des Bodennetzes längs
+      // Rand des Streifens knapp über dem Gelände, fein geteilt (Etappe M4; vorher −0,05 m und 2 m: Der Rand schnitt
+      // das Geländenetz und lief gezackt)
+      rand: 0.015,          // m über dem Gelände
+      schritt: 0.5,         // m, Teilung des Bodennetzes längs
       spalten: 6,           // Teilung quer
       halme: { einfach: 0, niedrig: 700, mittel: 1300, hoch: 2000 },   // Karten mit Halmen (0 = keine)
       halmBreite: 2.2,      // m, Breite einer Karte
