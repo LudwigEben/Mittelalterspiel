@@ -43,5 +43,32 @@ export default {
       regenBis: 0.5,          // im dichten Regen selbst ist er nicht zu sehen
       staerke: 1,
     },
+    // Schwebeteilchen (alle Arten in einem Zeichenaufruf): größte Zahl je Art und Grafikstufe
+    teilchen: {
+      tropfen:        { einfach: 0, niedrig: 0,  mittel: 70, hoch: 130 },
+      atem:           { einfach: 0, niedrig: 12, mittel: 20, hoch: 28 },
+      laub:           { einfach: 0, niedrig: 16, mittel: 32, hoch: 48 },
+      gluehwuermchen: { einfach: 0, niedrig: 16, mittel: 30, hoch: 48 },
+      insekten:       { einfach: 0, niedrig: 0,  mittel: 48, hoch: 84 },
+      bluetenstaub:   { einfach: 0, niedrig: 0,  mittel: 30, hoch: 50 },
+      staub:          { einfach: 0, niedrig: 10, mittel: 20, hoch: 32 },
+    },
+    windDrift: 2.6,           // m/s, so schnell treiben Laub, Blütenstaub und Staub bei vollem Wind
+    // Aufschlagspritzer des Regens: kleine Kronen am Boden im Umkreis vor der Kamera (nicht auf Wasser, nicht im Haus)
+    tropfen: { radius: 8, voraus: 4, dauer: [0.24, 0.4], groesse: 0.3 },
+    // Atemwolken von Figur und Pferd: unter „ab“ Grad schwach, unter „voll“ deutlich
+    atem: { ab: 6, voll: 2, ruheSek: 3.6, eilSek: 1.3, pferdRuheSek: 2.9, pferdEilSek: 0.9, stossSek: 0.4, groesse: 0.17, pferdGroesse: 0.26, dauer: [1.5, 2.2], pferdBis: 45 },
+    // Fallendes Laub im Herbst: von den Kronen der Laubbäume im Umkreis, im Wind mehr
+    laub: { umkreis: 30, jeSek: 4, fall: [0.8, 1.4], groesse: [0.2, 0.3], dauerMax: 10 },
+    // Glühwürmchen: warme, trockene, windarme Nächte im Frühsommer, an Bäumen über Gras und Waldboden
+    gluehwuermchen: { sommerBis: 0.6, fruehlingAb: 0.9, waermerAls: 11, nachtAb: 0.8, windBis: 0.5, umkreis: 26, dauer: [9, 16], hoehe: [0.3, 1.7], groesse: 0.2 },
+    // Mückenschwärme über Sommerwiesen und am Ufer, am stärksten bei tiefer Sonne
+    insekten: { waermerAls: 13, windBis: 0.5, schwarm: [9, 13], alleSek: 2.6, weite: [5, 16], hoehe: [1.1, 2.1], dauer: [9, 13], groesse: 0.022 },
+    // Blütenstaub: sonnige Tage von Spätfrühling bis Hochsommer über den Wiesen
+    bluetenstaub: { fruehlingAb: 0.35, sommerBis: 0.75, jeSek: 4, weite: [1.5, 14], hoehe: [0.3, 2.4], dauer: [6, 10], groesse: [0.02, 0.04] },
+    // Staub auf trockenen Wegen: unter eiligen Schritten und Hufen, bei starkem Wind auch von selbst
+    staub: { trockenUnter: 0.15, schrittAb: 0.45, hufAb: 0.3, groesse: 0.24, hufGroesse: 0.34, dauer: [1.1, 1.7], windAb: 0.6, windJeSek: 1.4 },
+    // Böen: Wellen, die mit dem Wind durchs Gras laufen
+    boeen: { windAb: 0.3, windVoll: 0.75 },
   },
 };

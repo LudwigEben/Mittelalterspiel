@@ -51,21 +51,23 @@ const LAGEN = {
   herbst: { f: 0.8, uhr: 14, wetter: 'sonne' },
   nebel: { f: 0.3, uhr: 8, wetter: 'nebel' },
   wolken: { f: 0.55, uhr: 13, wetter: 'wolken' },
-  // Feinheiten (Etappe E12). tage: Spieltag (bestimmt die Mondphase); fein: festgehaltene Werte der Erweiterung
+  // Feinheiten (Etappe E12). tage: Spieltag (bestimmt die Mondphase); fein: festgehaltene Werte der Erweiterung;
+  // vorlauf: Sekunden Spiel vor der Aufnahme
   talnebel: { f: 0.75, uhr: 6.7, wetter: 'sonne', werte: { bodenNass: 0.5 } },
   fruehnebel: { f: 0.3, uhr: 6.4, wetter: 'sonne' },
   abendwolken: { f: 0.55, sonne: 0.03, wetter: 'wolken', werte: { bewoelkung: 0.5 } },
   regenbogen: { f: 0.55, sonne: 0.3, wetter: 'wolken', werte: { bewoelkung: 0.42, bodenNass: 0.9 }, fein: { schauer: 1 } },
+  schauer: { f: 0.55, uhr: 14, wetter: 'regen', werte: { bodenNass: 0.95, matsch: 0.6 }, vorlauf: 1 },
   vollmond: { f: 0.55, uhr: 24, wetter: 'sonne', tage: 5, mond: true },
   neumond: { f: 0.55, uhr: 24, wetter: 'sonne', tage: 20 },
   sichel: { f: 0.55, sonne: -0.1, wetter: 'sonne', tage: 23 },
-  schneetreiben: { f: 0.03, uhr: 11, wetter: 'schnee', werte: { schneedecke: 0.8, eis: 0.9, wind: 0.7, windStaerke: 0.8, regen: 0.9 } },
-  frost: { f: 0.03, uhr: 9, wetter: 'sonne', wirkung: true, werte: { schneedecke: 0.7, eis: 0.9 } },
-  herbstlaub: { f: 0.78, uhr: 15, wetter: 'wolken', werte: { bewoelkung: 0.3, wind: 0.5, windStaerke: 0.55 } },
-  sommernacht: { f: 0.47, uhr: 22.6, wetter: 'sonne', tage: 20 },
-  sommerwiese: { f: 0.5, uhr: 17.5, wetter: 'sonne' },
-  boeen: { f: 0.5, uhr: 14, wetter: 'wolken', werte: { bewoelkung: 0.4, wind: 0.85, windStaerke: 0.9 } },
-  blitz: { f: 0.55, uhr: 21.2, wetter: 'gewitter', werte: { bodenNass: 0.95, blitz: 0.9 } },
+  schneetreiben: { f: 0.03, uhr: 11, wetter: 'schnee', werte: { schneedecke: 0.8, eis: 0.9, wind: 0.7, windStaerke: 0.8, regen: 0.9 }, vorlauf: 5 },
+  frost: { f: 0.03, uhr: 9, wetter: 'sonne', werte: { schneedecke: 0.7, eis: 0.9 }, vorlauf: 1.6 },
+  herbstlaub: { f: 0.8, uhr: 15, wetter: 'wolken', werte: { bewoelkung: 0.3, wind: 0.5, windStaerke: 0.55 }, vorlauf: 8 },
+  sommernacht: { f: 0.47, uhr: 22.8, wetter: 'sonne', tage: 20, vorlauf: 14 },
+  sommerwiese: { f: 0.5, uhr: 18.3, wetter: 'sonne', vorlauf: 14 },
+  boeen: { f: 0.5, uhr: 14, wetter: 'wolken', werte: { bewoelkung: 0.4, wind: 0.85, windStaerke: 0.9 }, fein: { boeen: 1 }, vorlauf: 3 },
+  blitz: { f: 0.55, uhr: 21.2, wetter: 'gewitter', werte: { bodenNass: 0.95 }, fein: { blitz: 0.9 }, vorlauf: 1 },
 };
 function ort(name) {
   if (!name.startsWith('@')) return ORTE[name];
@@ -117,7 +119,7 @@ try {
         s.wirkung.setzeAn(!!L.wirkung);
         const jz = window.T.jahr(L.f, uhr, L.tage); window.T.wetter(L.wetter, L.werte || {});
         const fein = s.erweiterungen.feinheiten;
-        if (fein) { fein.setze(null); if (L.fein) fein.setze(L.fein); }
+        if (fein) { fein.setze(null); fein.wende(); if (L.fein) fein.setze(L.fein); }
         return `${jz} ${uhr.toFixed(2)} Uhr`;
       }, L);
       for (const name of wahl(orteA, ORTE)) {
@@ -131,6 +133,11 @@ try {
         }, O);
         await seite.waitForFunction(() => window.__spiel.medien.zustand.offen === 0, null, { timeout: 90000 }).catch(() => {});
         await seite.waitForFunction(() => window.__bilder >= 5, null, { timeout: 90000 }).catch(() => {});
+        // (vorlauf: Sekunden, die das Spiel an Ort und Stelle weiterläuft, damit Laub, Glühwürmchen und dergleichen da sind)
+        if (L.vorlauf) {
+          await seite.evaluate((sek) => { window.__spiel.simuliere(sek); window.__bilder = 0; }, L.vorlauf);
+          await seite.waitForFunction(() => window.__bilder >= 2, null, { timeout: 90000 }).catch(() => {});
+        }
         const datei = path.join(ziel, `${dateiname(name)}-${lage}-${stufe}.jpg`);
         await seite.screenshot({ path: datei, type: 'jpeg', quality: 88 });
         bilder.push(datei);
