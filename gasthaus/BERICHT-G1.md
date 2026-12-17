@@ -93,15 +93,24 @@ Bildpunkte breit; die Zusatzbilder als JPEG unter `standbilder/zusatz/`).
 ## Ungeprüft
 
 - Leistung auf dem iPad (die Zahlen stammen aus dem Testbrowser).
-- Alle historischen Angaben der Tabelle: Die Fundstellen ließen sich nicht öffnen; gelesen wurden nur die
-  Zusammenfassungen der Websuche. Keine Zeile ist „gesichert“.
+- Die meisten historischen Angaben der Tabelle. Gelesen sind nur die beiden Aufsätze von Beat Kümin; sie sichern drei
+  Punkte: Das Gastgewerbe wurde seit dem Hochmittelalter neu aufgebaut, zuerst an größeren Orten und an
+  Verkehrswegen (ein Wirtshaus im kleinen Weiler ist also früh); noch um 1500 gab es keine Tresen, man schenkte aus
+  dem Fass in Kannen und brachte sie an den Tisch; Gläser gab es auch um 1500 nur in gehobenen Stadthäusern. Zweige,
+  Kränze und Schilder als Wirtshauszeichen nennt er ohne genaue Zeit. Alles andere ist ungeprüft.
 - Aussehen auf den Stufen „einfach“ und „niedrig“ nur an zwei Stellen angesehen (Vorderseite, Gastraum), Schnee und
   Regen nur von außen; die Nacht nur als Abend kurz vor Sonnenuntergang.
 
-## Netzfreigabe
+## Netzfreigabe und Fundstellen
 
-Die Fundstellen des Auftrags liegen auf zwei Adressen, die diese Sitzung nicht erreicht:
-`journals.ub.uni-heidelberg.de` und `warwick.ac.uk`. Werden sie freigegeben, prüfe ich die Tabelle an den Texten nach.
+Für die Fundstellen habe ich die eigene Umgebung „Mittelalterspiel“ angelegt (Sie haben sie freigegeben): Netz wie
+bisher plus `journals.ub.uni-heidelberg.de`, `prop.ub.uni-heidelberg.de` und `warwick.ac.uk`, dazu `npm ci` als
+Einrichtung (in einer neuen Sitzung noch nicht erprobt). Ergebnis:
+- Warwick: Beide Aufsätze von Beat Kümin sind gelesen und in der Tabelle eingearbeitet ([5], [11]).
+- Heidelberg (Germania, DGAMN, NNU 64, NNU 80): Der Server sperrt automatische Abrufe ausdrücklich mit einer Abfrage
+  gegen Programme (Anubis). Diese Sperre habe ich nicht umgangen. Die vier Aufsätze bleiben ungelesen; im Browser des
+  iPads lassen sie sich öffnen. Wenn Sie mir die Stellen zu Fachwerk, Irdenware und Rippenbechern einfügen, ändere
+  ich die Einstufung.
 
 ## Dateien
 

@@ -51,7 +51,7 @@ let html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><style>
 body { font-family: 'DejaVu Serif', Georgia, serif; color: #2a2118; font-size: 10.5pt; line-height: 1.38; margin: 0; }
 h1 { font-size: 22pt; color: #7a2a18; margin: 0 0 4mm; font-weight: normal; }
 h2 { font-size: 14pt; color: #7a2a18; margin: 0 0 3mm; font-weight: normal; border-bottom: 0.4pt solid #b9a27a; padding-bottom: 1mm; }
-h3 { font-size: 11pt; margin: 3mm 0 1mm; color: #4a3828; }
+h3 { font-size: 11pt; margin: 3mm 0 1mm; color: #4a3828; page-break-after: avoid; break-after: avoid; }
 .seite { page-break-after: always; }
 .seite:last-child { page-break-after: auto; }
 .bild { margin: 0 0 3mm; }
@@ -85,7 +85,7 @@ html += `<div class="seite"><h1>Gasthaus des Weilers</h1>
 <tr><td>Leute (Ruhehaltung)</td><td>Wirt, Schankmagd, Gast am Herdfeuer, zwei Gäste am Tisch, ein Reisender am Schanktisch</td></tr>
 <tr><td>Fremde Dateien</td><td>keine; Oberflächen aus der Feldtextur des Dorfs (Etappe E5), alles Übrige im Code erzeugt</td></tr>
 </table>
-<p class="klein" style="margin-top:6mm">Die Zähler zur Leistung stammen aus dem Testbrowser und sind kein Nachweis für das iPad. Die historischen Angaben sind in der Tabelle eingestuft; die Fundstellen ließen sich in dieser Sitzung nicht öffnen, deshalb ist keine Zeile „gesichert“.</p>
+<p class="klein" style="margin-top:6mm">Die Zähler zur Leistung stammen aus dem Testbrowser und sind kein Nachweis für das iPad. Die historischen Angaben sind in der Tabelle eingestuft. Gelesen sind die beiden Aufsätze von Beat Kümin; die Heidelberger Aufsätze sperrt der Server gegen automatische Zugriffe, von ihnen sind nur die Zusammenfassungen der Websuche gelesen.</p>
 </div>`;
 
 // --- Bilder: je Ansicht Tag und Abend ---
@@ -112,7 +112,7 @@ ${TABELLE.map(([r, s, g, st]) => `<tr><td>${esc(r)}</td><td>${esc(s)}</td><td>${
 </table>
 <h3>Fundstellen (Nummern in eckigen Klammern)</h3>
 <table class="klein">${FUNDSTELLEN.map((f) => `<tr><td style="width:6mm">[${f.nr}]</td><td>${esc(f.text)}<br><span style="word-break:break-all">${esc(f.url)}</span></td></tr>`).join('')}</table>
-<p class="klein">Gelesen wurden nur die Zusammenfassungen der Websuche, nicht die Fundstellen selbst (die Seiten der Universitätsbibliothek Heidelberg und der Universität Warwick sind aus dieser Sitzung nicht erreichbar). Status „ungeprüft“ heißt: plausibel, aber nicht an einer gelesenen Quelle geprüft.</p></div>`;
+<p class="klein">Gelesen im Volltext: [5] und [11] (Beat Kümin, warwick.ac.uk). Die Aufsätze [1] bis [4] liegen bei der Universitätsbibliothek Heidelberg, deren Server automatische Abrufe mit einer Abfrage sperrt (Anubis); diese Sperre habe ich nicht umgangen. Von [1] bis [4] und [6] bis [10] sind nur die Zusammenfassungen der Websuche gelesen. „gesichert“ steht nur bei Angaben, die eine gelesene Fundstelle ausdrücklich stützt; „ungeprüft“ heißt: plausibel, aber nicht an einer gelesenen Quelle geprüft.</p></div>`;
 
 // --- Zahlen ---
 if (zahlen) {
