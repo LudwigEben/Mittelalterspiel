@@ -72,7 +72,8 @@ try {
   pruefe('Rauchloch im First der Wohnhäuser und der Schmiede (kein Schornstein)', netz.loecher === 7 && netz.feuer === 6, `${netz.loecher} Rauchlöcher, ${netz.feuer} Feuer`);
   pruefe('Dächer mit Firsthöhe; der First der Kapelle läuft längs', netz.first.every((h) => h > 1.5 && h < 4.2) && netz.kapelleLaengs === true, netz.first.join(' '));
   pruefe('Außen- und Innennetze haben getrennte Materialien (Wetter nur außen)', netz.materialien.every(Boolean));
-  pruefe('Ziele der Interaktion unverändert', netz.ziele === 57 && netz.zieleArt.tuer === 3 && netz.zieleArt.laden === 4 && netz.zieleArt.truhe === 4 && netz.zieleArt.leiter === 2 && netz.zieleArt.sitz === 18, JSON.stringify(netz.zieleArt));
+  // (feste Ziele des Dorfs; lose Gegenstände kommen mit späteren Etappen hinzu, seit E9 zwei Angeln)
+  pruefe('Ziele der Interaktion unverändert', netz.zieleArt.tuer === 3 && netz.zieleArt.laden === 4 && netz.zieleArt.truhe === 4 && netz.zieleArt.leiter === 2 && netz.zieleArt.sitz === 18 && netz.zieleArt.bett === 3 && netz.zieleArt.brunnen === 1 && netz.zieleArt.feuer === 6 && netz.zieleArt.sache >= 16, JSON.stringify(netz.zieleArt));
 
   // --- Grafikstufen ---------------------------------------------------------------------------------------
   await z(seite, () => window.T.blick(-22, 131, -25, 100, -0.08));
