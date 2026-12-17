@@ -1,0 +1,330 @@
+{
+ "datum": "2026-12-17T23:08:59.089Z",
+ "ergebnisse": [
+  {
+   "name": "Vorschau startet (Gasthaus und K vorhanden)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Starttafel erscheint",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Stick unten links",
+   "ok": true,
+   "info": "{\"x\":26,\"y\":622,\"w\":172,\"h\":172}"
+  },
+  {
+   "name": "Bedienknöpfe mindestens 44 px groß",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Knopf löst bei der Berührung aus (vor dem Loslassen)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Stick lenkt nach vorn",
+   "ok": true,
+   "info": "{\"x\":0,\"y\":0.8870967741935484,\"blickX\":0.312,\"stick\":3,\"kamera\":4}"
+  },
+  {
+   "name": "Zweiter Finger dreht gleichzeitig die Kamera",
+   "ok": true,
+   "info": "{\"x\":0,\"y\":0.8870967741935484,\"blickX\":0.312,\"stick\":3,\"kamera\":4}"
+  },
+  {
+   "name": "Figur geht mit dem Stick",
+   "ok": true,
+   "info": "{\"vorher\":9,\"nachher\":5.176388888888887}"
+  },
+  {
+   "name": "Springen löst aus, während ein Finger den Stick hält",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Ziel „Tür öffnen“ vor der Tür",
+   "ok": true,
+   "info": "Tür öffnen"
+  },
+  {
+   "name": "Ablauf: greifen, heben, bewegen, loslassen",
+   "ok": true,
+   "info": "[\"hin\",\"drehen\",\"greifen\",\"heben\",\"bewegen\",\"los\"]"
+  },
+  {
+   "name": "Zugring dreht sich sichtbar",
+   "ok": true,
+   "info": "0.8"
+  },
+  {
+   "name": "Fallriegel hebt sich",
+   "ok": true,
+   "info": "0.2"
+  },
+  {
+   "name": "Hand bleibt am Ring, solange sie ihn hält (≤ 3 cm)",
+   "ok": true,
+   "info": "0.009493469510398499"
+  },
+  {
+   "name": "Tür schwingt ganz auf; Durchgang frei",
+   "ok": true,
+   "info": "{\"text\":\"Tür öffnen\",\"phasen\":[\"hin\",\"drehen\",\"greifen\",\"heben\",\"bewegen\",\"los\"],\"ring\":0.8,\"riegel\":0.2,\"handRing\":4.440892098500626e-16,\"offen\":1,\"sperreOffen\":false,\"handRingMax\":0.009493469510398499}"
+  },
+  {
+   "name": "Figur ist eingetreten (Ereignis „betreten“)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Tür fällt von selbst weich ins Schloss",
+   "ok": true,
+   "info": "[1,1,0.66,0.16,0,0,0,0,0,0,0]"
+  },
+  {
+   "name": "Von innen: Hand am Riegel, Riegel hebt sich, Tür geht auf",
+   "ok": true,
+   "info": "{\"text\":\"Tür öffnen\",\"phasen\":[\"hin\",\"drehen\",\"greifen\",\"heben\",\"bewegen\",\"los\"],\"riegel\":0.2,\"handMax\":0.022596553816172652,\"wert\":1}"
+  },
+  {
+   "name": "Von innen: „Tür schließen“ schiebt die Tür zu",
+   "ok": true,
+   "info": "{\"text\":\"Tür schließen\",\"wert\":0,\"sperre\":true}"
+  },
+  {
+   "name": "Ziel „Bestellen“ am Schanktisch",
+   "ok": true,
+   "info": "Bestellen"
+  },
+  {
+   "name": "Auswahlfeld mit allen Waren und „Nichts“",
+   "ok": true,
+   "info": "[\"Bier1 Pfennig\",\"Met2 Pfennige\",\"Wein3 Pfennige\",\"Brot1 Pfennig\",\"Eintopf1 Pfennig\",\"Käse1 Pfennig\",\"Fisch2 Pfennige\",\"Nichts, danke.\"]"
+  },
+  {
+   "name": "Bier bestellt und mit 1 Pfennig bezahlt",
+   "ok": true,
+   "info": "{\"pf\":11,\"offen\":false,\"auftrag\":{\"ware\":\"bier\",\"zustand\":\"wartet\"},\"bereit\":null,\"getrunken\":0,\"gegessen\":0}"
+  },
+  {
+   "name": "Wirt bringt das Bier auf den Schanktisch (Becher vom Brett, am Fass gefüllt)",
+   "ok": true,
+   "info": "{\"maxFehl\":0.002220542218556021,\"folgt\":4.440892098500626e-16,\"t\":22,\"bereit\":\"bier\",\"amPlatz\":true,\"fuell\":0.9}"
+  },
+  {
+   "name": "Hände des Wirts erreichen ihre Ziele beim Bedienen (≤ 3 cm)",
+   "ok": true,
+   "info": "0.002220542218556021"
+  },
+  {
+   "name": "Gefäße folgen der Hand des Wirts (≤ 1 mm)",
+   "ok": true,
+   "info": "4.440892098500626e-16"
+  },
+  {
+   "name": "Ziel „Bier trinken“",
+   "ok": true,
+   "info": "Bier trinken"
+  },
+  {
+   "name": "Ablauf: greifen, heben, trinken, absetzen",
+   "ok": true,
+   "info": "[\"drehen\",\"greifen\",\"heben\",\"trinken\",\"absetzen\",\"los\"]"
+  },
+  {
+   "name": "Rand des Bechers am Mund beim Trinken (≤ 1,5 cm)",
+   "ok": true,
+   "info": "0.005"
+  },
+  {
+   "name": "Hand erreicht ihr Ziel beim Heben, Trinken und Absetzen (≤ 2 cm)",
+   "ok": true,
+   "info": "0.018"
+  },
+  {
+   "name": "Becher in der Hand beim Heben und Trinken, danach wieder abgestellt",
+   "ok": true,
+   "info": "[\"drehen:frei\",\"greifen:frei\",\"heben:hand\",\"trinken:hand\",\"absetzen:hand\",\"los:frei\",\"null:frei\"]"
+  },
+  {
+   "name": "Ereignis „getrunken“",
+   "ok": true,
+   "info": "{\"art\":\"getrunken\",\"ware\":\"bier\"}"
+  },
+  {
+   "name": "Brot kommt und wird gegessen",
+   "ok": true,
+   "info": "{\"ware\":\"brot\",\"bereit\":\"brot\",\"text\":\"Brot essen\",\"zustand\":{\"pf\":10,\"offen\":false,\"auftrag\":null,\"bereit\":null,\"getrunken\":1,\"gegessen\":1},\"phase\":null}"
+  },
+  {
+   "name": "Eintopf kommt und wird gegessen",
+   "ok": true,
+   "info": "{\"ware\":\"eintopf\",\"bereit\":\"eintopf\",\"text\":\"Eintopf essen\",\"zustand\":{\"pf\":9,\"offen\":false,\"auftrag\":null,\"bereit\":null,\"getrunken\":1,\"gegessen\":2},\"phase\":null}"
+  },
+  {
+   "name": "Zweimal gegessen",
+   "ok": true,
+   "info": "2"
+  },
+  {
+   "name": "wirt: alle Bewegungen kommen vor",
+   "ok": true,
+   "info": "{\"schritte\":[\"redet\",\"fuellt\",\"raeumt\",\"bereit\",\"zaehlt\",\"wartet\",\"putzt\",\"sticht an\"],\"fehlen\":[]}"
+  },
+  {
+   "name": "wirt: Hände mit Gefäßen erreichen ihr Ziel (≤ 5 cm)",
+   "ok": true,
+   "info": "0.017"
+  },
+  {
+   "name": "wirt: keine Hand steckt in Tisch, Brett, Fass oder Herd",
+   "ok": true,
+   "info": "[]"
+  },
+  {
+   "name": "wirt: gehaltene Dinge folgen der Hand (≤ 1 mm)",
+   "ok": true,
+   "info": "0"
+  },
+  {
+   "name": "magd: alle Bewegungen kommen vor",
+   "ok": true,
+   "info": "{\"schritte\":[\"bringt Krug\",\"wartet\",\"raeumt\",\"holt Krug\"],\"fehlen\":[]}"
+  },
+  {
+   "name": "magd: Hände mit Gefäßen erreichen ihr Ziel (≤ 5 cm)",
+   "ok": true,
+   "info": "0.037"
+  },
+  {
+   "name": "magd: keine Hand steckt in Tisch, Brett, Fass oder Herd",
+   "ok": true,
+   "info": "[]"
+  },
+  {
+   "name": "magd: gehaltene Dinge folgen der Hand (≤ 1 mm)",
+   "ok": true,
+   "info": "0"
+  },
+  {
+   "name": "herdgast: alle Bewegungen kommen vor",
+   "ok": true,
+   "info": "{\"schritte\":[\"schaut\",\"waermt\",\"trinkt\"],\"fehlen\":[]}"
+  },
+  {
+   "name": "herdgast: Hände mit Gefäßen erreichen ihr Ziel (≤ 5 cm)",
+   "ok": true,
+   "info": "0"
+  },
+  {
+   "name": "herdgast: keine Hand steckt in Tisch, Brett, Fass oder Herd",
+   "ok": true,
+   "info": "[]"
+  },
+  {
+   "name": "herdgast: gehaltene Dinge folgen der Hand (≤ 1 mm)",
+   "ok": true,
+   "info": "0"
+  },
+  {
+   "name": "gast1: alle Bewegungen kommen vor",
+   "ok": true,
+   "info": "{\"schritte\":[\"isst\",\"redet\",\"stossen an\"],\"fehlen\":[]}"
+  },
+  {
+   "name": "gast1: Hände mit Gefäßen erreichen ihr Ziel (≤ 5 cm)",
+   "ok": true,
+   "info": "0"
+  },
+  {
+   "name": "gast1: keine Hand steckt in Tisch, Brett, Fass oder Herd",
+   "ok": true,
+   "info": "[]"
+  },
+  {
+   "name": "gast1: gehaltene Dinge folgen der Hand (≤ 1 mm)",
+   "ok": true,
+   "info": "0"
+  },
+  {
+   "name": "gast2: alle Bewegungen kommen vor",
+   "ok": true,
+   "info": "{\"schritte\":[\"isst\",\"redet\",\"stossen an\"],\"fehlen\":[]}"
+  },
+  {
+   "name": "gast2: Hände mit Gefäßen erreichen ihr Ziel (≤ 5 cm)",
+   "ok": true,
+   "info": "0"
+  },
+  {
+   "name": "gast2: keine Hand steckt in Tisch, Brett, Fass oder Herd",
+   "ok": true,
+   "info": "[]"
+  },
+  {
+   "name": "gast2: gehaltene Dinge folgen der Hand (≤ 1 mm)",
+   "ok": true,
+   "info": "0"
+  },
+  {
+   "name": "reisender: alle Bewegungen kommen vor",
+   "ok": true,
+   "info": "{\"schritte\":[\"bestellt\",\"steht\",\"trinkt\",\"redet\"],\"fehlen\":[]}"
+  },
+  {
+   "name": "reisender: Hände mit Gefäßen erreichen ihr Ziel (≤ 5 cm)",
+   "ok": true,
+   "info": "0"
+  },
+  {
+   "name": "reisender: keine Hand steckt in Tisch, Brett, Fass oder Herd",
+   "ok": true,
+   "info": "[]"
+  },
+  {
+   "name": "reisender: gehaltene Dinge folgen der Hand (≤ 1 mm)",
+   "ok": true,
+   "info": "0"
+  },
+  {
+   "name": "Tag, Abend und Nacht lassen sich umschalten (Tageslicht nimmt ab)",
+   "ok": true,
+   "info": "{\"tag\":{\"tag\":1,\"herd\":12.33,\"funken\":10,\"sicht\":true},\"abend\":{\"tag\":0,\"herd\":12.33,\"funken\":10,\"sicht\":true},\"nacht\":{\"tag\":0,\"herd\":12.33,\"funken\":10,\"sicht\":true},\"ton\":{\"bereit\":true,\"erzeugt\":22,\"offen\":0,\"schleifen\":true,\"gedaempft\":0},\"kontext\":true}"
+  },
+  {
+   "name": "Herdfeuer leuchtet im Haus",
+   "ok": true,
+   "info": "{\"tag\":0,\"herd\":12.33,\"funken\":10,\"sicht\":true}"
+  },
+  {
+   "name": "Funken über dem Herd (Stufe mit Funken)",
+   "ok": true,
+   "info": "10"
+  },
+  {
+   "name": "Ton nach der ersten Berührung: eigene Klänge erzeugt",
+   "ok": true,
+   "info": "{\"bereit\":true,\"erzeugt\":22,\"offen\":0,\"schleifen\":true,\"gedaempft\":0}"
+  },
+  {
+   "name": "Keine Konsolenfehler",
+   "ok": true,
+   "info": "[]"
+  },
+  {
+   "name": "Kein Abruf aus dem Netz",
+   "ok": true,
+   "info": "[]"
+  },
+  {
+   "name": "Einzeldatei unter 12 MB",
+   "ok": true,
+   "info": "2.07 MB"
+  }
+ ]
+}

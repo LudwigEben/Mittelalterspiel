@@ -521,18 +521,26 @@ export function baueGasthaus({ D, C, physik, gelaende, mitte, material }) {
   }
   function gedeck(t) {
     const voll = t.gedeck === 'voll', yt = 0.76;
-    const plaetze = voll ? [-0.75, 0, 0.75] : [-0.5, 0.5];
-    for (const s of t.baenke || []) plaetze.forEach((px, i) => {
-      const x = t.x + px + s * 0.08, z = t.z + s * t.t * 0.26;
+    // Plätze aus den Daten (dort, wo Gäste sitzen) oder gleichmäßig verteilt
+    const plaetze = t.plaetze || (t.baenke || []).flatMap((s) => (voll ? [-0.75, 0, 0.75] : [-0.5, 0.5]).map((px, i) => ({ px, s, becher: !!((i + (s > 0 ? 1 : 0)) % 2), nr: i })));
+    plaetze.forEach((q, i) => {
+      const s = q.s, x = t.x + q.px + s * 0.08, z = t.z + s * t.t * 0.26;
       gefaess('brettchen', x, yt, z, 0.1 * s);
       gefaess('schale', x + 0.02, yt + 0.015, z);
-      gefaess('loeffel', x + 0.12, yt + 0.05, z - s * 0.02, 0.4 + i);
-      if ((i + (s > 0 ? 1 : 0)) % 2) gefaess(i % 3 ? 'becher' : 'daube', x - 0.17, yt, z + s * 0.08);
+      if (!q.ohneLoeffel) gefaess('loeffel', x + 0.12, yt + 0.05, z - s * 0.02, 0.4 + i);
+      if (q.becher) gefaess(i % 3 ? 'becher' : 'daube', x - 0.17, yt, z + s * 0.08);
     });
-    gefaess('krug', t.x + 0.2, yt, t.z - 0.03, 0.5);
-    gefaess('brot', t.x - 0.35, yt, t.z + 0.02, 0.3);
-    if (voll) { gefaess('kaese', t.x + 0.55, yt, t.z, 1.2); gefaess('messer', t.x + 0.42, yt + 0.002, t.z + 0.12, 2.2); gefaess('horn', t.x - 0.9, yt, t.z - 0.05, 0.6); }
-    talglicht(t.x - (voll ? 0.05 : 0.0), yt, t.z + (voll ? 0.0 : 0.05));
+    if (voll && t.plaetze) {
+      // (die rechte Tischhälfte bleibt frei: Dort stellt die Magd den Krug ab)
+      gefaess('brot', t.x - 0.55, yt, t.z + 0.02, 0.3);
+      gefaess('kaese', t.x + 0.3, yt, t.z - 0.06, 1.2); gefaess('messer', t.x + 0.2, yt + 0.002, t.z + 0.07, 2.2); gefaess('horn', t.x - 0.95, yt, t.z - 0.02, 0.6);
+      talglicht(t.x - 0.72, yt, t.z - 0.1);
+    } else {
+      gefaess('krug', t.x + 0.2, yt, t.z - 0.03, 0.5);
+      gefaess('brot', t.x - 0.35, yt, t.z + 0.02, 0.3);
+      if (voll) { gefaess('kaese', t.x + 0.55, yt, t.z, 1.2); gefaess('messer', t.x + 0.42, yt + 0.002, t.z + 0.12, 2.2); gefaess('horn', t.x - 0.9, yt, t.z - 0.05, 0.6); }
+      talglicht(t.x - (voll ? 0.05 : 0.0), yt, t.z + (voll ? 0.0 : 0.05));
+    }
   }
   for (const t of D.tische) { tisch(t); gedeck(t); }
 
@@ -542,29 +550,37 @@ export function baueGasthaus({ D, C, physik, gelaende, mitte, material }) {
     for (const dx of [-S.l / 2 + 0.3, 0, S.l / 2 - 0.3]) fass(innen, S.x + dx, 0, S.z, { r: 0.24, h: S.h - 0.05 });
     for (const s of [-1, 1]) teil(innen, F.box(S.l, 0.05, S.t / 2 - 0.005, S.x, S.h - 0.025, S.z + s * S.t / 4), 'bohlen', 1.0, { quer: true, meter: 1.3 });
     koerper(S.x, S.z, S.l / 2, S.t / 2, 0, S.h);
-    gefaess('krugGrau', S.x + 0.55, S.h, S.z + 0.08, 2.4);
-    gefaess('becher', S.x + 0.25, S.h, S.z + 0.12);
+    // (Becher, Krüge und Münzen, die bewegt werden, stellt schank.js bzw. ablaeufe.js dazu)
     gefaess('becherGrau', S.x - 0.75, S.h, S.z - 0.05);
     F.tonlampe().forEach((g) => teil(fein, auf(g, S.x - 0.35, S.h, S.z - 0.12, 0.4), FARBE.irden, 0.85));
     flamme(S.x - 0.35 + 0.068 * Math.cos(0.4), S.h + 0.045, S.z - 0.12 - 0.068 * Math.sin(0.4), 1.1);
     gefaess('brettchen', S.x - 0.05, S.h, S.z, 0.05);
   }
-  // Fasslager hinter dem Schanktisch: Lagerbalken, zwei liegende Fässer (eines mit Zapfhahn), Kübel darunter
+  // Fasslager hinter dem Schanktisch: Lagergestell (Ganter) aus zwei Balken auf kurzen Pfosten, darauf liegende
+  // Fässer; am angestochenen ein hölzerner Zapfhahn (der drehbare Griff kommt aus schank.js), darunter ein Kübel
+  const zapf = { x: 0, y: 0, z: 0, griffY: 0, griffZ: 0 };
   {
-    const L = D.fasslager;
-    for (const z of [L.z - 0.3, L.z + 0.3]) teil(innen, F.box(L.l, 0.18, 0.14, L.x, 0.09, z), 'balken', 0.7, { quer: true });
-    for (const dx of [-0.58, 0.58]) {
-      fass(innen, L.x + dx, 0.12, L.z, { r: 0.31, h: 0.94, liegt: true });
-      // Zapfhahn aus Holz am vorderen Boden
-      if (dx < 0) {
-        teil(innen, F.walze(0.025, 0.03, 0.14, 0, 0, 0, 6).rotateX(P / 2).translate(L.x + dx, 0.3, L.z + 0.52), 'balken', 1.0);
-        teil(innen, F.box(0.03, 0.06, 0.03, L.x + dx, 0.35, L.z + 0.55), 'balken', 1.05);
-        teil(fein, F.walze(0.13, 0.11, 0.12, L.x + dx, 0.06, L.z + 0.6, 9), 'bohlen', 0.9, { eigen: [1.4, 0.2] });
+    const L = D.fasslager, hb = L.hoch, r = 0.31, h = 0.94;
+    for (const z of [L.z - 0.3, L.z + 0.3]) {
+      teil(innen, F.box(L.l, 0.14, 0.13, L.x, hb - 0.07, z), 'balken', 0.7, { quer: true });
+      for (const dx of [-L.l / 2 + 0.1, 0, L.l / 2 - 0.1]) teil(innen, F.box(0.12, hb - 0.14, 0.12, L.x + dx, (hb - 0.14) / 2, z), 'balken', 0.62);
+    }
+    for (const fd of L.faesser) {
+      const fx = L.x + fd.dx;
+      fass(innen, fx, hb - 0.02, L.z, { r, h, liegt: true });
+      if (fd.zapf) {
+        // Achse des liegenden Fasses: Höhe hb - 0.02 + r * 1.22; der Hahn sitzt im unteren Drittel des Bodens
+        const ya = hb - 0.02 + r * 1.22, yz = ya - 0.15, zf = L.z + h / 2;
+        teil(innen, F.walze(0.026, 0.032, 0.16, 0, 0, 0, 7).rotateX(P / 2).translate(fx, yz, zf + 0.06), 'balken', 1.0);
+        teil(innen, F.walze(0.018, 0.016, 0.07, fx, yz - 0.035, zf + 0.12, 6), 'balken', 1.05);     // Auslauf nach unten
+        zapf.x = fx; zapf.y = yz - 0.075; zapf.z = zf + 0.12; zapf.griffY = yz + 0.032; zapf.griffZ = zf + 0.05;
+        teil(fein, F.walze(0.14, 0.12, 0.13, fx, 0, zf + 0.12, 9), 'bohlen', 0.9, { eigen: [1.4, 0.2] });
       }
     }
-    koerper(L.x, L.z, L.l / 2, 0.5, 0, 0.9);
+    koerper(L.x, L.z, L.l / 2 + 0.05, 0.5, 0, hb + r * 2.4);
   }
   // Wandbretter mit Geschirr; an der Rückwand oben die drei Waldglasbecher
+  const ablagen = [];       // bewegliche Gefäße auf den Wandbrettern (baut schank.js): { art, x, y, z, d }
   function regal(m) {
     const d = m.dreh || 0, n = [Math.sin(d), Math.cos(d)];
     const punkt = (a, w) => ({ x: m.x + Math.cos(d) * a + n[0] * w, z: m.z - Math.sin(d) * a + n[1] * w });
@@ -573,14 +589,9 @@ export function baueGasthaus({ D, C, physik, gelaende, mitte, material }) {
       teil(innen, drehe(F.box(m.l, 0.04, 0.26, 0, 0, 0), d, p.x, y, p.z), 'bohlen', 0.9, { quer: true, meter: 1.2 });
       for (const a of [-m.l / 2 + 0.15, m.l / 2 - 0.15]) { const q = punkt(a, 0.08); teil(innen, drehe(F.box(0.05, 0.18, 0.16, 0, 0, 0), d, q.x, y - 0.11, q.z), 'balken', 0.8); }
     }
-    const reihe = m.hoehen.length > 1
-      ? [['krug', -1.1], ['krug', -0.82], ['becher', -0.6], ['becher', -0.48], ['becherGrau', -0.36], ['schale', -0.12], ['schale', 0.1], ['daube', 0.32], ['daube', 0.44], ['krugGrau', 0.7], ['faesschen', 1.0]]
-      : [['schale', -0.35], ['krug', -0.05], ['becher', 0.25], ['becher', 0.38]];
-    for (const [art, a] of reihe) { const q = punkt(a, 0.13); gefaess(art, q.x, m.hoehen[0] + 0.02, q.z, d); }
-    if (m.hoehen.length > 1) {
-      const y2 = m.hoehen[1] + 0.02;
-      for (const [art, a] of [['glas', -0.95], ['glas', -0.8], ['glas', -0.65], ['becher', -0.25], ['becher', -0.12], ['krug', 0.25], ['schale', 0.6], ['schale', 0.75], ['horn', 1.0]]) { const q = punkt(a, 0.13); gefaess(art, q.x, y2, q.z, d); }
-    }
+    const reihe = m.dinge || [['schale', -0.35, 0], ['krug', -0.05, 0], ['becher', 0.25, 0], ['becher', 0.38, 0]];
+    for (const [art, a, b] of reihe) { const q = punkt(a, 0.13); gefaess(art, q.x, m.hoehen[b || 0] + 0.02, q.z, d); }
+    for (const g of m.ausgabe || []) { const q = punkt(g.a, 0.13); ablagen.push({ art: g.art, x: q.x, y: m.hoehen[g.brett || 0] + 0.02, z: q.z, d }); }
   }
   // Truhe mit Eisenbändern (geschlossen)
   function truhe(m, fy = 0, liste = innen) {
@@ -700,27 +711,55 @@ export function baueGasthaus({ D, C, physik, gelaende, mitte, material }) {
     return vierecke(aus);
   }
 
-  // --- Tür: Bohlentür an der Innenseite der Mauer, schlägt nach innen auf; außen ein Zugring, innen ein Fallriegel ---
+  // --- Tür: Bohlentür an der Innenseite der Mauer, schlägt nach innen auf. Außen ein drehbarer Zugring auf einem
+  // Schild, innen ein Fallriegel, der in einen Haken am Gewände fällt; der Dorn des Rings hebt ihn über eine Nase.
+  // Ring, Riegel und Nase sind eigene Teile (tuer.js bewegt sie); Lage relativ zum Blatt (Angel bei x = 0) ---
   const tuer = (() => {
     const a = TU.x - TU.breite / 2, dz = Th - W + 0.04, gr = new THREE.Group(), bl = TU.breite - 0.02, hl = TU.hoehe - 0.02;
+    const RING = { x: bl - 0.13, y: 1.05 }, RIEGEL = { x0: bl - 0.47, x1: bl + 0.03, y: 1.05 };
     const blattA = mergeGeometries([
       belege(F.box(bl, hl, 0.035, bl / 2, hl / 2 + 0.01, 0.0175), 'tuer', 1.05, { voll: [0, 0.01, bl, hl], versatz: uv }),
-      belege(F.walze(0.05, 0.05, 0.008, 0, 0, 0, 10).rotateX(P / 2).translate(bl - 0.13, 1.05, 0.04), FARBE.eisen, 1),
-      belege(new THREE.TorusGeometry(0.065, 0.011, 5, 14).translate(bl - 0.13, 0.99, 0.05), FARBE.eisen, 1),
+      belege(F.walze(0.05, 0.05, 0.008, 0, 0, 0, 10).rotateX(P / 2).translate(RING.x, RING.y, 0.04), FARBE.eisen, 1),
+      belege(F.walze(0.01, 0.01, 0.03, 0, 0, 0, 6).rotateX(P / 2).translate(RING.x, RING.y, 0.05), FARBE.eisen, 1),
     ]);
     const blattI = mergeGeometries([
       belege(F.box(bl, hl, 0.035, bl / 2, hl / 2 + 0.01, -0.0175), 'bohlen', 0.9, { meter: 1.4, versatz: uv, geschuetzt: true }),
       ...[0.35, 1.0, 1.65].map((y) => belege(F.box(bl - 0.08, 0.1, 0.03, bl / 2, y, -0.05), 'balken', 0.75, { quer: true, geschuetzt: true })),
-      belege(F.box(0.5, 0.05, 0.035, bl - 0.22, 1.05, -0.085), 'balken', 0.95, { quer: true, geschuetzt: true }),
+      // Lager des Riegels (Kloben am Blatt) und Führung
+      belege(F.box(0.05, 0.09, 0.05, RIEGEL.x0 + 0.02, RIEGEL.y, -0.085), FARBE.eisen, 1),
+      belege(F.box(0.04, 0.14, 0.02, RIEGEL.x1 - 0.12, RIEGEL.y + 0.04, -0.115), 'balken', 0.8, { geschuetzt: true }),
     ]);
     const ma = new THREE.Mesh(blattA, material.aussen), mi = new THREE.Mesh(blattI, material.innen);
     ma.castShadow = true; mi.receiveShadow = true; ma.name = 'gasthaus-tuer-aussen'; mi.name = 'gasthaus-tuer-innen';
     gr.add(ma, mi);
+    // Zugring: hängt am Dorn (Drehpunkt), dreht sich um die Achse senkrecht zum Blatt
+    const ring = new THREE.Group();
+    ring.position.set(RING.x, RING.y, 0.052);
+    const ringNetz = new THREE.Mesh(mergeGeometries([belege(new THREE.TorusGeometry(0.065, 0.011, 5, 14).translate(0, -0.065, 0), FARBE.eisen, 1)]), material.aussen);
+    ringNetz.castShadow = true; ringNetz.name = 'gasthaus-tuer-ring';
+    ring.add(ringNetz);
+    // Fallriegel: Holzlatte, Drehpunkt am Lager (Angelseite), freies Ende im Haken am Gewände
+    const riegel = new THREE.Group();
+    riegel.position.set(RIEGEL.x0 + 0.02, RIEGEL.y, -0.085);
+    const lang = RIEGEL.x1 - RIEGEL.x0 - 0.02;
+    const riegelNetz = new THREE.Mesh(mergeGeometries([belege(F.box(lang, 0.05, 0.035, lang / 2, 0, 0), 'balken', 0.95, { quer: true, geschuetzt: true }),
+      belege(F.walze(0.02, 0.02, 0.05, 0, 0, 0, 6).rotateX(P / 2).translate(lang - 0.06, 0.0, -0.03), 'balken', 1.0, { geschuetzt: true })]), material.innen);
+    riegelNetz.name = 'gasthaus-tuer-riegel';
+    riegel.add(riegelNetz);
+    // Nase am Dorn des Rings (innen, unter dem Riegel): dreht sich mit dem Ring und hebt den Riegel
+    const nase = new THREE.Group();
+    nase.position.set(RING.x, RING.y - 0.033, -0.075);
+    const naseNetz = new THREE.Mesh(mergeGeometries([belege(F.box(0.075, 0.016, 0.016, -0.03, 0, 0), FARBE.eisen, 1), belege(F.walze(0.012, 0.012, 0.03, 0, 0, 0, 6).rotateX(P / 2), FARBE.eisen, 1)]), material.innen);
+    naseNetz.name = 'gasthaus-tuer-nase';
+    nase.add(naseNetz);
+    gr.add(ring, riegel, nase);
     const h = welt(a, dz);
     gr.position.set(h.x, y0, h.z); gr.rotation.y = dreh;
-    // Riegelhalter (Kloben) am Gewände
-    teil(innen, F.box(0.05, 0.1, 0.06, TU.x + TU.breite / 2 + 0.03, 1.05, dz - 0.1), FARBE.eisen, 1);
-    const id = 'gasthaus-tuer', o = { art: 'tuer', id, wert: 0, soll: 0, gruppe: gr, sperre: koerper(TU.x, dz, TU.breite / 2, 0.07, 0, TU.hoehe), basis: dreh };
+    // Haken (Kloben) am Gewände, in den der Riegel fällt
+    teil(innen, F.box(0.05, 0.03, 0.06, TU.x + TU.breite / 2 + 0.03, RIEGEL.y - 0.04, dz - 0.085), FARBE.eisen, 1);
+    teil(innen, F.box(0.05, 0.06, 0.02, TU.x + TU.breite / 2 + 0.03, RIEGEL.y - 0.02, dz - 0.125), FARBE.eisen, 1);
+    const id = 'gasthaus-tuer', o = { art: 'tuer', id, wert: 0, soll: 0, gruppe: gr, sperre: koerper(TU.x, dz, TU.breite / 2, 0.07, 0, TU.hoehe), basis: dreh,
+      ring, riegel, nase, masse: { breite: bl, hoehe: hl, angel: a, dz, ring: RING, riegel: RIEGEL } };
     // Türritzen bei Nacht: unten, an der Schlossseite, Lichtfleck auf der Schwelle
     const zr = dz + 0.04;
     leuchte([[a + 0.03, 0.02, zr], [a + bl - 0.03, 0.02, zr], [a + bl - 0.03, 0.045, zr], [a + 0.03, 0.045, zr]], [0.9, 0.9, 0.9, 0.9], [0, 0, 1]);
@@ -769,7 +808,7 @@ export function baueGasthaus({ D, C, physik, gelaende, mitte, material }) {
     return y - y0 > EGH - 0.4 ? 1 : 0;
   }
   return {
-    gruppe, netze, tuer, herd, lichter: lichter.map(inW), giebel, welt, lokal, drin, koerper: koerperListe,
+    gruppe, netze, tuer, herd, lichter: lichter.map(inW), giebel, welt, lokal, drin, koerper: koerperListe, ablagen, zapf,
     y0, mitte: { x: wx, z: wz }, dreh, masse: { EGH, YT, FIRST, Bh, Th, W, OGW },
     // Punkt in Gebäudekoordinaten → Welt (mit Höhe)
     punkt: (lx, ly, lz) => { const w = welt(lx, lz); return new THREE.Vector3(w.x, y0 + ly, w.z); },

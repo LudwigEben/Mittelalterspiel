@@ -74,13 +74,8 @@ export function erzeugeLeute(K, haus, daten) {
     for (const t of [rumpf, m.kopf, ...m.arme]) { koerper.remove(t); t.position.y -= 0.92; ober.add(t); }
     koerper.add(ober);
     const arme = m.arme.map((a, i) => baueArm(a, i === 0 ? -1 : 1, d, mat));
+    // (gehaltene Dinge: dinge.js; links ist der Arm mit seite +1, also arme[1])
     const p = { id: d.id, daten: d, modell: m, ober, arme, halten: [null, null], gier: 0 };
-    // gehaltene Dinge: [links, rechts]; links ist der Arm mit seite +1 (Index 1)
-    (d.halten || []).forEach((art, i) => {
-      if (!art) return;
-      const g = gegenstand(art, mat), arm = arme[i === 0 ? 1 : 0];
-      if (g) { arm.griff.add(g); p.halten[i] = g; }
-    });
     gruppe.add(m.wurzel);
     liste.push(p);
   }
@@ -152,4 +147,24 @@ export function erzeugeLeute(K, haus, daten) {
     setzeAnzahl(n) { anzahl = n; liste.forEach((p, i) => { p.modell.wurzel.visible = i < anzahl; }); },
     get anzahl() { return anzahl; },
   };
+}
+
+// Ellbogen heben: den Arm um die Linie Schulter–Hand drehen (die Hand bleibt, wo sie ist). Beim Trinken und Essen steht
+// der Ellbogen dann seitlich ab, und die Finger liegen am Becher statt senkrecht vor dem Gesicht.
+const _S = new THREE.Vector3(), _H = new THREE.Vector3(), _A = new THREE.Vector3(), _E = new THREE.Vector3(), _q = new THREE.Quaternion();
+// schulter: Gruppe des Schultergelenks (Eltern: Rumpf bzw. Oberkörper), hand: Punkt am Ende des Unterarms (Object3D),
+// ellbogen: Gruppe des Ellbogens; winkel: wie weit (rad); der Ellbogen geht nach oben (das Vorzeichen wird gewählt)
+export function hebeEllbogen(schulter, ellbogen, hand, winkel) {
+  if (!winkel) return;
+  const eltern = schulter.parent;
+  eltern.updateMatrixWorld(true);
+  hand.getWorldPosition(_H); eltern.worldToLocal(_H);
+  _A.subVectors(_H, schulter.position);
+  if (_A.lengthSq() < 1e-6) return;
+  _A.normalize();
+  // Richtung prüfen: Mit welchem Vorzeichen steigt der Ellbogen?
+  const probe = (w) => { const alt = schulter.quaternion.clone(); schulter.quaternion.premultiply(_q.setFromAxisAngle(_A, w)); schulter.updateMatrixWorld(true); ellbogen.getWorldPosition(_E); const y = _E.y; schulter.quaternion.copy(alt); return y; };
+  const s = probe(0.2) >= probe(-0.2) ? 1 : -1;
+  schulter.quaternion.premultiply(_q.setFromAxisAngle(_A, s * winkel));
+  schulter.updateMatrixWorld(true);
 }

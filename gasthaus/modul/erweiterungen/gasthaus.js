@@ -1,16 +1,28 @@
-// Gasthaus (Nebenzweig gasthaus, Etappe G1): ein Dorfgasthaus um 1200 am Rand des Weilers, als Erweiterung nach
+// Gasthaus (Nebenzweig gasthaus, Etappen G1 und G2): ein Dorfgasthaus um 1200 am Rand des Weilers, als Erweiterung nach
 // experiment/notizen/erweiterungen.md. Baut Haus, Innenraum und Leute (src/gasthaus/), hängt das Herdfeuer in die
 // Feuer des Dorfs (Licht, Flackern, Wärme), lässt Rauch aus Herd und Giebeln steigen, zeigt bei Tag Licht durch die
-// Scheiben aus Horn und bei Nacht Schein aus Fenstern, Ritzen und Giebel. G1: ohne Bewegung der Leute, Tür zu.
-// Daten: src/daten/gasthaus.js; Stellschrauben: src/config/gasthaus.js (Abschnitt „gasthaus“).
+// Scheiben aus Horn und bei Nacht Schein aus Fenstern, Ritzen und Giebel.
+// G2: Tür mit Zugring und Fallriegel (tuer.js), Bestellen, Bezahlen, Trinken und Essen am Schanktisch (schank.js),
+// Abläufe von Wirt, Magd und Gästen (leute.js, ablaeufe.js) mit beweglichen Gefäßen (dinge.js), Funken über dem Herd,
+// Geräusche (ton.js) und Ereignisse „gasthaus“ (art: betreten, verlassen, amSchank, bestellt, bezahlt, serviert,
+// getrunken, gegessen, tuer).
+// Daten: src/daten/gasthaus*.js; Stellschrauben: src/config/gasthaus.js (Abschnitt „gasthaus“).
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import FRAGMENT from '../config/gasthaus.js';
 import { GASTHAUS } from '../daten/gasthaus.js';
+import { WIRT_HANDEL, WAREN } from '../daten/gasthaus-waren.js';
+import { SAETZE } from '../daten/gasthaus-saetze.js';
 import { erzeugeDorfMaterial, DORFOPTIK } from '../dorf/flaechen.js';
 import { baueGasthaus } from '../gasthaus/bau.js';
-import { erzeugeLeute } from '../gasthaus/figuren.js';
+import { erzeugeLeute, leuteMaterial } from '../gasthaus/figuren.js';
 import { INNENLICHT, mitInnenlicht } from '../gasthaus/licht.js';
+import { erzeugeDinge } from '../gasthaus/dinge.js';
+import { erzeugeBewegung } from '../gasthaus/leute.js';
+import { erzeugeAblaeufe } from '../gasthaus/ablaeufe.js';
+import { erzeugeTuer } from '../gasthaus/tuer.js';
+import { erzeugeSchank } from '../gasthaus/schank.js';
+import { erzeugeGasthausTon } from '../gasthaus/ton.js';
 
 // (vor dem Einbau steht der Abschnitt nicht in src/config/: dann aus der eigenen Datei)
 if (!CONFIG.gasthaus) CONFIG.gasthaus = FRAGMENT.gasthaus;
@@ -85,12 +97,56 @@ export default {
     const leute = K.bewohner && K.bewohner.baueFigur ? erzeugeLeute(K, haus, D.leute) : null;
     if (leute) haus.gruppe.add(leute.gruppe);
 
+    // --- G2: bewegliche Dinge, Abläufe der Leute, Tür, Schanktisch, Geräusche ---
+    const melde = (art, d = {}) => { if (K.ereignisse) K.ereignisse.melde('gasthaus', { art, ...d }); };
+    const dinge = erzeugeDinge({ haus, material: leuteMaterial(), glas: material.glas, fluessigkeit: () => mitInnenlicht(new THREE.MeshLambertMaterial({ color: 0x8a5a1c }), 'gasthaus-fluessig') });
+    haus.gruppe.add(dinge.gruppe);
+    const ton = erzeugeGasthausTon({ K, C: C.ton });
+    let spielerDrin = false, spielerOben = false;
+    const spieler = () => ({ pos: K.f.pos, drin: spielerDrin });
+    const bewegung = leute ? erzeugeBewegung({ K, haus, leute, dinge, C: C.gehen }) : null;
+    const ablaeufe = bewegung ? erzeugeAblaeufe({ K, haus, D, B: bewegung, dinge, material: leuteMaterial(), ton, SAETZE, WAREN, melde, spieler }) : null;
+    const tuer = K.interaktion ? erzeugeTuer({ K, haus, C: C.tuer, ton, melde }) : null;
+    const schank = K.interaktion && ablaeufe ? erzeugeSchank({ K, haus, D, C: C.schank, dinge, ablaeufe, ton, WAREN, HANDEL: WIRT_HANDEL, SAETZE, melde }) : null;
+    // Knarrende Dielen im Obergeschoss (Schritte der Figur)
+    if (K.ereignisse) K.ereignisse.an('tritt', (d) => {
+      if (!spielerDrin || d.y - haus.y0 < haus.masse.EGH - 0.4 || Math.random() > C.ton.knarren) return;
+      ton.spiele('knarren', { x: d.x, y: d.y, z: d.z }, 0.3 + 0.35 * Math.random(), 0, 0.9 + 0.25 * Math.random());
+    });
+    // Freie Sitzplätze (Ablauf „sitz“ des Interaktionssystems); die Bank knarrt beim Hinsetzen
+    if (K.interaktion) for (const q of D.sitze) {
+      const s = haus.welt(q.x, q.z), a = haus.welt(q.x + Math.sin(q.gier) * 0.42, q.z + Math.cos(q.gier) * 0.42), m = haus.welt(q.mx, q.mz);
+      K.interaktion.fuegeZielHinzu({ art: 'sitz', id: `gasthaus-sitz-${q.id}`, x: s.x, y: haus.y0, z: s.z, ax: a.x, az: a.z, gier: q.gier + haus.dreh, r: 1.25,
+        sx: s.x, sy: haus.y0 + 0.47, sz: s.z, tisch: q.tisch === null ? null : haus.y0 + q.tisch, besetzt: false, mx: m.x, mz: m.z, halb: q.halb });
+    }
+    if (K.ereignisse) K.ereignisse.an('interaktion', (d) => {
+      const id = d.ziel && String(d.ziel.id || '');
+      if (d.art === 'sitz' && id.startsWith('gasthaus-sitz') && d.phase === 'start') { ton.spiele('knarren', { x: d.ziel.sx, y: d.ziel.sy, z: d.ziel.sz }, 0.28, 0.5, 1.15); melde('sitzt', { platz: id }); }
+    });
+    // Ohne die Feuer des Dorfs (Vorschau): eigenes Licht für den Herd, gleiche Werte wie ein Dorffeuer
+    const eigenesFeuer = !(K.dorf && K.dorf.feuer);
+    const FD = K.CONFIG.dorf.feuer;
+    const herdLicht = eigenesFeuer ? new THREE.PointLight(FD.farbe, 0, FD.reichweite, FD.abfall) : null;
+    if (herdLicht) { herdLicht.position.set(haus.herd.x, haus.herd.y + 0.45, haus.herd.z); herdLicht.name = 'gasthaus-herdlicht'; haus.gruppe.add(herdLicht); }
+
+    // --- Funken über dem Herd: wenige Lichtpunkte, die aufsteigen und verglühen; dazu knackt das Holz ---
+    const FN = Math.max(1, ...Object.values(C.funken));
+    const funkenPos = new Float32Array(FN * 3), funkenFarbe = new Float32Array(FN * 3);
+    const funkenGeo = new THREE.BufferGeometry();
+    funkenGeo.setAttribute('position', new THREE.BufferAttribute(funkenPos, 3));
+    funkenGeo.setAttribute('color', new THREE.BufferAttribute(funkenFarbe, 3));
+    const funkenPunkte = new THREE.Points(funkenGeo, new THREE.PointsMaterial({ size: 0.045, map: scheibe, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    funkenPunkte.name = 'gasthaus-funken'; funkenPunkte.frustumCulled = false;
+    haus.gruppe.add(funkenPunkte);
+    const funken = Array.from({ length: FN }, () => ({ t: -Math.random() * 3, leben: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }));
+    let knackUhr = 1;
+
     // --- Zustand je Grafikstufe ---
-    let stufe = { fein: 1, leute: D.leute.length, rauch: 6, schein: 1, schatten: false }, uhr = 0, nah = false, imDorf = false, anpassung = 1, nacht = 0;
+    let stufe = { fein: 1, leute: D.leute.length, rauch: 6, schein: 1, schatten: false, funken: 0 }, uhr = 0, nah = false, imDorf = false, anpassung = 1, nacht = 0, sicht = false;
     const mat4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), sk = new THREE.Vector3(), ps = new THREE.Vector3();
     const kamPos = new THREE.Vector3();
     function wende(name) {
-      stufe = { fein: C.feinheiten[name] ?? 1, leute: C.leute[name] ?? D.leute.length, rauch: C.rauch[name] ?? 6, schein: C.schein[name] ?? 1, schatten: !!(K.CONFIG.qualitaet.stufen[name] || {}).schatten };
+      stufe = { fein: C.feinheiten[name] ?? 1, leute: C.leute[name] ?? D.leute.length, rauch: C.rauch[name] ?? 6, schein: C.schein[name] ?? 1, schatten: !!(K.CONFIG.qualitaet.stufen[name] || {}).schatten, funken: C.funken[name] ?? 0 };
       if (haus.netze.fein) haus.netze.fein.visible = !!stufe.fein;
       if (leute) leute.setzeAnzahl(stufe.leute);
       INNENLICHT.uGhSonne.value = stufe.schatten ? C.innenLicht.sonneMitSchatten : C.innenLicht.sonne;
@@ -121,18 +177,24 @@ export default {
       // (die Scheiben aus Horn sind undurchsichtig). Draußen dämpft das Haus Herd- und Lampenlicht, sonst schienen
       // sie durch die Mauern auf den Boden vor dem Haus (die Punktlichter werfen keine Schatten).
       const drinKam = haus.drin(kam.x, kam.z) !== null && kam.y > haus.y0 - 0.5 && kam.y < haus.y0 + haus.masse.FIRST;
-      const sicht = ab < C.innenSicht && (drinKam || (Math.abs(haus.tuer.wert) > 0.02 && ab < 20));
+      sicht = ab < C.innenSicht && (drinKam || (Math.abs(haus.tuer.wert) > 0.02 && ab < 20));
       for (const n of [haus.netze.innen, haus.netze.fein, haus.netze.glas, haus.netze.flammen, haus.netze.glut, haus.netze.scheiben]) if (n) n.visible = sicht && (n !== haus.netze.fein || !!stufe.fein);
       if (leute) leute.gruppe.visible = sicht;
+      dinge.gruppe.visible = sicht;
       glanz.visible = herdGlanz.visible = sicht;
       herdFeuer.kraft = sicht ? C.herd.kraft : C.herd.kraftAussen;
-      // Herdfeuer in die Feuer des Dorfs (nur in der Nähe: Licht, Flackern, Wärme)
+      // Herdfeuer in die Feuer des Dorfs (Licht, Flackern, Wärme; das Knistern spielt die Erweiterung „klang“), nur
+      // wenn man ins Haus sieht: Draußen bei geschlossener Tür käme sonst Licht und Knistern durch die Mauern
       if (K.dorf && K.dorf.feuer) {
-        const i = K.dorf.feuer.indexOf(herdFeuer);
-        if (nah && i < 0) K.dorf.feuer.push(herdFeuer); else if (!nah && i >= 0) K.dorf.feuer.splice(i, 1);
+        const i = K.dorf.feuer.indexOf(herdFeuer), soll = nah && (sicht || spielerDrin);
+        if (soll && i < 0) K.dorf.feuer.push(herdFeuer); else if (!soll && i >= 0) K.dorf.feuer.splice(i, 1);
       }
+      // Geräusche: Hörer im Haus oder draußen, Tür offen oder zu
+      const offen = Math.min(1, Math.abs(haus.tuer.wert) * 1.4);
+      ton.aktualisiere(dt, { drin: drinKam || spielerDrin, offen, nah, leute: leute ? Math.min(1, leute.anzahl / 4) : 0, eigenesFeuer,
+        mitte: haus.punkt(0, 1.6, -0.5), herd: { x: haus.herd.x, y: haus.herd.y + 0.3, z: haus.herd.z } });
       if (!nah) {
-        if (warNah) { lampe.intensity = 0; rauchInnen.visible = rauchAussen.visible = flammen.visible = false; }
+        if (warNah) { lampe.intensity = 0; rauchInnen.visible = rauchAussen.visible = flammen.visible = funkenPunkte.visible = false; if (herdLicht) herdLicht.intensity = 0; }
         if (haus.netze.schein) haus.netze.schein.visible = false;
         return;
       }
@@ -150,6 +212,29 @@ export default {
         flammen.setMatrixAt(i, mat4.compose(ps, q0, sk));
       }
       flammen.instanceMatrix.needsUpdate = true;
+      if (herdLicht) herdLicht.intensity = FD.staerke * f * (sicht ? C.herd.kraft : C.herd.kraftAussen);
+      // Funken: steigen auf, treiben leicht und verglühen; ein Scheit knackt ab und zu
+      funkenPunkte.visible = sicht && stufe.funken > 0;
+      if (funkenPunkte.visible) {
+        for (let i = 0; i < FN; i++) {
+          const q = funken[i];
+          q.t += dt;
+          if (i >= stufe.funken) { funkenFarbe[i * 3] = funkenFarbe[i * 3 + 1] = funkenFarbe[i * 3 + 2] = 0; continue; }
+          if (q.t >= q.leben) {
+            q.t = -Math.random() * 1.2; q.leben = 0.7 + Math.random() * 1.1;
+            q.x = haus.herd.x + (Math.random() - 0.5) * 0.35; q.y = haus.herd.y + 0.05; q.z = haus.herd.z + (Math.random() - 0.5) * 0.3;
+            q.vx = (Math.random() - 0.5) * 0.35; q.vy = 0.9 + Math.random() * 1.1; q.vz = (Math.random() - 0.5) * 0.35;
+          }
+          const an = q.t > 0 ? 1 - q.t / q.leben : 0;
+          if (q.t > 0) { q.x += q.vx * dt + Math.sin(uhr * 7 + i) * 0.004; q.y += q.vy * dt; q.z += q.vz * dt; q.vy *= 1 - dt * 0.6; }
+          funkenPos[i * 3] = q.x; funkenPos[i * 3 + 1] = q.y; funkenPos[i * 3 + 2] = q.z;
+          const h = an * an * (0.7 + 0.3 * Math.sin(uhr * 30 + i * 2));
+          funkenFarbe[i * 3] = h; funkenFarbe[i * 3 + 1] = h * 0.55; funkenFarbe[i * 3 + 2] = h * 0.18;
+        }
+        funkenGeo.attributes.position.needsUpdate = true; funkenGeo.attributes.color.needsUpdate = true;
+        knackUhr -= dt;
+        if (knackUhr <= 0) { knackUhr = (0.4 + Math.random() * 1.6) / Math.max(0.1, C.knacken); ton.spiele('gh_knack', { x: haus.herd.x, y: haus.herd.y + 0.1, z: haus.herd.z }, 0.25 + 0.45 * Math.random()); }
+      }
       material.glut.color.setRGB(0.85 + 0.15 * Math.sin(uhr * 3.1), 0.34 + 0.06 * Math.sin(uhr * 4.3 + 1), 0.11);
       lampe.intensity = sicht ? C.lampe.staerke * (1 + C.lampe.flackern * Math.sin(uhr * 13.7) * Math.sin(uhr * 7.1)) : 0;
       // Tageslicht durch die Scheiben aus Horn; Schein bei Nacht
@@ -184,12 +269,26 @@ export default {
       imDorf = true;
     }
 
+    // Schritt der Simulation (nach Bewegung und Interaktion der Figur): Tür, Leute, Dinge, Ein- und Austreten
+    function schritt(dt) {
+      const l = haus.lokal(K.f.pos.x, K.f.pos.z), M = haus.masse;
+      const drin = Math.abs(l.x) < M.Bh - M.W + 0.02 && Math.abs(l.z) < M.Th - M.W + 0.06 && K.f.pos.y > haus.y0 - 0.5 && K.f.pos.y < haus.y0 + M.FIRST;
+      if (drin !== spielerDrin) { spielerDrin = drin; melde(drin ? 'betreten' : 'verlassen', {}); if (drin && ablaeufe) ablaeufe.gruesse(); }
+      const oben = drin && K.f.pos.y - haus.y0 > M.EGH - 0.4;
+      if (oben !== spielerOben) { spielerOben = oben; if (oben) melde('obergeschoss', {}); }
+      if (tuer) tuer.aktualisiere(dt, K.f);
+      if (bewegung) bewegung.aktualisiere(dt, nah || spielerDrin);
+      if (schank) schank.nachPose(dt);
+      dinge.aktualisiere();
+    }
+
     return {
-      haus, leute, herdFeuer, lampe,
+      haus, leute, herdFeuer, lampe, dinge, bewegung, ablaeufe, tuer, schank, ton, herdLicht,
       qualitaet(q, name) { wende(name); },
-      bild,
+      schritt, bild,
       get zustand() {
-        const z = { nah, nacht: +nacht.toFixed(3), anpassung: +anpassung.toFixed(3), stufe: { ...stufe }, dreiecke: {}, leute: leute ? leute.anzahl : 0, imDorf };
+        const z = { nah, sicht, drin: spielerDrin, oben: spielerOben, nacht: +nacht.toFixed(3), anpassung: +anpassung.toFixed(3), stufe: { ...stufe }, dreiecke: {}, leute: leute ? leute.anzahl : 0, imDorf,
+          tuer: tuer ? tuer.zustand : null, schank: schank ? schank.zustand : null, personen: bewegung ? bewegung.zustand : null, ton: ton.zustand };
         for (const [k, n] of Object.entries(haus.netze)) if (n) z.dreiecke[k] = (n.geometry.index ? n.geometry.index.count : n.geometry.attributes.position.count) / 3;
         return z;
       },

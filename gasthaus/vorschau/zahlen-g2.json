@@ -1,0 +1,128 @@
+{
+ "datum": "2026-12-17T23:08:00.317Z",
+ "stufen": {
+  "einfach": {
+   "aussen": {
+    "mit": {
+     "aufrufe": 29,
+     "dreiecke": 17870
+    },
+    "ohne": {
+     "aufrufe": 22,
+     "dreiecke": 5610
+    },
+    "gasthaus": {
+     "aufrufe": 7,
+     "dreiecke": 12260
+    }
+   },
+   "innen": {
+    "mit": {
+     "aufrufe": 112,
+     "dreiecke": 47412
+    },
+    "ohne": {
+     "aufrufe": 21,
+     "dreiecke": 5582
+    },
+    "gasthaus": {
+     "aufrufe": 91,
+     "dreiecke": 41830
+    }
+   }
+  },
+  "niedrig": {
+   "aussen": {
+    "mit": {
+     "aufrufe": 29,
+     "dreiecke": 17870
+    },
+    "ohne": {
+     "aufrufe": 22,
+     "dreiecke": 5610
+    },
+    "gasthaus": {
+     "aufrufe": 7,
+     "dreiecke": 12260
+    }
+   },
+   "innen": {
+    "mit": {
+     "aufrufe": 124,
+     "dreiecke": 59211
+    },
+    "ohne": {
+     "aufrufe": 21,
+     "dreiecke": 5582
+    },
+    "gasthaus": {
+     "aufrufe": 103,
+     "dreiecke": 53629
+    }
+   }
+  },
+  "mittel": {
+   "aussen": {
+    "mit": {
+     "aufrufe": 57,
+     "dreiecke": 32956
+    },
+    "ohne": {
+     "aufrufe": 47,
+     "dreiecke": 10820
+    },
+    "gasthaus": {
+     "aufrufe": 10,
+     "dreiecke": 22136
+    }
+   },
+   "innen": {
+    "mit": {
+     "aufrufe": 162,
+     "dreiecke": 76701
+    },
+    "ohne": {
+     "aufrufe": 46,
+     "dreiecke": 10792
+    },
+    "gasthaus": {
+     "aufrufe": 116,
+     "dreiecke": 65909
+    }
+   }
+  },
+  "hoch": {
+   "aussen": {
+    "mit": {
+     "aufrufe": 57,
+     "dreiecke": 32956
+    },
+    "ohne": {
+     "aufrufe": 47,
+     "dreiecke": 10820
+    },
+    "gasthaus": {
+     "aufrufe": 10,
+     "dreiecke": 22136
+    }
+   },
+   "innen": {
+    "mit": {
+     "aufrufe": 162,
+     "dreiecke": 76701
+    },
+    "ohne": {
+     "aufrufe": 46,
+     "dreiecke": 10792
+    },
+    "gasthaus": {
+     "aufrufe": 116,
+     "dreiecke": 65909
+    }
+   }
+  }
+ },
+ "dinge": 27,
+ "datei": 2.07,
+ "fehler": []
+}
