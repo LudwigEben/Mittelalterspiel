@@ -1,9 +1,9 @@
 {
  "front-tag": {
-  "aufrufe": 271,
-  "dreiecke": 558240,
-  "texturen": 33,
-  "geometrien": 264,
+  "aufrufe": 193,
+  "dreiecke": 513645,
+  "texturen": 32,
+  "geometrien": 190,
   "uhr": 15.6,
   "sonne": 0.62,
   "gasthaus": {
@@ -32,10 +32,10 @@
   }
  },
  "schraeg_links-tag": {
-  "aufrufe": 326,
-  "dreiecke": 568830,
-  "texturen": 33,
-  "geometrien": 323,
+  "aufrufe": 248,
+  "dreiecke": 524235,
+  "texturen": 32,
+  "geometrien": 249,
   "uhr": 15.6,
   "sonne": 0.619,
   "gasthaus": {
@@ -64,10 +64,10 @@
   }
  },
  "schraeg_rechts-tag": {
-  "aufrufe": 188,
-  "dreiecke": 542764,
-  "texturen": 33,
-  "geometrien": 328,
+  "aufrufe": 110,
+  "dreiecke": 498169,
+  "texturen": 32,
+  "geometrien": 254,
   "uhr": 15.6,
   "sonne": 0.618,
   "gasthaus": {
@@ -96,10 +96,10 @@
   }
  },
  "rueckseite-tag": {
-  "aufrufe": 229,
-  "dreiecke": 536456,
-  "texturen": 34,
-  "geometrien": 352,
+  "aufrufe": 151,
+  "dreiecke": 491861,
+  "texturen": 33,
+  "geometrien": 278,
   "uhr": 15.6,
   "sonne": 0.618,
   "gasthaus": {
@@ -128,16 +128,16 @@
   }
  },
  "front-abend": {
-  "aufrufe": 266,
-  "dreiecke": 559782,
-  "texturen": 36,
-  "geometrien": 365,
+  "aufrufe": 197,
+  "dreiecke": 517329,
+  "texturen": 35,
+  "geometrien": 281,
   "uhr": 19.72,
   "sonne": 0.011,
   "gasthaus": {
    "nah": true,
    "nacht": 0.878,
-   "anpassung": 1.025,
+   "anpassung": 1,
    "stufe": {
     "fein": 1,
     "leute": 6,
@@ -160,16 +160,16 @@
   }
  },
  "schraeg_links-abend": {
-  "aufrufe": 306,
-  "dreiecke": 565810,
-  "texturen": 36,
-  "geometrien": 365,
+  "aufrufe": 228,
+  "dreiecke": 521215,
+  "texturen": 35,
+  "geometrien": 281,
   "uhr": 19.72,
   "sonne": 0.01,
   "gasthaus": {
    "nah": true,
    "nacht": 0.883,
-   "anpassung": 1.003,
+   "anpassung": 1,
    "stufe": {
     "fein": 1,
     "leute": 6,
@@ -192,10 +192,10 @@
   }
  },
  "schraeg_rechts-abend": {
-  "aufrufe": 194,
-  "dreiecke": 546700,
-  "texturen": 36,
-  "geometrien": 367,
+  "aufrufe": 117,
+  "dreiecke": 502105,
+  "texturen": 35,
+  "geometrien": 283,
   "uhr": 19.72,
   "sonne": 0.009,
   "gasthaus": {
@@ -224,10 +224,10 @@
   }
  },
  "rueckseite-abend": {
-  "aufrufe": 218,
-  "dreiecke": 532442,
-  "texturen": 36,
-  "geometrien": 367,
+  "aufrufe": 132,
+  "dreiecke": 485705,
+  "texturen": 35,
+  "geometrien": 283,
   "uhr": 19.72,
   "sonne": 0.009,
   "gasthaus": {

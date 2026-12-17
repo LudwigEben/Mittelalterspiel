@@ -27,6 +27,7 @@ function baueArm(a, seite, d, mat) {
   const hautF = d.haut || HAUT, aermel = dunkler(d.kleid, 0.9), unten = d.aermel === 'kurz' ? hautF : aermel;
   const ober = rohr([{ y: 0.026, rx: 0.018 }, { y: 0.012, rx: 0.04 }, { y: -0.03, rx: 0.056 }, { y: -0.2, rx: 0.05 }, { y: -0.262, rx: 0.046 }].map((r) => ({ ...r, farbe: aermel })), 8, { basis: WEISS, deckelA: true });
   const mo = new THREE.Mesh(fuege([ober]), mat);
+  mo.name = 'gasthaus-leute';
   a.add(mo);
   const ellbogen = new THREE.Group();
   ellbogen.position.y = -L1;
@@ -35,6 +36,7 @@ function baueArm(a, seite, d, mat) {
   const gelenk = faerbe(glatt(kugel(0.047, 1, 1, 1, 8, 6)), d.aermel === 'kurz' ? hautF : aermel, WEISS);
   const hand = faerbe(glatt(kugel(0.045, 0.62, 1.3, 0.9, 8, 6).translate(0, -0.285, 0.004)), hautF, WEISS);
   const mu = new THREE.Mesh(fuege([unter, gelenk, hand]), mat);
+  mu.name = 'gasthaus-leute';
   ellbogen.add(mu);
   const griff = new THREE.Group();
   griff.position.set(0, -L2, 0.0);
@@ -64,7 +66,7 @@ export function erzeugeLeute(K, haus, daten) {
   const liste = [];
   for (const d of daten) {
     const m = K.bewohner.baueFigur(d);
-    m.wurzel.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = false; } });
+    m.wurzel.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = false; o.name = 'gasthaus-leute'; } });
     // Oberkörper mit Gelenk in der Hüfte: Rumpf, Kopf und Arme hängen daran
     const koerper = m.koerper, ober = new THREE.Group();
     ober.position.y = 0.92;

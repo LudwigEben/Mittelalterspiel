@@ -714,7 +714,7 @@ export function baueGasthaus({ D, C, physik, gelaende, mitte, material }) {
       belege(F.box(0.5, 0.05, 0.035, bl - 0.22, 1.05, -0.085), 'balken', 0.95, { quer: true, geschuetzt: true }),
     ]);
     const ma = new THREE.Mesh(blattA, material.aussen), mi = new THREE.Mesh(blattI, material.innen);
-    ma.castShadow = true; mi.receiveShadow = true;
+    ma.castShadow = true; mi.receiveShadow = true; ma.name = 'gasthaus-tuer-aussen'; mi.name = 'gasthaus-tuer-innen';
     gr.add(ma, mi);
     const h = welt(a, dz);
     gr.position.set(h.x, y0, h.z); gr.rotation.y = dreh;

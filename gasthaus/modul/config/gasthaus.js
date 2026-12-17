@@ -16,8 +16,9 @@ export default {
     innenLicht: { sonne: 0.08, sonneMitSchatten: 1.0, himmel: 0.26, oben: 2.0 },
     // Fenster mit Horn oder Pergament: Helligkeit der Scheibe von innen bei vollem Tag (Faktor auf die Farbe)
     scheibe: { tag: 0.95, nacht: 0.03 },
-    // Herdfeuer: Licht aus dem Vorrat des Dorfs (kraft = Anteil der Stärke eines Dorffeuers), Wärme wie ein Dorffeuer
-    herd: { kraft: 0.85, flammen: 6 },
+    // Herdfeuer: Licht aus dem Vorrat des Dorfs (kraft = Anteil der Stärke eines Dorffeuers; kraftAussen, solange die
+    // Kamera draußen ist und die Tür zu: das Licht schiene sonst durch die Mauern), Wärme wie ein Dorffeuer
+    herd: { kraft: 0.85, kraftAussen: 0.08, flammen: 6 },
     // Licht der Talglichter und des Kienspans (ein eigenes Punktlicht, nur in der Nähe an)
     lampe: { staerke: 2.4, reichweite: 7.5, abfall: 1.6, farbe: 0xffa860, flackern: 0.12 },
     // Augenanpassung im Haus: so viel heller wird das Bild, wenn die Kamera drinnen ist (1 = keine)

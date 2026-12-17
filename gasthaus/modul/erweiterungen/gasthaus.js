@@ -117,10 +117,15 @@ export default {
       const ab = Math.hypot(kam.x - haus.mitte.x, kam.z - haus.mitte.z);
       const warNah = nah;
       nah = ab < C.aktivRadius;
-      const sicht = ab < C.innenSicht;
+      // Das Innere wird nur gezeichnet, wenn man es sehen kann: Kamera im Haus oder Tür offen und Kamera nahe davor
+      // (die Scheiben aus Horn sind undurchsichtig). Draußen dämpft das Haus Herd- und Lampenlicht, sonst schienen
+      // sie durch die Mauern auf den Boden vor dem Haus (die Punktlichter werfen keine Schatten).
+      const drinKam = haus.drin(kam.x, kam.z) !== null && kam.y > haus.y0 - 0.5 && kam.y < haus.y0 + haus.masse.FIRST;
+      const sicht = ab < C.innenSicht && (drinKam || (Math.abs(haus.tuer.wert) > 0.02 && ab < 20));
       for (const n of [haus.netze.innen, haus.netze.fein, haus.netze.glas, haus.netze.flammen, haus.netze.glut, haus.netze.scheiben]) if (n) n.visible = sicht && (n !== haus.netze.fein || !!stufe.fein);
       if (leute) leute.gruppe.visible = sicht;
       glanz.visible = herdGlanz.visible = sicht;
+      herdFeuer.kraft = sicht ? C.herd.kraft : C.herd.kraftAussen;
       // Herdfeuer in die Feuer des Dorfs (nur in der Nähe: Licht, Flackern, Wärme)
       if (K.dorf && K.dorf.feuer) {
         const i = K.dorf.feuer.indexOf(herdFeuer);
@@ -173,8 +178,7 @@ export default {
       }
       rauchInnen.instanceMatrix.needsUpdate = rauchAussen.instanceMatrix.needsUpdate = true;
       // Augenanpassung: Ist die Kamera im Haus, wird das Bild langsam heller (nur bei Tag merklich)
-      const drin = haus.drin(kam.x, kam.z) !== null;
-      const soll = drin ? 1 + (C.anpassung.faktor - 1) * tag : 1;
+      const soll = drinKam ? 1 + (C.anpassung.faktor - 1) * tag : 1;
       anpassung += (soll - anpassung) * Math.min(1, dt / C.anpassung.dauer);
       if (K.renderer && Math.abs(anpassung - 1) > 0.002) K.renderer.toneMappingExposure *= anpassung;
       imDorf = true;

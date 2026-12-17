@@ -29,8 +29,10 @@ const EXTRA = [
   { titel: 'Wetter: Regen, nasse Wände und Dächer (Stufe „hoch“)', bilder: [['front-regen', 'Vorderseite'], ['schraeg_links-regen', 'Schräg von vorn links']] },
 ];
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// (Zusatzbilder zu Grafikstufen und Wetter liegen als JPEG unter standbilder/zusatz/)
 function jpeg(name) {
-  const quelle = path.join(BILDER, `${name}.png`), ziel = path.join(TMP, `${name}.jpg`);
+  const png = path.join(BILDER, `${name}.png`), zusatz = path.join(BILDER, 'zusatz', `${name}.jpg`), ziel = path.join(TMP, `${name}.jpg`);
+  const quelle = fs.existsSync(png) ? png : zusatz;
   if (!fs.existsSync(quelle)) return null;
   execFileSync('convert', [quelle, '-resize', '1500x', '-quality', '78', '-strip', '-interlace', 'none', ziel]);
   return `data:image/jpeg;base64,${fs.readFileSync(ziel).toString('base64')}`;
@@ -66,13 +68,14 @@ ul { margin: 1mm 0 2mm 5mm; padding-left: 3mm; }
 li { margin: 0.6mm 0; }
 .status { white-space: nowrap; }
 .zahl { text-align: right; }
+table.eng td, table.eng th { padding: 0.55mm 1.4mm; }
 </style></head><body>`;
 
 // --- Titelseite ---
 html += `<div class="seite"><h1>Gasthaus des Weilers</h1>
 <p style="font-size:13pt;margin:0 0 6mm">Standbilder aus dem 3D-Modell · Etappe G1 (Aussehen, ohne Bewegung)</p>
 <table class="fakten">
-<tr><td>Stand</td><td>${esc(stand.datum)}, Zweig ${esc(stand.zweig)}, Commit ${esc(stand.commit)}</td></tr>
+<tr><td>Stand</td><td>${esc(stand.datum)}, Zweig ${esc(stand.zweig)}, Fassung der Etappe G1</td></tr>
 <tr><td>Gebaut gegen</td><td>experiment ${esc(stand.basis)} (Ausgangsstand des Zweigs); experiment steht inzwischen auf ${esc(stand.experiment)} und ist nicht eingebaut</td></tr>
 <tr><td>Bildquelle</td><td>das echte Modell im Spiel (Erweiterung unter gasthaus/modul/, zur Laufzeit ins Spiel gehängt), aufgenommen im Headless-Browser (Software-Grafik), Grafikstufe „hoch“, 1600 × 1000 Bildpunkte, Kamera frei gesetzt, Spielfigur ausgeblendet</td></tr>
 <tr><td>Tageszeit</td><td>Tag: Sommer, 15.36 Uhr, heiter. Abend: Sommer, kurz vor Sonnenuntergang, heiter</td></tr>
@@ -115,14 +118,14 @@ ${TABELLE.map(([r, s, g, st]) => `<tr><td>${esc(r)}</td><td>${esc(s)}</td><td>${
 if (zahlen) {
   const orte = { aussen: 'vor der Front', innen: 'im Gastraum', fern: '70 m entfernt' };
   html += `<div class="seite"><h2>Zahlen (Testbrowser, Software-Grafik)</h2>
-<h3>Netze des Gasthauses (Dreiecke)</h3><table><tr><th>Netz</th><th class="zahl">Netze</th><th class="zahl">Dreiecke</th></tr>
+<h3>Netze des Gasthauses (Dreiecke)</h3><table class="klein eng"><tr><th>Netz</th><th class="zahl">Netze</th><th class="zahl">Dreiecke</th></tr>
 ${Object.entries(zahlen.netze).sort((a, b) => b[1].dreiecke - a[1].dreiecke).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="zahl">${v.netze}</td><td class="zahl">${v.dreiecke.toLocaleString('de-DE')}</td></tr>`).join('')}
 <tr><th>zusammen</th><th class="zahl">${Object.values(zahlen.netze).reduce((a, v) => a + v.netze, 0)}</th><th class="zahl">${Object.values(zahlen.netze).reduce((a, v) => a + v.dreiecke, 0).toLocaleString('de-DE')}</th></tr></table>
 <h3>Zeichenaufrufe und Dreiecke im Bild ohne und mit Gasthaus</h3>
-<table><tr><th>Stufe</th><th>Standort</th><th class="zahl">Aufrufe ohne</th><th class="zahl">Aufrufe mit</th><th class="zahl">mehr</th><th class="zahl">Dreiecke ohne</th><th class="zahl">Dreiecke mit</th><th class="zahl">mehr</th></tr>
+<table class="klein eng"><tr><th>Stufe</th><th>Standort</th><th class="zahl">Aufrufe ohne</th><th class="zahl">Aufrufe mit</th><th class="zahl">mehr</th><th class="zahl">Dreiecke ohne</th><th class="zahl">Dreiecke mit</th><th class="zahl">mehr</th></tr>
 ${Object.entries(zahlen.orte).map(([k, v]) => { const [st, o] = k.split('/'); return `<tr><td>${st}</td><td>${orte[o] || o}</td><td class="zahl">${v.ohne.aufrufe}</td><td class="zahl">${v.mit.aufrufe}</td><td class="zahl">${v.plus.aufrufe}</td><td class="zahl">${v.ohne.dreiecke.toLocaleString('de-DE')}</td><td class="zahl">${v.mit.dreiecke.toLocaleString('de-DE')}</td><td class="zahl">${v.plus.dreiecke.toLocaleString('de-DE')}</td></tr>`; }).join('')}
 </table>
-<h3>Texturspeicher</h3><p>Eigene Texturen des Gasthauses: ${zahlen.texturen.zahl} (Lichtscheibe der Flammen, 64 × 64 Bildpunkte), zusammen rund ${zahlen.texturen.kb} kB. Die Oberflächen nutzen die schon geladene Feldtextur des Dorfs, die Leute die vorhandenen Stoffkacheln: kein zusätzlicher Texturspeicher. Neu im Bild sind Schatten des Hauses (auf „mittel“ und „hoch“), ein Punktlicht für Talglichter und Kienspäne (im ganzen Spiel, nur in der Nähe hell) und das Licht des Herdfeuers aus dem Vorrat des Dorfs.</p>
+<h3>Texturspeicher</h3><p class="klein">Neu ist nur die Lichtscheibe um die Flammen (64 × 64 Bildpunkte, rund 21 kB). Die Oberflächen nutzen die schon geladene Feldtextur des Dorfs, die Leute die Stoffkachel der Dorfbewohner (gemessen an den Materialien des Gasthauses: ${zahlen.texturen.zahl} Texturen, ${zahlen.texturen.kb} kB, davon eine schon vorhanden). Neu im Bild: Schatten des Hauses (auf „mittel“ und „hoch“), ein Punktlicht für Talglichter und Kienspäne (im ganzen Spiel vorhanden, nur in der Nähe hell) und das Licht des Herdfeuers aus dem Vorrat des Dorfs. Von außen bei geschlossener Tür wird das Innere nicht gezeichnet.</p>
 <p class="klein">Gemessen am ${esc(zahlen.erzeugt)} mit 1280 × 800 Bildpunkten. „mehr“ = Unterschied mit und ohne Gasthaus an derselben Stelle. Die Zahlen sagen nichts über die Bildrate auf dem iPad.</p></div>`;
 }
 

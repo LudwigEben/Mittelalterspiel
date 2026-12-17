@@ -1,0 +1,340 @@
+{
+ "erzeugt": "2026-12-17 21:16",
+ "orte": {
+  "einfach/aussen": {
+   "ohne": {
+    "aufrufe": 96,
+    "dreiecke": 329563,
+    "texturen": 0,
+    "geometrien": 140
+   },
+   "mit": {
+    "aufrufe": 101,
+    "dreiecke": 341899,
+    "texturen": 0,
+    "geometrien": 145
+   },
+   "plus": {
+    "aufrufe": 5,
+    "dreiecke": 12336,
+    "texturen": 0
+   }
+  },
+  "einfach/innen": {
+   "ohne": {
+    "aufrufe": 26,
+    "dreiecke": 331493,
+    "texturen": 0,
+    "geometrien": 147
+   },
+   "mit": {
+    "aufrufe": 85,
+    "dreiecke": 370763,
+    "texturen": 1,
+    "geometrien": 198
+   },
+   "plus": {
+    "aufrufe": 59,
+    "dreiecke": 39270,
+    "texturen": 1
+   }
+  },
+  "einfach/fern": {
+   "ohne": {
+    "aufrufe": 95,
+    "dreiecke": 323001,
+    "texturen": 1,
+    "geometrien": 220
+   },
+   "mit": {
+    "aufrufe": 99,
+    "dreiecke": 335153,
+    "texturen": 1,
+    "geometrien": 220
+   },
+   "plus": {
+    "aufrufe": 4,
+    "dreiecke": 12152,
+    "texturen": 0
+   }
+  },
+  "niedrig/aussen": {
+   "ohne": {
+    "aufrufe": 106,
+    "dreiecke": 342452,
+    "texturen": 24,
+    "geometrien": 266
+   },
+   "mit": {
+    "aufrufe": 110,
+    "dreiecke": 354604,
+    "texturen": 24,
+    "geometrien": 266
+   },
+   "plus": {
+    "aufrufe": 4,
+    "dreiecke": 12152,
+    "texturen": 0
+   }
+  },
+  "niedrig/innen": {
+   "ohne": {
+    "aufrufe": 34,
+    "dreiecke": 324819,
+    "texturen": 24,
+    "geometrien": 276
+   },
+   "mit": {
+    "aufrufe": 105,
+    "dreiecke": 379000,
+    "texturen": 24,
+    "geometrien": 288
+   },
+   "plus": {
+    "aufrufe": 71,
+    "dreiecke": 54181,
+    "texturen": 0
+   }
+  },
+  "niedrig/fern": {
+   "ohne": {
+    "aufrufe": 139,
+    "dreiecke": 348455,
+    "texturen": 24,
+    "geometrien": 289
+   },
+   "mit": {
+    "aufrufe": 143,
+    "dreiecke": 360607,
+    "texturen": 24,
+    "geometrien": 289
+   },
+   "plus": {
+    "aufrufe": 4,
+    "dreiecke": 12152,
+    "texturen": 0
+   }
+  },
+  "mittel/aussen": {
+   "ohne": {
+    "aufrufe": 157,
+    "dreiecke": 418035,
+    "texturen": 27,
+    "geometrien": 326
+   },
+   "mit": {
+    "aufrufe": 164,
+    "dreiecke": 440039,
+    "texturen": 27,
+    "geometrien": 327
+   },
+   "plus": {
+    "aufrufe": 7,
+    "dreiecke": 22004,
+    "texturen": 0
+   }
+  },
+  "mittel/innen": {
+   "ohne": {
+    "aufrufe": 60,
+    "dreiecke": 396010,
+    "texturen": 27,
+    "geometrien": 330
+   },
+   "mit": {
+    "aufrufe": 144,
+    "dreiecke": 462609,
+    "texturen": 27,
+    "geometrien": 341
+   },
+   "plus": {
+    "aufrufe": 84,
+    "dreiecke": 66599,
+    "texturen": 0
+   }
+  },
+  "mittel/fern": {
+   "ohne": {
+    "aufrufe": 223,
+    "dreiecke": 446106,
+    "texturen": 27,
+    "geometrien": 341
+   },
+   "mit": {
+    "aufrufe": 229,
+    "dreiecke": 468110,
+    "texturen": 27,
+    "geometrien": 341
+   },
+   "plus": {
+    "aufrufe": 6,
+    "dreiecke": 22004,
+    "texturen": 0
+   }
+  },
+  "hoch/aussen": {
+   "ohne": {
+    "aufrufe": 188,
+    "dreiecke": 494931,
+    "texturen": 34,
+    "geometrien": 349
+   },
+   "mit": {
+    "aufrufe": 194,
+    "dreiecke": 516935,
+    "texturen": 34,
+    "geometrien": 349
+   },
+   "plus": {
+    "aufrufe": 6,
+    "dreiecke": 22004,
+    "texturen": 0
+   }
+  },
+  "hoch/innen": {
+   "ohne": {
+    "aufrufe": 71,
+    "dreiecke": 454336,
+    "texturen": 34,
+    "geometrien": 349
+   },
+   "mit": {
+    "aufrufe": 155,
+    "dreiecke": 520935,
+    "texturen": 34,
+    "geometrien": 349
+   },
+   "plus": {
+    "aufrufe": 84,
+    "dreiecke": 66599,
+    "texturen": 0
+   }
+  },
+  "hoch/fern": {
+   "ohne": {
+    "aufrufe": 249,
+    "dreiecke": 532730,
+    "texturen": 34,
+    "geometrien": 349
+   },
+   "mit": {
+    "aufrufe": 256,
+    "dreiecke": 554734,
+    "texturen": 34,
+    "geometrien": 349
+   },
+   "plus": {
+    "aufrufe": 7,
+    "dreiecke": 22004,
+    "texturen": 0
+   }
+  }
+ },
+ "netze": {
+  "gasthaus-aussen": {
+   "netze": 1,
+   "dreiecke": 9660,
+   "je": 9660
+  },
+  "gasthaus-innen": {
+   "netze": 1,
+   "dreiecke": 13636,
+   "je": 13636
+  },
+  "gasthaus-fein": {
+   "netze": 1,
+   "dreiecke": 12533,
+   "je": 12533
+  },
+  "gasthaus-scheiben": {
+   "netze": 1,
+   "dreiecke": 16,
+   "je": 16
+  },
+  "gasthaus-glas": {
+   "netze": 1,
+   "dreiecke": 960,
+   "je": 960
+  },
+  "gasthaus-flammen": {
+   "netze": 1,
+   "dreiecke": 110,
+   "je": 110
+  },
+  "gasthaus-glut": {
+   "netze": 1,
+   "dreiecke": 292,
+   "je": 292
+  },
+  "gasthaus-schein": {
+   "netze": 1,
+   "dreiecke": 36,
+   "je": 36
+  },
+  "gasthaus-tuer-aussen": {
+   "netze": 1,
+   "dreiecke": 192,
+   "je": 192
+  },
+  "gasthaus-tuer-innen": {
+   "netze": 1,
+   "dreiecke": 60,
+   "je": 60
+  },
+  "gasthaus-herdflammen": {
+   "netze": 1,
+   "dreiecke": 72,
+   "je": 6
+  },
+  "gasthaus-glanz": {
+   "netze": 1,
+   "dreiecke": 0,
+   "je": 0
+  },
+  "gasthaus-herdglanz": {
+   "netze": 1,
+   "dreiecke": 0,
+   "je": 0
+  },
+  "gasthaus-rauch-innen": {
+   "netze": 1,
+   "dreiecke": 1120,
+   "je": 80
+  },
+  "gasthaus-rauch-aussen": {
+   "netze": 1,
+   "dreiecke": 2240,
+   "je": 80
+  },
+  "gasthaus-leute": {
+   "netze": 60,
+   "dreiecke": 14028,
+   "je": 208
+  },
+  "gasthaus-tuch": {
+   "netze": 1,
+   "dreiecke": 12,
+   "je": 12
+  },
+  "gasthaus-krug": {
+   "netze": 1,
+   "dreiecke": 244,
+   "je": 244
+  },
+  "gasthaus-becher": {
+   "netze": 3,
+   "dreiecke": 486,
+   "je": 162
+  },
+  "gasthaus-loeffel": {
+   "netze": 1,
+   "dreiecke": 54,
+   "je": 54
+  }
+ },
+ "texturen": {
+  "zahl": 2,
+  "kb": 43
+ },
+ "fehler": []
+}
