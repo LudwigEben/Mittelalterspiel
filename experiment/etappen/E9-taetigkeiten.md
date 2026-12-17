@@ -11,8 +11,12 @@
   Taste P): Es kommt im Trab, wenn es in Hörweite (70 m) steht und der gerade Weg frei ist. Anbinden und Losbinden am
   Anbindebalken im Dorf (Standplatz, Strick, im Spielstand; Aufsitzen bindet los). Beim Füttern senkt es den Kopf.
 
-**Als Nächstes** (Reihenfolge des Auftrags): Angeln samt Fisch und Braten; Mühlespiel;
-Glocke läuten; historische Angaben prüfen und hier vermerken.
+- Angeln (`src/erweiterungen/angeln.js`): Angel im Dorf und am Teich; auswerfen, warten, beim Biss „Anschlagen“;
+  Fisch (roh) ins Inventar, an jedem Feuer braten, essen, verschenken, verkaufen. Dämmerung, Nacht, Regen ändern
+  Wartezeit und Arten. Mühlespiel (`src/erweiterungen/muehle.js`, Regeln in `src/spiele/muehle.js`) am Spieltisch
+  neben Berthold am Feuer, um einen Pfennig oder ohne Einsatz. Glocke läuten (`src/erweiterungen/gelaeut.js`).
+
+**Als Nächstes**: Prüfung am Tablet, Aufnahmen, historische Angaben und Zahlen hier vermerken, Abschluss.
 
 **Eingriffe in den Bestand**: `dorf.js` (Feuer in der Liste mit `fremd` halten Licht und Flackern auch fern des Dorfs
 in Gang; `kraft` dämpft das Licht), `oberflaeche.js` und `gegenstaende.js` (`nutzen`: eigener Knopf im Inventar).

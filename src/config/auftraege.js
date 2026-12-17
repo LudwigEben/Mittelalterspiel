@@ -18,7 +18,7 @@ export default {
       rabattAb: 'geachtet',  // ab dieser Stufe kostet alles über einem Pfennig einen Pfennig weniger
     },
     // Essen: schnellere Erholung der Ausdauer für einige Minuten (Echtzeit), kein Hungerzwang
-    satt: { sekunden: { brot: 300, apfel: 120 }, faktor: 1.6, hoechstSek: 600 },
+    satt: { sekunden: { brot: 300, apfel: 120, bratfisch: 420 }, faktor: 1.6, hoechstSek: 600 },
     // Sammelstellen: Bruchholz am Waldrand, Fallobst unter den Apfelbäumen (wachsen am nächsten Spieltag nach)
     // (Bruchholz: Waldrand westlich der Äcker, um diesen Punkt in Weltkoordinaten; die Apfelbäume stehen in den Dorfdaten)
     holz: { stellen: 6, abstand: 11, x: -108, z: 168, bis: 48 },

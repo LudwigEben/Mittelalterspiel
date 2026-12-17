@@ -20,6 +20,47 @@ export default {
     sichtweite: 160,          // m, weiter entfernt wird es nicht gezeichnet
     rauch: 8,                 // Rauchwolken je Feuer im Vorrat (gezeigt werden so viele wie an den Feuern des Dorfs)
   },
+  // Angeln am Teich und am Bach, Braten am Feuer
+  angeln: {
+    wurfweiten: [5, 3.8, 2.8],   // m, so weit vor der Figur wird nach Wasser gesucht (die weiteste passende Stelle zählt)
+    tiefeMin: 0.22,           // m Wassertiefe an der Stelle des Schwimmers
+    watMax: 0.3,              // m, tiefer im Wasser stehend wird nicht geangelt
+    rute: 2.7,                // m Länge der Rute
+    warten: [7, 18],          // s bis zum Biss (bei Tag und trockenem Wetter)
+    // Dämmerung: Es beißt schneller; nachts langsamer (und andere Arten, siehe Daten); bei Regen schneller
+    faktor: { daemmerung: 0.6, nacht: 1.5, regen: 0.7 },
+    daemmerung: [[4.5, 7.5], [18, 21]], nacht: [21, 4.5],   // Uhrzeiten
+    regenAb: 0.15,
+    dauer: { ausholen: 0.55, wurf: 0.45, drill: 1.2, fang: 1.0, einholen: 0.8 },
+    zupfer: [2.5, 6],         // s zwischen kleinen Ringen am Schwimmer (ein Fisch stupst den Köder an)
+    bratSek: 5,               // s über dem Feuer, bis der Fisch gar ist
+    bratNah: 2.0,             // m, so nah am Feuer erscheint „Fisch braten“
+    saat: 1184,
+  },
+  // Mühlespiel gegen den Bauern am Feuer: Spieltisch (Baumscheibe auf einem Klotz) und Sitzklotz neben seinem Platz
+  muehle: {
+    gegner: 'bauer1',         // Kennung des Dorfbewohners (er sitzt am Feuer auf dem Platz dahinter)
+    tisch: { x: -1.85, z: -7.32 },   // relativ zur Dorfmitte
+    sitz: { x: -1.85, z: -8.38 },    // Klotz des Spielers; er blickt über das Brett nach Süden
+    tischHoehe: 0.5, sitzHoehe: 0.42,
+    einsatz: 1,               // Pfennige (wahlweise ohne Einsatz)
+    fehler: 0.24,             // Anteil der Züge, bei denen der Gegner nicht aufpasst
+    bedenkzeit: [0.9, 1.6],   // s, bis er zieht
+    weite: 7,                 // m, weiter entfernt sitzt er nicht am Platz: kein Spiel
+    dreh: 0.95,               // rad, so weit wendet er den Oberkörper zum Brett
+    dauer: { setzen: 0.8 },
+    sichtweite: 70,
+  },
+  // Glocke der Kapelle läuten: Seil am Portal (Lage relativ zur Tür), Schläge je Läuten, Wirkung auf die Bewohner
+  gelaeut: {
+    seil: { x: 0.85, vor: 0.16, unten: 0.95 },   // m neben der Türmitte, vor der Giebelwand, unteres Ende über dem Boden
+    schlaege: 12,             // Schläge, wenn man bis zum Ende zieht
+    ausklang: 2,              // so viele Schläge folgen noch, wenn man aufhört
+    hub: 0.45,                // m, so weit geht das Seil beim Zug herab
+    blickWeite: 60,           // m, in diesem Umkreis sehen die Bewohner zur Kapelle
+    blickSek: 5,              // s nach dem letzten Schlag sehen sie noch herüber
+    dauer: { greifen: 0.45 },
+  },
   // Pferd rufen (Pfiff) und anbinden
   pferdruf: {
     hoerweite: 70,            // m, weiter entfernt hört das Pferd den Pfiff nicht
