@@ -51,6 +51,21 @@ const LAGEN = {
   herbst: { f: 0.8, uhr: 14, wetter: 'sonne' },
   nebel: { f: 0.3, uhr: 8, wetter: 'nebel' },
   wolken: { f: 0.55, uhr: 13, wetter: 'wolken' },
+  // Feinheiten (Etappe E12). tage: Spieltag (bestimmt die Mondphase); fein: festgehaltene Werte der Erweiterung
+  talnebel: { f: 0.75, uhr: 6.7, wetter: 'sonne', werte: { bodenNass: 0.5 } },
+  fruehnebel: { f: 0.3, uhr: 6.4, wetter: 'sonne' },
+  abendwolken: { f: 0.55, sonne: 0.03, wetter: 'wolken', werte: { bewoelkung: 0.5 } },
+  regenbogen: { f: 0.55, sonne: 0.3, wetter: 'wolken', werte: { bewoelkung: 0.42, bodenNass: 0.9 }, fein: { schauer: 1 } },
+  vollmond: { f: 0.55, uhr: 24, wetter: 'sonne', tage: 5, mond: true },
+  neumond: { f: 0.55, uhr: 24, wetter: 'sonne', tage: 20 },
+  sichel: { f: 0.55, sonne: -0.1, wetter: 'sonne', tage: 23 },
+  schneetreiben: { f: 0.03, uhr: 11, wetter: 'schnee', werte: { schneedecke: 0.8, eis: 0.9, wind: 0.7, windStaerke: 0.8, regen: 0.9 } },
+  frost: { f: 0.03, uhr: 9, wetter: 'sonne', wirkung: true, werte: { schneedecke: 0.7, eis: 0.9 } },
+  herbstlaub: { f: 0.78, uhr: 15, wetter: 'wolken', werte: { bewoelkung: 0.3, wind: 0.5, windStaerke: 0.55 } },
+  sommernacht: { f: 0.47, uhr: 22.6, wetter: 'sonne', tage: 20 },
+  sommerwiese: { f: 0.5, uhr: 17.5, wetter: 'sonne' },
+  boeen: { f: 0.5, uhr: 14, wetter: 'wolken', werte: { bewoelkung: 0.4, wind: 0.85, windStaerke: 0.9 } },
+  blitz: { f: 0.55, uhr: 21.2, wetter: 'gewitter', werte: { bodenNass: 0.95, blitz: 0.9 } },
 };
 function ort(name) {
   if (!name.startsWith('@')) return ORTE[name];
@@ -76,8 +91,8 @@ try {
     s.pferd.verhalten.zustand.an = false; s.setzePferd(8, 14, 0.6, false);
     document.body.classList.add('fotomodus'); s.wirkung.setzeAn(false);
     window.T = {
-      jahr(f, uhr) {
-        const J = s.CONFIG.jahr, h = uhr + 24;
+      jahr(f, uhr, tage = 1) {
+        const J = s.CONFIG.jahr, h = uhr + 24 * tage;
         J.startAnteil = (((f - (h - s.CONFIG.zeit.startStunde) / (4 * J.jahreszeitStunden)) % 1) + 1) % 1;
         s.tageslauf.setzeStunden(h); s.jahr.aktualisiere(); s.wetter.aktualisiere(0, 0); s.setzeUmweltSofort();
         return s.jahr.werte.jahreszeit;
@@ -96,11 +111,13 @@ try {
       if (!L) { console.log(`unbekannte Lage: ${lage}`); continue; }
       const info = await seite.evaluate((L) => {
         const s = window.__spiel; let uhr = L.uhr;
-        if (L.sonne !== undefined) { for (uhr = 16; uhr < 23; uhr += 0.05) { window.T.jahr(L.f, uhr); if (s.tageslauf.sonne.y < L.sonne) break; } }
+        if (L.sonne !== undefined) { for (uhr = 16; uhr < 23; uhr += 0.05) { window.T.jahr(L.f, uhr, L.tage); if (s.tageslauf.sonne.y < L.sonne) break; } }
         // (mond: die Nachtstunde mit dem höchsten Mondstand suchen)
-        if (L.mond) { let best = -1; for (let u = 21; u < 28; u += 0.25) { window.T.jahr(L.f, u); if (s.tageslauf.sonne.y < -0.3 && s.tageslauf.mond.y > best) { best = s.tageslauf.mond.y; uhr = u; } } }
+        if (L.mond) { let best = -1; for (let u = 21; u < 28; u += 0.25) { window.T.jahr(L.f, u, L.tage); if (s.tageslauf.sonne.y < -0.3 && s.tageslauf.mond.y > best) { best = s.tageslauf.mond.y; uhr = u; } } }
         s.wirkung.setzeAn(!!L.wirkung);
-        const jz = window.T.jahr(L.f, uhr); window.T.wetter(L.wetter, L.werte || {});
+        const jz = window.T.jahr(L.f, uhr, L.tage); window.T.wetter(L.wetter, L.werte || {});
+        const fein = s.erweiterungen.feinheiten;
+        if (fein) { fein.setze(null); if (L.fein) fein.setze(L.fein); }
         return `${jz} ${uhr.toFixed(2)} Uhr`;
       }, L);
       for (const name of wahl(orteA, ORTE)) {
