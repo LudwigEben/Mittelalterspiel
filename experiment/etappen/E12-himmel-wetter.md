@@ -11,8 +11,12 @@ Stand: Zwischenstand. Schalter je Grafikstufe in `src/config/feinheiten.js` (`fe
   (Phasen und Mondlicht nach Phase gab es schon), Regenbogen nach einem Schauer bei tiefer Sonne.
 - Aufnahmen: Lagen `talnebel, fruehnebel, abendwolken, regenbogen, vollmond, neumond, sichel` und weitere.
 
+- Schwebeteilchen in einem Zeichenaufruf (`src/erweiterungen/_feinteilchen.js`): Aufschlagspritzer des Regens,
+  Atemwolken von Figur und Pferd, fallendes Laub, Glühwürmchen, Mücken, Blütenstaub, Staub auf trockenen Wegen;
+  Böen im Gras (`src/umwelt/natur.js`, `uBoe`); der Blitz hellt Landschaft und Dunst auf. Neues Ereignis `huf`.
+- Test `tests/x-himmel.mjs` (23 Prüfungen), `tests/stufe2.mjs` unverändert grün.
+
 ## Als Nächstes
 
-- Teilchen in einem Zeichenaufruf: Aufschlagspritzer des Regens, Atemwolken, fallendes Laub, Glühwürmchen,
-  Insekten und Blütenstaub, Staub auf trockenen Wegen; Böen im Gras; Blitzlicht prüfen.
-- Test `tests/x-himmel.mjs`, Zahlen (Zeichenaufrufe), Plan und EXPERIMENT.md.
+- Aufnahmen der Teilchen ansehen und nachbessern (Sichtbarkeit von Atem, Laub, Glühwürmchen, Mücken), Zahlen
+  (Zeichenaufrufe), Plan und EXPERIMENT.md.

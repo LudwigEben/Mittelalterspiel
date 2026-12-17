@@ -11,14 +11,15 @@ export const NATUR = {
   uKahl: { value: 0 },                             // 1 = Laubbäume ohne Laub
   uWind: { value: new THREE.Vector3(0.7, 0.2, 0.7) }, // Richtung (x, z) und Stärke (y)
   uZeit: { value: 0 },
+  uBoe: { value: 0 },                              // Böen im Gras 0 … 1 (Etappe E12)
 };
 
 const KOPF_V = /* glsl */ `
-uniform vec3 uWind; uniform float uZeit; uniform float uKahl;
-varying vec3 vNaturWelt; varying float vNaturOben; varying vec2 vNaturUrsprung;`;
+uniform vec3 uWind; uniform float uZeit; uniform float uKahl; uniform float uBoe;
+varying vec3 vNaturWelt; varying float vNaturOben; varying vec2 vNaturUrsprung; varying float vNaturBoe;`;
 const KOPF_F = /* glsl */ `
 uniform vec3 uTon; uniform float uSchnee; uniform float uNass; uniform float uHerbst; uniform float uKahl;
-varying vec3 vNaturWelt; varying float vNaturOben; varying vec2 vNaturUrsprung;
+varying vec3 vNaturWelt; varying float vNaturOben; varying vec2 vNaturUrsprung; varying float vNaturBoe;
 float naturHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float naturRausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(naturHash(i), naturHash(i + vec2(1.0, 0.0)), f.x), mix(naturHash(i + vec2(0.0, 1.0)), naturHash(i + vec2(1.0, 1.0)), f.x), f.y); }`;
@@ -47,7 +48,14 @@ export function mitNatur(material, art = 'boden') {
         // Wind: Wiegen, mit der Höhe stärker
         float naturHoch = ${baum ? 'max(0.0, transformed.y - 1.5) / 6.0' : 'transformed.y * 3.2'};
         float naturWelle = sin(uZeit * ${baum ? '1.6' : '3.4'} + naturUrsprung.x * 0.31 + naturUrsprung.z * 0.23) + 0.5 * sin(uZeit * ${baum ? '3.7' : '7.1'} + naturUrsprung.x * 0.9);
-        transformed.xz += uWind.xz * (uWind.y * ${baum ? '0.32' : '0.07'} * (0.35 + naturWelle) * naturHoch * naturHoch);` : ''}`)
+        transformed.xz += uWind.xz * (uWind.y * ${baum ? '0.32' : '0.07'} * (0.35 + naturWelle) * naturHoch * naturHoch);` : ''}
+        ${art === 'gras' ? `
+        // Böen: breite Wellen, die mit dem Wind über die Wiese laufen, legen die Halme um und lassen sie hell aufscheinen
+        float naturQuer = dot(naturUrsprung.xz, vec2(-uWind.z, uWind.x));
+        float naturLauf = dot(naturUrsprung.xz, uWind.xz) * 0.13 - uZeit * 1.1 + 1.8 * sin(naturQuer * 0.06 + uZeit * 0.13);
+        vNaturBoe = uBoe * smoothstep(0.25, 0.95, sin(naturLauf) * 0.5 + 0.5) * min(1.0, naturHoch);
+        transformed.xz += uWind.xz * (vNaturBoe * 0.11 * naturHoch);
+        transformed.y -= vNaturBoe * 0.035 * naturHoch;` : 'vNaturBoe = 0.0;'}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         #ifdef USE_INSTANCING
           vNaturWelt = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
@@ -69,6 +77,7 @@ export function mitNatur(material, art = 'boden') {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.25, 0.2), naturGruen * uKahl * (1.0 - naturWann * 0.0));` : `
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uTon, naturGruen);`}
         ${art === 'boden' ? 'diffuseColor.rgb *= 1.0 - 0.3 * uNass * (1.0 - 0.5 * naturGruen);' : ''}
+        ${art === 'gras' ? 'diffuseColor.rgb *= 1.0 + 0.3 * vNaturBoe;' : ''}
         // Schnee: zuerst fleckig auf flachen Stellen, dann geschlossen
         float naturFleck = naturRausch(vNaturWelt.xz * 0.45) * 0.6 + naturRausch(vNaturWelt.xz * 2.3) * 0.15 + 0.25 * clamp(vNaturOben, 0.0, 1.0);
         float naturKante = 1.0 - uSchnee * 1.3;

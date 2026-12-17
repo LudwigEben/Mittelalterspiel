@@ -222,6 +222,7 @@ function baue() {
       const art = tiefe > 0.03 ? 'flachwasser' : gelaende.untergrund(d.x, d.z);
       const nah = naehe();
       pferdeton.huf(art, d.staerke, nah);
+      ereignisse.melde('huf', { x: d.x, y: d.y, z: d.z, staerke: d.staerke, untergrund: art, bein: d.bein });
       if (tiefe <= 0.03) spuren.melde({ art: 'huf', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.bein % 2 === 0 ? 1 : -1, untergrund: art, zeit: tageslauf.zustand.stunden });
       if (tiefe > P.wasser.spritzerAb && tiefe < P.wasser.schwimmTiefe) {
         const pegel = gelaende.wasserpegel(d.x, d.z);
