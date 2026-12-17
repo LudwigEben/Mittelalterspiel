@@ -52,6 +52,7 @@ export default {
       if (netz !== soll) { if (netz && netz.parent) netz.parent.remove(netz); netz = soll; gewicht = 0; }
       if (netz && netz.parent !== figur.hand) figur.hand.add(netz);
       if (!netz) return;
+      figur.greifeMit('rechts', (HALTEN[art] || {}).griff || 'faust');   // (Greifsystem, Etappe M3)
       // (während eines Ablaufs führt die Interaktion die Arme; dann folgt der Gegenstand der Hand, wo sie ist)
       const ablauf = I.zustand.pose, arm = figur.armRechts, ego = K.kam.zustand.modus === 'ego';
       gewicht += ((ablauf ? 0 : 1) - gewicht) * (1 - Math.exp(-dt * 9));

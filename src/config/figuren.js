@@ -21,5 +21,7 @@ export default {
     sicht: { einfach: 45, niedrig: 60, mittel: 90, hoch: 130 },  // m
     tempo: 2.5, tempoFaenger: 2.9, tempoBummeln: 1.5,            // m/s
     fangAbstand: 0.8, pauseSek: [1.2, 3.5],
+    // Etappe M3: ansprechen (Reichweite wie bei den Bewohnern), zuhören (s), Körperradius für die Kollision (m)
+    ansprechWeite: 1.8, zuhoerenSek: 4.5, radius: 0.2,
   },
 };

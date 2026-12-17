@@ -248,7 +248,13 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
       // Darstellung: Drehung, Gang, Kopf, Arme
       b.gier += winkelDiff(b.gier, b.zielGier) * (1 - Math.exp(-dt * 6));
       const geht = b.tempo > 0.1;
+      const vorher = Math.floor(b.phase / Math.PI);
       b.phase += dt * (geht ? 6.2 : 1.1);
+      // (Etappe M3: je Schritt ein Tritt, für die Fußspuren im Schnee, Matsch und Sand)
+      if (geht && Math.floor(b.phase / Math.PI) !== vorher) {
+        const seite = Math.floor(b.phase / Math.PI) % 2 ? 1 : -1, c = Math.cos(b.gier), sn = Math.sin(b.gier), q = 0.1 * m.wurzel.scale.x;
+        ereignis('tritt', { x: b.pos.x + c * seite * q, y: b.pos.y, z: b.pos.z - sn * seite * q, gier: b.gier, seite, groesse: m.wurzel.scale.x });
+      }
       const s = Math.sin(b.phase), sitzt = b.art === 'sitzt';
       stelleBeine(m, b.phase, geht, sitzt);
       const zeigt = sprech.bewohner === b ? 1 : 0;

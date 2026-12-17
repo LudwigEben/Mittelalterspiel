@@ -117,7 +117,9 @@ export default {
     function brichAb(id) {
       const a = nach[id];
       if (!a || stand(a) !== 'offen') return;
-      delete z.auftraege[id]; delete z.hilfen[id];
+      // (Etappe M3: Die Hilfe eines anderen Bewohners bleibt verbraucht. Vorher ließ sich „Holz für die Esse“ annehmen,
+      // Bertholds Scheite holen, abbrechen, verkaufen und von vorn beginnen: eine Schleife ohne Ende für Pfennige.)
+      delete z.auftraege[id];
       for (const art of a.sachen || []) gib(art, hat(art));
       if (z.verfolgt === id) { const n = offene()[0]; z.verfolgt = n ? n.id : null; }
       hudAlt = null;
@@ -246,7 +248,8 @@ export default {
       g.b = b; g.wer = b.id;
       zeige(o);
     }
-    K.ereignisse.an('gesprochen', (d) => { anstehend = d.bewohner; });
+    // (Kinder führen keine Gespräche über Aufträge, Etappe M3)
+    K.ereignisse.an('gesprochen', (d) => { if (!d.kind) anstehend = d.bewohner; });
     addEventListener('keydown', (e) => {
       if (e.repeat || (e.target instanceof HTMLElement && e.target.closest('textarea, input, select'))) return;
       const n = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
@@ -486,9 +489,10 @@ export default {
     });
 
     // --- Eimer in der Hand (Auftrag „Wasser für den Kessel“) ---
-    const eimer = new THREE.Mesh(mergeGeometries([farbig(new THREE.CylinderGeometry(0.13, 0.1, 0.24, 9, 1, true).translate(0, -0.3, 0), 0x7a5a3a), farbig(new THREE.CircleGeometry(0.1, 9).rotateX(Math.PI / 2).translate(0, -0.42, 0), 0x5a432e),
-      farbig(new THREE.TorusGeometry(0.13, 0.008, 4, 10, Math.PI).translate(0, -0.18, 0), 0x3a3a3e)]), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
-    const wasser = new THREE.Mesh(farbig(new THREE.CircleGeometry(0.118, 9).rotateX(-Math.PI / 2).translate(0, -0.21, 0), 0x5d7f8c), material);
+    // (Etappe M3, Greifsystem: Der Bügel läuft längs durch die Faust, sein Scheitel liegt im Haltepunkt)
+    const eimer = new THREE.Mesh(mergeGeometries([farbig(new THREE.CylinderGeometry(0.13, 0.1, 0.24, 9, 1, true).translate(0, -0.25, 0), 0x7a5a3a), farbig(new THREE.CircleGeometry(0.1, 9).rotateX(Math.PI / 2).translate(0, -0.37, 0), 0x5a432e),
+      farbig(new THREE.TorusGeometry(0.13, 0.008, 4, 10, Math.PI).rotateY(Math.PI / 2).translate(0, -0.13, 0), 0x3a3a3e)]), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
+    const wasser = new THREE.Mesh(farbig(new THREE.CircleGeometry(0.118, 9).rotateX(-Math.PI / 2).translate(0, -0.16, 0), 0x5d7f8c), material);
     eimer.add(wasser); eimer.visible = false; eimer.castShadow = true;
     function verschuette() {
       gib('wassereimer'); nimm('eimer');
@@ -607,13 +611,17 @@ export default {
     faerbeBaeume();
     return {
       get zustand() { return z; }, gespraech: g, feld, waehle, rufStufe, zeugeVon, aendereRuf, ereignis, hirte, fund, stellen, baeume, liste, mulden, fruechte,
+      // Hirte (und weitere Leute) ansprechen, auch vom Pferd aus (Etappe M3)
+      sprichLeute(b) { sage(b, TEXTE[b.rolle][b.satz++ % TEXTE[b.rolle].length]); anstehend = b; },
       schritt(dt, lage) {
         while (spaeter.length) spaeter.shift()();
         if (anstehend) { const b = anstehend; anstehend = null; beginne(b); }
         // Gespräch: Der Bewohner bleibt zugewandt, die Sprechblase bleibt stehen; wer weggeht, beendet es
         if (g.b) {
           const sp = K.bewohner.sprech, b = g.b;
-          if (lage.reitet || hyp(f.pos.x - b.pos.x, f.pos.z - b.pos.z) > C.gespraech.weite || (sp.bewohner && sp.bewohner !== b)) schliesse();
+          // (Etappe M3: Vom Pferd aus angesprochen, bleibt das Gespräch offen, solange das Pferd langsam und nah bleibt)
+          const VP = K.CONFIG.vompferd, weit = lage.reitet ? VP.gespraechWeite : C.gespraech.weite;
+          if ((lage.reitet && K.pferd.zustand.tempo > VP.gespraechTempo) || hyp(f.pos.x - b.pos.x, f.pos.z - b.pos.z) > weit || (sp.bewohner && sp.bewohner !== b)) schliesse();
           else { b.haelt = Math.max(b.haelt, 0.5); if (sp.bewohner === b) sp.rest = Math.max(sp.rest, 0.5); }
         }
         // Essen: Die Ausdauer kehrt schneller zurück
@@ -652,7 +660,7 @@ export default {
         const traegt = hat('wassereimer') > 0 || hat('eimer') > 0, hand = K.figur && K.figur.hand;
         if (hand && eimer.parent !== hand && traegt) hand.add(eimer);
         if (eimer.visible !== traegt) eimer.visible = traegt;
-        if (traegt) wasser.visible = hat('wassereimer') > 0;
+        if (traegt) { wasser.visible = hat('wassereimer') > 0; K.figur.greifeMit('rechts', 'faust'); }
       },
       neu() { z = frisch(); schliesse(); tritte = []; hudAlt = null; faerbeBaeume(); },
       lies: () => ({ v: 1, pf: z.pf, ruf: z.ruf, auftraege: z.auftraege, verfolgt: z.verfolgt, satt: Math.round(z.satt), gaben: z.gaben, geholt: z.geholt, hilfen: z.hilfen, enden: z.enden }),

@@ -180,6 +180,7 @@ export default {
       gr.visible = !!(lauf || brat);
       if (!gr.visible) return;
       const hand = K.figur.hand;
+      K.figur.greifeMit('rechts', 'faust');   // (Etappe M3: Rute bzw. Spieß in der Faust)
       hand.updateWorldMatrix(true, false); hand.getWorldPosition(h);
       const an = !!lauf;
       rute.visible = schnur[0].visible = schnur[1].visible = schwimmer.visible = an; spiess.visible = bratling.visible = !an;

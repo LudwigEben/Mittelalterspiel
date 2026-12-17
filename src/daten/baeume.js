@@ -1,7 +1,7 @@
 // Baumarten (Etappe E3): heimische Arten des mitteleuropäischen Mischwalds, wie sie um 1200 vorkamen.
 // Maße in Metern für einen Baum der Größe 1 (die Bäume der Welt sind 0,8- bis 1,55-fach so groß).
 // form 'krone': Stamm, Äste und eine Krone aus Laubkarten; form 'fichte': durchgehender Stamm mit Astquirlen.
-// feld: Feld im Laub- bzw. Nadelbild; rinde: Streifen im Rindenbild (0 Eiche, 1 Buche, 2 Birke, 3 schuppig);
+// feld: Feld im Laub- bzw. Nadelbild (Etappe M3: Birke, Linde und Erle mit eigenen Feldern statt Ulme bzw. Buche); rinde: Streifen im Rindenbild (0 Eiche, 1 Buche, 2 Birke, 3 schuppig);
 // rindeTon, laubTon: Faktoren auf die Farbe des Bildes (linear, dürfen über 1 liegen);
 // herbst: zwei Laubfarben, zwischen denen die Blätter streuen; herbstVerzug: 0 färbt früh, 0.2 spät.
 export const BAUMARTEN = {
@@ -18,22 +18,22 @@ export const BAUMARTEN = {
     laubTon: [1.15, 1.3, 0.95], herbst: [0xd8a02c, 0xb45c1e], herbstVerzug: 0.08,
   },
   birke: {
-    name: 'Birke', form: 'krone', feld: 'ulme', rinde: 2, rindeTon: [1.15, 1.15, 1.12],
+    name: 'Birke', form: 'krone', feld: 'birke', rinde: 2, rindeTon: [1.15, 1.15, 1.12],
     hoehe: 9.2, stammH: 3.0, stammR: 0.15, knick: 0.3, aeste: 5, astWinkel: 1.0,
     kroneR: 1.9, kroneH: 0.5, lappen: 0.12, karten: 34, karte: 2.0, haengt: 0.7,
-    laubTon: [1.5, 1.5, 0.95], herbst: [0xe8c63a, 0xd4a82c], herbstVerzug: 0,
+    laubTon: [0.78, 0.8, 0.7], herbst: [0xe8c63a, 0xd4a82c], herbstVerzug: 0,
   },
   erle: {
-    name: 'Schwarzerle', form: 'krone', feld: 'buche', rinde: 0, rindeTon: [0.8, 0.76, 0.72],
+    name: 'Schwarzerle', form: 'krone', feld: 'erle', rinde: 0, rindeTon: [0.8, 0.76, 0.72],
     hoehe: 8.8, stammH: 2.0, stammR: 0.2, knick: 0.12, aeste: 6, astWinkel: 0.6,
     kroneR: 2.2, kroneH: 0.5, lappen: 0.1, spitz: 0.45, karten: 40, karte: 2.2, haengt: 0,
-    laubTon: [0.95, 1.1, 0.88], herbst: [0x767a34, 0x5c5228], herbstVerzug: 0.2,
+    laubTon: [1.1, 1.05, 1.05], herbst: [0x767a34, 0x5c5228], herbstVerzug: 0.2,
   },
   linde: {
-    name: 'Linde', form: 'krone', feld: 'ulme', rinde: 0, rindeTon: [1.1, 1.05, 0.98],
+    name: 'Linde', form: 'krone', feld: 'linde', rinde: 0, rindeTon: [1.1, 1.05, 0.98],
     hoehe: 10.2, stammH: 2.4, stammR: 0.4, knick: 0.25, aeste: 7, astWinkel: 0.55,
     kroneR: 4.3, kroneH: 0.52, lappen: 0.08, karten: 78, karte: 2.7, haengt: 0.1,
-    laubTon: [1.2, 1.35, 0.92], herbst: [0xe0be3c, 0xc89a2c], herbstVerzug: 0.05,
+    laubTon: [0.74, 0.76, 0.8], herbst: [0xe0be3c, 0xc89a2c], herbstVerzug: 0.05,
   },
   fichte: {
     name: 'Fichte', form: 'fichte', feld: 'fichte', rinde: 3, rindeTon: [0.95, 0.9, 0.88], nadel: true,

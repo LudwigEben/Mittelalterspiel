@@ -8,6 +8,8 @@ import { hyp } from '../kern/mathe.js';
 
 export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, physik }) {
   const P = CONFIG.pferd, AU = P.aufsitzen, AB = P.abspringen, D = AU.dauer, F = CONFIG.figur, B = CONFIG.bewegung;
+  // Aufsitzen und Absteigen gehen überall, wo das Pferd stehen kann (Etappe M3)
+  const NEIGUNG_MAX = AU.neigungMax ?? Math.tan((P.maxNeigungGrad * Math.PI) / 180);
   const MF = figur.masse, MP = pferd.modell.masse, GR = MF.groesse, k = pferd.modell.massstab;
   const STAND = CONFIG.beine.standbreite;
   const f = figurbewegung.zustand, pz = pferd.bewegung.zustand;
@@ -63,7 +65,7 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     // Im Wasser ist es möglich, solange die Figur dort waten kann (nicht, wo sie schwimmen würde)
     if (f.schwimmt || f.sinkt || pz.schwimmt || gelaende.wassertiefe(pz.pos.x, pz.pos.z) > watTiefe() || gelaende.wassertiefe(f.pos.x, f.pos.z) > watTiefe()) return { nah, ok: false, grund: 'wasser' };
     gelaende.gefaelle(pz.pos.x, pz.pos.z, g);
-    if (hyp(g.x, g.z) > AU.neigungMax) return { nah, ok: false, grund: 'steil' };
+    if (hyp(g.x, g.z) > NEIGUNG_MAX) return { nah, ok: false, grund: 'steil' };
     if (!f.amBoden || f.klettert || pz.tempo > AU.tempoMax || pz.springt) return { nah, ok: false, grund: null };
     // (Etappe M1: nur, wenn der Weg an die Pferdeseite frei ist; jenseits des Anbindebalkens etwa nicht)
     if (!erreichbar()) return { nah, ok: false, grund: null };
@@ -410,6 +412,8 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
   // Zügel: vom Gebiss des Pferdes zu den Händen des Reiters; ohne Reiter liegen sie am Sattel.
   // Sie folgen dem Kopf des Pferdes.
   const zA = new THREE.Vector3(), zB = new THREE.Vector3(), zH = new THREE.Vector3(), UNTEN = new THREE.Vector3(0, -1, 0);
+  // Etappe M3: Wer das Pferd am Zügel führt, hält die Zügel in der Hand: fn(i, aus) → Weltpunkt oder null
+  let zuegelHand = null;
   function zeichneZuegel() {
     const mo = pferd.modell;
     mo.kopf.updateWorldMatrix(true, false);
@@ -421,6 +425,9 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
         const e = figur.arme[i].ellbogen;
         e.updateWorldMatrix(true, false);
         zB.lerp(zH.set(0, -0.165 * GR, 0).applyMatrix4(e.matrixWorld), inHand);
+      } else if (zuegelHand) {
+        const h = zuegelHand(i, zH);
+        if (h) zB.copy(h);
       }
       const m = mo.zuegel[i], lang = zA.distanceTo(zB);
       m.position.copy(zA); m.scale.y = lang;
@@ -515,5 +522,5 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     } else { z.zustand = 'frei'; z.anteil = 0; }
   }
 
-  return { zustand: z, pruefeAufsitzen, sitzeAuf, steigeAb, aktualisiere, stossAb, setze, sitz };
+  return { zustand: z, pruefeAufsitzen, sitzeAuf, steigeAb, aktualisiere, stossAb, setze, sitz, setzeZuegelHand(fn) { zuegelHand = fn; } };
 }

@@ -513,6 +513,13 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
   }
   const ablaufVon = (art) => ABLAUF[art] || eigenerAblauf;
   function registriere(art, def) { eigene[art] = def; }
+  // Ziele mit Personen (Bewohner, Hirte, Kinder), für Erweiterungen (Etappe M3: Ansprechen vom Pferd aus)
+  const PERSONEN = ['bewohner', 'leute', 'kind'];
+  function personen(aus = []) {
+    aus.length = 0;
+    for (const l of [dorf.ziele, extra, eigeneZiele]) for (const t of l) if (t.aktiv !== false && PERSONEN.includes(t.art)) aus.push(t);
+    return aus;
+  }
   function fuegeZielHinzu(ziel) { if (ziel.aktiv === undefined) ziel.aktiv = true; if (!eigeneZiele.includes(ziel)) eigeneZiele.push(ziel); return ziel; }
   function entferneZiel(ziel) { const k = eigeneZiele.indexOf(ziel); if (k >= 0) eigeneZiele.splice(k, 1); }
 
@@ -563,7 +570,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
   return {
     zustand: z, suche, starte, schritt, lege, abbrechen: () => beende(false), registriere, fuegeZielHinzu, entferneZiel,
     // Experiment (Etappe M1): Angebote (bestes zuerst), Wahl aus der Auswahlleiste, Aktionsregister
-    angebote, waehle, registriereAktion, aktionen, beschrifte, symbolVon,
+    angebote, waehle, registriereAktion, aktionen, beschrifte, symbolVon, personen,
     setzeReichQuelle(fn) { reichQuelle = fn; },
     setzeZiele(liste) { extra = liste; },
     get aktiv() { return z.ablauf !== null; },

@@ -236,7 +236,12 @@ try {
     // Auf- und Absitzen im Wasser und am Steilhang
     { s.setzePferd(teich.x, teich.z, OST, true); aus.absteigenTief = s.reiten.steigeAb();
       s.setzePferd(124, 20, OST, false); s.setzeFigur(123, 21.2, OST); aus.aufsitzenWasser = s.reiten.pruefeAufsitzen();
-      s.setzePferd(hang.x, hang.z + 26, NORD, false); s.setzeFigur(hang.x - 1.1, hang.z + 26.3, NORD); const g = { x: 0, z: 0 }; s.gelaende.gefaelle(hang.x, hang.z + 26, g); aus.aufsitzenSteil = { ...s.reiten.pruefeAufsitzen(), neigung: Math.hypot(g.x, g.z) }; }
+      s.setzePferd(hang.x, hang.z + 26, NORD, false); s.setzeFigur(hang.x - 1.1, hang.z + 26.3, NORD); const g = { x: 0, z: 0 }; s.gelaende.gefaelle(hang.x, hang.z + 26, g); aus.aufsitzenHang = { ...s.reiten.pruefeAufsitzen(), neigung: Math.hypot(g.x, g.z) };
+      // (Etappe M3, Auftrag 4.3: Aufsitzen überall, wo das Pferd stehen kann; gesperrt nur, wo es nicht stehen kann)
+      let steil = null;
+      for (let zz = -50; zz >= -80; zz -= 0.5) for (let x = 50; x <= 66; x += 0.5) { s.gelaende.gefaelle(x, zz, g); const n = Math.hypot(g.x, g.z); if (!steil || n > steil.n) steil = { x, z: zz, n }; }
+      s.setzePferd(steil.x, steil.z, NORD, false); s.setzeFigur(steil.x - 1.1, steil.z + 0.3, NORD);
+      aus.aufsitzenSteil = { ...s.reiten.pruefeAufsitzen(), neigung: steil.n, grenze: Math.tan(s.CONFIG.pferd.maxNeigungGrad * Math.PI / 180) }; }
 
     // Kamera beim Reiten
     { s.setzePferd(-26, -2, OST, false); s.setzeFigur(-26, 0, OST); s.kam.zustand.gier = OST; s.kam.zustand.neigung = -0.1; s.kam.zustand.modus = 'schulter';
@@ -307,7 +312,8 @@ try {
   pruefe('Leere Ausdauer im Wasser: Es geht nicht unter und erreicht das Ufer', m.teichLeer.minAusdauer < 1 && !m.teichLeer.gesunken && m.teichLeer.reitet && !m.teichLeer.schwimmt && m.teichLeer.x > m.teichX + 25 && m.teichLeer.zeit > m.teich.zeit, `${f2(m.teichLeer.zeit)} s`);
   pruefe('Ausrüstungsgewicht hat auch im Wasser keinen Einfluss', Math.abs(m.teich.zeit - m.teichSchwer.zeit) < 0.05 && Math.abs(m.teich.minAusdauer - m.teichSchwer.minAusdauer) < 0.05);
   pruefe('Aufsitzen in der Furt möglich, kein Absteigen im tiefen Wasser', m.aufsitzenWasser.nah && m.aufsitzenWasser.ok && m.absteigenTief === 'wasser');
-  pruefe('Kein Aufsitzen am Steilhang', m.aufsitzenSteil.nah && !m.aufsitzenSteil.ok && m.aufsitzenSteil.grund === 'steil', `Neigung ${(m.aufsitzenSteil.neigung * 100).toFixed(0)} %`);
+  pruefe('Aufsitzen am Hang, wo das Pferd stehen kann (Etappe M3)', m.aufsitzenHang.nah && m.aufsitzenHang.ok, `Neigung ${(m.aufsitzenHang.neigung * 100).toFixed(0)} %`);
+  pruefe('Kein Aufsitzen, wo das Pferd nicht stehen kann (steiler als seine Grenze)', m.aufsitzenSteil.neigung > m.aufsitzenSteil.grenze && m.aufsitzenSteil.nah && !m.aufsitzenSteil.ok && m.aufsitzenSteil.grund === 'steil', `Neigung ${(m.aufsitzenSteil.neigung * 100).toFixed(0)} %, Grenze ${(m.aufsitzenSteil.grenze * 100).toFixed(0)} %`);
 
   console.log('\n— Kamera, Spuren, Ton —');
   const K = m.kamera;

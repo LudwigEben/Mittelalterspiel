@@ -6,11 +6,16 @@ import * as THREE from 'three';
 import { zufallsgenerator } from '../kern/rauschen.js';
 import { NATUR } from '../umwelt/natur.js';
 
-// Felder der Bilder (u0, v0, Breite, Höhe): Laub 2 × 2, Nadeln 2 × 1
+// Felder der Bilder (u0, v0, Breite, Höhe): Laub 4 × 2 (Etappe M3: dazu eigene Felder für Birke, Linde und Erle,
+// gezeichnet mit werkzeuge/wald/laub_eigen.py), Nadeln 2 × 1
 export const FELDER = {
-  buche: [0, 0.5, 0.5, 0.5], eiche: [0.5, 0.5, 0.5, 0.5], ulme: [0, 0, 0.5, 0.5], zweig: [0.5, 0, 0.5, 0.5],
+  buche: [0, 0.5, 0.25, 0.5], eiche: [0.25, 0.5, 0.25, 0.5], birke: [0.5, 0.5, 0.25, 0.5], linde: [0.75, 0.5, 0.25, 0.5],
+  ulme: [0, 0, 0.25, 0.5], zweig: [0.25, 0, 0.25, 0.5], erle: [0.5, 0, 0.25, 0.5],
   fichte: [0, 0, 0.5, 1], kiefer: [0.5, 0, 0.5, 1],
 };
+// Bildkoordinate des kahlen Gezweigs zu einer Laubkarte (gleiche Lage im Feld „zweig“), für die Shader
+const LAUB_SPALTEN = 4, LAUB_ZEILEN = 2;
+const KAHL_UV = `vec2(fract(uv.x * ${LAUB_SPALTEN}.0) / ${LAUB_SPALTEN}.0 + ${FELDER.zweig[0].toFixed(3)}, fract(uv.y * ${LAUB_ZEILEN}.0) / ${LAUB_ZEILEN}.0 + ${FELDER.zweig[1].toFixed(3)})`;
 const HOCH = new THREE.Vector3(0, 1, 0);
 const v = () => new THREE.Vector3();
 
@@ -248,7 +253,7 @@ export function erzeugeBaumMaterial(typ, textur, A = {}, alphaTest = 0.4) {
             float baumFall = clamp(uKahl * 1.35 - vBaumHash * 0.35, 0.0, 1.0);
             vKahl = step(aZufall, baumFall);
             transformed = mix(transformed, aMitte, vKahl * step(0.62, fract(aZufall * 7.31)));
-            vUvKahl = fract(uv * 2.0) * 0.5 + vec2(0.5, 0.0);
+            vUvKahl = ${KAHL_UV};
           #endif
         #endif
         // Wind: Die Krone wiegt sich, mit der Höhe stärker; Holz und Laub bewegen sich gleich
@@ -322,7 +327,7 @@ function backMaterial(textur, karten, ton) {
       void main() {
         vec3 p = position; vUv = uv;
         #ifdef KARTE
-          if (uKahl > 0.5) { if (fract(aZufall * 7.31) >= 0.62) p = aMitte; vUv = fract(uv * 2.0) * 0.5 + vec2(0.5, 0.0); }
+          if (uKahl > 0.5) { if (fract(aZufall * 7.31) >= 0.62) p = aMitte; vUv = ${KAHL_UV}; }
         #endif
         vHell = 0.7 + 0.3 * normal.y; vFarbe = color;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);

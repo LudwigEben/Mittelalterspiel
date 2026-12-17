@@ -28,7 +28,11 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
     startBoden: 0,                  // Höhe des Knöchels am Boden beim Abheben
     knieX: 0, knieY: 0.1, knieZ: 0, knieEigen: false,  // eigene Beugerichtung des Knies (Reiten, Sturzrolle)
     hueftPunkt: null, quat: null,   // vorgegebenes Hüftgelenk und vorgegebene Lage des Fußes (Sturzrolle)
+    // Nachlauf beim Verlassen des Wassers (Etappe M3): Der Schrittzyklus beginnt sofort, der gezeichnete Fuß
+    // kommt aber mit begrenztem Tempo aus der Schwimmlage nach (Versatz und Fußneigung klingen ab).
+    aus: new THREE.Vector3(), ausNeigung: 0,
   }));
+  const NULLPUNKT = new THREE.Vector3();
   // Stützwerte der Gangarten nach Tempo
   const STUETZEN = [
     [0, S.gang.stand], [B.schleichen, S.gang.schleichen], [B.gehen, S.gang.gehen],
@@ -232,7 +236,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
     z = zustand;
     lx = Math.cos(z.gier); lz = -Math.sin(z.gier);
     gangwerte(0, 0);
-    for (const f of fuesse) stelleHin(f);
+    for (const f of fuesse) { stelleHin(f); f.aus.set(0, 0, 0); f.ausNeigung = 0; }
     hueftY = z.sichtY + M.huefte;
     letzteGier = z.gier; rumpfGier = z.gier; drehrate = 0; ausWasser = 0;
     phase = 0; warBewegt = false; warAmBoden = true; warImWasser = false; stillSeit = 0; bereit = true;
@@ -243,7 +247,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
     const a = M.oberschenkel, b = M.unterschenkel;
     for (const f of fuesse) {
       if (f.hueftPunkt) H.copy(f.hueftPunkt); else H.set(mx + lx * f.seite * breite, hueftY, mz + lz * f.seite * breite);
-      knoechelpunkt(f, T);
+      knoechelpunkt(f, T).add(f.aus);
       n.subVectors(T, H);
       let d = n.length();
       if (d < 1e-4) { n.set(0, -1, 0); d = 1e-4; } else n.multiplyScalar(1 / d);
@@ -263,7 +267,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
       t.unter.position.copy(K);
       t.unter.quaternion.setFromUnitVectors(UNTEN, r.subVectors(A, K).normalize());
       t.fuss.position.copy(A);
-      if (f.quat) t.fuss.quaternion.copy(f.quat); else t.fuss.rotation.set(f.neigung + f.hang + f.abroll + f.abrollRest, f.gier, 0);
+      if (f.quat) t.fuss.quaternion.copy(f.quat); else t.fuss.rotation.set(f.neigung + f.hang + f.abroll + f.abrollRest + f.ausNeigung, f.gier, 0);
     }
   }
 
@@ -312,7 +316,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
         f.pos.lerp(r, 1 - Math.exp(-dt * 16));
         f.gier = z.gier; f.neigung = 0.35; f.hang = 0; f.abroll = 0;
       }
-    } else if (ausWasser > 0) {
+    } else if (ausWasser > 0 && !bewegt) {
       // Wieder Grund unter den Füßen: Die Beine kommen weich aus der Schwimmlage unter den Körper
       ausWasser -= dt;
       let fern = false;
@@ -324,6 +328,16 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
       }
       if (ausWasser <= 0) { if (fern) ausWasser = 0.02; else for (const f of fuesse) stelleHin(f); }
     } else {
+      // (Etappe M3: Geht die Figur aus dem Wasser gleich weiter, kommen die Beine sofort unter den Körper und gehen mit;
+      // vorher glitt sie während des Übergangs mit stehenden Beinen vorwärts. Die Beine sind dabei noch im Wasser.)
+      if (ausWasser > 0) {
+        ausWasser = 0;
+        for (const f of fuesse) {
+          f.aus.copy(f.pos); f.ausNeigung = f.neigung + f.ausNeigung;
+          ruheZiel(f, r, z.gier); setzeFuss(f.pos, r.x, r.z); f.neigung = 0; f.schwingt = false; f.gier = z.gier; f.hang = hangBei(f.pos.x, f.pos.z, f.gier);
+          f.aus.sub(f.pos);
+        }
+      }
       if (!warAmBoden) {
         for (const f of fuesse) { setzeFuss(f.pos, f.pos.x, f.pos.z); f.neigung = 0; f.schwingt = false; f.hang = hangBei(f.pos.x, f.pos.z, f.gier); }
       }
@@ -511,7 +525,12 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
       a.schulter.rotation.z = a.seite * mische(mische(0.09, S.sprintArmEng, sprintAnteil), 0.2, sw);
       a.ellbogen.rotation.x = mische(gehE, kraulE, sw);
     }
-    for (const f of fuesse) f.knieEigen = false;
+    for (const f of fuesse) {
+      f.knieEigen = false;
+      // (Nachlauf aus der Schwimmlage: höchstens so schnell wie beim Übergang ins Schwimmen)
+      if (f.aus.lengthSq() > 1e-8) naehere(f.aus, NULLPUNKT, dt, 16, S.wasserBeinTempo * 1.8); else f.aus.set(0, 0, 0);
+      f.ausNeigung *= Math.exp(-dt * 12);
+    }
     richteBeineAus(z.pos.x, z.pos.z, M.hueftBreite, sinG, cosG);
   }
 
@@ -543,6 +562,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
       const q = s.fuss[i];
       f.pos.set(q.x, q.y, q.z);
       f.schwingt = false; f.gier = s.gier + f.seite * 0.25 * s.arm; f.neigung = q.neigung || 0; f.hang = 0; f.abroll = 0; f.abrollRest = 0; f.knieY = 0.1 + (q.knieHoch || 0);
+      f.aus.set(0, 0, 0); f.ausNeigung = 0;
       // Knie nach vorn und außen (um den Pferdeleib)
       f.knieEigen = true;
       f.knieX = sinG + lx * f.seite * 0.9 * s.arm; f.knieZ = cosG + lz * f.seite * 0.9 * s.arm;
@@ -602,7 +622,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
     for (const f of fuesse) {
       f.hueftPunkt = hp[f.index].copy(k.pos).addScaledVector(quer, f.seite * M.hueftBreite);
       f.pos.copy(k.fuss[f.index]);
-      f.schwingt = false; f.abroll = 0; f.abrollRest = 0; f.hang = 0; f.neigung = 0;
+      f.schwingt = false; f.abroll = 0; f.abrollRest = 0; f.hang = 0; f.neigung = 0; f.aus.set(0, 0, 0); f.ausNeigung = 0;
       f.knieEigen = true; f.knieX = vorn.x; f.knieY = vorn.y; f.knieZ = vorn.z;
       f.quat = k.quat;
     }
@@ -613,6 +633,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
 
   return {
     aktualisiere, setzeZurueck, sitze, koerper, fuesse, gang: G,
+    greife,   // (Etappe M3: Arm per IK zu einem Weltpunkt, etwa die Hand am Zügel)
     get phase() { return phase; },
     get hueftY() { return hueftY; },
     get schrittlaenge() { return schrittlaenge; },

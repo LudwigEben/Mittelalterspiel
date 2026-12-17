@@ -114,7 +114,11 @@ async function baue() {
   const dorfton = erzeugeDorfton(ton);
   const naeheZu = (p, weite) => Math.max(0, 1 - hyp(p.x - f.pos.x, p.z - f.pos.z) / weite);
   const dorf = erzeugeDorf(DORF, gelaende, physik, (art, d) => { dorfton.spiele(art, naeheZu(d, 16), d.auf, d); ereignisse.melde(art, d); });
-  const bewohner = erzeugeBewohner(DORF, dorf, gelaende, physik, (art, d) => dorfton.spiele(art, naeheZu(d, 30), true, d));
+  const bewohner = erzeugeBewohner(DORF, dorf, gelaende, physik, (art, d) => {
+    // (Etappe M3: Schritte der Bewohner hinterlassen im Schnee, Matsch und Sand Spuren, wie die der Figur)
+    if (art === 'tritt') { if (naeheZu(d, CONFIG.spuren.leuteWeite) > 0 && !dorf.innen(d.x, d.z)) spuren.melde({ art: 'leute', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.seite, untergrund: gelaende.untergrund(d.x, d.z), groesse: d.groesse, zeit: tageslauf.zustand.stunden }); return; }
+    dorfton.spiele(art, naeheZu(d, 30), true, d);
+  });
   szene.add(dorf.gruppe, bewohner.gruppe);
   zeitmarke('Dorf');
   await ladeSchritt(0.45, 'Figur, Pferd und Umwelt …');
@@ -142,6 +146,7 @@ async function baue() {
   let figur = null, beine = null, fackel = null, reiten = null, rz = { zustand: 'frei', anteil: 0 };
   // Interaktion mit Dingen und Dorfbewohnern (Abläufe mit Ankerpunkten)
   let egoVor = null, drinnen = null, feuerWaerme = 0, feuerAbstand = Infinity;
+  let reitAngebot = null;   // Etappe M3: () => { text, symbol, tu } oder null (Aktion beim Reiten)
   const interaktion = erzeugeInteraktion({
     dorf, bewegung, physik, inventar, figur: () => figur, beine: () => beine, fackelAn: () => fackel.zustand.an,
     rufe: (name, d) => interaktionsEreignis(name, d),
@@ -660,7 +665,7 @@ async function baue() {
     if (ego) kam.zustand.gier += dreh * ST.drehRateEgo * dt; else f.gier += dreh * ST.drehRate * dt;
     const vor = Math.abs(ein.y) > ST.vorAb ? Math.sign(ein.y) : 0;
     figurEin.x = 0; figurEin.y = vor; figurEin.laufen = ein.laufen; figurEin.schleichen = ein.schleichen; figurEin.springen = ein.springen;
-    figurEin.sprint = vor > 0 && ein.sprint; figurEin.tempoMax = vor < 0 ? ST.rueckwaerts : 0;
+    figurEin.sprint = vor > 0 && ein.sprint; figurEin.tempoMax = vor < 0 ? Math.min(ST.rueckwaerts, ein.tempoMax || Infinity) : ein.tempoMax || 0;
     return figurEin;
   }
   let letzte = performance.now(), warRaffer = false;
@@ -695,12 +700,27 @@ async function baue() {
       // beim Auf- und Absitzen und im Zeitraffer bleibt es stehen
       pz.anhalten = false;
       if (mitteOffen && pz.tempo === 0) { mitteOffen = false; verhalten.setzeMitte(pz.pos.x, pz.pos.z); }
-      pBewegung.aktualisiere(dt, mitteOffen ? null : verhalten.aktualisiere(dt, f.pos, rz.zustand === 'frei' && !raffer), 0);
+      pBewegung.aktualisiere(dt, mitteOffen ? null : verhalten.aktualisiere(dt, f.pos, rz.zustand === 'frei' && !raffer, f.tempo), 0);
       if (rz.zustand === 'frei') {
         // Während eines Ablaufs (hinsetzen, aufheben, Tür …) führt die Interaktion die Figur
-        if (interaktion.aktiv) { interaktion.schritt(dt, ein, raffer); e.springen = false; }
-        else if (einstellungen.figurSteuerung) { bewegung.aktualisiere(dt, figurEingabe(dt, ein, ego), ego ? kam.zustand.gier : f.gier, true); bewohner.stosse(f.pos, f.pos.y); reiten.stossAb(); }
-        else { bewegung.aktualisiere(dt, ein, steuerRichtung(), ego); bewohner.stosse(f.pos, f.pos.y); reiten.stossAb(); }
+        if (interaktion.aktiv) {
+          interaktion.schritt(dt, ein, raffer); e.springen = false;
+          // Während eines Ablaufs (Sitzen, Liegen, Trinken …) erholt sich die Ausdauer wie im Stehen; nur auf der Leiter
+          // nicht (Etappe M3: am Feuer sitzend stieg sie vorher nicht)
+          if (interaktion.zustand.ablauf !== 'leiter') {
+            f.ausdauer = Math.min(f.ausdauerMax, f.ausdauer + CONFIG.ausdauer.erholungStehen * (interaktion.zustand.ablauf === 'sitz' || interaktion.zustand.ablauf === 'bett' ? CONFIG.ausdauer.erholungSitzenFaktor : 1) * dt);
+            if (f.erschoepft && f.ausdauer >= CONFIG.ausdauer.sprintAb) f.erschoepft = false;
+          }
+        }
+        else {
+          // (Etappe M3: Wer das Pferd am Zügel führt, geht im Schritt; kein Sprint)
+          const fuehrt = erweiterungen && erweiterungen.nach.fuehren && erweiterungen.nach.fuehren.fuehrt;
+          if (fuehrt) { ein.tempoMax = CONFIG.fuehren.figurTempo; ein.sprint = false; }
+          if (einstellungen.figurSteuerung) bewegung.aktualisiere(dt, figurEingabe(dt, ein, ego), ego ? kam.zustand.gier : f.gier, true);
+          else bewegung.aktualisiere(dt, ein, steuerRichtung(), ego);
+          if (fuehrt) ein.tempoMax = 0;
+          bewohner.stosse(f.pos, f.pos.y); reiten.stossAb();
+        }
         if (f.sprintLeer) eingabe.sprintErschoepft();
         if (f.gerettet) {
           // Im tiefen Wasser untergegangen: zurück am letzten sicheren Uferpunkt
@@ -733,7 +753,9 @@ async function baue() {
     dorf.aktualisiere(dt, { kamera: f.pos, figur: f.pos, windRichtung: wz.windRichtung, windStaerke: wz.windStaerke });
     bewohner.aktualisiere(dt, f.pos, f.pos);
     if (rz.zustand === 'frei' && !raffer) interaktion.suche();
-    zeigeAngebote(rz.zustand === 'frei' && (!raffer || interaktion.aktiv));
+    // (Etappe M3: Beim Reiten können Erweiterungen eine Aktion anbieten, etwa „Ansprechen“ vom Pferd aus)
+    if (rz.zustand === 'reitet' && !raffer && reitAngebot) { const a = reitAngebot(); ui.setzeAktionTaste(a ? a.text : null, a ? a.symbol : null); }
+    else zeigeAngebote(rz.zustand === 'frei' && (!raffer || interaktion.aktiv));
     if (rz.zustand === 'frei' && interaktion.zustand.kandidat && !raffer) zeigeHinweis('interaktion');
     if (auf.nah && !auf.ok && auf.grund) zeigeHinweis(auf.grund === 'wasser' ? 'aufsitzenWasser' : 'aufsitzenSteil');
 
@@ -838,13 +860,17 @@ async function baue() {
     himmel.aktualisiere(kam.kamera, f.pos);
     gras.aktualisiere(dt, f.pos);
     wald.aktualisiere(kam.kamera.position, stufe.sichtweite);
+    // Rock und Mantel folgen den Beinen; Handformen des Greifsystems (Etappe M3: beim Reiten halten beide Hände die Zügel)
+    figur.stoff.aktualisiere(echtDt);
+    if (rz.zustand === 'reitet') { figur.greifeMit('rechts', 'faust'); figur.greifeMit('links', 'faust'); }
+    figur.wendeGriffAn(aktiv);   // (in der Pause bleiben die Handformen, wie sie sind)
     renderer.render(szene, kam.kamera);
     if (!startZeit.erstesBild) { startZeit.erstesBild = performance.now() / 1000; zeitmarke('erstes Bild'); }
     if (ersterBildRuf) { const r = ersterBildRuf; ersterBildRuf = null; r(); }
     // Sprechblase über dem Dorfbewohner, der gerade spricht
     const sp = bewohner.sprech;
     if (aktiv && sp.bewohner) {
-      blase.copy(sp.bewohner.pos); blase.y += 1.95; blase.project(kam.kamera);
+      blase.copy(sp.bewohner.pos); blase.y += sp.bewohner.blasenHoehe ?? 1.95; blase.project(kam.kamera);
       ui.setzeSprechblase(blase.z < 1 ? sp.text : null, (blase.x * 0.5 + 0.5) * innerWidth, (0.5 - blase.y * 0.5) * innerHeight);
     } else ui.setzeSprechblase(null);
     diagnose.aktualisiere(echtDt);
@@ -865,6 +891,7 @@ async function baue() {
     kam, eingabe, qualitaet, f, standDaten, wendeStandAn, neuesSpiel, speichere, wendeEinstellungenAn, simuliere, setzeFigur, weitereAngebote: weitereListe,
     ereignisse, medien, ui, ton, speicher, einstellungen, spiel, CONFIG, WELT, DORF, aktion,
     get erweiterungen() { return erweiterungen ? erweiterungen.nach : {}; }, get stufe() { return stufe; },
+    setzeReitAngebot(fn) { reitAngebot = fn; }, get reitAngebot() { return reitAngebot; },
     erweiterungen_aktion: (name, wert) => (erweiterungen ? erweiterungen.aktion(name, wert) : false),
     erweiterungHinzu: (d) => erweiterungen.fuegeHinzu(d),
   };
@@ -979,6 +1006,8 @@ function aktion(name, wert) {
     }
     case 'aktion':
       // Bedienelement der Interaktion: Ablauf beginnen bzw. im laufenden Ablauf weiterschalten (aufstehen, umkehren)
+      // (beim Reiten: die angebotene Aktion der Erweiterungen, Etappe M3)
+      if (spiel.laeuft && !spiel.pausiert && S.reiten.zustand.zustand === 'reitet' && S.reitAngebot && !S.tageslauf.imZeitraffer) { const a = S.reitAngebot(); if (a) a.tu(); break; }
       if (!spiel.laeuft || spiel.pausiert || S.reiten.zustand.zustand !== 'frei') break;
       if (S.tageslauf.imZeitraffer && !S.interaktion.aktiv) break;
       S.interaktion.starte();

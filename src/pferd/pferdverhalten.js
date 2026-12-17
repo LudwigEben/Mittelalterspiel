@@ -4,7 +4,7 @@
 // abgestiegen ist. Es verlässt das Areal nie und meidet unbegehbares Gelände und tiefes Wasser.
 // Tritt der Spieler zum Aufsitzen heran, bleibt es ruhig stehen.
 import { CONFIG } from '../config.js';
-import { zufallsgenerator, winkelDiff } from '../kern/rauschen.js';
+import { zufallsgenerator, winkelDiff, klemme } from '../kern/rauschen.js';
 import { hyp } from '../kern/mathe.js';
 
 export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
@@ -147,6 +147,7 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
   // Pfiff: Kommt das Pferd? 'ok' | 'angebunden' | 'fern' (außer Hörweite) | 'weg' (kein freier Weg) | 'nah'
   function pruefeRuf(figurPos) {
     if (z.angebunden) return 'angebunden';
+    if (z.gefuehrt) return 'nah';
     const dx = figurPos.x - pz.pos.x, dz = figurPos.z - pz.pos.z, d = hyp(dx, dz);
     if (d > R.hoerweite) return 'fern';
     if (d < R.ankunft + 0.5) return 'nah';
@@ -169,6 +170,44 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
     else { setzeMitte(pz.pos.x, pz.pos.z); }
   }
   function fuettere(sek) { z.gabe = Math.max(z.gabe, sek); }
+  // Etappe M3: am Zügel geführt. Das Pferd folgt der Figur, ohne herumzuspringen: Solange der Zügel locker ist,
+  // bleibt es stehen und wendet nur den Kopf zur Figur; spannt er sich, folgt nach einem Augenblick der Körper,
+  // zuerst gemächlich wendend, dann im Schritt (fällt es weit zurück, im Trab). Überall, wo es gehen kann.
+  let zug = 0;
+  function fuehre(an) {
+    if (!!an === !!z.gefuehrt) return;
+    z.gefuehrt = !!an; zug = 0;
+    if (!an) setzeMitte(pz.pos.x, pz.pos.z);
+  }
+  function amZuegel(dt, figurPos, figurTempo) {
+    const F = CONFIG.fuehren;
+    z.aktiv = true; z.kopfTief = 0; z.kauen = 0; z.wachsam = false;
+    if (pz.schwimmt || pz.springt) return null;
+    const dx = figurPos.x - pz.pos.x, dz = figurPos.z - pz.pos.z, d = hyp(dx, dz) || 1e-3;
+    const dw = winkelDiff(pz.gier, Math.atan2(dx, dz));
+    // erst der Kopf: Er wendet sich zur Figur (weich, in pferdanimation.js geglättet)
+    z.blick = klemme(-dw / F.kopfWinkel, -1, 1);
+    const e = eingabe;
+    e.trab = false; e.galopp = false; e.wendeEng = false;
+    if (d < F.lose) {
+      // Zügel locker: stehen bleiben; zeigt der Kopf weit zur Seite, gemächlich hinterherwenden
+      zug = Math.max(0, zug - dt * 2);
+      if (Math.abs(dw) < F.wendenAb || d < F.nahStehen) return null;
+      e.x = (-dx / d) * V.auslenkung; e.y = (dz / d) * V.auslenkung; e.wendeEng = true; e.tempoMax = F.wendeTempo;
+      return e;
+    }
+    // Zügel gespannt: nach einem Augenblick folgt der Körper
+    zug += dt;
+    if (zug < F.verzug) return null;
+    // (volle Auslenkung: Das Tempo begrenzt tempoMax; ohne Trab-Wunsch bleibt es im Schritt)
+    e.x = -dx / d; e.y = dz / d;
+    e.wendeEng = Math.abs(dw) > V.wendeAb;
+    const zurueck = d - F.lose;
+    e.trab = !e.wendeEng && zurueck > F.trabAb;
+    // (im Schritt so schnell wie die Figur plus ein Zuschlag je Meter Rückstand; Trab nur, wenn es weit zurückliegt)
+    e.tempoMax = e.wendeEng ? F.wendeTempo : klemme(zurueck * F.nachziehen + figurTempo, 0.35, e.trab ? R.trabTempo : P.schritt);
+    return e;
+  }
   // Geführte Bewegung: zum Standplatz am Balken bzw. im Trab zur Figur. Liefert die Eingabe oder null.
   function gefuehrt(dt, figurPos, zuFuss, abstand) {
     ruhe();
@@ -217,9 +256,10 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
 
   // Aufruf je Bild. figurPos: Standort der Figur; zuFuss: Die Figur ist frei zu Fuß unterwegs.
   // Liefert die Bewegungseingabe für das Pferd oder null (es bleibt stehen).
-  function aktualisiere(dt, figurPos, zuFuss) {
+  function aktualisiere(dt, figurPos, zuFuss, figurTempo = 0) {
     const abstand = hyp(figurPos.x - pz.pos.x, figurPos.z - pz.pos.z);
     if (z.gabe > 0) z.gabe -= dt;
+    if (z.gefuehrt) return zuFuss ? amZuegel(dt, figurPos, figurTempo) : null;
     if (z.angebunden || z.art === 'kommt') { const e = gefuehrt(dt, figurPos, zuFuss, abstand); if (z.gabe > 0 && !e) { z.kopfTief = R.gabeKopf; z.kauen = 1; } return e; }
     z.aktiv = z.an && abstand < V.aktivRadius;
     if (!z.aktiv || pz.schwimmt || pz.springt) { ruhe(); return null; }
@@ -277,5 +317,5 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
     return null;
   }
 
-  return { zustand: z, aktualisiere, setzeMitte, begehbar, stelleFrei, pruefeRuf, rufe, binde, fuettere };
+  return { zustand: z, aktualisiere, setzeMitte, begehbar, stelleFrei, pruefeRuf, rufe, binde, fuettere, fuehre };
 }

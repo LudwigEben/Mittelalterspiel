@@ -1,7 +1,7 @@
 // Zentrale Konfiguration: alle Stellschrauben des Spiels an einer Stelle.
 // Spielinhalte (Orte, Hindernisse, Texte) stehen in src/daten/.
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 export const STUFE = '4a';
 export const SPIELSTAND_VERSION = 5;
 // Experiment (getrennte Fassung neben dem Hauptspiel): eigene Kennung, eigenes Format der Spielstand-Codes
@@ -76,6 +76,7 @@ export const CONFIG = {
     max: 100,               // Startwert der maximalen Ausdauer (wächst später durch Training, Stufe 8)
     sprintProSek: 4.5,      // Verbrauch im Sprint (ohne Ausrüstung etwa 22 s)
     erholungStehen: 14,     // Erholung je Sekunde
+    erholungSitzenFaktor: 1.25,   // im Sitzen und Liegen etwas schneller (Etappe M3)
     erholungGehen: 9,       // beim Schleichen
     erholungLaufen: 4,
     sprungKosten: 7,
@@ -137,7 +138,10 @@ export const CONFIG = {
       schleichen: { schritt: 0.24, stand: 0.60, hub: 0.03,  arm: 0.08, neigung: 0.0,  wippen: 0.006, versatz: 0.0 },
       gehen:      { schritt: 0.38, stand: 0.50, hub: 0.035, arm: 0.26, neigung: 0.03, wippen: 0.010, versatz: 0.04 },
       laufen:     { schritt: 0.76, stand: 0.24, hub: 0.13,  arm: 0.5,  neigung: 0.11, wippen: 0.018, versatz: 0.1 },
-      sprint:     { schritt: 1.17, stand: 0.225, hub: 0.23, arm: 1.05, neigung: 0.31, wippen: 0.02,  versatz: 0.27 },
+      // (Etappe M3: Oberkörper weiter vorn, größere Schritte, kürzerer Bodenkontakt, kräftigerer Armschwung;
+      // vorher Schritt 1,17, Stand 0,225, Hub 0,23, Arm 1,05, Neigung 0,31. Der kürzere Bodenkontakt hält den
+      // Standfuß trotz längerer Schritte nah am Körper: kein Ausfallschritt.)
+      sprint:     { schritt: 1.25, stand: 0.2,  hub: 0.26, arm: 1.3,  neigung: 0.44, wippen: 0.02,  versatz: 0.27 },
     },
     gangRate: 9,            // 1/s, wie schnell die Gangwerte dem Tempo folgen
     bewegtAb: 0.35,         // m/s, ab diesem Tempo beginnt der Schrittzyklus …
@@ -173,8 +177,8 @@ export const CONFIG = {
     duckNeigung: 0.42,      // rad, Rumpf nach vorn
     duckRate: 7,            // 1/s, Tempo des Duckens
     // Sprint: Arme eng angewinkelt am Körper, kräftiger Schwung
-    sprintEllbogen: 0.62,   // rad, zusätzliche Beugung der Ellbogen im Sprint (über die Laufhaltung hinaus)
-    sprintArmEng: 0.01,     // rad, Abspreizen der Arme im Sprint (Laufen: 0,09)
+    sprintEllbogen: 0.78,   // rad, zusätzliche Beugung der Ellbogen im Sprint (über die Laufhaltung hinaus; vorher 0,62)
+    sprintArmEng: 0.0,      // rad, Abspreizen der Arme im Sprint (Laufen: 0,09; vorher 0,01)
     // Sprung: kurze, tiefe Hocke vor dem Absprung
     sprungHockeTiefe: 0.2,  // Anteil der Körpergröße, um den das Becken in der Hocke sinkt
     sprungHockeNeigung: 0.4,// rad, Rumpf nach vorn
@@ -278,7 +282,9 @@ export const CONFIG = {
       umgehung: 1.8,        // m vor bzw. hinter der Pferdemitte führt der Weg um das Pferd herum
       heranMaxSek: 7,       // s, danach bricht das Herantreten ab
       seitenAbstand: 0.85,  // m neben dem Pferd steht die Figur vor dem Aufsitzen und nach dem Absteigen
-      neigungMax: 0.3,      // steilere Hänge: kein Aufsitzen
+      // steilere Hänge: kein Aufsitzen (Etappe M3, Auftrag 4.3: überall, wo das Pferd stehen kann; vorher 0,3, was
+      // etwa an Bachufern das Aufsitzen verhinderte). null = Grenze des Pferdes (maxNeigungGrad, gut 0,65)
+      neigungMax: null,
       wasserRand: 0.1,      // m: Aufsitzen und Absteigen sind im Wasser möglich, solange es so viel flacher ist als die Schwimmtiefe der Figur
       tempoMax: 0.35,       // m/s, das Pferd muss stehen
     },
@@ -374,6 +380,8 @@ export const CONFIG = {
   // ein Abdruck zu sehen ist. Auf hartem Untergrund gibt es keinen Abdruck, sondern ein Geräusch.
   spuren: {
     max: 600,               // Ringpuffer: so viele Abdrücke bleiben höchstens erhalten
+    leuteMax: 240,          // eigener Ringpuffer für die Spuren der Dorfbewohner und Kinder (Etappe M3)
+    leuteWeite: 45,         // m: nur so nah an der Figur hinterlassen Bewohner und Kinder Spuren
     tiefe: { sand: 0.03, matsch: 0.05, schnee: 0.07, ufer: 0.025, flachwasser: 0 },
     tiefeFeucht: 0.018,     // feuchter Boden (Gras, Waldboden, Weg) bei voller Nässe
     feuchtAb: 0.3,          // ab dieser Bodennässe entstehen dort Abdrücke

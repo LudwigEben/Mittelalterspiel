@@ -97,8 +97,10 @@ export const WELT = {
   // Treppen: Stufen werden als einzelne Quader erzeugt.
   treppen: [
     // flache Treppe nach Norden auf ein Podest, dahinter steile Stufen wieder hinab
+    // (Etappe M3: die steile Seite hat vier Stufen zu 0,288 m statt drei zu 0,36 m. Das Pferd steigt höchstens 0,3 m
+    // hinauf und 0,32 m hinab; vorher wirkte diese Seite für das Pferd wie eine Wand.)
     { id: 'treppe-flach', art: 'stein', x: -9, z: -10, richtung: 'nord', breite: 2.6, stufen: 8, steigung: 0.18, auftritt: 0.34 },
     { id: 'podest', art: 'stein', podest: true, x: -9, z: -14.42, b: 2.6, h: 1.44, t: 3.4 },
-    { id: 'treppe-steil', art: 'stein', x: -9, z: -17.56, richtung: 'sued', breite: 2.6, stufen: 3, steigung: 0.36, auftritt: 0.48 },
+    { id: 'treppe-steil', art: 'stein', x: -9, z: -17.92, richtung: 'sued', breite: 2.6, stufen: 4, steigung: 0.288, auftritt: 0.45 },
   ],
 };

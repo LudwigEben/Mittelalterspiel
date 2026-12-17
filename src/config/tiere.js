@@ -21,6 +21,9 @@ export default {
     modelle: { einfach: 0, niedrig: 1, mittel: 1, hoch: 1 },
     schatten: { einfach: 0, niedrig: 0, mittel: 1, hoch: 1 },
     rechenWeite: 170,        // m: Tiere jenseits davon ruhen (weder Verhalten noch Bewegung)
+    // Etappe M3: Figur und Tiere schieben sich (ueberlapp: so viel dürfen sich die Kreise schneiden, m; tierAnteil:
+    // so viel der Überlappung nimmt ein leichtes Tier auf; leicht: bis zu diesem Radius gilt ein Tier als leicht)
+    stoss: { ueberlapp: 0.05, tierAnteil: 0.6, leicht: 0.35 },
     sichtWeite: { einfach: 80, niedrig: 105, mittel: 140, hoch: 180 },   // m: jenseits davon werden sie nicht gezeichnet
     skelettWeite: 60,        // m: jenseits davon steht die Animation eines Modells still
     // Tag und Nacht nach der Sonnenhöhe: Darunter gehen Stalltiere heim, darüber kommen sie heraus

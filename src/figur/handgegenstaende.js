@@ -1,8 +1,10 @@
-// Gegenstände in der Hand (Etappe M1, Grundlage des Greifsystems aus M3). Jeder Gegenstand ist aufrecht gebaut
-// (y oben, z vorn), sein Ursprung ist der Haltepunkt: Dort liegt die Handfläche. Beim Tragen hält die Figur den
-// rechten Unterarm nach vorn; der Gegenstand wird gegen die Armhaltung zurückgedreht und steht dadurch aufrecht.
-// haltung: 'vorn' (Unterarm nach vorn, etwa Krug oder Brot), 'haengen' (Arm locker, der Gegenstand hängt), 'lang'
-// (Werkzeug schräg nach vorn oben, etwa Angel oder Axt). neigung: zusätzliche Kippung nach vorn (rad).
+// Gegenstände in der Hand (Etappe M1) mit dem Greifsystem der Etappe M3. Jeder Gegenstand ist aufrecht gebaut
+// (y oben, z vorn, x zur Körpermitte, also für die rechte Hand nach links), sein Ursprung ist der Haltepunkt: die
+// Mitte der Faust bzw. der hohlen Hand (src/figur/figur.js, GRIFF_MITTE). Durch ihn läuft der Griff entlang der
+// Griffachse der Hand. Beim Tragen wird der Gegenstand gegen die Armhaltung zurückgedreht und steht aufrecht; die
+// Griffachse zeigt dann bei 'vorn' und 'lang' nach oben (Henkel, Stiel und Schaft senkrecht), bei 'haengen' nach
+// vorn (Bügel, Schlaufe und Stiel waagrecht in Gehrichtung). griff: Handform ('faust' um einen Griff, 'hohl' um
+// einen Becher, Apfel oder ein Brot). neigung: zusätzliche Kippung nach vorn (rad).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -27,30 +29,39 @@ const TON = 0x9a6a45, TON_DUNKEL = 0x6e4a30, HOLZ = 0x7a5a3a, HOLZ_HELL = 0xb08a
 
 // Bauanleitungen: liefern eine Liste von Geometrien (aufrecht, Haltepunkt im Ursprung)
 const BAU = {
+  // Krug: am Henkel gehalten (senkrecht in der Faust), der Bauch zur Körpermitte hin
   krug: () => [
-    farbig(new THREE.LatheGeometry([[0, -0.11], [0.055, -0.11], [0.072, -0.06], [0.075, 0.0], [0.06, 0.05], [0.04, 0.075], [0.045, 0.095], [0.04, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)), 10).translate(0, -0.02, 0.085), TON),
-    farbig(new THREE.TorusGeometry(0.04, 0.009, 4, 8, Math.PI).rotateZ(-Math.PI / 2).rotateY(Math.PI / 2).translate(0, 0.0, 0.012), TON_DUNKEL),
+    farbig(new THREE.LatheGeometry([[0, -0.11], [0.055, -0.11], [0.072, -0.06], [0.075, 0.0], [0.06, 0.05], [0.04, 0.075], [0.045, 0.095], [0.04, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)), 10).translate(0.112, -0.02, 0), TON),
+    stab([0, -0.045, 0], [0, 0.045, 0], 0.0085, TON_DUNKEL, 5),
+    stab([0, 0.045, 0], [0.056, 0.058, 0], 0.0085, TON_DUNKEL, 5), stab([0, -0.045, 0], [0.05, -0.062, 0], 0.0085, TON_DUNKEL, 5),
   ],
-  becher: () => [farbig(new THREE.LatheGeometry([[0, -0.045], [0.032, -0.045], [0.04, 0.045], [0.036, 0.045]].map(([x, y]) => new THREE.Vector2(x, y)), 9).translate(0, 0.01, 0.035), HOLZ_HELL)],
-  brot: () => [farbig(new THREE.SphereGeometry(0.075, 9, 6).scale(1.2, 0.7, 0.95).translate(0, 0.02, 0.05), 0xb27a3c)],
-  apfel: () => [farbig(new THREE.SphereGeometry(0.038, 8, 6).translate(0, 0.012, 0.035), 0xb03a2a), stab([0, 0.045, 0.035], [0.004, 0.065, 0.035], 0.004, 0x4a3a20, 4)],
-  holzscheit: () => [farbig(walze(0.042, 0.046, 0.42, 7).rotateX(Math.PI / 2).translate(0, 0, 0.06), HOLZ), farbig(new THREE.CircleGeometry(0.04, 7).translate(0, 0, 0.271), HOLZ_HELL)],
-  messer: () => [stab([0, 0, -0.04], [0, 0, 0.05], 0.012, HOLZ), farbig(new THREE.BoxGeometry(0.004, 0.026, 0.13).translate(0, 0.004, 0.115), 0xa9adb2)],
-  seil: () => [farbig(new THREE.TorusGeometry(0.1, 0.018, 5, 12).translate(0, -0.12, 0.02), 0xb9a57c), farbig(new THREE.TorusGeometry(0.085, 0.016, 5, 12).rotateY(0.3).translate(0.01, -0.12, 0.02), 0xa8946c)],
-  beutel: () => [farbig(new THREE.SphereGeometry(0.07, 8, 6).scale(1, 1.15, 0.8).translate(0, -0.1, 0.02), LEDER), stab([0, -0.02, 0.02], [0, 0.01, 0.02], 0.008, 0x3a2c20, 4)],
-  fundbeutel: () => [farbig(new THREE.SphereGeometry(0.07, 8, 6).scale(1, 1.15, 0.8).translate(0, -0.1, 0.02), 0x8a3f2c), stab([0, -0.02, 0.02], [0, 0.01, 0.02], 0.008, 0x3a2c20, 4)],
-  angel: () => [stab([0, -0.18, -0.1], [0, 0.95, 1.25], 0.012, 0x6b5a3a), stab([0, 0.95, 1.25], [0, 0.2, 1.3], 0.003, 0xd8cfb4, 3), farbig(new THREE.CylinderGeometry(0.016, 0.01, 0.06, 6).translate(0, 0.18, 1.3), 0xb08a5a)],
-  fisch: () => [farbig(new THREE.SphereGeometry(0.055, 8, 6).scale(0.5, 2.1, 0.9).translate(0, -0.13, 0.03), 0x8f9a94), farbig(new THREE.ConeGeometry(0.035, 0.05, 5).scale(0.4, 1, 1).translate(0, -0.005, 0.03), 0x7a8580)],
-  bratfisch: () => [farbig(new THREE.SphereGeometry(0.055, 8, 6).scale(0.5, 2.1, 0.9).translate(0, -0.13, 0.03), 0x8a5a2e), farbig(new THREE.ConeGeometry(0.035, 0.05, 5).scale(0.4, 1, 1).translate(0, -0.005, 0.03), 0x6e4a26)],
-  axt: () => [stab([0, -0.2, -0.04], [0, 0.48, 0.14], 0.016, HOLZ), farbig(new THREE.BoxGeometry(0.022, 0.12, 0.15).translate(0, 0.44, 0.2), EISEN), farbig(new THREE.BoxGeometry(0.008, 0.16, 0.025).translate(0, 0.44, 0.285), 0x8a8e94)],
+  // Becher (ohne Henkel): in der hohlen Hand, die ihn seitlich umschließt
+  becher: () => [farbig(new THREE.LatheGeometry([[0, -0.045], [0.032, -0.045], [0.04, 0.045], [0.036, 0.045]].map(([x, y]) => new THREE.Vector2(x, y)), 9).translate(0.0, 0.004, 0), HOLZ_HELL)],
+  brot: () => [farbig(new THREE.SphereGeometry(0.075, 9, 6).scale(0.95, 0.7, 1.2).translate(0.02, 0.0, 0), 0xb27a3c)],
+  apfel: () => [farbig(new THREE.SphereGeometry(0.038, 8, 6), 0xb03a2a), stab([0, 0.034, 0], [0.004, 0.054, 0], 0.004, 0x4a3a20, 4)],
+  // Holzscheit: in der hohlen Hand, waagrecht in Gehrichtung (Haltung 'haengen')
+  holzscheit: () => [farbig(walze(0.042, 0.046, 0.42, 7).rotateX(Math.PI / 2).translate(0.012, 0, 0.05), HOLZ), farbig(new THREE.CircleGeometry(0.04, 7).translate(0.012, 0, 0.261), HOLZ_HELL)],
+  // Messer: Griff in der Faust, Klinge nach oben
+  messer: () => [stab([0, -0.045, 0], [0, 0.045, 0], 0.012, HOLZ), farbig(new THREE.BoxGeometry(0.004, 0.13, 0.026).translate(0, 0.11, 0.004), 0xa9adb2)],
+  // Seil, Beutel, Fisch: hängen an der Faust; Schlaufe bzw. Zugband laufen längs (z) durch sie hindurch
+  seil: () => [farbig(new THREE.TorusGeometry(0.1, 0.018, 5, 12).rotateY(Math.PI / 2).translate(0, -0.1, 0), 0xb9a57c), farbig(new THREE.TorusGeometry(0.085, 0.016, 5, 12).rotateY(Math.PI / 2 + 0.3).translate(0.01, -0.1, 0), 0xa8946c)],
+  beutel: () => [farbig(new THREE.SphereGeometry(0.07, 8, 6).scale(1, 1.15, 0.8).translate(0, -0.1, 0), LEDER), stab([0, 0, -0.025], [0, 0, 0.025], 0.008, 0x3a2c20, 4), stab([0, 0, 0], [0, -0.03, 0], 0.008, 0x3a2c20, 4)],
+  fundbeutel: () => [farbig(new THREE.SphereGeometry(0.07, 8, 6).scale(1, 1.15, 0.8).translate(0, -0.1, 0), 0x8a3f2c), stab([0, 0, -0.025], [0, 0, 0.025], 0.008, 0x3a2c20, 4), stab([0, 0, 0], [0, -0.03, 0], 0.008, 0x3a2c20, 4)],
+  // Angel (getragen): Schaft senkrecht in der Faust (beim Angeln selbst zeichnet src/erweiterungen/angeln.js die Rute)
+  angel: () => [stab([0, -0.25, 0], [0, 1.85, 0.12], 0.012, 0x6b5a3a), stab([0, 1.85, 0.12], [0, 1.3, 0.16], 0.003, 0xd8cfb4, 3), farbig(new THREE.CylinderGeometry(0.016, 0.01, 0.06, 6).translate(0, 1.28, 0.16), 0xb08a5a)],
+  fisch: () => [farbig(new THREE.SphereGeometry(0.055, 8, 6).scale(0.5, 2.1, 0.9).translate(0, -0.13, 0), 0x8f9a94), farbig(new THREE.ConeGeometry(0.035, 0.05, 5).scale(0.4, 1, 1).translate(0, -0.012, 0), 0x7a8580)],
+  bratfisch: () => [farbig(new THREE.SphereGeometry(0.055, 8, 6).scale(0.5, 2.1, 0.9).translate(0, -0.13, 0), 0x8a5a2e), farbig(new THREE.ConeGeometry(0.035, 0.05, 5).scale(0.4, 1, 1).translate(0, -0.012, 0), 0x6e4a26)],
+  // Axt: am Stielende gehalten, waagrecht in Gehrichtung, die Klinge nach unten (Haltung 'haengen')
+  axt: () => [stab([0, 0, -0.07], [0, 0, 0.62], 0.016, HOLZ), farbig(new THREE.BoxGeometry(0.022, 0.15, 0.12).translate(0, -0.05, 0.58), EISEN), farbig(new THREE.BoxGeometry(0.008, 0.025, 0.16).translate(0, -0.13, 0.58), 0x8a8e94)],
 };
 
-// Haltung und Haltepunkt je Gegenstand (Grundlage; das Greifsystem verfeinert sie)
+// Haltung und Handform je Gegenstand (Greifsystem, Etappe M3)
 export const HALTEN = {
-  krug: { haltung: 'vorn' }, becher: { haltung: 'vorn' }, brot: { haltung: 'vorn' }, apfel: { haltung: 'vorn' },
-  holzscheit: { haltung: 'vorn' }, messer: { haltung: 'vorn' },
-  seil: { haltung: 'haengen' }, beutel: { haltung: 'haengen' }, fundbeutel: { haltung: 'haengen' }, fisch: { haltung: 'haengen' }, bratfisch: { haltung: 'haengen' },
-  angel: { haltung: 'lang' }, axt: { haltung: 'lang' },
+  krug: { haltung: 'vorn', griff: 'faust' }, becher: { haltung: 'vorn', griff: 'hohl' }, brot: { haltung: 'vorn', griff: 'hohl' }, apfel: { haltung: 'vorn', griff: 'hohl' },
+  holzscheit: { haltung: 'haengen', griff: 'hohl' }, messer: { haltung: 'vorn', griff: 'faust' },
+  seil: { haltung: 'haengen', griff: 'faust' }, beutel: { haltung: 'haengen', griff: 'faust' }, fundbeutel: { haltung: 'haengen', griff: 'faust' },
+  fisch: { haltung: 'haengen', griff: 'faust' }, bratfisch: { haltung: 'haengen', griff: 'faust' },
+  angel: { haltung: 'lang', griff: 'faust' }, axt: { haltung: 'haengen', griff: 'faust' },
 };
 // Armhaltungen (rad): Schulter nach vorn, Ellbogen, Abspreizen; eigene Werte für die Ego-Sicht
 export const HALTUNGEN = {

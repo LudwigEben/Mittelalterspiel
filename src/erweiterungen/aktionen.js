@@ -101,7 +101,8 @@ export default {
     // ------------------------------------------------------------------ Umarmen
     I.registriereAktion({
       id: 'umarmen', fuer: ARTEN, symbol: 'umarmen',
-      text: (t) => (t.bewohner && t.bewohner.modell && !sitzt(t.bewohner) ? 'Umarmen' : null),
+      // (Kinder umarmt der Knappe nicht; Etappe M3: Für sie gibt es „Ansprechen“ und „Hand schütteln“)
+      text: (t) => ((t.basis || t).art !== 'kind' && t.bewohner && t.bewohner.modell && !sitzt(t.bewohner) ? 'Umarmen' : null),
       naehe: C.umarmen.abstand,
       ablauf(c) {
         const b = c.ziel.bewohner, m = b.modell, D = C.umarmen.dauer, S = c.pose, d = c.daten;

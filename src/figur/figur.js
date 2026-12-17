@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { HAUTTOENE, HAARFARBEN, GESICHTER, AUSSEHEN_STANDARD } from '../daten/aussehen.js';
 import { KLEIDUNG, AUSSTATTUNG_KNAPPE } from '../daten/gegenstaende.js';
 import { rohr, fuege, faerbe, kachel, forme, kugel, quader, walze, stoffMaterial, vergissMaterial } from './gestalt.js';
+import { erzeugeStoff } from './stoff.js';
 
 const mische = (a, b, t) => a + (b - a) * t;
 const weich = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
@@ -29,7 +30,9 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   const beidseitig = { side: THREE.DoubleSide };
   // Rumpf und Arme zeigen das oberste Gewand: Kettenhemd über Gambeson über Kotte
   const kette = hat('kettenhemd'), polster = hat('gambeson');
-  const rumpfMat = kette ? mat(METALL, 'kette', beidseitig) : polster ? mat(GAMBESON, 'steppung', beidseitig) : mat(farbeVon('kotte'), 'wolle', beidseitig);
+  const neuesRumpfMat = () => (kette ? mat(METALL, 'kette', beidseitig) : polster ? mat(GAMBESON, 'steppung', beidseitig) : mat(farbeVon('kotte'), 'wolle', beidseitig));
+  // (der Rumpf mit dem Rock hat ein eigenes Material: Er verformt sich mit den Beinen, die Arme nicht; Etappe M3)
+  const rumpfMat = neuesRumpfMat(), brustMat = neuesRumpfMat();
   const RUMPF = rumpfMat.color.getHex();
   const dick = kette ? 1.07 : polster ? 1.1 : 1;       // Rüstung trägt auf
 
@@ -118,7 +121,8 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     brustTeile.push(faerbe(rohr([{ y: oberHoehe + 0.052 * H, rx: 0.043 * H }, { y: oberHoehe + 0.014 * H, rx: sR * 0.95, rz: 0.086 * H * tief }, { y: oberHoehe - 0.036 * H, rx: sR + 0.024 * H, rz: 0.102 * H * tief * dick }, { y: oberHoehe - 0.03 * H, rx: sR + 0.014 * H, rz: 0.094 * H * tief * dick }], 14), METALL, RUMPF));
     marke(rumpf, 'kettenhaube-kragen');
   }
-  netz(fuege(brustTeile), rumpfMat, rumpf, true, 'brust');
+  const brustNetz = netz(fuege(brustTeile), brustMat, rumpf, true, 'brust');
+  const verformt = [[brustNetz, false]];        // Netze mit Rock (Etappe M3): [Netz, ist Mantel]
 
   // Waffenrock mit Kreuz: weißes, gegürtetes Obergewand über Kotte oder Kettenhemd, schwarzes Kreuz auf Brust und Rücken
   if (kl.waffenrock) {
@@ -129,11 +133,11 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
       const y = oberHoehe * 0.62 + 0.03 * H, zz = s * (brustR.rz * w * 0.97) + (s > 0 ? wanst * 0.5 : 0);
       teile.push(faerbe(quader(0.022 * H, 0.15 * H, 0.014 * H).translate(0, y, zz), 0x16130f, WEISS), faerbe(quader(0.1 * H, 0.022 * H, 0.014 * H).translate(0, y + 0.02 * H, zz - s * 0.004 * H), 0x16130f, WEISS));
     }
-    netz(fuege(teile), mat(WEISS, 'leinen', beidseitig), rumpf, true, 'waffenrock');
+    verformt.push([netz(fuege(teile), mat(WEISS, 'leinen', beidseitig), rumpf, true, 'waffenrock'), false]);
     marke(rumpf, 'waffenrock-rock', 'waffenrock-guertel', 'kreuz', 'kreuz-balken', 'kreuz-ruecken', 'kreuz-balken');
   } else if (kl.ueberrock) {
     const UF = farbeVon('ueberrock');
-    netz(gewand({ w: 1.06, saumY: -0.26 * H, saumR: 0.15 * H * Math.max(breit, bauch * 0.9) * dick, eng: 0.45, aermel: false, basis: UF, falten: 0.07 }), mat(UF, 'wolle', beidseitig), rumpf, true, 'ueberrock');
+    verformt.push([netz(gewand({ w: 1.06, saumY: -0.26 * H, saumR: 0.15 * H * Math.max(breit, bauch * 0.9) * dick, eng: 0.45, aermel: false, basis: UF, falten: 0.07 }), mat(UF, 'wolle', beidseitig), rumpf, true, 'ueberrock'), false]);
     marke(rumpf, 'ueberrock-rock');
   }
   // Mantel: halbkreisförmiger Umhang über Schultern und Rücken, an der rechten Schulter geschlossen.
@@ -141,10 +145,13 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   let mantel = null;
   if (kl.mantel) {
     const MF = farbeVon('mantel'), a = Math.PI * 0.4, unten = -0.5 * H;
+    // (Etappe M3: Der Mantel liegt höher und weiter über den Schultern; vorher ragten die Schultergelenke oben heraus)
     const tuch = rohr([
-      { y: 0.04 * H, rx: 0.05 * H, rz: 0.05 * H, f: 0.78 },
-      { y: 0.01 * H, rx: sR + 0.02 * H, rz: 0.1 * H * tief * dick, z: -0.004 * H },
-      { y: -0.06 * H, rx: sR + 0.04 * H, rz: 0.115 * H * tief * dick, z: -0.008 * H, falten: 0.02 },
+      { y: 0.046 * H, rx: 0.052 * H, rz: 0.052 * H, f: 0.78 },
+      { y: 0.036 * H, rx: 0.085 * H * breit, rz: 0.07 * H * tief * dick, z: -0.002 * H },
+      { y: 0.022 * H, rx: sR + 0.03 * H, rz: 0.098 * H * tief * dick, z: -0.004 * H },
+      { y: -0.01 * H, rx: sR + 0.045 * H, rz: 0.11 * H * tief * dick, z: -0.006 * H, falten: 0.01 },
+      { y: -0.06 * H, rx: sR + 0.05 * H, rz: 0.118 * H * tief * dick, z: -0.008 * H, falten: 0.02 },
       { y: -0.26 * H, rx: 0.172 * H * breit, rz: 0.142 * H * tief, z: -0.014 * H, falten: 0.075 },
       { y: unten + 0.014 * H, rx: 0.192 * H * breit, rz: 0.16 * H * tief, z: -0.018 * H, falten: 0.12 },
       { y: unten + 0.0135 * H, rx: 0.192 * H * breit, rz: 0.16 * H * tief, z: -0.018 * H, falten: 0.12, f: 0.74 },
@@ -155,6 +162,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     const fibel = faerbe(kugel(0.013 * H, 1, 1, 0.6, 8, 6).translate(-0.07 * H * breit, 0.004 * H, 0.068 * H * tief * dick), BRONZE, MF);
     mantel = netz(fuege([tuch, band, fibel]), mat(MF, 'wolle', beidseitig), rumpf, true, 'mantel');
     mantel.position.y = oberHoehe;
+    verformt.push([mantel, true]);
     marke(rumpf, 'fibel');
   }
   // Kapuze mit Schulterkragen (hier zurückgeschlagen getragen)
@@ -282,20 +290,46 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     { y: 0.014 * H, rx: 0.01 * H * ad }, { y: 0.008 * H, rx: 0.021 * H * ad }, { y: -0.008 * H, rx: 0.0295 * H * ad }, { y: -0.045 * H, rx: 0.029 * H * ad },
     { y: -0.11 * H, rx: 0.025 * H * ad }, { y: -0.16 * H, rx: 0.0235 * H * ad }, { y: -0.179 * H, rx: 0.019 * H * ad }, { y: -0.187 * H, rx: 0.009 * H * ad },
   ], 10, { deckelA: true, deckelE: true, basis: RUMPF });
-  const unterarm = fuege([
+  const unterarmBasis = fuege([
     rohr([
       { y: 0.015 * H, rx: 0.009 * H * ad }, { y: 0.006 * H, rx: 0.02 * H * ad }, { y: -0.012 * H, rx: 0.0242 * H * ad }, { y: -0.05 * H, rx: 0.0235 * H * ad },
       { y: -0.118 * H, rx: 0.0185 * H * ad }, { y: -0.1185 * H, rx: 0.0185 * H * ad, f: 0.76 }, { y: -0.136 * H, rx: 0.0178 * H * ad, f: 0.76 }, { y: -0.134 * H, rx: 0.012 * H, f: 0.45 },
     ], 10, { deckelA: true, basis: RUMPF }),
-    // Hand: Gelenk, Handfläche, Finger und Daumen
-    faerbe(fuege([
-      walze(0.0125 * H, 0.0135 * H, 0.03 * H, 8).scale(0.85, 1, 1).translate(0, -0.142 * H, 0),
-      kugel(0.022 * H, 0.5, 1, 0.82, 8, 6).translate(0, -0.166 * H, 0),
-      kugel(0.021 * H, 0.42, 1, 0.74, 8, 6).rotateX(-0.22).translate(0, -0.192 * H, 0.004 * H),
-      kugel(0.0085 * H, 0.85, 1.9, 0.85, 6, 5).rotateX(-0.55).translate(0, -0.166 * H, 0.019 * H),
-    ]), HAUT, RUMPF),
+    // Handgelenk (die Hand selbst ist ein eigenes Netz je Handform, Etappe M3)
+    faerbe(walze(0.0125 * H, 0.0135 * H, 0.03 * H, 8).scale(0.85, 1, 1).translate(0, -0.142 * H, 0), HAUT, RUMPF),
   ]);
-  geometrien.push(oberarm, unterarm);
+  geometrien.push(oberarm, unterarmBasis);
+  // Handformen (Etappe M3, Greifsystem): offen; Faust (Finger um einen Griff gelegt); hohl (um einen Becher, einen
+  // Apfel, ein Brot). Die Handfläche zeigt zur Körpermitte (medial), der Daumen nach vorn (+z). Griffachse ist z:
+  // Ein Stiel läuft vom Daumen zum kleinen Finger durch die Faust. GRIFF_MITTE: Mitte der Faust (Haltepunkt).
+  // Jede Form ist mit dem Unterarm in einem Netz zusammengefasst (je Seite drei Geometrien); beim Wechsel der Form
+  // tauscht der Unterarm seine Geometrie. So kostet die Hand keinen eigenen Zeichenaufruf.
+  const GRIFF_MITTE = { y: -0.171 * H, x: 0.0125 * H };
+  function handGeo(form, medial) {
+    const m = medial, teile = [];
+    if (form === 'offen') {
+      teile.push(
+        kugel(0.022 * H, 0.5, 1, 0.82, 8, 6).translate(0, -0.166 * H, 0),
+        kugel(0.021 * H, 0.42, 1, 0.74, 8, 6).rotateX(-0.22).translate(0, -0.192 * H, 0.004 * H),
+        kugel(0.0085 * H, 0.85, 1.9, 0.85, 6, 5).rotateX(-0.55).translate(0, -0.166 * H, 0.019 * H),
+      );
+    } else {
+      // Handfläche seitlich des Griffs, Finger als Ringe um die Griffachse (nebeneinander längs z), Daumen darüber
+      const hohl = form === 'hohl', r = (hohl ? 0.024 : 0.0118) * H, dicke = (hohl ? 0.0068 : 0.0074) * H, bogen = hohl ? Math.PI * 1.05 : Math.PI * 1.55;
+      const mx = m * (hohl ? 0.026 : GRIFF_MITTE.x / H) * H, my = GRIFF_MITTE.y + (hohl ? -0.004 * H : 0);
+      teile.push(kugel(0.021 * H, 0.42, 1.0, 0.95, 8, 6).translate(-m * 0.002 * H, -0.164 * H, 0));
+      const finger = [[0.0165, 1.0], [0.0055, 1.04], [-0.0055, 1.0], [-0.0162, 0.9]];
+      for (const [z, g] of finger) {
+        // Ring um die z-Achse: beginnt an der Handfläche (lateral) unten und endet medial oben
+        const ring = new THREE.TorusGeometry(r * g, dicke * g, 5, 9, bogen);
+        ring.rotateZ(m > 0 ? -Math.PI / 2 - (bogen - Math.PI) * 0.2 : Math.PI / 2 + (bogen - Math.PI) * 0.2 + Math.PI - bogen);
+        teile.push(ring.translate(mx, my, z * H));
+      }
+      // Daumen: liegt vorn quer über dem Zeigefinger
+      teile.push(kugel(0.0085 * H, 1.9, 0.85, 0.85, 6, 5).rotateZ(m * 0.5).translate(mx * 0.55, my + 0.006 * H, 0.026 * H));
+    }
+    return fuege(teile.map((g) => faerbe(g, HAUT, RUMPF)));
+  }
   for (const seite of [1, -1]) {
     const schulter = new THREE.Group();
     schulter.position.set(seite * sR, oberHoehe + 0.005 * H, 0);
@@ -304,9 +338,12 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     const ellbogen = new THREE.Group();
     ellbogen.position.y = -0.17 * H;
     schulter.add(ellbogen);
-    const u = new THREE.Mesh(unterarm, rumpfMat); u.castShadow = true; ellbogen.add(u);
+    // Unterarm mit Hand je Form dieser Seite (medial: zur Körpermitte, für die rechte Hand +x)
+    const formen = {};
+    for (const form of ['offen', 'faust', 'hohl']) { const g = fuege([unterarmBasis.clone(), handGeo(form, -seite)]); geometrien.push(g); formen[form] = g; }
+    const u = new THREE.Mesh(formen.offen, rumpfMat); u.castShadow = true; u.name = 'unterarm'; ellbogen.add(u);
     schulter.rotation.z = seite * 0.09;
-    arme.push({ seite, schulter, ellbogen });
+    arme.push({ seite, schulter, ellbogen, unterarm: u, formen, form: 'offen', wunsch: null });
   }
 
   // Beine: in Weltkoordinaten, werden von der Beinanimation ausgerichtet. Ober- und Unterschenkel sind um ihre Achse
@@ -386,14 +423,25 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
 
   function setzeEgo(ego) { kopf.visible = !ego; }
 
-  // Hände: rechts für Gegenstände in der Hand, links für die Fackel (Etappe M1; vorher trug die Rechte die Fackel)
+  // Hände: rechts für Gegenstände in der Hand, links für die Fackel (Etappe M1; vorher trug die Rechte die Fackel).
+  // Etappe M3: Der Haltepunkt ist die Mitte der Faust (dort läuft ein Stiel hindurch), nicht mehr die Handfläche.
   const rechts = arme.find((a) => a.seite === -1), links = arme.find((a) => a.seite === 1);
   const hand = new THREE.Group();
-  hand.position.y = -0.165 * H;
+  hand.position.set(-rechts.seite * GRIFF_MITTE.x, GRIFF_MITTE.y, 0);
   rechts.ellbogen.add(hand);
   const handLinks = new THREE.Group();
-  handLinks.position.y = -0.165 * H;
+  handLinks.position.set(-links.seite * GRIFF_MITTE.x, GRIFF_MITTE.y, 0);
   links.ellbogen.add(handLinks);
+  // Greifsystem: Wer etwas hält, wünscht je Bild eine Handform (greifeMit); wendeGriffAn setzt sie vor dem Zeichnen
+  // (ohne Wunsch: offene Hand). seite: 'rechts' | 'links'; form: 'offen' | 'faust' | 'hohl'
+  function greifeMit(seite, form) { const a = seite === 'links' ? links : rechts; a.wunsch = form; }
+  function wendeGriffAn(anwenden = true) {
+    for (const a of arme) {
+      const form = a.wunsch || 'offen'; a.wunsch = null;
+      if (!anwenden || form === a.form) continue;
+      a.unterarm.geometry = a.formen[form]; a.form = form;
+    }
+  }
 
   // Ruhehaltung ohne Beinanimation (Vorschau im Figurenbaukasten): Beine gerade unter der Hüfte
   function stelleHin() {
@@ -405,9 +453,17 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
       b.fuss.position.set(x, masse.knoechel, 0); b.fuss.rotation.set(0, b.seite * 0.12, 0);
     }
   }
-  function entsorge() { for (const x of geometrien) x.dispose(); for (const x of materialien) { vergissMaterial(x); x.dispose(); } }
+  // Rock und Mantel folgen den Beinen (Etappe M3): Verformung ab der Hüfte, voll ab einem Stück darunter; der Mantel
+  // nur nach hinten (vorn ist er offen) und mit seitlichem Schwingen des Saums
+  const stoff = erzeugeStoff(beine, beinGruppe);
+  for (const [n, istMantel] of verformt) {
+    const y0 = istMantel ? -oberHoehe : 0;
+    stoff.fuegeHinzu(n, { staerke: istMantel ? 0.95 : 0.92, oben: y0 + 0.01 * H, voll: y0 - 0.075 * H, nurHinten: istMantel, breite: 0.5 * masse.hueftBreite });
+    if (istMantel) stoff.setzeSchwingen(n, true);
+  }
+  function entsorge() { stoff.entsorge(); for (const x of geometrien) x.dispose(); for (const x of materialien) { vergissMaterial(x); x.dispose(); } }
   // Namen der sichtbaren Teile (für Tests und Anzeige)
   function teile() { const n = []; wurzel.traverse((o) => { if (o.name) n.push(o.name); }); return n; }
 
-  return { wurzel, rumpf, kopf, arme, beinGruppe, beine, masse, mantel, setzeEgo, hand, handLinks, armRechts: rechts, armLinks: links, stelleHin, entsorge, teile, merkmale: m, kleidung: kl, ausruestung: [...ausruestung] };
+  return { wurzel, rumpf, kopf, arme, beinGruppe, beine, masse, mantel, stoff, setzeEgo, hand, handLinks, armRechts: rechts, armLinks: links, greifeMit, wendeGriffAn, stelleHin, entsorge, teile, merkmale: m, kleidung: kl, ausruestung: [...ausruestung] };
 }

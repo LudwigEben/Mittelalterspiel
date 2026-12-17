@@ -71,6 +71,8 @@ wendeStandAn, neuesSpiel`.
 | `hand` | Etappe M1: Gegenstand in die rechte Hand genommen bzw. weggesteckt `{ art (oder null), vorher }` |
 | `geste` | Etappe M1: `{ art: 'handschlag' \| 'umarmen', wer, neu, abgelehnt }` |
 | `getrunken` | Etappe M1: `{ wo: 'wasser' }` (am Ufer getrunken) |
+| `pferd` (Etappe M3) | zusätzlich `{ art: 'gefuehrt' }` und `{ art: 'losgelassen', grund: 'los' \| 'aufgesessen' \| 'wasser' \| 'weit' }` (am Zügel führen) |
+| `gesprochen` (Etappe M3) | zusätzlich `kind: true` (ein Kind, kein Gespräch über Aufträge) bzw. `vomPferd: true` |
 | `grafik` | Etappe M2: `{ art: 'verloren' \| 'wiederhergestellt' }` (Grafikkontext; nach der Rückkehr alles neu zeichnen, was nur einmal in eine Bildfläche gezeichnet wurde) |
 
 ## Eigene Interaktionen (`K.interaktion`)
@@ -137,6 +139,15 @@ Zugriff über `K.erweiterungen.tiere` (`tiere`, `verhalten`, `voegel`, `zuwendun
   Breite über `#menue-tafel[data-inhalt]` (erste passende Klasse aus `menue-haupt, steuerung, kodex, ueber, tasche`);
   kein `:has()` verwenden. `K.grafikKontext.verloren`; `K.ton.wecke()`. Abstände mit `hyp(a, b)` bzw. `hyp3(a, b, c)`
   aus `src/kern/mathe.js`, nicht mit `Math.hypot` (in Safari langsam).
+- Etappe M3: Greifsystem: `K.figur.greifeMit('rechts' | 'links', 'offen' | 'faust' | 'hohl')` je Bild, solange etwas
+  gehalten wird (vor dem Zeichnen setzt `wendeGriffAn` die Form; ohne Wunsch offen). `K.figur.hand`/`handLinks` ist die
+  Mitte der Faust: Gegenstände dort mit dem Griff entlang z ansetzen (`src/figur/handgegenstaende.js`, `HALTEN[art].griff`).
+  Arm per IK zu einem Weltpunkt: `K.beine.greife(arm, punkt, gewicht)`. Stoff: `K.figur.stoff` (Rock und Mantel folgen
+  den Beinen; weitere Netze mit `stoff.fuegeHinzu(netz, { oben, voll, nurHinten })`).
+- Etappe M3: Beim Reiten eine Aktion anbieten: `K.setzeReitAngebot(() => ({ text, symbol, tu }) | null)` (nur eine;
+  derzeit „Ansprechen“ aus `vompferd.js`). Personen-Ziele: `K.interaktion.personen()`. Zügel in eine Hand:
+  `K.reiten.setzeZuegelHand((i, aus) => punkt | null)`. Pferd führen: `K.pferd.verhalten.fuehre(an)`,
+  `K.erweiterungen.fuehren.fuehrt`. Spuren der Leute: `K.spuren.melde({ art: 'leute', …, groesse })` (eigener Puffer).
 
 ## Konfiguration und Daten
 

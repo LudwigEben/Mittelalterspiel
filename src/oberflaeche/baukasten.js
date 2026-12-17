@@ -5,6 +5,7 @@ import { CONFIG } from '../config.js';
 import { erzeugeFigur } from '../figur/figur.js';
 import { HAUTTOENE, HAARFARBEN, GESICHTER, HAARLAENGEN, HAARSTILE, BAERTE, AUSSEHEN_STANDARD } from '../daten/aussehen.js';
 import { KLEIDUNG, AUSSTATTUNG_KNAPPE } from '../daten/gegenstaende.js';
+import { tippe } from './tippen.js';
 
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const wahl = (id, titel, werte, leer = null) => `<div class="zeile"><label for="b-${id}">${titel}</label><select id="b-${id}">${leer ? `<option value="ohne">${leer}</option>` : ''}${Object.entries(werte).map(([k, w]) => `<option value="${k}">${w.name}</option>`).join('')}</select></div>`;
@@ -102,8 +103,9 @@ export function erzeugeBaukasten(wurzel, fertig, zurueck) {
   const los = (e) => { if (e.pointerId === zeiger) zeiger = null; };
   leinwand.addEventListener('pointerup', los); leinwand.addEventListener('pointercancel', los);
   addEventListener('resize', () => zeichne());
-  $('#b-start').addEventListener('click', () => { const m = { ...z.merkmale }, k = { ...z.kleidung }; schliesse(); fertig(m, k); });
-  $('#b-zurueck').addEventListener('click', () => { schliesse(); zurueck(); });
+  // (Etappe M3: Antippen ohne „click“ wie alle übrigen Knöpfe, siehe tippen.js)
+  tippe($('#b-start'), () => { const m = { ...z.merkmale }, k = { ...z.kleidung }; schliesse(); fertig(m, k); });
+  tippe($('#b-zurueck'), () => { schliesse(); zurueck(); });
 
   // start (optional): { merkmale, kleidung } als Vorgabe
   function oeffne(start = null) {

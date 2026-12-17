@@ -279,3 +279,14 @@ Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichti
   Fortschritt des Aufbaus in Abschnitten, Startknöpfe erst nach dem ersten Bild, Gelände schneller aufgebaut,
   Startzeiten im Fehlerbericht; `Math.hypot` ersetzt. Speicherabfall gemessen: etwa 0,5 KB je Bild (unerheblich).
   Abweichungen von der `CLAUDE.md`: keine. Keine fremden Dateien. Einzelheiten: `experiment/etappen/M2-robustheit.md`.
+- **Fehler an Figur, Pferd, Tieren und Kindern (M3, Version 0.7.0):** Rock und Mantel verformen sich im Shader mit den
+  Beinen, der Mantel schwingt im Schritttakt und bedeckt die Schultern. Greifsystem mit drei Handformen (offen, Faust,
+  hohl) und Haltepunkt je Gegenstand (Krug am Henkel, Fackel in der Faust, Eimer am Bügel, Zügel in den Fäusten).
+  Ausstieg aus dem Wasser mit gehenden Beinen. Doppeltreppe auch für das Pferd (steile Seite mit Stufen zu 0,288 m).
+  Aufsitzen überall, wo das Pferd stehen kann. Neu: Pferd am Zügel führen (Kopf zuerst, dann der Körper; auch am Hang)
+  und Ansprechen vom Pferd aus. Ausdauer erholt sich im Sitzen. Bewohner und Kinder hinterlassen Spuren (eigener
+  Speicher). Kinder mit Kollision, Gespräch und eigenen Eigenarten. Figur und Tiere schieben sich, Rinder stecken den
+  Kopf nicht mehr durch den Zaun. Pfennig-Schleife „Holz für die Esse“ behoben. Eigene Laubfelder für Birke, Linde und
+  Erle. Sprinthaltung vorgebeugter. Abweichungen von der `CLAUDE.md`: keine (die Stufengrenzen des Pferdes bleiben; die
+  Treppe wurde angepasst). Keine fremden Dateien (die drei Laubfelder sind gezeichnet). Einzelheiten:
+  `experiment/etappen/M3-fehler.md`.

@@ -46,6 +46,14 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     if (K.physik.blockiert(x, z, G.hoehe(x, z), t.A.radius)) return false;
     return !K.dorf.innen(x, z);
   }
+  // Etappe M3: Lange Tiere (Rind) reichen mit Hals und Kopf weit über ihren Kreis hinaus; auch die Kopfspitze muss
+  // frei sein, sonst stecken sie den Kopf durch den Zaun
+  function kopfFrei(t, x, z, gier) {
+    const ge = t.A.gestalt, vorn = ge && ge.laenge ? ge.laenge * 0.5 + 0.35 - t.A.radius : 0;
+    if (vorn <= 0.1) return true;
+    const hx = x + Math.sin(gier) * (t.A.radius + vorn * 0.85), hz = z + Math.cos(gier) * (t.A.radius + vorn * 0.85);
+    return !K.physik.blockiert(hx, hz, G.hoehe(hx, hz), 0.12);
+  }
   // Ziel im Areal: mehrere Versuche; „fern“ bevorzugt Punkte weit weg von der Figur (Ausweichen)
   function waehleZiel(t, weit = 9, fern = false) {
     let best = null, wert = -Infinity;
@@ -83,13 +91,15 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     t.tempo += klemme(ziel - t.tempo, -C.beschleunigung * 2 * dt, C.beschleunigung * (1 + tempoSoll * 0.4) * dt);
     const s = t.tempo * dt;
     let nx = t.pos.x + Math.sin(t.gier) * s, nz = t.pos.z + Math.cos(t.gier) * s;
-    if (pruefen && !frei(t, nx, nz)) {
-      // Hindernis voraus: seitlich daran vorbei (erst wenig, dann stärker abdrehen)
+    if (pruefen && (!frei(t, nx, nz) || !kopfFrei(t, nx, nz, t.gier))) {
+      // Hindernis voraus: seitlich daran vorbei (erst wenig, dann stärker abdrehen). Etappe M3: Die zuletzt
+      // gewählte Seite wird zuerst versucht (kein Pendeln vor einem Zaun), und notfalls dreht das Tier fast um.
       let ausweg = false;
-      for (const aw of [0.8, -0.8, 1.5, -1.5]) {
+      const sw = t.ausweichSeite || 1;
+      for (const aw of [0.8 * sw, -0.8 * sw, 1.5 * sw, -1.5 * sw, 2.3 * sw, -2.3 * sw]) {
         const w = t.gier + aw, ax = t.pos.x + Math.sin(w) * s, az = t.pos.z + Math.cos(w) * s;
-        if (!frei(t, ax, az)) continue;
-        nx = ax; nz = az; t.gier += aw * Math.min(1, dt * 6); ausweg = true; break;
+        if (!frei(t, ax, az) || !kopfFrei(t, ax, az, w)) continue;
+        nx = ax; nz = az; t.gier += aw * Math.min(1, dt * 6); ausweg = true; t.ausweichSeite = Math.sign(aw); break;
       }
       t.fest += dt * (ausweg ? 0.25 : 1);
       if (!ausweg) { t.tempo *= 0.6; return 'blockiert'; }
@@ -412,6 +422,32 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
       }
       fn(t, dt);
       haltung(t, dt);
+    }
+    if (!lage.raffer) stosse(dt, lage);
+  }
+  // Etappe M3: Figur und Tiere gehen nicht durcheinander hindurch. Die Figur (zu Fuß) wird sanft aus dem Tier
+  // geschoben, das Tier tritt weich zur Seite, soweit dort Platz ist. Vögel und schwimmende Enten ausgenommen.
+  const STOSS_AUS = ['ente'];
+  function stosse(dt, lage) {
+    if (lage.reitet || K.reiten.zustand.zustand !== 'frei' || K.interaktion.aktiv || f.schwimmt) return;
+    const fr = K.CONFIG.figur.radius;
+    for (const t of tiere) {
+      if (!t.an || !t.wach || t.versteckt || t.zustand === 'stall' || STOSS_AUS.includes(t.A.wesen)) continue;
+      const dx = f.pos.x - t.pos.x, dz = f.pos.z - t.pos.z, r = t.A.radius + fr - C.stoss.ueberlapp;
+      if (Math.abs(dx) > r || Math.abs(dz) > r || Math.abs(f.pos.y - t.pos.y) > 1.5) continue;
+      const d = hyp(dx, dz);
+      if (d >= r || d < 1e-4) continue;
+      const nx = dx / d, nz = dz / d, tief = r - d;
+      // das Tier weicht um seinen Anteil zurück (schwere Tiere weniger), die Figur um den Rest
+      const anteil = C.stoss.tierAnteil * Math.min(1, C.stoss.leicht / Math.max(t.A.radius, 0.05));
+      const tx = t.pos.x - nx * tief * anteil, tz = t.pos.z - nz * tief * anteil;
+      let tierWeg = 0;
+      if (frei(t, tx, tz)) { t.pos.x = tx; t.pos.z = tz; t.pos.y = G.hoehe(tx, tz); tierWeg = anteil; }
+      const fx = f.pos.x + nx * tief * (1 - tierWeg), fz = f.pos.z + nz * tief * (1 - tierWeg);
+      if (!K.physik.blockiert(fx, fz, f.pos.y, 0.1)) { f.pos.x = fx; f.pos.z = fz; }
+      // ein Tier, das gerade frisst oder steht, schaut auf und tritt beim nächsten Mal von selbst zur Seite
+      if (t.zustand === 'frisst' || t.zustand === 'steht' || t.zustand === 'liegt') t.uhr = Math.min(t.uhr ?? 0, 0.3);
+      zaehler.stoesse = (zaehler.stoesse || 0) + 1;
     }
   }
   function neu() { L.tag = K.tageslauf.sonne.y > 0; for (const t of tiere) if (t.an) setze(t); }

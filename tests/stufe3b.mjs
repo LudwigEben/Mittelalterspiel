@@ -147,19 +147,25 @@ try {
     // flache Treppe hinauf (nach Norden: −z)
     const NORD = Math.PI; s.setzePferd(flach.x, flach.z + 4.5, NORD, true); s.kam.zustand.gier = NORD;
     const y0 = p.pos.y; let vMax = 0, ruck = 0, sprang = false, alt = p.sichtY, hoch = 0;
-    s.simuliere(9, { y: 1, trab: true }, () => { if (p.pos.y > y0 + 0.1) vMax = Math.max(vMax, p.tempo); ruck = Math.max(ruck, Math.abs(p.sichtY - alt)); alt = p.sichtY; sprang = sprang || p.springt; hoch = Math.max(hoch, p.pos.y - y0); });
+    // (Etappe M3: Die steile Seite ist jetzt begehbar; das Pferd bleibt deshalb auf dem Podest stehen, statt
+    // weiterzugehen: angehalten wird, sobald es die Mitte des Podests erreicht)
+    for (let t = 0; t < 9 && p.pos.z > podest.z; t += 0.1) s.simuliere(0.1, { y: 1, trab: true }, () => { if (p.pos.y > y0 + 0.1) vMax = Math.max(vMax, p.tempo); ruck = Math.max(ruck, Math.abs(p.sichtY - alt)); alt = p.sichtY; sprang = sprang || p.springt; hoch = Math.max(hoch, p.pos.y - y0); });
+    s.simuliere(1.5, {}, () => { ruck = Math.max(ruck, Math.abs(p.sichtY - alt)); alt = p.sichtY; hoch = Math.max(hoch, p.pos.y - y0); });
     aus.auf = { hoch, podest: podest.h, vMax, ruck, sprang, z: p.pos.z, hufe: Math.max(...s.pferd.animation.beine.map((b) => b.pos.y)) - y0 };
     // vom Podest nicht über die Kante
     s.kam.zustand.gier = Math.PI / 2; s.simuliere(4, { y: 1 }); aus.kante = { y: p.pos.y - y0, x: p.pos.x - podest.x, gesperrt: p.gesperrt };
     // die flache Treppe wieder hinab
     s.setzePferd(podest.x, podest.z, 0, true); p.pos.y = y0 + podest.h; s.kam.zustand.gier = 0; s.simuliere(0.1, {});
     aus.obenGesetzt = p.pos.y - y0;
-    // steile Treppe (Stufen höher als stufeMax): nicht begehbar
-    s.setzePferd(steil.x, steil.z - 4.5, 0, true); s.kam.zustand.gier = 0; const ys = p.pos.y; let hs = 0; s.simuliere(6, { y: 1 }, () => { hs = Math.max(hs, p.pos.y - ys); }); aus.steil = hs;
+    // steile Treppe (Etappe M3: Stufen innerhalb der Grenze): hinauf bis aufs Podest und wieder hinab
+    s.setzePferd(steil.x, steil.z - 4.5, 0, true); s.kam.zustand.gier = 0; const ys = p.pos.y; let hs = 0, sprangS = false; s.simuliere(9, { y: 1 }, () => { hs = Math.max(hs, p.pos.y - ys); sprangS = sprangS || p.springt; }); aus.steil = hs; aus.steilSprung = sprangS;
+    s.setzePferd(podest.x, podest.z - 0.6, Math.PI, true); p.pos.y = ys + podest.h; s.kam.zustand.gier = Math.PI; s.simuliere(0.1, {});
+    s.simuliere(9, { y: 1 }); aus.steilHinab = { y: p.pos.y - s.gelaende.hoehe(p.pos.x, p.pos.z), z: p.pos.z };
     s.setzePferd(60, 60, 0, false); s.spiel.pausiert = false; return aus;
   });
   pruefe('Das Pferd geht die flache Treppe Stufe für Stufe hinauf bis auf das Podest (kein Sprung, kein Rucken)', treppe.auf.hoch > treppe.auf.podest - 0.03 && treppe.auf.vMax <= 1.6 && !treppe.auf.sprang && treppe.auf.ruck < 0.06, `${f2(treppe.auf.hoch)} m hoch, höchstens ${f2(treppe.auf.vMax)} m/s, Stufen ${treppe.werte.flach} m`);
-  pruefe('Vom Podest steigt es nicht über die Kante; die steile Treppe (Stufen über der Grenze) begeht es nicht', treppe.kante.y > treppe.auf.podest - 0.03 && Math.abs(treppe.kante.x) < 1.4 && treppe.steil < 0.05, `Grenze: Stufen bis ${treppe.werte.stufeMax} m hinauf, bis ${treppe.werte.abstiegMax} m hinab; steile Treppe ${treppe.werte.steil} m`);
+  pruefe('Vom Podest steigt es nicht über die Seitenkante (1,44 m)', treppe.kante.y > treppe.auf.podest - 0.03 && Math.abs(treppe.kante.x) < 1.4, `Grenze: Stufen bis ${treppe.werte.stufeMax} m hinauf, bis ${treppe.werte.abstiegMax} m hinab`);
+  pruefe('Die steile Seite der Doppeltreppe geht es ebenfalls hinauf und wieder hinab (Etappe M3)', treppe.steil > treppe.auf.podest - 0.03 && !treppe.steilSprung && Math.abs(treppe.steilHinab.y) < 0.05 && treppe.steilHinab.z < -18.2, `${f2(treppe.steil)} m hoch, Stufen ${treppe.werte.steil} m; unten ${JSON.stringify(treppe.steilHinab)}`);
 
   // ----- Kamera folgt der Blickrichtung -----
   console.log('\n— Kamera folgt der Blickrichtung —');
