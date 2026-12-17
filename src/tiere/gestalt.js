@@ -4,6 +4,7 @@
 // Blickrichtung +Z, Boden bei y = 0, Maße in Metern.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { hyp } from '../kern/mathe.js';
 
 // Kennzahl des Körperteils im Attribut „teil“ (z): 0 Rumpf, 1 Bein, 2 Kopf und Hals, 3 Schwanz, 4 Flügel
 const RUMPF = 0, BEIN = 1, KOPF = 2, SCHWANZ = 3, FLUEGEL = 4;
@@ -55,7 +56,7 @@ function schlauch(ringe, seg, teil = [0, 0, RUMPF, 0], x0 = 0, rauh = 0) {
   const zufall = () => { saat = (saat * 16807) % 2147483647; return saat / 2147483647 - 0.5; };
   for (let i = 0; i < n; i++) {
     const r = ringe[i], a = ringe[Math.max(0, i - 1)], b = ringe[Math.min(n - 1, i + 1)];
-    let ty = b.y - a.y, tz = b.z - a.z; const l = Math.hypot(ty, tz) || 1; ty /= l; tz /= l;
+    let ty = b.y - a.y, tz = b.z - a.z; const l = hyp(ty, tz) || 1; ty /= l; tz /= l;
     c.set(r.farbe); cu.set(r.unten ?? r.farbe);
     for (let j = 0; j < seg; j++) {
       const w = (j / seg) * Math.PI * 2, co = Math.cos(w), si = Math.sin(w), k = 1 + (rauh ? zufall() * rauh : 0);

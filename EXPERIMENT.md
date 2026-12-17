@@ -268,3 +268,14 @@ Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichti
   „Über das Spiel“, Mühle, Startbildschirm, Fotomodus, 44 Bildpunkte, Anbindebalken, nichts durch Hauswände anwählbar).
   Abweichungen von der `CLAUDE.md`: Die Testhilfen der Einstellungen stehen jetzt in einem eigenen Menü; „Zur nächsten
   Jahreszeit“ springt ohne Zeitraffer. Keine fremden Dateien. Einzelheiten: `experiment/etappen/M1-bedienung.md`.
+- **Robustheit auf dem iPad (M2, Version 0.6.0, auf dem iPad ungeprüft):** Verlorener Grafikkontext: Das Spiel ruht und
+  sichert sich, nach der Rückkehr werden die fernen Bäume neu gezeichnet; kehrt die Grafik nicht zurück, erscheint
+  „Grafik angehalten“ mit „Neu laden“. Ton startet nach „suspended“ und „interrupted“ bei der Rückkehr und der nächsten
+  Berührung neu; Wiedergabe-Sitzung „playback“, damit er auch bei stumm geschaltetem iPad spielt (sonst ein Hinweis).
+  Tipp zum eigenen Speicher des Home-Bildschirms. Automatik: Berührungsgeräte beginnen auf „mittel“, ein einzelner
+  Ruckler stuft nicht mehr ab, gedrosselte 30 Bilder (Stromsparmodus) ändern nichts, „niedrig“ zeichnet auf
+  Retina-Bildschirmen feiner (keine echte Kantenglättung, siehe Notiz). Safe-Area für Sprechblase und Auswahlfeld,
+  Menübreiten ohne `:has()`, Pergament aus gezeichneten Kacheln statt SVG-Filter. Ladeanzeige ab dem ersten Augenblick,
+  Fortschritt des Aufbaus in Abschnitten, Startknöpfe erst nach dem ersten Bild, Gelände schneller aufgebaut,
+  Startzeiten im Fehlerbericht; `Math.hypot` ersetzt. Speicherabfall gemessen: etwa 0,5 KB je Bild (unerheblich).
+  Abweichungen von der `CLAUDE.md`: keine. Keine fremden Dateien. Einzelheiten: `experiment/etappen/M2-robustheit.md`.

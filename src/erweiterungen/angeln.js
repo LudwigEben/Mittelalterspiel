@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { zufallsgenerator } from '../kern/rauschen.js';
 import { kurztonVon } from '../ton/kurzton.js';
 import { FISCHE, ANGELTEXTE as TX } from '../daten/taetigkeiten.js';
+import { hyp } from '../kern/mathe.js';
 
 const weich = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -87,7 +88,7 @@ export default {
           lauf = d; zustand.wuerfe++;
           c.weiter('ausholen');
         }
-        const abbruch = c.gedrueckt || (c.t > 0.3 && Math.hypot(c.stick.x, c.stick.y) > 0.5);
+        const abbruch = c.gedrueckt || (c.t > 0.3 && hyp(c.stick.x, c.stick.y) > 0.5);
         if (c.phase === 'ausholen') { d.neigung = mische(0.5, 1.95, weich(c.t / D.ausholen)); if (c.t >= D.ausholen) c.weiter('wurf'); }
         else if (c.phase === 'wurf') {
           const k = weich(c.t / D.wurf);
@@ -147,7 +148,7 @@ export default {
           c.setzeText('Aufhören');
           d.k = Math.min(1, d.k + c.dt / 0.4);
           brat.gar = klemme(c.t / C.bratSek, 0, 1);
-          if (c.gedrueckt || (c.t > 0.4 && Math.hypot(c.stick.x, c.stick.y) > 0.5)) { melde(TX.roh, '', 2200); c.setzeText(null); c.weiter('auf'); }
+          if (c.gedrueckt || (c.t > 0.4 && hyp(c.stick.x, c.stick.y) > 0.5)) { melde(TX.roh, '', 2200); c.setzeText(null); c.weiter('auf'); }
           else if (c.t >= C.bratSek) {
             if (K.inventar.gib('fisch')) { K.inventar.nimm('bratfisch'); zustand.gebraten++; melde(TX.gar, 'gut'); K.ereignisse.melde('gebraten', { art: 'fisch' }); }
             c.setzeText(null); c.weiter('auf');

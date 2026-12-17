@@ -4,6 +4,7 @@
 // die Glocke klingt dann mit wenigen Schlägen aus.
 import * as THREE from 'three';
 import { kurztonVon } from '../ton/kurzton.js';
+import { hyp } from '../kern/mathe.js';
 
 const weich = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -53,7 +54,7 @@ export default {
           const u = (c2.t % T) / T; k = u < 0.45 ? weich(u / 0.45) : 1 - weich((u - 0.45) / 0.55);
           const nr = Math.floor(c2.t / T) + 1; if (nr > d.zuege) { d.zuege = nr; ton.seil(); }
           const fertig = c2.t >= (C.schlaege / 2) * T - 0.2;
-          if (fertig || c2.gedrueckt || (c2.t > 0.4 && Math.hypot(c2.stick.x, c2.stick.y) > 0.5)) {
+          if (fertig || c2.gedrueckt || (c2.t > 0.4 && hyp(c2.stick.x, c2.stick.y) > 0.5)) {
             if (!fertig && kl && kl.glocke.rest > C.ausklang) { kl.glocke.gesamt -= kl.glocke.rest - C.ausklang; kl.glocke.rest = C.ausklang; zustand.blick = C.blickSek; }
             d.k = k; c2.setzeText(null); c2.weiter('los');
           }
@@ -72,14 +73,14 @@ export default {
     let staerke = 0;
     function schritt(dt) { if (zustand.blick > 0) zustand.blick -= dt; }
     function bild(dt) {
-      gruppe.visible = Math.hypot(unten.x - K.kam.kamera.position.x, unten.z - K.kam.kamera.position.z) < 120;
+      gruppe.visible = hyp(unten.x - K.kam.kamera.position.x, unten.z - K.kam.kamera.position.z) < 120;
       const soll = zustand.blick > 0 ? 1 : 0;
       if (!soll && staerke <= 0) return;
       staerke = klemme(staerke + (soll ? dt : -dt) * 1.6, 0, 1);
       for (const b2 of K.bewohner.liste) {
         if (b2.sichtbar === false || !b2.modell || !b2.modell.kopf) continue;
         const dx = mitte.x - b2.pos.x, dz = mitte.z - b2.pos.z;
-        if (Math.hypot(dx, dz) > C.blickWeite) continue;
+        if (hyp(dx, dz) > C.blickWeite) continue;
         let w = Math.atan2(dx, dz) - b2.gier; w = Math.atan2(Math.sin(w), Math.cos(w));
         const kopf = b2.modell.kopf;
         kopf.rotation.y += (klemme(w, -1.1, 1.1) - kopf.rotation.y) * weich(staerke);

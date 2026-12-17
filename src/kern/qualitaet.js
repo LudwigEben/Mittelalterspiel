@@ -10,8 +10,8 @@ export function erzeugeQualitaet(anwenden, istTablet, startStufe) {
     fps: 0, frameMs: 0,
     ziel: istTablet() ? A.zielTablet : A.zielComputer,
   };
-  let bilder = 0, zeit = 0, gutSeit = 0, lang = 0;
-  let ruhe = 0, ladeZeit = 0;   // Messpause nach einem Stufenwechsel und während des Nachladens (Sekunden)
+  let bilder = 0, zeit = 0, gutSeit = 0, lang = 0, schlecht = 0;
+  let ruhe = A.startRuheSek || 0, ladeZeit = 0;   // Messpause nach Spielbeginn, nach einem Stufenwechsel und während des Nachladens (s)
   const gescheitert = {};   // Stufe -> Zeitpunkt, bis zu dem sie nicht erneut versucht wird
   let uhr = 0;
 
@@ -20,7 +20,7 @@ export function erzeugeQualitaet(anwenden, istTablet, startStufe) {
     z.stufe = name;
     anwenden(Q.stufen[name]);
     // Der Wechsel selbst kostet Zeit (Texturen, Shader, Schattenkarte): Die nächsten Bilder sagen nichts über die Stufe
-    ruhe = A.ruheNachWechselSek || 0; bilder = 0; zeit = 0; lang = 0;
+    ruhe = A.ruheNachWechselSek || 0; bilder = 0; zeit = 0; lang = 0; schlecht = 0;
   }
   function setzeModus(modus) {
     z.modus = modus;
@@ -40,7 +40,7 @@ export function erzeugeQualitaet(anwenden, istTablet, startStufe) {
       bilder = 0; zeit = 0; lang = 0;
       return;
     }
-    if (dt > 0.5) {
+    if (dt > (A.langsamAbSek || 0.5)) {
       bilder = 0; zeit = 0;
       // Dauerhaft sehr langsam (mehrere Bilder in Folge über einer halben Sekunde): gleich abstufen. Die Messung
       // käme sonst nie zustande, und ein schwaches Gerät bliebe auf einer zu hohen Stufe hängen.
@@ -61,12 +61,16 @@ export function erzeugeQualitaet(anwenden, istTablet, startStufe) {
     z.ziel = istTablet() ? A.zielTablet : A.zielComputer;
 
     const i = Q.reihenfolge.indexOf(z.stufe);
-    if (z.fps < z.ziel * 0.9 && i > 0) {
+    // (abgestuft wird erst nach mehreren schlechten Messfenstern in Folge: Ein Ruckler beim Laden neuer Shader soll
+    // ein schnelles Gerät nicht auf Dauer herunterstufen; Etappe M2)
+    schlecht = z.fps < z.ziel * 0.9 ? schlecht + 1 : 0;
+    if (schlecht >= (A.schlechtFenster || 1) && i > 0) {
       gescheitert[z.stufe] = uhr + A.sperreNachAbstufungSek * (gescheitert[z.stufe] ? 3 : 1);
       setzeStufe(Q.reihenfolge[i - 1]);
-      gutSeit = 0;
+      gutSeit = 0; schlecht = 0;
       return;
     }
+    if (schlecht) { gutSeit = 0; return; }
     // Hochstufen nur, wenn deutlich Luft ist und die höhere Stufe nicht kürzlich gescheitert ist
     const komfort = Math.min(z.ziel * 1.6, 57);
     if (z.fps >= komfort && i < Q.reihenfolge.length - 1) {

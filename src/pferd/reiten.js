@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { klemme, mische, glattstufe, winkelDiff } from '../kern/rauschen.js';
+import { hyp } from '../kern/mathe.js';
 
 export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, physik }) {
   const P = CONFIG.pferd, AU = P.aufsitzen, AB = P.abspringen, D = AU.dauer, F = CONFIG.figur, B = CONFIG.bewegung;
@@ -57,12 +58,12 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
   // Kann die Figur jetzt aufsitzen? nah: in Reichweite; ok: erlaubt; grund: warum nicht
   const g = { x: 0, z: 0 };
   function pruefeAufsitzen() {
-    const nah = z.zustand === 'frei' && Math.hypot(f.pos.x - pz.pos.x, f.pos.z - pz.pos.z) <= AU.abstand && Math.abs(f.pos.y - pz.pos.y) < 1.2;
+    const nah = z.zustand === 'frei' && hyp(f.pos.x - pz.pos.x, f.pos.z - pz.pos.z) <= AU.abstand && Math.abs(f.pos.y - pz.pos.y) < 1.2;
     if (!nah) return { nah: false, ok: false, grund: null };
     // Im Wasser ist es möglich, solange die Figur dort waten kann (nicht, wo sie schwimmen würde)
     if (f.schwimmt || f.sinkt || pz.schwimmt || gelaende.wassertiefe(pz.pos.x, pz.pos.z) > watTiefe() || gelaende.wassertiefe(f.pos.x, f.pos.z) > watTiefe()) return { nah, ok: false, grund: 'wasser' };
     gelaende.gefaelle(pz.pos.x, pz.pos.z, g);
-    if (Math.hypot(g.x, g.z) > AU.neigungMax) return { nah, ok: false, grund: 'steil' };
+    if (hyp(g.x, g.z) > AU.neigungMax) return { nah, ok: false, grund: 'steil' };
     if (!f.amBoden || f.klettert || pz.tempo > AU.tempoMax || pz.springt) return { nah, ok: false, grund: null };
     // (Etappe M1: nur, wenn der Weg an die Pferdeseite frei ist; jenseits des Anbindebalkens etwa nicht)
     if (!erreichbar()) return { nah, ok: false, grund: null };
@@ -90,7 +91,7 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     route(seite, probeWeg);
     let ax = f.pos.x, az = f.pos.z;
     for (const p of probeWeg) {
-      const l = Math.hypot(p.x - ax, p.z - az), n = Math.max(1, Math.ceil(l / 0.25));
+      const l = hyp(p.x - ax, p.z - az), n = Math.max(1, Math.ceil(l / 0.25));
       for (let i = 1; i <= n; i++) { const x = ax + ((p.x - ax) * i) / n, zz = az + ((p.z - az) * i) / n; if (physik.blockiert(x, zz, f.pos.y, 0.12)) return false; }
       ax = p.x; az = p.z;
     }
@@ -287,7 +288,7 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     links(L3);
     const fx = Math.sin(pz.gier), fz = Math.cos(pz.gier);
     const vf = Math.min(pz.tempo, AB.tempoMax) * AB.tempoAnteil, vs = AB.seitTempo;
-    const dx = fx * vf + L3.x * seite * vs, dz = fz * vf + L3.z * seite * vs, vL = Math.hypot(dx, dz);
+    const dx = fx * vf + L3.x * seite * vs, dz = fz * vf + L3.z * seite * vs, vL = hyp(dx, dz);
     R.s = seite; R.dx = dx / vL; R.dz = dz / vL; R.psi = Math.atan2(R.dx, R.dz); R.v = vL;
     R.T = AB.rollDauer + AB.rollDauerProTempo * vL;
     R.L = Math.max(AB.rollStreckeMin, (vL * R.T) / 2);
@@ -439,7 +440,7 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     if (z.zustand === 'heran') {
       // Herantreten: Die Figur geht selbst (mit Schritten und Kollision) zu den Wegpunkten
       t += dt;
-      const p = weg[0], dx = p.x - f.pos.x, dz = p.z - f.pos.z, d = Math.hypot(dx, dz), letzter = weg.length === 1;
+      const p = weg[0], dx = p.x - f.pos.x, dz = p.z - f.pos.z, d = hyp(dx, dz), letzter = weg.length === 1;
       if (t > AU.heranMaxSek || pz.tempo > AU.tempoMax || f.schwimmt || !f.amBoden) { z.zustand = 'frei'; return null; }
       if (d < (letzter ? 0.1 : 0.4)) {
         weg.shift();
@@ -450,7 +451,7 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
         }
       }
       if (z.zustand === 'heran') {
-        const q = weg[0], ex = q.x - f.pos.x, ez = q.z - f.pos.z, e = Math.hypot(ex, ez) || 1;
+        const q = weg[0], ex = q.x - f.pos.x, ez = q.z - f.pos.z, e = hyp(ex, ez) || 1;
         eingabe.x = -ex / e; eingabe.y = ez / e;
         eingabe.tempoMax = weg.length === 1 ? Math.min(AU.geheTempo, Math.max(0.45, e * 4.5)) : AU.geheTempo;
         figurbewegung.aktualisiere(dt, eingabe, 0, false);
@@ -498,7 +499,7 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     const fx = Math.sin(pz.gier), fz = Math.cos(pz.gier), abstand = P.radius + F.radius - 0.08;
     if (Math.abs(f.pos.y - pz.pos.y) > 1.6) return;
     for (const ab of [P.kreisAbstand, 0, -P.kreisAbstand]) {
-      const dx = f.pos.x - (pz.pos.x + fx * ab), dz = f.pos.z - (pz.pos.z + fz * ab), d = Math.hypot(dx, dz);
+      const dx = f.pos.x - (pz.pos.x + fx * ab), dz = f.pos.z - (pz.pos.z + fz * ab), d = hyp(dx, dz);
       if (d < abstand && d > 1e-4) { f.pos.x += (dx / d) * (abstand - d); f.pos.z += (dz / d) * (abstand - d); }
     }
   }

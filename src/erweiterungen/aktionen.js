@@ -6,6 +6,7 @@
 // eine Umarmung nehmen nur Vertraute an, und manche haben dann etwas für den Knappen übrig.
 import { HANDSCHLAG, UMARMEN } from '../daten/aktionen.js';
 import { LEUTE } from '../daten/auftraege.js';
+import { hyp3 } from '../kern/mathe.js';
 
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
 const weich = (t) => { t = klemme(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -35,7 +36,7 @@ export default {
       const lx = arm.position.x * s, ly = (arm.position.y + m.koerper.position.y) * s, lz = arm.position.z * s;
       const sx = w.position.x + lx * cg + lz * sg, sy = w.position.y + ly, sz = w.position.z - lx * sg + lz * cg;
       const dx = px - sx, dy = py - sy, dz = pz - sz;
-      const tx = dx * cg - dz * sg, tz = dx * sg + dz * cg, l = Math.hypot(tx, dy, tz) || 1;
+      const tx = dx * cg - dz * sg, tz = dx * sg + dz * cg, l = hyp3(tx, dy, tz) || 1;
       const nx = tx / l, ny = dy / l, nz = tz / l;
       const rz = Math.asin(klemme(nx, -1, 1)), rx = Math.atan2(-nz, -ny);
       arm.rotation.x = mische(arm.rotation.x, rx, k); arm.rotation.z = mische(arm.rotation.z, rz, k);

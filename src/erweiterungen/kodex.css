@@ -1,5 +1,5 @@
 /* Kodex (Etappe E7): Seite im Menü und Meldung im Spielbild */
-.tafel:has(.kodex) { width: min(940px, 100%); padding: 18px 22px; }
+.tafel[data-inhalt="kodex"] { width: min(940px, 100%); padding: 18px 22px; }
 /* Kopfzeile bleibt beim Rollen stehen: Der Weg zurück ist immer erreichbar (top gleicht den Innenabstand der Tafel aus) */
 .kodex .kopf { position: sticky; top: -18px; z-index: 3; display: flex; align-items: center; gap: 14px; margin: -18px -22px 12px; padding: 12px 22px 10px; background: var(--blatt) var(--koernung); border-bottom: 1px solid rgba(140, 42, 26, 0.55); }
 .kodex .kopf h2 { margin: 0; padding: 0; border: 0; }

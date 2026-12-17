@@ -10,6 +10,7 @@ import { baueVierbeiner, baueHuhn, baueEnte, erzeugeHerde } from '../tiere/gesta
 import { erzeugeVerhalten, WESEN_BEKANNT } from '../tiere/verhalten.js';
 import { erzeugeVoegel } from '../tiere/voegel.js';
 import { zufallsgenerator } from '../kern/rauschen.js';
+import { hyp } from '../kern/mathe.js';
 
 export default {
   id: 'tiere',
@@ -42,11 +43,11 @@ export default {
       function feld(ax, az, bx, bz) {
         const ya = G.hoehe(ax, az), yb = G.hoehe(bx, bz);
         for (const h of [0.38, 0.72, W.zaunHoehe - 0.04]) stange([ax, ya + h + zw(-0.03, 0.03), az], [bx, yb + h + zw(-0.03, 0.03), bz], 0.034, hell);
-        const l = Math.hypot(bx - ax, bz - az);
+        const l = hyp(bx - ax, bz - az);
         K.physik.quader({ x: (ax + bx) / 2, z: (az + bz) / 2, y0: Math.min(ya, yb) - 0.4, y1: Math.max(ya, yb) + W.zaunHoehe, hx: l / 2, hz: 0.07, dreh: Math.atan2(-(bz - az), bx - ax), cannonKoerper: false });
       }
       function seite(ax, az, bx, bz, luecke = null) {
-        const l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / W.pfostenAbstand));
+        const l = hyp(bx - ax, bz - az), n = Math.max(1, Math.round(l / W.pfostenAbstand));
         let px = ax, pz = az;
         pfosten(ax, az);
         for (let i = 1; i <= n; i++) {
@@ -183,7 +184,7 @@ export default {
       zahl.clear();
       let gesamt = 0, skelette = 0;
       for (const t of tiere) {
-        const ab = Math.hypot(t.pos.x - kam.x, t.pos.z - kam.z), sichtbar = t.an && !t.versteckt && ab <= weit;
+        const ab = hyp(t.pos.x - kam.x, t.pos.z - kam.z), sichtbar = t.an && !t.versteckt && ab <= weit;
         if (t.modell) t.modell.halter.visible = sichtbar && mitModell;
         if (!sichtbar) continue;
         if (t.modell && mitModell) { bewegeModell(t, dt, ab < C.skelettWeite, ab); gesamt++; skelette++; continue; }

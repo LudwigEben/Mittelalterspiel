@@ -276,8 +276,15 @@ try {
       const s = window.__spiel, lies = s.eingabe.lies;
       s.setzePferd(-40, 40, 0, true); s.kam.zustand.gier = 0;
       s.eingabe.lies = () => { const z2 = lies(); z2.x = Math.sin(0.35); z2.y = Math.cos(0.35); return z2; };
-      // (das Pferd lenkt erst ein: 20° rechts; danach darf es nicht weiter drehen)
-      await new Promise((r) => setTimeout(r, 6500));
+      // (das Pferd lenkt erst ein: 20° rechts; danach darf es nicht weiter drehen. Wie lange das Einlenken in
+      // Echtzeit dauert, hängt von der Bildrate des Testbrowsers ab: warten, bis es nicht mehr dreht, höchstens 25 s)
+      await new Promise((r) => setTimeout(r, 3000));
+      for (let t0 = performance.now(), alt = s.pferd.zustand.gier; performance.now() - t0 < 25000;) {
+        await new Promise((r) => setTimeout(r, 800));
+        const g = s.pferd.zustand.gier;
+        if (Math.abs(g - alt) < 0.005) break;
+        alt = g;
+      }
       const g1 = s.pferd.zustand.gier, k1 = s.kam.zustand.gier;
       await new Promise((r) => setTimeout(r, 2500));
       const aus = { pferd: s.pferd.zustand.gier - g1, kamera: s.kam.zustand.gier - k1, gesamt: s.pferd.zustand.gier };

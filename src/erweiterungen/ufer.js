@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { UFERFELDER, erzeugeUferTextur, uferKarten, erzeugeUferMaterial, erzeugeLibellenNetz } from '../welt/uferpflanzen.js';
 import { erzeugeRauschen, zufallsgenerator } from '../kern/rauschen.js';
+import { hyp, hyp3 } from '../kern/mathe.js';
 
 export default {
   id: 'ufer',
@@ -24,7 +25,7 @@ export default {
     function bestimme() {
       const rauschen = erzeugeRauschen(W.seed + 811), r = zufallsgenerator(W.seed + 817), liste = [];
       const frei = (x, z) => G.wegAbstand(x, z) > C.wegFrei && !G.inEbene(x, z) && !G.flaechenart(x, z)
-        && !W.baeche.some((b) => (b.furten || []).some((f) => Math.hypot(x - f.x, z - f.z) < f.radius + 1.5));
+        && !W.baeche.some((b) => (b.furten || []).some((f) => hyp(x - f.x, z - f.z) < f.radius + 1.5));
       const hinzu = (sorte, x, z, pegel, grund) => {
         const S = C[sorte], z1 = r(), z2 = r(), flach = sorte === 'seerosen';
         const hoehe = flach ? S.groesse[0] + z1 * (S.groesse[1] - S.groesse[0]) : S.hoehe[0] + z1 * (S.hoehe[1] - S.hoehe[0]);
@@ -36,7 +37,7 @@ export default {
         const R = t.radius + 5;
         for (let z = t.z - R; z < t.z + R; z += 0.7) for (let x = t.x - R; x < t.x + R; x += 0.7) {
           const px = x + r() * 0.7, pz = z + r() * 0.7, wahl = r();
-          if (Math.hypot(px - t.x, pz - t.z) > R) continue;
+          if (hyp(px - t.x, pz - t.z) > R) continue;
           const g = G.gewaesser(px, pz, 4);
           if (!g || g.art !== 'teich') continue;
           const pegel = g.pegel, grund = G.grundhoehe(px, pz), tiefe = pegel - grund;
@@ -50,7 +51,7 @@ export default {
       // Bäche: Binsen in Horsten an beiden Ufern, vereinzelt Schilf; Furten und Wege bleiben frei
       for (const b of W.baeche) {
         for (let i = 0; i < b.punkte.length - 1; i++) {
-          const [ax, az] = b.punkte[i], [bx, bz] = b.punkte[i + 1], len = Math.hypot(bx - ax, bz - az), nx = (bz - az) / len, nz = -(bx - ax) / len;
+          const [ax, az] = b.punkte[i], [bx, bz] = b.punkte[i + 1], len = hyp(bx - ax, bz - az), nx = (bz - az) / len, nz = -(bx - ax) / len;
           for (let s = 0; s < len; s += 0.8) for (const seite of [1, -1]) {
             const quer = seite * (b.breite / 2 - 0.9 + r() * 2.2), u = (s + r() * 0.8) / len, px = ax + (bx - ax) * u + nx * quer, pz = az + (bz - az) * u + nz * quer, wahl = r();
             if (Math.abs(px) > W.begehbar + 10 || Math.abs(pz) > W.begehbar + 10) continue;
@@ -114,7 +115,7 @@ export default {
     function fischSprung() {
       const f = K.f.pos;
       for (const t of W.teiche) {
-        if (Math.hypot(f.x - t.x, f.z - t.z) > t.radius + C.fische.naehe) continue;
+        if (hyp(f.x - t.x, f.z - t.z) > t.radius + C.fische.naehe) continue;
         for (let versuch = 0; versuch < 6; versuch++) {
           const w = zw(0, Math.PI * 2), d = Math.sqrt(rnd()) * t.radius, x = t.x + Math.sin(w) * d, z = t.z + Math.cos(w) * d;
           if (G.wassertiefe(x, z) < 0.7) continue;
@@ -135,9 +136,9 @@ export default {
       const L = C.libelle, k = K.kam.kamera.position;
       let n = 0;
       for (const t of tiere) {
-        if (!t.revier || Math.hypot(t.revier.x - k.x, t.revier.z - k.z) > L.naehe) {
+        if (!t.revier || hyp(t.revier.x - k.x, t.revier.z - k.z) > L.naehe) {
           // neues Revier in der Nähe der Kamera (außer Sicht gewechselt: Die Tiere sind auf diese Entfernung nicht zu sehen)
-          const nah = reviere.filter((v) => Math.hypot(v.x - k.x, v.z - k.z) < L.naehe * 0.8 && !tiere.some((o) => o.revier === v));
+          const nah = reviere.filter((v) => hyp(v.x - k.x, v.z - k.z) < L.naehe * 0.8 && !tiere.some((o) => o.revier === v));
           t.revier = nah.length ? nah[Math.floor(rnd() * nah.length)] : null;
           if (!t.revier) continue;
           neuesZiel(t); t.x = t.zx; t.y = t.zy; t.z = t.zz; neuesZiel(t);
@@ -145,9 +146,9 @@ export default {
         if (!fliegen) continue;
         if (t.rast > 0) t.rast -= dt;
         else {
-          const dx = t.zx - t.x, dy = t.zy - t.y, dz = t.zz - t.z, d = Math.hypot(dx, dy, dz), weg = t.tempo * dt;
+          const dx = t.zx - t.x, dy = t.zy - t.y, dz = t.zz - t.z, d = hyp3(dx, dy, dz), weg = t.tempo * dt;
           if (d <= weg) { t.x = t.zx; t.y = t.zy; t.z = t.zz; t.rast = zw(L.rast[0], L.rast[1]); neuesZiel(t); }
-          else { t.x += dx / d * weg; t.y += dy / d * weg; t.z += dz / d * weg; t.gier = Math.atan2(dx, dz); t.neig = -Math.atan2(dy, Math.hypot(dx, dz)) * 0.6; }
+          else { t.x += dx / d * weg; t.y += dy / d * weg; t.z += dz / d * weg; t.gier = Math.atan2(dx, dz); t.neig = -Math.atan2(dy, hyp(dx, dz)) * 0.6; }
         }
         libellen.setMatrixAt(n++, m4.compose(p3.set(t.x, t.y, t.z), q.setFromEuler(eu.set(t.neig, t.gier, 0)), s3.setScalar(L.groesse)));
       }
@@ -179,7 +180,7 @@ export default {
         if (netz) for (let i = 0; i < netz.count; i++) arten[bestand[i].sorte] = (arten[bestand[i].sorte] || 0) + 1;
         return { anzahl: netz ? netz.count : 0, bestand: bestand ? bestand.length : 0, arten, textur: texturKante, dreiecke: netz ? netz.count * 6 : 0, saison: saison.value.toArray(),
           libellen: libellen ? libellen.count : 0, libellenMax: tiere.length, reviere: reviere.length, fische,
-          tiere: tiere.filter((t) => t.revier).map((t) => ({ x: t.x, y: t.y, z: t.z, ueber: t.y - Math.max(t.revier.pegel, G.grundhoehe(t.x, t.z)), abstand: Math.hypot(t.x - t.revier.x, t.z - t.revier.z) })) };
+          tiere: tiere.filter((t) => t.revier).map((t) => ({ x: t.x, y: t.y, z: t.z, ueber: t.y - Math.max(t.revier.pegel, G.grundhoehe(t.x, t.z)), abstand: hyp(t.x - t.revier.x, t.z - t.revier.z) })) };
       },
       get bestand() { return bestand; },
     };

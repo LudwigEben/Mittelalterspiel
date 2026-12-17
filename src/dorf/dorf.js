@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
 import { SACHEN } from '../daten/gegenstaende.js';
 import { belege, vierecke, erzeugeDorfMaterial } from './flaechen.js';
+import { hyp } from '../kern/mathe.js';
 
 const FARBE = {
   lehm: 0xcbb994, holz: 0x7a5a3a, dunkel: 0x4f3a26, stein: 0x9a958a, steinDunkel: 0x77736b, stroh: 0xb59a52,
@@ -394,7 +395,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     }
     if (g.leiter) {
       // Leiter: zwei Holme, Sprossen im festen Abstand; sie ragt über die Luke hinaus
-      const L = g.leiter, y1 = g.ober.hoehe, dx = L.x1 - L.x0, n = Math.hypot(dx, y1), ux = dx / n, uy = y1 / n, lang = n + 0.7, S = CONFIG.interaktion.sprosse;
+      const L = g.leiter, y1 = g.ober.hoehe, dx = L.x1 - L.x0, n = hyp(dx, y1), ux = dx / n, uy = y1 / n, lang = n + 0.7, S = CONFIG.interaktion.sprosse;
       for (const s of [-1, 1]) teil(liste, g, new THREE.BoxGeometry(0.06, lang, 0.06).rotateZ(Math.atan2(-ux, uy)).translate(L.x0 + ux * lang / 2, uy * lang / 2, L.z + s * 0.23), 'balken', 0.8);
       for (let a = S; a < lang - 0.1; a += S) teil(liste, g, box(0.04, 0.04, 0.46, L.x0 + ux * a, uy * a, L.z), 'balken', 1.15);
       const u = welt(g, L.x0, L.z), o = welt(g, L.x1, L.z), st = welt(g, L.obenX, L.z), fu = welt(g, L.x0 + 0.42, L.z), gier = Math.atan2(-1, 0) + g.dreh;
@@ -522,7 +523,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       // Krautgarten: Flechtzaun ringsum mit einer Lücke im Süden, Beete mit Kohl, Lauch, Rüben und Erbsen an Reisern
       const hb = o.b / 2, ht = o.t / 2;
       const zaun = (x0, z0, x1, z1) => {
-        const lang = Math.hypot(x1 - x0, z1 - z0), laengsX = Math.abs(x1 - x0) > Math.abs(z1 - z0), n = Math.round(lang / 0.6);
+        const lang = hyp(x1 - x0, z1 - z0), laengsX = Math.abs(x1 - x0) > Math.abs(z1 - z0), n = Math.round(lang / 0.6);
         for (let i = 0; i <= n; i++) teil(aussen, g, walze(0.03, 0.04, 1.0 + 0.1 * ton(), x0 + (x1 - x0) * i / n, 0.5, z0 + (z1 - z0) * i / n, 5), 'balken', 0.8, { eigen: [0.2, 0.8] });
         teil(aussen, g, laengsX ? box(lang, 0.82, 0.07, (x0 + x1) / 2, 0.44, z0) : box(0.07, 0.82, lang, x0, 0.44, (z0 + z1) / 2), 'flecht', 1);
         koerper(g, (x0 + x1) / 2, (z0 + z1) / 2, laengsX ? lang / 2 : 0.06, laengsX ? 0.06 : lang / 2, -0.3, 0.86);
@@ -718,7 +719,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     nahe.waerme = 0; nahe.abstand = Infinity; nahe.feuer = null;
     for (const f of feuer) {
       if (Math.abs(f.y - y) > 2.2) continue;
-      const d = Math.hypot(f.x - x, f.z - z);
+      const d = hyp(f.x - x, f.z - z);
       if (d < nahe.abstand) { nahe.abstand = d; nahe.feuer = f; }
     }
     if (nahe.feuer) nahe.waerme = Math.max(0, Math.min(1, (K.feuer.waermeRadius - nahe.abstand) / (K.feuer.waermeRadius - 1)));
@@ -739,7 +740,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   // o: { kamera (Position), figur (Position), windRichtung, windStaerke }
   function aktualisiere(dt, o) {
     zeit += dt;
-    const fern = Math.hypot(o.kamera.x - M.x, o.kamera.z - M.z);
+    const fern = hyp(o.kamera.x - M.x, o.kamera.z - M.z);
     // (Experiment, Etappe E9: Ein Lagerfeuer in der Liste (fremd) hält Licht und Flackern auch fern des Dorfs in Gang)
     const nah = fern < K.aktivRadius || feuer.some((q) => q.fremd);
     // Türen, Läden und Truhen bewegen sich immer zu Ende (auch für Tests ohne Kamera)
@@ -754,7 +755,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       return;
     }
     warNah = true; rauch.visible = true;
-    for (const g of gebaeude) if (g.innenGruppe) g.innenGruppe.visible = Math.hypot(o.figur.x - g.wx, o.figur.z - g.wz) < K.innenSicht;
+    for (const g of gebaeude) if (g.innenGruppe) g.innenGruppe.visible = hyp(o.figur.x - g.wx, o.figur.z - g.wz) < K.innenSicht;
     // Flammen flackern; die nächsten Feuer erhalten ein Licht
     lichtUhr -= dt;
     if (lichtUhr <= 0) {

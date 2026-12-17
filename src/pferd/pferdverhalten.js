@@ -5,6 +5,7 @@
 // Tritt der Spieler zum Aufsitzen heran, bleibt es ruhig stehen.
 import { CONFIG } from '../config.js';
 import { zufallsgenerator, winkelDiff } from '../kern/rauschen.js';
+import { hyp } from '../kern/mathe.js';
 
 export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
   const P = CONFIG.pferd, V = P.verhalten, R = CONFIG.pferdruf;
@@ -35,7 +36,7 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
 
   // Darf das Pferd an dieser Stelle stehen? (im Areal, nicht zu steil, kein tiefes Wasser, kein Hindernis)
   function begehbar(x, zz, wasserMax = V.wasserMax) {
-    if (Math.hypot(x - z.mitte.x, zz - z.mitte.z) > z.radius - V.rand) return false;
+    if (hyp(x - z.mitte.x, zz - z.mitte.z) > z.radius - V.rand) return false;
     return stelleFrei(x, zz, wasserMax);
   }
   // (ohne Rücksicht auf das Areal: für den Weg zum Spieler nach einem Pfiff)
@@ -43,11 +44,11 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
     if (Math.abs(x) > grenze || Math.abs(zz) > grenze) return false;
     if (gelaende.wassertiefe(x, zz) > wasserMax) return false;
     gelaende.gefaelle(x, zz, g);
-    if (Math.hypot(g.x, g.z) > maxSteigung) return false;
+    if (hyp(g.x, g.z) > maxSteigung) return false;
     return !physik.blockiert(x, zz, gelaende.hoehe(x, zz), P.radius + 0.3);
   }
   function wegFrei(x0, z0, x1, z1) {
-    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.7));
+    const n = Math.max(1, Math.ceil(hyp(x1 - x0, z1 - z0) / 0.7));
     for (let i = 1; i <= n; i++) if (!begehbar(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n)) return false;
     return true;
   }
@@ -81,7 +82,7 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
         // der Weg dorthin darf nicht durch Schwimmtiefe führen
         let ok = true;
         for (let k = 1; k < 6 && ok; k++) ok = gelaende.wassertiefe(pz.pos.x + (x - pz.pos.x) * k / 6, pz.pos.z + (zz - pz.pos.z) * k / 6) < P.wasser.schwimmTiefe - 0.2;
-        const d = Math.hypot(x - z.mitte.x, zz - z.mitte.z);
+        const d = hyp(x - z.mitte.x, zz - z.mitte.z);
         if (ok && d < weit) { weit = d; beste = { x, z: zz }; }
       }
     }
@@ -101,7 +102,7 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
     for (let i = 0; i < 10; i++) {
       const w = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * z.radius * V.zielAnteil;
       const x = z.mitte.x + Math.sin(w) * r, zz = z.mitte.z + Math.cos(w) * r;
-      if (Math.hypot(x - pz.pos.x, zz - pz.pos.z) < 2 || !begehbar(x, zz) || !wegFrei(pz.pos.x, pz.pos.z, x, zz)) continue;
+      if (hyp(x - pz.pos.x, zz - pz.pos.z) < 2 || !begehbar(x, zz) || !wegFrei(pz.pos.x, pz.pos.z, x, zz)) continue;
       z.ziel.x = x; z.ziel.z = zz;
       waehle('wandern', V.wandernMax);
       if (rnd() < V.trabAnteil) z.trab = zwischen(V.trabSek);
@@ -146,7 +147,7 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
   // Pfiff: Kommt das Pferd? 'ok' | 'angebunden' | 'fern' (außer Hörweite) | 'weg' (kein freier Weg) | 'nah'
   function pruefeRuf(figurPos) {
     if (z.angebunden) return 'angebunden';
-    const dx = figurPos.x - pz.pos.x, dz = figurPos.z - pz.pos.z, d = Math.hypot(dx, dz);
+    const dx = figurPos.x - pz.pos.x, dz = figurPos.z - pz.pos.z, d = hyp(dx, dz);
     if (d > R.hoerweite) return 'fern';
     if (d < R.ankunft + 0.5) return 'nah';
     if (pz.schwimmt) return 'weg';
@@ -164,7 +165,7 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
   function binde(platz) {
     if (!platz && !z.angebunden) return;      // (nichts zu lösen: Der Zufall des Verhaltens bleibt unberührt)
     z.angebunden = !!platz; z.platz = platz || null; z.steht = false;
-    if (platz) { waehle('stehen', R.bindeSek); z.steht = Math.hypot(platz.x - pz.pos.x, platz.z - pz.pos.z) < 0.6; }
+    if (platz) { waehle('stehen', R.bindeSek); z.steht = hyp(platz.x - pz.pos.x, platz.z - pz.pos.z) < 0.6; }
     else { setzeMitte(pz.pos.x, pz.pos.z); }
   }
   function fuettere(sek) { z.gabe = Math.max(z.gabe, sek); }
@@ -180,10 +181,10 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
       // am Balken: ruhig stehen, gelegentlich den Kopf wenden
       const p = z.platz;
       if (z.steht) { blickUhr -= dt; if (blickUhr <= 0) { blickUhr = zwischen(V.blickWechsel) * 2; z.blick = (rnd() * 2 - 1) * 0.35; } return null; }
-      const dx = p.x - pz.pos.x, dz = p.z - pz.pos.z, d = Math.hypot(dx, dz);
+      const dx = p.x - pz.pos.x, dz = p.z - pz.pos.z, d = hyp(dx, dz);
       if (d < 0.45 || z.dreht) {
         // angekommen: gemächlich zum Balken wenden
-        const bx = p.bx - pz.pos.x, bz = p.bz - pz.pos.z, bd = Math.hypot(bx, bz) || 1;
+        const bx = p.bx - pz.pos.x, bz = p.bz - pz.pos.z, bd = hyp(bx, bz) || 1;
         z.dreht = true;
         if (Math.abs(winkelDiff(pz.gier, Math.atan2(bx, bz))) < 0.35 || bd < R.balkenNah || dauer <= 0) { z.steht = true; z.dreht = false; return null; }
         e.x = (-bx / bd) * V.auslenkung; e.y = (bz / bd) * V.auslenkung; e.tempoMax = V.wendeTempo; e.wendeEng = true;
@@ -217,7 +218,7 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
   // Aufruf je Bild. figurPos: Standort der Figur; zuFuss: Die Figur ist frei zu Fuß unterwegs.
   // Liefert die Bewegungseingabe für das Pferd oder null (es bleibt stehen).
   function aktualisiere(dt, figurPos, zuFuss) {
-    const abstand = Math.hypot(figurPos.x - pz.pos.x, figurPos.z - pz.pos.z);
+    const abstand = hyp(figurPos.x - pz.pos.x, figurPos.z - pz.pos.z);
     if (z.gabe > 0) z.gabe -= dt;
     if (z.angebunden || z.art === 'kommt') { const e = gefuehrt(dt, figurPos, zuFuss, abstand); if (z.gabe > 0 && !e) { z.kopfTief = R.gabeKopf; z.kauen = 1; } return e; }
     z.aktiv = z.an && abstand < V.aktivRadius;
@@ -236,13 +237,13 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
     if (z.art === 'wandern' || z.art === 'zurTraenke') {
       ruhe();
       const zurTraenke = z.art === 'zurTraenke';
-      const dx = z.ziel.x - pz.pos.x, dz = z.ziel.z - pz.pos.z, d = Math.hypot(dx, dz);
+      const dx = z.ziel.x - pz.pos.x, dz = z.ziel.z - pz.pos.z, d = hyp(dx, dz);
       if (d < (zurTraenke ? V.traenkeAbstand : V.ankunft)) {
         waehle(zurTraenke ? 'trinken' : 'stehen', zwischen(zurTraenke ? V.trinken : V.stehen));
         return null;
       }
       const fx = Math.sin(pz.gier), fz = Math.cos(pz.gier);
-      const mx = pz.pos.x - z.mitte.x, mz = pz.pos.z - z.mitte.z, vomMittelpunkt = Math.hypot(mx, mz);
+      const mx = pz.pos.x - z.mitte.x, mz = pz.pos.z - z.mitte.z, vomMittelpunkt = hyp(mx, mz);
       const nachAussen = mx * fx + mz * fz > 0;
       // Voraus muss es begehbar sein; sonst bricht es ab (kein tiefes Wasser, kein Steilhang, kein Hindernis)
       const vx = pz.pos.x + fx * V.voraus, vz = pz.pos.z + fz * V.voraus;

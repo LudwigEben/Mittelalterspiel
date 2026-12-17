@@ -10,6 +10,7 @@ import * as M from '../spiele/muehle.js';
 import { zufallsgenerator } from '../kern/rauschen.js';
 import { kurztonVon } from '../ton/kurzton.js';
 import { MUEHLETEXTE as TX } from '../daten/taetigkeiten.js';
+import { hyp } from '../kern/mathe.js';
 
 const weich = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -29,7 +30,7 @@ export default {
     const pfText = (n) => `${n} ${n === 1 ? 'Pfennig' : 'Pfennige'}`;
     const sage = (text) => { if (gegner && K.bewohner.sage) K.bewohner.sage(gegner, text); };
     const aus = (liste) => liste[Math.floor(rnd() * liste.length)];
-    const gegnerDa = () => !!gegner && gegner.sichtbar !== false && Math.hypot(gegner.pos.x - tx, gegner.pos.z - tz) < C.weite;
+    const gegnerDa = () => !!gegner && gegner.sichtbar !== false && hyp(gegner.pos.x - tx, gegner.pos.z - tz) < C.weite;
 
     // --- Gestalt: Spieltisch mit eingeritztem Brett, Sitzklotz; Steine als Instanzen ---
     function gefaerbt(g, hex) {
@@ -232,7 +233,7 @@ export default {
       if (modus === 'spiel' && partie && !partie.sieger && partie.am === 2) { uhr -= dt; if (uhr <= 0) zugGegner(); }
     }
     function bild(dt) {
-      gruppe.visible = Math.hypot(tx - K.kam.kamera.position.x, tz - K.kam.kamera.position.z) < C.sichtweite;
+      gruppe.visible = hyp(tx - K.kam.kamera.position.x, tz - K.kam.kamera.position.z) < C.sichtweite;
       // Der Gegner wendet den Oberkörper zum Brett, solange das Feld offen ist
       if (!gegner || !gegner.modell) return;
       const soll = modus !== 'aus' ? 1 : 0;

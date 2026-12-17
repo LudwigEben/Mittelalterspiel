@@ -11,10 +11,20 @@
   <meta name="theme-color" content="#1c1712">
   <meta name="format-detection" content="telephone=no">
   <link rel="manifest" href="./manifest.webmanifest">
+  <!-- Ladeanzeige (Etappe M2): steht sofort da, solange das Programm geladen wird; die Oberfläche ersetzt sie -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #1c1712; overflow: hidden; }
+    #vorlader { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      color: #e8dcc0; font: 18px/1.4 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; text-align: center; }
+    #vorlader b { font-size: 30px; font-weight: 600; letter-spacing: 0.02em; }
+    #vorlader i { display: block; width: 220px; height: 6px; border-radius: 3px; background: rgba(232, 220, 192, 0.18); overflow: hidden; }
+    #vorlader i::before { content: ''; display: block; width: 35%; height: 100%; border-radius: 3px; background: #b0472c; animation: vorlader 1.3s ease-in-out infinite; }
+    @keyframes vorlader { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+  </style>
 </head>
 <body>
   <canvas id="leinwand"></canvas>
-  <div id="ui"></div>
+  <div id="ui"><div id="vorlader"><b>Mittelalterspiel</b><span>Das Spiel wird geladen …</span><i></i></div></div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

@@ -2,6 +2,7 @@
 // Beide Wege füllen denselben Zustand, das Spiel kennt nur diesen.
 // Zu Fuß und auf dem Pferd gilt dieselbe Mechanik (Sprint-Knopf = Galopp).
 import { CONFIG } from '../config.js';
+import { hyp } from '../kern/mathe.js';
 
 export function erzeugeEingabe(flaeche, ereignis) {
   const B = CONFIG.bewegung, ST = CONFIG.touch.stick;
@@ -113,7 +114,7 @@ export function erzeugeEingabe(flaeche, ereignis) {
   // Der Stick ist fest verankert und reagiert nur auf Berührungen innerhalb seiner Fläche.
   function lenkeStick(x, y) {
     let dx = (x - stick.mx) / ST.radius, dy = (y - stick.my) / ST.radius;
-    const l = Math.hypot(dx, dy);
+    const l = hyp(dx, dy);
     if (l > 1) { dx /= l; dy /= l; }
     stick.dx = dx; stick.dy = dy;
     ereignis('stick', { an: true, dx: dx * ST.radius, dy: dy * ST.radius });
@@ -136,7 +137,7 @@ export function erzeugeEingabe(flaeche, ereignis) {
     if (!z.aktiv) return;
     e.preventDefault();
     if (wisch.id === null) { wisch.id = e.pointerId; wisch.x = e.clientX; wisch.y = e.clientY; }
-    else if (wisch2.id === null && e.pointerId !== wisch.id) { wisch2.id = e.pointerId; wisch2.x = e.clientX; wisch2.y = e.clientY; pinchAbstand = Math.hypot(wisch2.x - wisch.x, wisch2.y - wisch.y); }
+    else if (wisch2.id === null && e.pointerId !== wisch.id) { wisch2.id = e.pointerId; wisch2.x = e.clientX; wisch2.y = e.clientY; pinchAbstand = hyp(wisch2.x - wisch.x, wisch2.y - wisch.y); }
   });
   // Mausrad: zoomen
   flaeche.addEventListener('wheel', (e) => {
@@ -149,7 +150,7 @@ export function erzeugeEingabe(flaeche, ereignis) {
     else if (wisch2.id !== null && (e.pointerId === wisch.id || e.pointerId === wisch2.id)) {
       const w = e.pointerId === wisch.id ? wisch : wisch2;
       w.x = e.clientX; w.y = e.clientY;
-      const d = Math.hypot(wisch2.x - wisch.x, wisch2.y - wisch.y);
+      const d = hyp(wisch2.x - wisch.x, wisch2.y - wisch.y);
       if (pinchAbstand > 20 && d > 20) z.zoomFaktor *= d / pinchAbstand;
       pinchAbstand = d;
     } else if (e.pointerId === wisch.id) {
@@ -186,7 +187,7 @@ export function erzeugeEingabe(flaeche, ereignis) {
     let x = 0, y = 0;
     if (stick.id !== null) {
       x = stick.dx; y = -stick.dy;
-      if (Math.hypot(x, y) < ST.totzone) { x = 0; y = 0; }
+      if (hyp(x, y) < ST.totzone) { x = 0; y = 0; }
     } else {
       if (tasten.has('KeyW') || tasten.has('ArrowUp')) y += 1;
       if (tasten.has('KeyS') || tasten.has('ArrowDown')) y -= 1;

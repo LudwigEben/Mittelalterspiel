@@ -6,6 +6,7 @@
 // Weggelassen (nichts Belegbares erreichbar): Musik auf dem Startbildschirm und ein Spielmann am Feuer.
 import { STUECKE } from '../daten/musik.js';
 import { zerlegeGesang, erzeugeGesang, dauerGesang } from '../ton/gesang.js';
+import { hyp } from '../kern/mathe.js';
 
 export default {
   id: 'musik',
@@ -46,7 +47,7 @@ export default {
       if (!b) { halt('ende'); return; }
       const pegel = C.pegel * wert(), kl = klang(), k = K.ton.kontext;
       zustand.letzterPegel = 0;
-      if (pegel > 0 && kl && k && !K.ton.zustand.stumm && Math.hypot(f.pos.x - ort.x, f.pos.z - ort.z) < C.weite) {
+      if (pegel > 0 && kl && k && !K.ton.zustand.stumm && hyp(f.pos.x - ort.x, f.pos.z - ort.z) < C.weite) {
         // (lehnt ein Browser die halbe Abtastrate ab, bleibt es bei diesem Bogen still)
         let info = null;
         try {

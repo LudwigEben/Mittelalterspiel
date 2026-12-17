@@ -3,6 +3,7 @@
 // sofort zurück: Ausdauer nicht voll, Warnung (durchnässt, friert), Meldung oder Hinweis, Zeitraffer, ein Knopfdruck,
 // eine Taste außer den Bewegungstasten oder ein kurzes Antippen des Spielbilds. Aktions- und Pferdetaste, das
 // laufende Ziel und Meldungen bleiben immer sichtbar; die Knöpfe reagieren auch zurückgetreten.
+import { hyp } from '../kern/mathe.js';
 export default {
   id: 'anzeigen',
   reihenfolge: 940,
@@ -19,7 +20,7 @@ export default {
     let tipp = null;
     addEventListener('pointerdown', (e) => { tipp = e.target === K.renderer.domElement ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() } : null; }, true);
     addEventListener('pointerup', (e) => {
-      if (tipp && e.pointerId === tipp.id && performance.now() - tipp.t < C.tippenMs && Math.hypot(e.clientX - tipp.x, e.clientY - tipp.y) < C.tippenWeg) anlass('tippen');
+      if (tipp && e.pointerId === tipp.id && performance.now() - tipp.t < C.tippenMs && hyp(e.clientX - tipp.x, e.clientY - tipp.y) < C.tippenWeg) anlass('tippen');
       tipp = null;
     }, true);
     const BEWEGUNG = /^(Key[WASD]|Arrow|Shift)/;

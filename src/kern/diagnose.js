@@ -2,6 +2,18 @@
 // Der Fehlerbericht lässt sich in die Zwischenablage kopieren.
 import { VERSION, STUFE, BAUSTAND, FASSUNG } from '../config.js';
 
+// Startzeiten (Etappe M2): Sekunden seit dem Aufruf der Seite bis Programmstart, Ende jedes Aufbauabschnitts und Startknöpfe
+function startText(z) {
+  if (!z) return null;
+  const s = (t) => t.toFixed(1).replace('.', ',');
+  const teile = [`Programm ${s(z.modul)}`];
+  let vor = z.modul;
+  for (const [name, t] of z.abschnitte) { if (name !== 'erstes Bild') { teile.push(`${name} +${s(t - vor)}`); vor = t; } }
+  if (z.erstesBild) teile.push(`erstes Bild bei ${s(z.erstesBild)}`);
+  if (z.bereit) teile.push(`bereit bei ${s(z.bereit)}`);
+  return `Start (s): ${teile.join(' · ')}`;
+}
+
 export function erzeugeDiagnose(el, quelle) {
   const fehler = [];
   let sichtbar = false, uhr = 0;
@@ -58,9 +70,10 @@ export function erzeugeDiagnose(el, quelle) {
       `Gerät: ${navigator.userAgent}`,
       `Bildschirm: ${innerWidth}×${innerHeight} · Pixelverhältnis ${devicePixelRatio}`,
       `Grafik: ${quelle().grafik}`,
+      startText(quelle().startZeit),
       '--- Meldungen ---',
       ...(fehler.length ? fehler : ['keine']),
-    ].join('\n');
+    ].filter((x) => x !== null).join('\n');
   }
 
   async function kopiere() {

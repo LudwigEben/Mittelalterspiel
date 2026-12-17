@@ -6,6 +6,7 @@
 import './kodex.css';
 import { RUBRIKEN, STATUS, EINTRAEGE } from '../daten/kodex.js';
 import { RUESTUNG, WAFFEN } from '../daten/gegenstaende.js';
+import { hyp } from '../kern/mathe.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -85,20 +86,20 @@ export default {
     }
     function nahe(a) {
       const o = ortVon(a);
-      return !!o && Math.hypot(f.pos.x - o.x, f.pos.z - o.z) <= (a.r || C.naeheStandard);
+      return !!o && hyp(f.pos.x - o.x, f.pos.z - o.z) <= (a.r || C.naeheStandard);
     }
     const reitet = () => K.reiten && K.reiten.zustand.zustand === 'reitet';
     const nacht = () => K.tageslauf.sonne.y < -0.12;
     const tierNah = (arten, r) => {
       const T = K.erweiterungen && K.erweiterungen.tiere;
       if (!T || !T.tiere) return false;
-      for (const t of T.tiere) if (t.an && !t.versteckt && arten.includes(t.art) && Math.hypot(t.pos.x - f.pos.x, t.pos.z - f.pos.z) < r) return true;
+      for (const t of T.tiere) if (t.an && !t.versteckt && arten.includes(t.art) && hyp(t.pos.x - f.pos.x, t.pos.z - f.pos.z) < r) return true;
       return false;
     };
     const ZUSTAENDE = {
       galopp: () => reitet() && K.pferd.zustand.gang === 'galopp',
       trab: () => reitet() && K.pferd.zustand.gang === 'trab',
-      furt: () => (K.WELT.baeche || []).some((b) => (b.furten || []).some((q) => Math.hypot(f.pos.x - q.x, f.pos.z - q.z) < q.radius)) && K.gelaende.wassertiefe(f.pos.x, f.pos.z) > 0.05,
+      furt: () => (K.WELT.baeche || []).some((b) => (b.furten || []).some((q) => hyp(f.pos.x - q.x, f.pos.z - q.z) < q.radius)) && K.gelaende.wassertiefe(f.pos.x, f.pos.z) > 0.05,
       schwimmt: () => !reitet() && f.schwimmt,
       eis: () => !lageDrinnen && K.gelaende.untergrund(f.pos.x, f.pos.z) === 'eis',
       schnee: () => K.wetter.zustand.schneedecke >= C.schneeAb,
@@ -112,12 +113,12 @@ export default {
       sprint: () => !reitet() && f.sprintet && f.laeuft,
       wald: () => !lageDrinnen && K.gelaende.waldwert(f.pos.x, f.pos.z) >= C.waldAb,
       // offenes Land am Tag, abseits von Übungsplatz und Weiler (dort sieht man den Himmel und was darin fliegt)
-      freiesFeld: () => !lageDrinnen && !nacht() && K.gelaende.waldwert(f.pos.x, f.pos.z) < C.feldBis && Math.hypot(f.pos.x - M.x, f.pos.z - M.z) > C.feldAbstand && Math.hypot(f.pos.x - K.WELT.start.x, f.pos.z - K.WELT.start.z) > C.feldAbstand * 0.6,
-      teich: () => (K.WELT.teiche || []).some((t) => Math.hypot(f.pos.x - t.x, f.pos.z - t.z) < t.radius + 5),
+      freiesFeld: () => !lageDrinnen && !nacht() && K.gelaende.waldwert(f.pos.x, f.pos.z) < C.feldBis && hyp(f.pos.x - M.x, f.pos.z - M.z) > C.feldAbstand && hyp(f.pos.x - K.WELT.start.x, f.pos.z - K.WELT.start.z) > C.feldAbstand * 0.6,
+      teich: () => (K.WELT.teiche || []).some((t) => hyp(f.pos.x - t.x, f.pos.z - t.z) < t.radius + 5),
       schritte: () => schritte >= C.schritte,
       faehrte: () => {
         const liste = K.spuren.listeTiere ? K.spuren.listeTiere() : [];
-        for (const s of liste) if (Math.hypot(s.x - f.pos.x, s.z - f.pos.z) < C.faehrteNaehe) return true;
+        for (const s of liste) if (hyp(s.x - f.pos.x, s.z - f.pos.z) < C.faehrteNaehe) return true;
         return false;
       },
     };

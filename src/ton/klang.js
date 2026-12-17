@@ -8,6 +8,7 @@
 // Medien-Verwaltung; solange eine Datei nicht geladen ist oder fehlt, meldet spiele() das (Rückgabe null), und der
 // Aufrufer fällt auf den prozeduralen Klang zurück.
 import { klemme } from '../kern/rauschen.js';
+import { hyp, hyp3 } from '../kern/mathe.js';
 
 const EIN = [0.383, 0.707, 0.924, 1], AUS = [0.924, 0.707, 0.383, 0];   // Stützwerte der Blenden (gleiche Leistung)
 
@@ -83,7 +84,7 @@ export function erzeugeKlang({ ton, medien, C, zufall = Math.random }) {
   // Pegel (0 … 1) und Seitenlage (−1 links … 1 rechts) einer Quelle am Ort (x, y, z)
   function raum(x, y, zz, weite, nah = C.raum.nah) {
     const dx = x - hoerer.x, dy = (y === undefined || y === null ? hoerer.y : y) - hoerer.y, dz = zz - hoerer.z;
-    const d = Math.hypot(dx, dy, dz), eben = Math.hypot(dx, dz);
+    const d = hyp3(dx, dy, dz), eben = hyp(dx, dz);
     const a = klemme(1 - (d - nah) / Math.max(0.01, weite - nah), 0, 1);
     const seite = eben < 1e-3 ? 0 : ((dx * hoerer.rx + dz * hoerer.rz) / eben) * C.raum.panStaerke * Math.min(1, eben / C.raum.panAb);
     return { pegel: a * a, pan: klemme(seite, -1, 1), abstand: d };

@@ -8,6 +8,7 @@
 // im Teich sind u, v die Weltkoordinaten, im Bach der Abstand von der Mitte und die Laufzeit des Wassers.
 import * as THREE from 'three';
 import { NATUR } from '../umwelt/natur.js';
+import { hyp } from '../kern/mathe.js';
 
 // Gemeinsame Werte des Wassers (setzt die Erweiterung „wasser“ je Bild)
 export const WASSER = {
@@ -26,13 +27,13 @@ const f = (x) => Number(x).toFixed(4);
 function bachLauf(G, b, C) {
   const schritt = 1, tau = [0], tempo = [];
   let laenge = 0;
-  for (let i = 0; i < b.punkte.length - 1; i++) laenge += Math.hypot(b.punkte[i + 1][0] - b.punkte[i][0], b.punkte[i + 1][1] - b.punkte[i][1]);
+  for (let i = 0; i < b.punkte.length - 1; i++) laenge += hyp(b.punkte[i + 1][0] - b.punkte[i][0], b.punkte[i + 1][1] - b.punkte[i][1]);
   const n = Math.ceil(laenge / schritt);
   let seg = 0, start = 0;
   for (let i = 0; i <= n; i++) {
     const s = Math.min(laenge, i * schritt);
-    let len = Math.hypot(b.punkte[seg + 1][0] - b.punkte[seg][0], b.punkte[seg + 1][1] - b.punkte[seg][1]);
-    while (s > start + len && seg < b.punkte.length - 2) { start += len; seg++; len = Math.hypot(b.punkte[seg + 1][0] - b.punkte[seg][0], b.punkte[seg + 1][1] - b.punkte[seg][1]); }
+    let len = hyp(b.punkte[seg + 1][0] - b.punkte[seg][0], b.punkte[seg + 1][1] - b.punkte[seg][1]);
+    while (s > start + len && seg < b.punkte.length - 2) { start += len; seg++; len = hyp(b.punkte[seg + 1][0] - b.punkte[seg][0], b.punkte[seg + 1][1] - b.punkte[seg][1]); }
     const u = Math.min(1, (s - start) / len);
     const g = G.gewaesser(b.punkte[seg][0] + (b.punkte[seg + 1][0] - b.punkte[seg][0]) * u, b.punkte[seg][1] + (b.punkte[seg + 1][1] - b.punkte[seg][1]) * u);
     const v = Math.min(C.stromFurt, Math.max(1, Math.pow(b.tiefe / Math.max(0.05, g ? g.tiefe : b.tiefe), 0.6)));
@@ -97,7 +98,7 @@ export function erzeugeWellenTextur(n = 256) {
   const wellen = [];
   for (let i = 0; i < 46; i++) {
     const k = 2 + Math.floor(Math.pow(rnd(), 1.6) * 26), w = rnd() * Math.PI * 2;
-    const kx = Math.round(Math.cos(w) * k), ky = Math.round(Math.sin(w) * k), kk = Math.hypot(kx, ky);
+    const kx = Math.round(Math.cos(w) * k), ky = Math.round(Math.sin(w) * k), kk = hyp(kx, ky);
     if (kk < 1) continue;
     wellen.push({ kx, ky, a: 1 / Math.pow(kk, 1.25), p: rnd() * Math.PI * 2, spitz: rnd() < 0.5 });
   }

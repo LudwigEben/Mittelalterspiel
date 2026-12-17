@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { klemme, mische, glattstufe, zufallsgenerator } from '../kern/rauschen.js';
+import { hyp } from '../kern/mathe.js';
 
 const UNTEN = new THREE.Vector3(0, -1, 0);
 const WERTE = ['zyklus', 'stand', 'hub', 'wippen', 'nicken'];
@@ -156,7 +157,7 @@ export function erzeugePferdanimation(modell, physik, gelaende, ereignis) {
       if (!bewegt && !beine.some((b) => b.schwingt)) {
         let wahl = null, weit = 0.2;
         for (const b of beine) {
-          const ab = Math.hypot(b.pos.x - b.welt.x, b.pos.z - b.welt.z);
+          const ab = hyp(b.pos.x - b.welt.x, b.pos.z - b.welt.z);
           if (ab > weit || Math.abs(b.pos.y - boden(b.pos.x, b.pos.z)) > 0.04) { weit = Math.max(ab, weit); wahl = b; }
         }
         if (wahl) { wahl.schwingt = true; wahl.ruheschritt = true; wahl.start.copy(wahl.pos); wahl.t = 0; }

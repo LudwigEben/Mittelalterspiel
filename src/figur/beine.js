@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { klemme, mische, glattstufe, winkelDiff } from '../kern/rauschen.js';
+import { hyp, hyp3 } from '../kern/mathe.js';
 
 const UNTEN = new THREE.Vector3(0, -1, 0);
 const GANGWERTE = ['schritt', 'stand', 'hub', 'arm', 'neigung', 'wippen', 'versatz'];
@@ -46,7 +47,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
   const weich = (t) => t * t * (3 - 2 * t);
   // Punkt weich und mit begrenztem Tempo an ein Ziel heranführen (kein Springen bei Übergängen)
   function naehere(pos, ziel, dt, rate, tempoMax) {
-    const dx = ziel.x - pos.x, dy = ziel.y - pos.y, dz = ziel.z - pos.z, d = Math.hypot(dx, dy, dz);
+    const dx = ziel.x - pos.x, dy = ziel.y - pos.y, dz = ziel.z - pos.z, d = hyp3(dx, dy, dz);
     if (d < 1e-5) return;
     const weg = Math.min(d * (1 - Math.exp(-dt * rate)), tempoMax * dt) / d;
     pos.x += dx * weg; pos.y += dy * weg; pos.z += dz * weg;
@@ -376,7 +377,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
           let wahl = null, dringend = 0;
           for (const f of fuesse) {
             ruheZiel(f, r, z.gier);
-            const ab = Math.hypot(f.pos.x - r.x, f.pos.z - r.z);
+            const ab = hyp(f.pos.x - r.x, f.pos.z - r.z);
             if (ab <= schwelle && Math.abs(f.pos.y - r.y) <= 0.03) continue;
             const d = 1 + ab + (drehrate * f.seite > 0 ? 0.02 : 0);     // bei Gleichstand der Fuß der Drehseite zuerst
             if (d > dringend) { dringend = d; wahl = f; }

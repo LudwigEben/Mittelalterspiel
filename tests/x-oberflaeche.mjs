@@ -58,7 +58,7 @@ try {
   const start = await z(seite, () => {
     const s = window.__spiel, da = (q) => !!document.querySelector(q), t = document.querySelector('#start .tafel'), r = t.getBoundingClientRect();
     const aus = { kennungen: ['#start', '#start-text', '#start-knoepfe', '#s-neu', '#s-code', '#s-ueber', '#s-fortsetzen', '#start-tipp', '#start-balken'].filter((q) => !da(q)), imBild: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
-    aus.pergament = /svg/.test(getComputedStyle(t).backgroundImage);
+    aus.pergament = /data:image\/png/.test(getComputedStyle(t).backgroundImage);
     document.querySelector('#start-balken').classList.remove('versteckt');
     s.ui.startFortschritt(0.5);
     aus.text = document.querySelector('#start-text').textContent; aus.balken = document.querySelector('#start-balken > div').style.transform;
@@ -71,7 +71,7 @@ try {
 
   // ----- Baukasten -----
   await seite.tap('#s-neu');
-  const bau = await z(seite, () => { const w = document.querySelector('#b-wahl'), st = getComputedStyle(w); return { offen: !document.querySelector('#baukasten').classList.contains('versteckt'), pergament: /svg/.test(st.backgroundImage), kennungen: ['#b-leinwand', '#b-groesse', '#b-statur', '#b-haut', '#b-start', '#b-zurueck'].filter((q) => !document.querySelector(q)), knopf: document.querySelector('#b-start').getBoundingClientRect().height }; });
+  const bau = await z(seite, () => { const w = document.querySelector('#b-wahl'), st = getComputedStyle(w); return { offen: !document.querySelector('#baukasten').classList.contains('versteckt'), pergament: /data:image\/png/.test(st.backgroundImage), kennungen: ['#b-leinwand', '#b-groesse', '#b-statur', '#b-haut', '#b-start', '#b-zurueck'].filter((q) => !document.querySelector(q)), knopf: document.querySelector('#b-start').getBoundingClientRect().height }; });
   pruefe('Figurenbaukasten: Wahlseite als Pergament, Kennungen erhalten, Knöpfe groß genug', bau.offen && bau.pergament && !bau.kennungen.length && bau.knopf >= 44, `Knopfhöhe ${bau.knopf}`);
   await seite.tap('#b-start');
   await z(seite, () => { const s = window.__spiel; s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false; s.setzePferd(60, 60, 0, false); s.qualitaet.setzeModus('einfach'); });
@@ -92,7 +92,7 @@ try {
         if (!t.querySelector('h2')) aus.ohneTitel.push(id);
         if (!t.querySelector('button[data-s], button[data-a="weiter"]')) aus.ohneZurueck.push(id);
         if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight || t.scrollWidth > t.clientWidth + 1) aus.breit.push(id);
-        if (!/svg/.test(getComputedStyle(t).backgroundImage)) aus.fehlt.push(`${id}: kein Pergament`);
+        if (!/data:image\/png/.test(getComputedStyle(t).backgroundImage)) aus.fehlt.push(`${id}: kein Pergament`);
         // Lesbarkeit: Fließtext mindestens 14 Bildpunkte, Kontrast zum Blatt mindestens 4,5 : 1; Knöpfe mindestens 40 hoch
         let kleinste = 99, schwach = 99;
         for (const el of t.querySelectorAll('p, label, dd, dt, li, h2, h3, button, small, select, span')) {

@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kurztonVon } from '../ton/kurzton.js';
 import { FEUERTEXTE as TX } from '../daten/taetigkeiten.js';
+import { hyp } from '../kern/mathe.js';
 
 const weich = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -126,10 +127,10 @@ export default {
       const y = gel.hoehe(x, z);
       if (Math.abs(y - f.pos.y) > 0.4 || K.physik.blockiert(x, z, y, C.hausAbstand)) return { grund: 'eng' };
       gel.gefaelle(x, z, g2);
-      if (Math.hypot(g2.x, g2.z) > C.neigungMax) return { grund: 'steil' };
+      if (hyp(g2.x, g2.z) > C.neigungMax) return { grund: 'steil' };
       return { ok: true, x, z };
     }
-    const naechstes = (weite) => liste.reduce((b, q) => { const d = Math.hypot(q.x - f.pos.x, q.z - f.pos.z); return d < weite && (!b || d < b.d) ? { q, d } : b; }, null);
+    const naechstes = (weite) => liste.reduce((b, q) => { const d = hyp(q.x - f.pos.x, q.z - f.pos.z); return d < weite && (!b || d < b.d) ? { q, d } : b; }, null);
 
     // --- Haltungen ---
     // Knien auf dem rechten Knie vor dem Feuer (k: 0 Stand … 1 unten)
@@ -175,7 +176,7 @@ export default {
     const zielNeu = I.fuegeZielHinzu({ art: 'feueranlegen', id: 'feueranlegen', x: 0, y: -999, z: 0, r: 0, aktiv: false });
     function anlegen(c, q, neu) {
       const S = c.pose, r = c.rechts(), l = 1 - r, fx = Math.sin(f.gier), fz = Math.cos(f.gier);
-      const abbruch = c.gedrueckt || (c.t > 0.25 && Math.hypot(c.stick.x, c.stick.y) > 0.5);
+      const abbruch = c.gedrueckt || (c.t > 0.25 && hyp(c.stick.x, c.stick.y) > 0.5);
       if (c.phase === 'knien') {
         c.setzeText('Abbrechen');
         knie(c, weich(c.t / D.knien));
@@ -283,7 +284,7 @@ export default {
           c.setzeText('Aufstehen');
           if (c.raffer) c.daten.lief = true;
           if (c.daten.rast && c.daten.lief && !c.raffer) { c.daten.rast = false; melde(TX.gerastet, 'gut', 3000); }
-          if (c.gedrueckt || (c.t > 0.4 && Math.hypot(c.stick.x, c.stick.y) > 0.5)) { if (c.raffer) K.tageslauf.abbrechen(); c.setzeText(null); c.weiter('hoch'); }
+          if (c.gedrueckt || (c.t > 0.4 && hyp(c.stick.x, c.stick.y) > 0.5)) { if (c.raffer) K.tageslauf.abbrechen(); c.setzeText(null); c.weiter('hoch'); }
         } else { k = 1 - weich(c.t / D.setzen); if (c.t >= D.setzen) return true; }
         // (mit dem Rücken zum Stein: Das Becken wandert beim Setzen nach hinten auf den Stein, der Blick bleibt zum Feuer)
         S.x = mische(S.x, q.sitzX, k); S.z = mische(S.z, q.sitzZ, k); S.y = mische(S.y, py, k);
@@ -326,7 +327,7 @@ export default {
       const wx = Math.sin(w.windRichtung) * w.windStaerke, wz = Math.cos(w.windRichtung) * w.windStaerke;
       let brennt = false;
       liste.forEach((q, fi) => {
-        q.gruppe.visible = Math.hypot(q.x - kp.x, q.z - kp.z) < C.sichtweite;
+        q.gruppe.visible = hyp(q.x - kp.x, q.z - kp.z) < C.sichtweite;
         const an = q.zustand === 'brennt' && q.gruppe.visible, kraft = q.dorf.kraft * q.wuchs;
         if (an) { brennt = true; q.flamme.scale.setScalar(0.35 + 0.65 * kraft); }
         for (let i = 0; i < RJ; i++) {
@@ -346,7 +347,7 @@ export default {
         if (q.zustand !== 'brennt') continue;
         const r = q.bis - jetzt();
         q.dorf.kraft = klemme(0.3 + 0.7 * (r / C.glutStunden), 0.3, 1);
-        if (r <= 0) { setze(q, 'erloschen'); if (Math.hypot(q.x - f.pos.x, q.z - f.pos.z) < 30) melde(TX.erloschen); K.ereignisse.melde('lagerfeuer', { art: 'erloschen', id: q.id }); }
+        if (r <= 0) { setze(q, 'erloschen'); if (hyp(q.x - f.pos.x, q.z - f.pos.z) < 30) melde(TX.erloschen); K.ereignisse.melde('lagerfeuer', { art: 'erloschen', id: q.id }); }
       }
     }
     function leere() { while (liste.length) entferne(liste[0]); erzwinge = null; }

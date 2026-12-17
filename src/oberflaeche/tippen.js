@@ -5,6 +5,7 @@
 //   wischt, löst nichts aus; der Browser meldet beim Rollen „pointercancel“).
 // Ein Klick über die Tastatur (Eingabe- oder Leertaste auf einem Knopf, detail 0) löst ebenfalls aus.
 import { CONFIG } from '../config.js';
+import { hyp } from '../kern/mathe.js';
 
 const B = () => CONFIG.bedienung || { tippenWeg: 12, tippenMs: 900 };
 
@@ -29,12 +30,12 @@ export function tippbar(wurzel, finde, fn) {
   });
   wurzel.addEventListener('pointermove', (e) => {
     const o = offen.get(e.pointerId);
-    if (o && Math.hypot(e.clientX - o.x, e.clientY - o.y) > B().tippenWeg) offen.delete(e.pointerId);
+    if (o && hyp(e.clientX - o.x, e.clientY - o.y) > B().tippenWeg) offen.delete(e.pointerId);
   });
   wurzel.addEventListener('pointerup', (e) => {
     const o = offen.get(e.pointerId);
     offen.delete(e.pointerId);
-    if (!o || performance.now() - o.t > B().tippenMs || Math.hypot(e.clientX - o.x, e.clientY - o.y) > B().tippenWeg) return;
+    if (!o || performance.now() - o.t > B().tippenMs || hyp(e.clientX - o.x, e.clientY - o.y) > B().tippenWeg) return;
     // (Touch: Das Ziel bleibt das Element der Berührung; Maus: das Element unter dem Zeiger)
     if (finde(e.target) !== o.el || o.el.disabled || !o.el.isConnected) return;
     fn(o.el, e);

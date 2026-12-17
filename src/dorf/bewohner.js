@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { rohr, fuege, faerbe, kachel, forme, kugel, walze, stoffMaterial } from '../figur/gestalt.js';
+import { hyp } from '../kern/mathe.js';
 
 const HAUT = 0xd8a888, WEISS = 0xffffff, LEINEN = 0xd9d2c0, STROH = 0xc9ad68;
 const winkelDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -183,12 +184,12 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
   }
   // Schritt in Richtung eines Punkts; true: angekommen
   function gehe(b, p, dt, f) {
-    const dx = p.x - b.pos.x, dz = p.z - b.pos.z, d = Math.hypot(dx, dz);
+    const dx = p.x - b.pos.x, dz = p.z - b.pos.z, d = hyp(dx, dz);
     if (d < 0.12) { b.tempo = 0; return true; }
     let vx = dx / d, vz = dz / d;
     // Steht die Figur im Weg, weicht der Bewohner seitlich aus
-    const fx = f.x - b.pos.x, fz = f.z - b.pos.z, fd = Math.hypot(fx, fz);
-    if (fd < B.ausweichAb + 0.4 && fx * vx + fz * vz > 0) { const s = Math.sign(vx * fz - vz * fx) || 1, qx = vz * s * 0.9, qz = -vx * s * 0.9; vx += qx; vz += qz; const n = Math.hypot(vx, vz); vx /= n; vz /= n; }
+    const fx = f.x - b.pos.x, fz = f.z - b.pos.z, fd = hyp(fx, fz);
+    if (fd < B.ausweichAb + 0.4 && fx * vx + fz * vz > 0) { const s = Math.sign(vx * fz - vz * fx) || 1, qx = vz * s * 0.9, qz = -vx * s * 0.9; vx += qx; vz += qz; const n = hyp(vx, vz); vx /= n; vz /= n; }
     const schritt = Math.min(d, B.tempo * dt), nx = b.pos.x + vx * schritt, nz = b.pos.z + vz * schritt;
     // (an einem Hindernis gleitet er entlang, statt stehen zu bleiben)
     if (!physik.blockiert(nx, nz, b.pos.y, B.radius)) { b.pos.x = nx; b.pos.z = nz; }
@@ -209,15 +210,15 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
   // f: Position der Figur, kamera: Position der Kamera
   function aktualisiere(dt, f, kamera) {
     if (sprech.rest > 0) { sprech.rest -= dt; if (sprech.rest <= 0) sprech.bewohner = null; }
-    const fern = Math.hypot(kamera.x - M.x, kamera.z - M.z) > CONFIG.dorf.aktivRadius;
+    const fern = hyp(kamera.x - M.x, kamera.z - M.z) > CONFIG.dorf.aktivRadius;
     for (const b of liste) {
-      const m = b.modell, ab = Math.hypot(kamera.x - b.pos.x, kamera.z - b.pos.z), an = !fern && b.nr < anzahl && ab < sicht;
+      const m = b.modell, ab = hyp(kamera.x - b.pos.x, kamera.z - b.pos.z), an = !fern && b.nr < anzahl && ab < sicht;
       b.ziel.aktiv = an;
       if (an !== b.sichtbar) { b.sichtbar = an; m.wurzel.visible = an; }
       if (!an) continue;
       setzeSchatten(m, ab < B.schattenWeite);     // (nur im Nahbereich: Dort fällt der Schatten auf)
       b.haelt = Math.max(0, b.haelt - dt); b.angesprochen = Math.max(0, b.angesprochen - dt);
-      const fx = f.x - b.pos.x, fz = f.z - b.pos.z, fd = Math.hypot(fx, fz), nah = fd < B.blickAb && Math.abs(f.y - b.ziel.y) < 1.5;
+      const fx = f.x - b.pos.x, fz = f.z - b.pos.z, fd = hyp(fx, fz), nah = fd < B.blickAb && Math.abs(f.y - b.ziel.y) < 1.5;
       b.tempo = 0;
       let schlagen = false;
       if (b.haelt > 0) { if (b.art !== 'sitzt') b.zielGier = Math.atan2(fx, fz); }
@@ -227,10 +228,10 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
         if (b.art === 'steht') {
           if (fd < B.ausweichAb && fd > 0.01) {
             const nx = b.pos.x - (fx / fd) * B.tempo * dt, nz = b.pos.z - (fz / fd) * B.tempo * dt;
-            if (Math.hypot(nx - b.heim.x, nz - b.heim.z) < B.ausweichWeg + 0.6 && !physik.blockiert(nx, nz, b.pos.y, B.radius)) { b.pos.x = nx; b.pos.z = nz; b.tempo = B.tempo; }
+            if (hyp(nx - b.heim.x, nz - b.heim.z) < B.ausweichWeg + 0.6 && !physik.blockiert(nx, nz, b.pos.y, B.radius)) { b.pos.x = nx; b.pos.z = nz; b.tempo = B.tempo; }
             b.pos.y = gelaende.hoehe(b.pos.x, b.pos.z); b.ausweich = 2.5;
           } else if (b.ausweich > 0) b.ausweich -= dt;
-          else if (Math.hypot(b.pos.x - b.heim.x, b.pos.z - b.heim.z) > 0.15) gehe(b, b.heim, dt, f);
+          else if (hyp(b.pos.x - b.heim.x, b.pos.z - b.heim.z) > 0.15) gehe(b, b.heim, dt, f);
           else b.zielGier = b.heim.gier;
         }
       } else {
@@ -279,7 +280,7 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
   function stosse(p, y) {
     for (const b of liste) {
       if (!b.sichtbar || Math.abs(b.ziel.y - y) > 1.2) continue;
-      const dx = p.x - b.pos.x, dz = p.z - b.pos.z, d = Math.hypot(dx, dz), r = B.radius + CONFIG.figur.radius - 0.08;
+      const dx = p.x - b.pos.x, dz = p.z - b.pos.z, d = hyp(dx, dz), r = B.radius + CONFIG.figur.radius - 0.08;
       if (d >= r || d < 1e-4) continue;
       const nx = p.x + (dx / d) * (r - d), nz = p.z + (dz / d) * (r - d);
       if (!physik.blockiert(nx, nz, y, 0.1)) { p.x = nx; p.z = nz; }

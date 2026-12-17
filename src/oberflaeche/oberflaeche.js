@@ -6,6 +6,7 @@ import { VERSION, STUFE, CONFIG, BAUSTAND, FASSUNG } from '../config.js';
 import { FELLFARBEN, MAEHNENFARBEN } from '../daten/pferde.js';
 import { richteSymboleEin, SYMBOLE } from './symbole.js';
 import { beiBeruehrung, tippbar, tippe } from './tippen.js';
+import { richtePergamentEin } from './pergament.js';
 
 const STANDARD_STUNDE = CONFIG.zeit.echtSekundenProSpielstunde; // Sekunden, Auslieferungswert
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -22,6 +23,7 @@ function inventarSachen(q) {
 export function erzeugeOberflaeche(wurzel, aktion) {
   wurzel.innerHTML = '';
   richteSymboleEin();
+  richtePergamentEin();
   const hud = h(`<div id="hud" class="versteckt">
     <div id="hud-links"><div id="uhr"></div><div id="umwelt"></div><div id="ausdauer" class="balken" title="Ausdauer"><div id="ausdauer-balken"></div></div>
       <div id="pferd-ausdauer" class="balken versteckt" title="Ausdauer des Pferdes"><div id="pferd-balken"></div><span>Pferd</span></div></div>
@@ -39,7 +41,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     <div id="hinweis" class="versteckt"></div>
     <div id="zeitraffer" class="versteckt"><div>Zeit vergeht …</div><div class="gross" id="zr-uhr"></div><button id="zr-abbrechen" type="button">Abbrechen</button></div>
   </div>`);
-  const diagnose = h('<div id="diagnose" class="versteckt"></div>');
+  const diagnose = h('<div id="diagnose" class="versteckt rollbar"></div>');
   const start = h(`<div id="start" class="schleier"><div class="tafel">
     <h1>Mittelalterspiel <small class="fassung">${FASSUNG}</small></h1>
     <p class="klein">Version ${VERSION} · Stufe ${STUFE}: Dorf und Interaktion (Übungsgelände)<br>Stand: ${BAUSTAND}</p>
@@ -50,7 +52,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       <button id="s-neu" type="button">Neues Spiel</button>
       <button id="s-code" type="button">Spielstand-Code einlesen</button>
     </div>
-    <p class="klein" id="start-tipp">iPad: Über „Teilen“ → „Zum Home-Bildschirm“ läuft das Spiel im Vollbild.</p>
+    <p class="klein" id="start-tipp">iPad: Über „Teilen“ → „Zum Home-Bildschirm“ läuft das Spiel im Vollbild. Das Spiel vom Home-Bildschirm hat einen eigenen, leeren Speicher: Einen in Safari begonnenen Spielstand bringen Sie nur über den Spielstand-Code hinüber (in Safari: Menü → „Spielstand-Code …“ → „Code erzeugen“ und „Kopieren“; auf dem Home-Bildschirm: „Spielstand-Code einlesen“).</p>
   </div></div>`);
   const menue = h('<div id="menue" class="schleier versteckt"><div class="tafel rollbar" id="menue-tafel"></div></div>');
   // Meldungen liegen über allem (Spielbild, Tafeln, Startbildschirm, Spielbrett): Rückmeldungen verschwinden nie
@@ -156,12 +158,32 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     e.preventDefault(); e.stopPropagation();
     aktion('angebot', Number(b.dataset.nr));
   });
-  // Sprechblase über einem Dorfbewohner (Bildschirmkoordinaten)
-  let blaseText = null;
+  // Sicherheitsabstand der Bildschirmränder (Safe-Area; Etappe M2): aus den CSS-Werten gelesen, für Felder, die das
+  // Spiel selbst platziert (Sprechblase, Auswahlfeld der Gespräche)
+  const probe = h('<div id="sicher-probe" aria-hidden="true"></div>');
+  wurzel.appendChild(probe);
+  let sicher = null;
+  function sicherRand() {
+    if (!sicher) {
+      const c = getComputedStyle(probe);
+      sicher = { l: parseFloat(c.paddingLeft) || 0, r: parseFloat(c.paddingRight) || 0, o: parseFloat(c.paddingTop) || 0, u: parseFloat(c.paddingBottom) || 0 };
+    }
+    return sicher;
+  }
+  for (const typ of ['resize', 'orientationchange']) addEventListener(typ, () => { sicher = null; });
+  // Sprechblase über einem Dorfbewohner (Bildschirmkoordinaten); sie bleibt ganz im sicheren Bildbereich
+  let blaseText = null, blaseB = 0, blaseH = 0;
   function setzeSprechblase(text, x = 0, y = 0) {
     const el = $('#sprechblase');
-    if (text !== blaseText) { blaseText = text; el.classList.toggle('versteckt', !text); if (text) el.textContent = text; }
-    if (text) el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
+    if (text !== blaseText) {
+      blaseText = text; el.classList.toggle('versteckt', !text);
+      if (text) { el.textContent = text; blaseB = el.offsetWidth; blaseH = el.offsetHeight; }
+    }
+    if (!text) return;
+    const s = sicherRand(), rand = 8;
+    x = Math.min(Math.max(x, s.l + rand + blaseB / 2), innerWidth - s.r - rand - blaseB / 2);
+    y = Math.min(Math.max(y, s.o + rand + blaseH), innerHeight - s.u - rand);
+    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
   }
   function setzeFackel(an) { $('#k-fackel').classList.toggle('an', an); }
   let letzteUhr = '', letzteAusdauer = -1, letztePferd = -2;
@@ -281,7 +303,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       <div class="zeile"><label for="e-qualitaet">Grafikqualität</label><select id="e-qualitaet">
         <option value="auto">Automatisch</option><option value="einfach">Einfach (schwache Geräte)</option><option value="niedrig">Niedrig</option><option value="mittel">Mittel</option><option value="hoch">Hoch</option></select></div>
       <div class="zeile"><label for="e-laut">Lautstärke</label><input id="e-laut" type="range" min="0" max="1" step="0.05"></div>
-      <div class="zeile"><label for="e-stumm">Ton aus</label><input id="e-stumm" type="checkbox"></div>
+      <div class="zeile"><label for="e-stumm">Ton aus<small class="unter" id="e-ton-hinweis"></small></label><input id="e-stumm" type="checkbox"></div>
       <div class="zeile"><label for="e-empf">Kamera-Empfindlichkeit</label><input id="e-empf" type="range" min="0.4" max="2" step="0.1"></div>
       <div class="zeile"><label for="e-kamerafolgt">Kamera folgt der Blickrichtung</label><input id="e-kamerafolgt" type="checkbox"></div>
       <div class="zeile"><label for="e-figursteuerung">Steuerung nach Blickrichtung der Figur<small class="unter">Stick hoch: vorwärts, runter: rückwärts, zur Seite: drehen</small></label><input id="e-figursteuerung" type="checkbox"></div>
@@ -334,12 +356,15 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   };
   let vomStart = false;
 
+  const INHALT_BREIT = ['menue-haupt', 'steuerung', 'kodex', 'ueber', 'tasche'];
   function zeigeMenue(seite = 'haupt') {
     if (seite === 'zurueck') seite = vomStart ? null : 'haupt';
     if (!seite) { schliesseMenue(); return; }
     if (menueSeite === null) vomStart = !start.classList.contains('versteckt');
     menueSeite = seite;
     tafel.innerHTML = SEITEN[seite]();
+    // (Breite der Tafel nach ihrem Inhalt; ersetzt :has(), das Safari erst ab 15.4 kennt; Etappe M2)
+    tafel.dataset.inhalt = INHALT_BREIT.find((k) => tafel.querySelector('.' + k)) || '';
     tafel.scrollTop = 0;
     menue.classList.remove('versteckt');
     // (vom Startbildschirm aus: Die Seite deckt ihn ganz ab, sein Blatt scheint nicht durch)
@@ -364,9 +389,10 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   // Eigene Einstellung: { name, zeile (HTML einer Zeile mit einem Bedienelement der Kennung e-<name>), standard }
   function registriereEinstellung(def) { eigeneEinstellungen.push(def); }
   // Fortschritt beim Laden der Medien auf dem Startbildschirm (0 … 1)
-  function startFortschritt(anteil) {
+  // (text: Abschnitt des Aufbaus, Etappe M2; ohne Angabe „Das Spiel wird geladen …“)
+  function startFortschritt(anteil, text) {
     $('#start-balken').firstElementChild.style.transform = `scaleX(${Math.max(0, Math.min(1, anteil))})`;
-    if (anteil < 1) $('#start-text').textContent = `Das Spiel wird geladen … ${Math.round(anteil * 100)} %`;
+    if (anteil < 1) $('#start-text').textContent = `${text || 'Das Spiel wird geladen …'} ${Math.round(anteil * 100)} %`;
   }
   function schliesseMenue() { menue.classList.add('versteckt'); menueSeite = null; start.classList.remove('unter-menue'); }
 
@@ -378,6 +404,9 @@ export function erzeugeOberflaeche(wurzel, aktion) {
 
   function fuelleEinstellungen() {
     const e = einstellungen;
+    // (Etappe M2: Hinweis zum Stummschalter des iPads, siehe src/ton/ton.js)
+    const th = $('#e-ton-hinweis');
+    if (th) th.textContent = navigator.audioSession ? 'Der Ton spielt auch, wenn das iPad stumm geschaltet ist; leiser oder aus geht es hier.' : 'Bleibt es still, obwohl der Ton an ist: Ist das Gerät stumm geschaltet (Kontrollzentrum)?';
     $('#e-qualitaet').value = e.qualitaet;
     $('#e-laut').value = e.lautstaerke;
     $('#e-stumm').checked = e.stumm;
@@ -424,7 +453,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     setzeWetterQuelle(fn) { wetterFest = fn; },
     setzeInventarQuelle(fn) { inventarQuelle = fn; }, aktualisiereInventar,
     stick: $('#stick'),
-    meldung, hinweis, verbergeHinweis, meldungen: meldungenEl,
+    meldung, hinweis, verbergeHinweis, meldungen: meldungenEl, sicherRand,
     zeigeStart, zeigeSpiel, startFehler, zeigeMenue, schliesseMenue,
     setzeEinstellungen(e) { einstellungen = e; },
     get menueOffen() { return menueSeite !== null; },

@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { zufallsgenerator } from '../kern/rauschen.js';
 import { erzeugeFeinteilchen, ARTEN } from './_feinteilchen.js';
+import { hyp } from '../kern/mathe.js';
 
 export default {
   id: 'feinheiten',
@@ -132,7 +133,7 @@ export default {
       }
       // Pferd (nur in der Nähe): größere Wolken aus den Nüstern
       const k = K.kam.kamera.position;
-      if (Math.hypot(pz.pos.x - k.x, pz.pos.z - k.z) > A.pferdBis) return;
+      if (hyp(pz.pos.x - k.x, pz.pos.z - k.z) > A.pferdBis) return;
       const eil = klemme(pz.tempo / 9);
       atem.pferd -= dt;
       if (atem.pferd <= 0) { atem.pferd = (A.pferdRuheSek + (A.pferdEilSek - A.pferdRuheSek) * eil) * (0.9 + 0.2 * rnd()); atem.pferdStoss = A.stossSek; }

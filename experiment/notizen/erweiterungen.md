@@ -71,6 +71,7 @@ wendeStandAn, neuesSpiel`.
 | `hand` | Etappe M1: Gegenstand in die rechte Hand genommen bzw. weggesteckt `{ art (oder null), vorher }` |
 | `geste` | Etappe M1: `{ art: 'handschlag' \| 'umarmen', wer, neu, abgelehnt }` |
 | `getrunken` | Etappe M1: `{ wo: 'wasser' }` (am Ufer getrunken) |
+| `grafik` | Etappe M2: `{ art: 'verloren' \| 'wiederhergestellt' }` (Grafikkontext; nach der Rückkehr alles neu zeichnen, was nur einmal in eine Bildfläche gezeichnet wurde) |
 
 ## Eigene Interaktionen (`K.interaktion`)
 
@@ -131,6 +132,11 @@ Zugriff über `K.erweiterungen.tiere` (`tiere`, `verhalten`, `voegel`, `zuwendun
   Formen und Haltungen der Gegenstände in `src/figur/handgegenstaende.js`; `K.figur.hand` (rechts), `K.figur.handLinks`
   (Fackel). Zeit: `K.tageslauf.setzeJahresanteil(a)`, `setzeUhrzeit(h)`, danach `K.zeitSprung()`; Wetter sofort:
   `K.wetter.setzeSofort(art)`. Kamera: `K.kam.zoome(faktor)`, `K.kam.setzeZoom(wert)`, `K.kam.zustand.fernblick`.
+- Etappe M2: `K.ui.sicherRand()` liefert den Sicherheitsabstand der Ränder `{ l, r, o, u }` in Bildpunkten (Safe-Area):
+  Felder, die per Skript platziert werden, halten ihn ein. `K.ui.startFortschritt(anteil, text)`. Menüseiten tragen ihre
+  Breite über `#menue-tafel[data-inhalt]` (erste passende Klasse aus `menue-haupt, steuerung, kodex, ueber, tasche`);
+  kein `:has()` verwenden. `K.grafikKontext.verloren`; `K.ton.wecke()`. Abstände mit `hyp(a, b)` bzw. `hyp3(a, b, c)`
+  aus `src/kern/mathe.js`, nicht mit `Math.hypot` (in Safari langsam).
 
 ## Konfiguration und Daten
 

@@ -1,6 +1,7 @@
 // Figuren (Experiment, Etappe E10): Stoffstruktur der Figuren je Grafikstufe (auf „einfach“ ohne Texturen),
 // Mantel der Spielfigur in Bewegung (Lauf, Ritt, Wind) und Kinder, die am Tag unter der Linde Fangen spielen.
 import { setzeStoff, stoffZustand } from '../figur/gestalt.js';
+import { hyp } from '../kern/mathe.js';
 
 export default {
   id: 'figuren', reihenfolge: 60,
@@ -41,18 +42,18 @@ export default {
       for (let i = 0; i < 10; i++) {
         const w = zufall() * Math.PI * 2, r = Math.sqrt(zufall()) * S.radius, x = M.x + S.x + Math.sin(w) * r, z = M.z + S.z + Math.cos(w) * r;
         if (K.physik.blockiert(x, z, K.gelaende.hoehe(x, z), B.radius)) continue;
-        if (fort && Math.hypot(x - fort.x, z - fort.z) < 3 && i < 7) continue;        // weg vom Fänger
+        if (fort && hyp(x - fort.x, z - fort.z) < 3 && i < 7) continue;        // weg vom Fänger
         return { x, z };
       }
       return { x: k.x, z: k.z };
     }
     function laufe(k, p, tempo, dt) {
-      const dx = p.x - k.x, dz = p.z - k.z, d = Math.hypot(dx, dz);
+      const dx = p.x - k.x, dz = p.z - k.z, d = hyp(dx, dz);
       if (d < 0.25) return true;
       let vx = dx / d, vz = dz / d;
       // Steht die Figur im Weg, weicht das Kind seitlich aus
-      const fx = K.f.pos.x - k.x, fz = K.f.pos.z - k.z, fd = Math.hypot(fx, fz);
-      if (fd < 1.3 && fx * vx + fz * vz > 0) { const s = Math.sign(vx * fz - vz * fx) || 1, qx = vz * s, qz = -vx * s; vx += qx; vz += qz; const n = Math.hypot(vx, vz) || 1; vx /= n; vz /= n; }
+      const fx = K.f.pos.x - k.x, fz = K.f.pos.z - k.z, fd = hyp(fx, fz);
+      if (fd < 1.3 && fx * vx + fz * vz > 0) { const s = Math.sign(vx * fz - vz * fx) || 1, qx = vz * s, qz = -vx * s; vx += qx; vz += qz; const n = hyp(vx, vz) || 1; vx /= n; vz /= n; }
       const weg = Math.min(d, tempo * dt), nx = k.x + vx * weg, nz = k.z + vz * weg, r = B.radius * 0.7;
       if (!K.physik.blockiert(nx, nz, k.y, r)) { k.x = nx; k.z = nz; }
       else if (!K.physik.blockiert(nx, k.z, k.y, r)) k.x = nx;
@@ -63,9 +64,9 @@ export default {
       return false;
     }
     function bewegeKinder(dt) {
-      const f = K.f.pos, nah = Math.hypot(f.x - M.x, f.z - M.z) < K.CONFIG.dorf.aktivRadius, da = nah && draussen();
+      const f = K.f.pos, nah = hyp(f.x - M.x, f.z - M.z) < K.CONFIG.dorf.aktivRadius, da = nah && draussen();
       for (const k of kinder) {
-        const an = da && k.nr < anzahl && Math.hypot(f.x - k.x, f.z - k.z) < sicht;
+        const an = da && k.nr < anzahl && hyp(f.x - k.x, f.z - k.z) < sicht;
         if (an !== k.sichtbar) { k.sichtbar = an; k.modell.wurzel.visible = an; }
         if (!an) continue;
         K.bewohner.setzeSchatten(k.modell, (f.x - k.x) ** 2 + (f.z - k.z) ** 2 < B.schattenWeite ** 2);
@@ -74,7 +75,7 @@ export default {
         if (k.pause <= 0) {
           if (jagt && opfer.sichtbar) {
             // Fangen: Wer gefangen ist, wird zum Fänger und wartet einen Augenblick
-            if (laufe(k, opfer, C.tempoFaenger, dt) || Math.hypot(opfer.x - k.x, opfer.z - k.z) < C.fangAbstand) { faenger = opfer.nr; opfer.pause = 1.6; opfer.ziel = null; k.ziel = neuerPunkt(k, opfer); k.pause = 0.3; }
+            if (laufe(k, opfer, C.tempoFaenger, dt) || hyp(opfer.x - k.x, opfer.z - k.z) < C.fangAbstand) { faenger = opfer.nr; opfer.pause = 1.6; opfer.ziel = null; k.ziel = neuerPunkt(k, opfer); k.pause = 0.3; }
           } else {
             if (!k.ziel) k.ziel = neuerPunkt(k, k.nr < 2 ? kinder[faenger] : null);
             if (laufe(k, k.ziel, k.nr < 2 ? C.tempo : C.tempoBummeln, dt)) { k.ziel = null; if (k.nr >= 2 || zufall() < 0.3) k.pause = C.pauseSek[0] + (C.pauseSek[1] - C.pauseSek[0]) * zufall(); }

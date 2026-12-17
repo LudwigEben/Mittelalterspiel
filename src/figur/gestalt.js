@@ -6,6 +6,7 @@
 // prozedural erzeugte Kacheln; auf der Stufe „einfach“ sind sie abgeschaltet (setzeStoff).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { hyp, hyp3 } from '../kern/mathe.js';
 
 const F1 = new THREE.Color(), F2 = new THREE.Color();
 // Verhältnis Zielfarbe : Grundfarbe (im linearen Farbraum, darf über 1 liegen)
@@ -47,7 +48,7 @@ function glaetteNaht(geo) {
   }
   for (const e of orte.values()) {
     if (e.i.length < 2) continue;
-    const l = Math.hypot(e.x, e.y, e.z) || 1;
+    const l = hyp3(e.x, e.y, e.z) || 1;
     for (const i of e.i) n.setXYZ(i, e.x / l, e.y / l, e.z / l);
   }
 }
@@ -63,7 +64,7 @@ export function rohr(ringe, n = 12, { deckelA = false, deckelE = false, faltenZa
   const uW = Math.max(1, Math.round(umfang / kachelM));
   ringe.forEach((r, i) => {
     const rz = r.rz ?? r.rx, v = ringe[i - 1];
-    if (v) weg += Math.hypot(r.y - v.y, r.rx - v.rx, (r.z || 0) - (v.z || 0));
+    if (v) weg += hyp3(r.y - v.y, r.rx - v.rx, (r.z || 0) - (v.z || 0));
     const [fr, fg, fb] = verhaeltnis(r.farbe, basis, r.f ?? 1);
     for (let j = 0; j <= n; j++) {
       const a = a0 + (j / n) * (a1 - a0), fa = 1 + (r.falten || 0) * Math.sin(a * faltenZahl + (r.phase || 0));
@@ -131,7 +132,7 @@ const MUSTER = {
   // Leder: glatt mit schwacher Narbung
   leder: (x, y, z) => 240 + 7 * Math.sin(x * 0.7 + Math.sin(y * 0.5) * 2) + (z() - 0.5) * 14,
   // Kettengeflecht: Reihen kleiner Ringe, jede zweite Reihe versetzt
-  kette: (x, y) => { const reihe = Math.floor(y / 4), u = ((x + (reihe % 2) * 4) % 8) - 3.5, v = (y % 4) - 1.5, d = Math.hypot(u * 0.62, v * 1.25); return d > 1.35 && d < 2.6 ? 255 : 132; },
+  kette: (x, y) => { const reihe = Math.floor(y / 4), u = ((x + (reihe % 2) * 4) % 8) - 3.5, v = (y % 4) - 1.5, d = hyp(u * 0.62, v * 1.25); return d > 1.35 && d < 2.6 ? 255 : 132; },
   // Steppung des Gambesons: senkrechte Wülste
   steppung: (x, y, z) => 186 + 62 * Math.sin(Math.PI * ((x % 16) + 0.5) / 16) ** 0.6 + (z() - 0.5) * 12,
   // Haar: Strähnen (senkrechte Streifen)

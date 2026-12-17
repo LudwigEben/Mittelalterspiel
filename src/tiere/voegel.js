@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { VOEGEL } from '../daten/tiere.js';
 import { baueVogel, erzeugeHerde } from './gestalt.js';
+import { hyp } from '../kern/mathe.js';
 
 export function erzeugeVoegel(K, wurzel, { rnd, zw }) {
   const C = K.CONFIG.tiere, H = C.himmel, f = K.f, M = K.DORF.mitte;
@@ -48,7 +49,7 @@ export function erzeugeVoegel(K, wurzel, { rnd, zw }) {
 
   function schritt(dt, L) {
     const jz = K.jahr.werte.jahreszeit, bodenY = K.gelaende.hoehe(f.pos.x, f.pos.z), regen = L.regen > 0.5;
-    const amDorf = Math.hypot(f.pos.x - M.x, f.pos.z - M.z) < H.dorfWeite;
+    const amDorf = hyp(f.pos.x - M.x, f.pos.z - M.z) < H.dorfWeite;
     // Starenschwarm im Herbst: zieht alle paar Minuten in gerader Linie über das Land
     const schwarmzeit = VOEGEL.schwarm.jahreszeiten.includes(jz) && L.tag && !regen;
     if (schwarm.aktiv) { schwarm.weg += H.schwarmTempo * dt; if (schwarm.weg > schwarm.laenge || !L.tag) { schwarm.aktiv = false; schwarm.uhr = zw(H.schwarmAlleSek[0], H.schwarmAlleSek[1]); } }
@@ -60,7 +61,7 @@ export function erzeugeVoegel(K, wurzel, { rnd, zw }) {
       if (v.art === 'kraehe' || v.art === 'greif') {
         v.sichtbar = L.tag && !(regen && v.art === 'greif');
         if (!v.sichtbar) continue;
-        if (Math.hypot(v.mitte.x - f.pos.x, v.mitte.z - f.pos.z) > 230) verankere(v);
+        if (hyp(v.mitte.x - f.pos.x, v.mitte.z - f.pos.z) > 230) verankere(v);
         v.a += (v.drall * v.tempo * dt) / v.r;
         // Krähen fliegen unruhige Schleifen, der Bussard zieht gleichmäßige Kreise
         const lose = v.art === 'kraehe' ? 0.3 : 0.05;
@@ -81,7 +82,7 @@ export function erzeugeVoegel(K, wurzel, { rnd, zw }) {
         v.ausschlag = V.ausschlag;
       }
       if (v.neu) { v.neu = false; v.alt.copy(v.pos); continue; }
-      const dx = v.pos.x - v.alt.x, dy = v.pos.y - v.alt.y, dz = v.pos.z - v.alt.z, s = Math.hypot(dx, dz);
+      const dx = v.pos.x - v.alt.x, dy = v.pos.y - v.alt.y, dz = v.pos.z - v.alt.z, s = hyp(dx, dz);
       if (s > 1e-6) {
         const g = Math.atan2(dx, dz); let dg = g - v.gier; while (dg > Math.PI) dg -= Math.PI * 2; while (dg < -Math.PI) dg += Math.PI * 2;
         v.rolle += (Math.max(-0.7, Math.min(0.7, -dg / dt * 0.5)) - v.rolle) * Math.min(1, dt * 3);

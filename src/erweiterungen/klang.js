@@ -11,6 +11,7 @@ import { erzeugeKlang } from '../ton/klang.js';
 import { erzeugeGlockenschlag } from '../ton/glocke.js';
 import { SAETZE, SCHLEIFEN, SCHRITTE, SCHRITT_UNTERGRUND, HUFE, HOFTIERE, HAHN, VOGELRUFE, NACHTRUFE, LADEFOLGE } from '../daten/klang.js';
 import { glattstufe, klemme } from '../kern/rauschen.js';
+import { hyp } from '../kern/mathe.js';
 
 export default {
   id: 'klang',
@@ -64,7 +65,7 @@ export default {
       for (const b of W.baeche || []) {
         for (let i = 0; i < b.punkte.length - 1; i++) {
           const [ax, az] = b.punkte[i], [bx, bz] = b.punkte[i + 1], vx = bx - ax, vz = bz - az;
-          const u = klemme(((px - ax) * vx + (pz_ - az) * vz) / (vx * vx + vz * vz), 0, 1), x = ax + vx * u, z = az + vz * u, d = Math.hypot(px - x, pz_ - z);
+          const u = klemme(((px - ax) * vx + (pz_ - az) * vz) / (vx * vx + vz * vz), 0, 1), x = ax + vx * u, z = az + vz * u, d = hyp(px - x, pz_ - z);
           if (!best || d < best.abstand) best = { x, z, abstand: d };
         }
       }
@@ -74,7 +75,7 @@ export default {
     function uferpunkt(px, pz_) {
       let best = null;
       for (const t of W.teiche || []) {
-        const dx = px - t.x, dz = pz_ - t.z, d = Math.hypot(dx, dz), aussen = Math.max(0, d - t.radius);
+        const dx = px - t.x, dz = pz_ - t.z, d = hyp(dx, dz), aussen = Math.max(0, d - t.radius);
         const p = aussen <= 0 || d < 1e-3 ? { x: px, z: pz_, abstand: 0 } : { x: t.x + (dx / d) * t.radius, z: t.z + (dz / d) * t.radius, abstand: aussen };
         if (!best || p.abstand < best.abstand) best = p;
       }
@@ -209,7 +210,7 @@ export default {
     const glocke = { rest: 0, uhr: 0, gesamt: 0, ort: null, kontext: null };
     if (kapelle) { const p = K.dorf.welt(kapelle, 0, kapelle.t / 2 - 1.2); glocke.ort = { x: p.x, y: kapelle.y0 + (kapelle.first || kapelle.wandH) + 0.6, z: p.z }; }
     let tagAlt = null, nachtUhr = zwischen(C.nacht.alleSek), wiehernUhr = 0;
-    const dorfNah = (weite) => Math.hypot(f.pos.x - DORF.mitte.x, f.pos.z - DORF.mitte.z) < DORF.radius + weite;
+    const dorfNah = (weite) => hyp(f.pos.x - DORF.mitte.x, f.pos.z - DORF.mitte.z) < DORF.radius + weite;
 
     function tierRuf(t) {
       zaehler.hoftier++; zaehler.letztesTier = t.art;

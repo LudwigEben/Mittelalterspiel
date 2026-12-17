@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import './auftraege.css';
 import { SACHEN } from '../daten/gegenstaende.js';
 import { LEUTE, AUFTRAEGE, HANDEL, RUF_STUFEN, TEXTE } from '../daten/auftraege.js';
+import { hyp, hyp3 } from '../kern/mathe.js';
 
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
 const weich = (t) => { t = klemme(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -51,7 +52,7 @@ export default {
     }
     // Freie Sicht zwischen zwei Punkten (Mauern, Stämme und geschlossene Türen verdecken)
     function freieSicht(x0, y0, z0, x1, y1, z1) {
-      const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 0.3);
+      const n = Math.ceil(hyp3(x1 - x0, y1 - y0, z1 - z0) / 0.3);
       for (let i = 1; i < n; i++) { const t = i / n; if (K.physik.punktInHindernis(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t, 0.02)) return false; }
       return true;
     }
@@ -60,7 +61,7 @@ export default {
       let best = null, weit = C.ruf.zeugenWeite;
       for (const b of K.bewohner.liste) {
         if (!b.sichtbar) continue;
-        const d = Math.hypot(b.pos.x - x, b.pos.z - zz);
+        const d = hyp(b.pos.x - x, b.pos.z - zz);
         if (d > weit || !freieSicht(b.pos.x, b.pos.y + 1.5, b.pos.z, x, y + 1.3, zz)) continue;
         weit = d; best = b;
       }
@@ -255,20 +256,21 @@ export default {
     // Lage des Auswahlfelds: über der Sprechblase; fehlt dort der Platz, daneben. Stick und Tasten bleiben frei.
     const HINDERNISSE = ['#stick', '#k-springen', '#k-sprint', '#k-schleichen', '#k-pferd', '#k-aktion', '#hud-links', '#hud-rechts'].map((s) => K.ui.hud.querySelector(s)).filter(Boolean);
     function platziere(dt) {
-      const W = innerWidth, H = innerHeight, b = feld.offsetWidth, hh = feld.offsetHeight, rand = 10, oben = 64;
+      // (Ränder mit Sicherheitsabstand der Safe-Area; Etappe M2)
+      const s = K.ui.sicherRand(), W = innerWidth - s.r, H = innerHeight - s.u, b = feld.offsetWidth, hh = feld.offsetHeight, rand = 10, oben = 64 + s.o, links = rand + s.l;
       const r = blase.classList.contains('versteckt') ? null : blase.getBoundingClientRect();
-      let x = W / 2 - b / 2, y = H * 0.3 - hh / 2;
+      let x = innerWidth / 2 - b / 2, y = innerHeight * 0.3 - hh / 2;
       if (r && r.width) {
         x = r.left + r.width / 2 - b / 2; y = r.top - hh - 8;
         if (y < oben) { y = r.top + r.height / 2 - hh / 2; x = r.right + 10; if (x + b > W - rand) x = r.left - b - 10; }
       }
-      x = klemme(x, rand, W - b - rand); y = klemme(y, oben, Math.max(oben, H - hh - rand));
+      x = klemme(x, links, W - b - rand); y = klemme(y, oben, Math.max(oben, H - hh - rand));
       for (const el of HINDERNISSE) {
         const q = el.getBoundingClientRect();
         if (!q.width || x + b < q.left - 6 || x > q.right + 6 || y + hh < q.top - 6 || y > q.bottom + 6) continue;
-        x = q.left + q.width / 2 < W / 2 ? q.right + 8 : q.left - b - 8;
+        x = q.left + q.width / 2 < innerWidth / 2 ? q.right + 8 : q.left - b - 8;
       }
-      x = klemme(x, rand, W - b - rand);
+      x = klemme(x, links, W - b - rand);
       // (weich nachführen, damit das Feld unter dem Finger nicht springt)
       if (g.x === null) { g.x = x; g.y = y; } else { const k = 1 - Math.exp(-dt * 12); g.x += (x - g.x) * k; g.y += (y - g.y) * k; }
       feld.style.transform = `translate(${Math.round(g.x)}px, ${Math.round(g.y)}px)`;
@@ -345,7 +347,7 @@ export default {
       for (let r = 0; r <= H.bis && gefunden.length < H.stellen; r += 5) for (let i = 0; i < 24 && gefunden.length < H.stellen; i++) {
         const w = (i / 24) * Math.PI * 2 + r * 0.37, x = H.x + Math.sin(w) * r, zz = H.z + Math.cos(w) * r;
         if (gel.untergrund(x, zz) !== 'waldboden' || gel.wassertiefe(x, zz) > 0 || K.physik.blockiert(x, zz, gel.hoehe(x, zz), 0.8)) continue;
-        if (gefunden.some((p) => Math.hypot(p.x - x, p.z - zz) < H.abstand)) continue;
+        if (gefunden.some((p) => hyp(p.x - x, p.z - zz) < H.abstand)) continue;
         gefunden.push({ x, z: zz });
         if (!r) break;
       }
@@ -370,7 +372,7 @@ export default {
     fruechte.visible = false; gruppe.add(fruechte);
     baueStellen();
     // Sichtbarkeit: Früchte nur im Herbst, Sammelstellen nur, solange dort etwas liegt; alles nur in der Nähe
-    const nah = (o) => Math.hypot(o.x - f.pos.x, o.z - f.pos.z) < C.sichtweite;
+    const nah = (o) => hyp(o.x - f.pos.x, o.z - f.pos.z) < C.sichtweite;
     function faerbeBaeume() {
       const an = K.jahr.werte.jahreszeit === 'herbst' && baeume.some(nah);
       if (fruechte.visible !== an) fruechte.visible = an;
@@ -431,7 +433,7 @@ export default {
       }
     }
     function pflegeFaehrte() {
-      if (!beutelDa() || Math.hypot(f.pos.x - F.x, f.pos.z - F.z) > F.sichtAb) return;
+      if (!beutelDa() || hyp(f.pos.x - F.x, f.pos.z - F.z) > F.sichtAb) return;
       if (!tritte.length || tritte[0].staerke < 0.45 || !K.spuren.liste().includes(tritte[tritte.length - 1])) legeFaehrte();
     }
 
@@ -551,8 +553,8 @@ export default {
       if (kennung === 'feuer1') return feuerOrt;
       if (kennung === 'trog') return rel(-12, 12.5);
       if (kennung === 'faehrte') return F;
-      if (kennung === 'holz') { const frei = stellen.filter((t) => t.sache === 'holzscheit' && stelleFrei(t)); return frei.length ? frei.reduce((a, b) => (Math.hypot(b.x - f.pos.x, b.z - f.pos.z) < Math.hypot(a.x - f.pos.x, a.z - f.pos.z) ? b : a)) : null; }
-      if (kennung === 'apfelbaum') return baeume.reduce((a, b) => (Math.hypot(b.x - f.pos.x, b.z - f.pos.z) < Math.hypot(a.x - f.pos.x, a.z - f.pos.z) ? b : a));
+      if (kennung === 'holz') { const frei = stellen.filter((t) => t.sache === 'holzscheit' && stelleFrei(t)); return frei.length ? frei.reduce((a, b) => (hyp(b.x - f.pos.x, b.z - f.pos.z) < hyp(a.x - f.pos.x, a.z - f.pos.z) ? b : a)) : null; }
+      if (kennung === 'apfelbaum') return baeume.reduce((a, b) => (hyp(b.x - f.pos.x, b.z - f.pos.z) < hyp(a.x - f.pos.x, a.z - f.pos.z) ? b : a));
       return null;
     }
     const RICHTUNGEN = ['Süden', 'Südosten', 'Osten', 'Nordosten', 'Norden', 'Nordwesten', 'Westen', 'Südwesten'];
@@ -569,7 +571,7 @@ export default {
       const r = zRichtung, o = an && einst('zielrichtung', false) ? ortVon(schrittVon(a).ort) : null;
       if (richtungAn !== !!o) { richtungAn = !!o; r.classList.toggle('versteckt', !o); }
       if (!o) return;
-      const dx = o.x - f.pos.x, dz = o.z - f.pos.z, d = Math.hypot(dx, dz), gier = K.kam.zustand.gier;
+      const dx = o.x - f.pos.x, dz = o.z - f.pos.z, d = hyp(dx, dz), gier = K.kam.zustand.gier;
       // (Pfeil im Verhältnis zur Blickrichtung der Kamera; dazu Himmelsrichtung und grobe Entfernung)
       const winkel = Math.atan2(-dx * Math.cos(gier) + dz * Math.sin(gier), dx * Math.sin(gier) + dz * Math.cos(gier));
       // (nur bei geänderter Anzeige schreiben: Die Funktion läuft in jedem Bild)
@@ -611,7 +613,7 @@ export default {
         // Gespräch: Der Bewohner bleibt zugewandt, die Sprechblase bleibt stehen; wer weggeht, beendet es
         if (g.b) {
           const sp = K.bewohner.sprech, b = g.b;
-          if (lage.reitet || Math.hypot(f.pos.x - b.pos.x, f.pos.z - b.pos.z) > C.gespraech.weite || (sp.bewohner && sp.bewohner !== b)) schliesse();
+          if (lage.reitet || hyp(f.pos.x - b.pos.x, f.pos.z - b.pos.z) > C.gespraech.weite || (sp.bewohner && sp.bewohner !== b)) schliesse();
           else { b.haelt = Math.max(b.haelt, 0.5); if (sp.bewohner === b) sp.rest = Math.max(sp.rest, 0.5); }
         }
         // Essen: Die Ausdauer kehrt schneller zurück
@@ -626,7 +628,7 @@ export default {
         // Tränken: Das Pferd säuft von selbst am Wasser; an der Tränke im Dorf ebenso
         if (wartetAuf('pferdTrinkt') && !reitet()) {
           const v = K.pferd.verhalten.zustand, t = rel(C.trog.x, C.trog.z);
-          if (!v.traenke && Math.hypot(v.mitte.x - t.x, v.mitte.z - t.z) < v.radius - 2.5) v.traenke = t;
+          if (!v.traenke && hyp(v.mitte.x - t.x, v.mitte.z - t.z) < v.radius - 2.5) v.traenke = t;
           trinkt = v.art === 'trinken' ? trinkt + dt : 0;
           if (trinkt >= C.pferdTrinktSek) { trinkt = 0; melde(TEXTE.pferdTrinkt, 'gut'); ereignis('pferdTrinkt'); }
         }
@@ -643,7 +645,7 @@ export default {
         if (g.b) { feld.classList.toggle('versteckt', !an); if (an) platziere(dt); }
         if (an) zeigeZiel();
         // Der Hirte wendet sich der Figur zu, wenn sie nahe kommt
-        const m = hirte.modell.wurzel, dx = f.pos.x - hirte.pos.x, dz = f.pos.z - hirte.pos.z, d = Math.hypot(dx, dz);
+        const m = hirte.modell.wurzel, dx = f.pos.x - hirte.pos.x, dz = f.pos.z - hirte.pos.z, d = hyp(dx, dz);
         m.visible = d < C.hirte.sichtweite;
         if (m.visible && d < 5) { let w = Math.atan2(dx, dz) - m.rotation.y; w = Math.atan2(Math.sin(w), Math.cos(w)); m.rotation.y += w * Math.min(1, dt * 4); }
         // Eimer in der rechten Hand

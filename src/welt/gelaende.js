@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mitNatur } from '../umwelt/natur.js';
 import { erzeugeRauschen, glattstufe, mische, klemme } from '../kern/rauschen.js';
+import { hyp } from '../kern/mathe.js';
 
 const UFER_BREITE = 5;     // m, Böschung neben dem Bachbett
 const UFER_UEBERSTAND = 0.35;
@@ -12,26 +13,34 @@ function bereiteLinie(punkte) {
   let laenge = 0;
   for (let i = 0; i < punkte.length - 1; i++) {
     const [ax, az] = punkte[i], [bx, bz] = punkte[i + 1];
-    const len = Math.hypot(bx - ax, bz - az);
-    seg.push({ ax, az, bx, bz, len, start: laenge });
+    const dx = bx - ax, dz = bz - az, len = Math.sqrt(dx * dx + dz * dz);
+    // (vorberechnet für abstandZuLinie: Richtung, Kehrwert der quadrierten Länge, umschließendes Rechteck)
+    seg.push({ ax, az, bx, bz, len, start: laenge, dx, dz, inv2: 1 / (len * len),
+      x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) });
     laenge += len;
   }
   return { seg, laenge };
 }
 
+// Abstand zum nächsten Punkt einer Linie (Weg, Bach). Etappe M2: Abschnitte, deren umschließendes Rechteck schon weiter
+// weg liegt als der bisher beste Treffer, werden übersprungen, und es wird mit quadrierten Abständen gerechnet. Das
+// Ergebnis ist dasselbe; der Aufbau des Geländes beim Start wird dadurch deutlich schneller.
 const tmp = { d: 0, t: 0, px: 0, pz: 0, rx: 0, rz: 1 };
 function abstandZuLinie(linie, x, z) {
-  let best = Infinity;
-  for (const s of linie.seg) {
-    const dx = s.bx - s.ax, dz = s.bz - s.az;
-    const u = klemme(((x - s.ax) * dx + (z - s.az) * dz) / (s.len * s.len), 0, 1);
-    const px = s.ax + dx * u, pz = s.az + dz * u;
-    const d = Math.hypot(x - px, z - pz);
-    if (d < best) {
-      best = d; tmp.d = d; tmp.px = px; tmp.pz = pz; tmp.rx = dx / s.len; tmp.rz = dz / s.len;
-      tmp.t = (s.start + s.len * u) / linie.laenge;
-    }
+  const seg = linie.seg;
+  let best = Infinity, bs = null, bu = 0;
+  for (let i = 0; i < seg.length; i++) {
+    const s = seg[i];
+    const ex = x < s.x0 ? s.x0 - x : x > s.x1 ? x - s.x1 : 0, ez = z < s.z0 ? s.z0 - z : z > s.z1 ? z - s.z1 : 0;
+    if (ex * ex + ez * ez >= best) continue;
+    let u = ((x - s.ax) * s.dx + (z - s.az) * s.dz) * s.inv2;
+    u = u < 0 ? 0 : u > 1 ? 1 : u;
+    const qx = x - (s.ax + s.dx * u), qz = z - (s.az + s.dz * u), d2 = qx * qx + qz * qz;
+    if (d2 < best) { best = d2; bs = s; bu = u; }
   }
+  if (!bs) return tmp;
+  tmp.d = Math.sqrt(best); tmp.px = bs.ax + bs.dx * bu; tmp.pz = bs.az + bs.dz * bu; tmp.rx = bs.dx / bs.len; tmp.rz = bs.dz / bs.len;
+  tmp.t = (bs.start + bs.len * bu) / linie.laenge;
   return tmp;
 }
 
@@ -70,7 +79,7 @@ export function erzeugeGelaende(W) {
   function mitEbenen(x, z) {
     let h = natur(x, z);
     for (const e of ebenen) {
-      const d = Math.hypot(x - e.x, z - e.z);
+      const d = hyp(x - e.x, z - e.z);
       if (d < e.radius + e.rand) h = mische(h, e.niveau, 1 - glattstufe(e.radius, e.radius + e.rand, d));
     }
     return h;
@@ -82,7 +91,7 @@ export function erzeugeGelaende(W) {
     const pegel = mische(b.pegelStart, b.pegelEnde, a.t);
     let tiefe = b.tiefe;
     for (const f of b.furten || []) {
-      const fd = Math.hypot(a.px - f.x, a.pz - f.z);
+      const fd = hyp(a.px - f.x, a.pz - f.z);
       tiefe = mische(tiefe, f.tiefe, 1 - glattstufe(f.radius * 0.5, f.radius, fd));
     }
     return { pegel, tiefe };
@@ -99,7 +108,7 @@ export function erzeugeGelaende(W) {
       }
     }
     for (const t of teiche) {
-      const d = Math.hypot(x - t.x, z - t.z);
+      const d = hyp(x - t.x, z - t.z);
       const rr = t.radius + 3;
       if (d < rr + 25) {
         const s = Math.min(d / rr, 1);
@@ -160,7 +169,7 @@ export function erzeugeGelaende(W) {
   function wasserpegel(x, z) {
     let pegel = -Infinity;
     for (const t of teiche) {
-      if (Math.hypot(x - t.x, z - t.z) < t.radius + 3) pegel = Math.max(pegel, t.pegel);
+      if (hyp(x - t.x, z - t.z) < t.radius + 3) pegel = Math.max(pegel, t.pegel);
     }
     for (const b of baeche) {
       const a = abstandZuLinie(b.linie, x, z);
@@ -182,7 +191,7 @@ export function erzeugeGelaende(W) {
   function gewaesser(x, z, weit = 6) {
     let best = weit; gw.art = null;
     teiche.forEach((t, i) => {
-      const d = Math.hypot(x - t.x, z - t.z) - (t.radius + 3);
+      const d = hyp(x - t.x, z - t.z) - (t.radius + 3);
       if (d < best) { best = d; gw.art = 'teich'; gw.index = i; gw.pegel = t.pegel; gw.tiefe = t.tiefe; gw.quer = x; gw.strecke = z; }
     });
     baeche.forEach((b, i) => {
@@ -210,11 +219,11 @@ export function erzeugeGelaende(W) {
   const flaechen = W.flaechen || [];
   function flaeche(x, z) {
     // (kreisförmig mit radius oder rechteckig mit halb: [halbe Breite in x, halbe Länge in z])
-    for (const fl of flaechen) if (fl.halb ? Math.abs(x - fl.x) < fl.halb[0] && Math.abs(z - fl.z) < fl.halb[1] : Math.hypot(x - fl.x, z - fl.z) < fl.radius) return fl.art;
+    for (const fl of flaechen) if (fl.halb ? Math.abs(x - fl.x) < fl.halb[0] && Math.abs(z - fl.z) < fl.halb[1] : hyp(x - fl.x, z - fl.z) < fl.radius) return fl.art;
     return null;
   }
   function inEbene(x, z) {
-    for (const e of ebenen) if (Math.hypot(x - e.x, z - e.z) < e.radius) return true;
+    for (const e of ebenen) if (hyp(x - e.x, z - e.z) < e.radius) return true;
     return false;
   }
 
@@ -226,7 +235,7 @@ export function erzeugeGelaende(W) {
       if (hg.radius > 40 && hg.hoehe > 0) v += 0.3 * Math.exp(-d2 * 2);
     }
     v += glattstufe(W.begehbar - 25, W.begehbar + 10, Math.max(Math.abs(x), Math.abs(z)));
-    for (const e of ebenen) v -= 1 - glattstufe(e.radius + 8, e.radius + 45, Math.hypot(x - e.x, z - e.z));
+    for (const e of ebenen) v -= 1 - glattstufe(e.radius + 8, e.radius + 45, hyp(x - e.x, z - e.z));
     return v;
   }
 
@@ -247,7 +256,7 @@ export function erzeugeGelaende(W) {
     const p = wasserpegel(x, z);
     if (p !== -Infinity && hoehe(x, z) < p + 0.3) return 'ufer';
     gefaelle(x, z, g);
-    if (Math.hypot(g.x, g.z) > 0.8) return 'fels';
+    if (hyp(g.x, g.z) > 0.8) return 'fels';
     if (waldwert(x, z) > W.wald.schwelle + 0.08) return 'waldboden';
     return 'gras';
   }
@@ -277,17 +286,17 @@ export function erzeugeGelaende(W) {
       const aWald = glattstufe(W.wald.schwelle - 0.05, W.wald.schwelle + 0.25, waldwert(x, z));
       c.lerp(FARBEN.waldboden, aWald * 0.85);
       gefaelle(x, z, g);
-      c.lerp(FARBEN.fels, glattstufe(0.6, 0.95, Math.hypot(g.x, g.z)));
+      c.lerp(FARBEN.fels, glattstufe(0.6, 0.95, hyp(g.x, g.z)));
       let aHof = 0, aSand = 0, aMatsch = 0;
       for (const e of ebenen) {
-        const a = 1 - glattstufe(e.radius - 3, e.radius + 4, Math.hypot(x - e.x, z - e.z));
+        const a = 1 - glattstufe(e.radius - 3, e.radius + 4, hyp(x - e.x, z - e.z));
         c.lerp(FARBEN.hof, a); aHof = Math.max(aHof, a);
       }
       const aWeg = 1 - glattstufe(-0.4, 1.6, wegAbstand(x, z));
       c.lerp(FARBEN.weg, aWeg * 0.8);
       for (const fl of flaechen) {
         if (fl.halb) continue;      // rechteckige Flächen (Äcker) zeichnet ihr eigenes Netz
-        const a = 1 - glattstufe(fl.radius - 1.5, fl.radius + 1, Math.hypot(x - fl.x, z - fl.z));
+        const a = 1 - glattstufe(fl.radius - 1.5, fl.radius + 1, hyp(x - fl.x, z - fl.z));
         if (FARBEN[fl.art]) c.lerp(FARBEN[fl.art], a);
         if (fl.art === 'sand') aSand = Math.max(aSand, a); else if (fl.art === 'matsch') aMatsch = Math.max(aMatsch, a);
       }

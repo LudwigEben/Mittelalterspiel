@@ -1,5 +1,5 @@
 /* Tasche (Etappe M1): Gegenstände als Kacheln mit Symbol, Kopfzeile mit Pfennigen bleibt beim Rollen stehen */
-.tafel:has(.tasche) { width: min(720px, 100%); padding: 18px 22px; }
+.tafel[data-inhalt="tasche"] { width: min(720px, 100%); padding: 18px 22px; }
 .tasche .kopf { position: sticky; top: -18px; z-index: 3; display: flex; align-items: center; gap: 14px; margin: -18px -22px 10px; padding: 12px 22px 10px; background: var(--blatt) var(--koernung); border-bottom: 1px solid rgba(140, 42, 26, 0.55); }
 .tasche .kopf h2 { margin: 0; padding: 0; border: 0; }
 .tasche .kopf .summe { margin: 0 auto 0 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

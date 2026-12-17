@@ -159,6 +159,8 @@ export default {
     K.ereignisse.an('texturen', () => { if (K.stufe) wende(K.stufe, K.stufe.name); });
     // (eine Textur wurde in anderer Größe nachgeladen: Bilder der Fernstufe neu zeichnen)
     K.ereignisse.an('medium', (d) => { if (IDS.includes(d.id)) fern.veraltet = true; });
+    // (Etappe M2: Nach einem verlorenen Grafikkontext sind die gezeichneten Bilder der Fernstufe leer: neu zeichnen)
+    K.ereignisse.an('grafik', (d) => { if (d.art === 'wiederhergestellt' && fern.tafeln) fern.veraltet = true; });
 
     return {
       qualitaet: wende,

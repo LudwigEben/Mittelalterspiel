@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { SACHEN } from '../daten/gegenstaende.js';
+import { hyp, hyp3 } from '../kern/mathe.js';
 
 const weich = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const mische = (a, b, t) => a + (b - a) * t;
@@ -130,7 +131,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
         if (Math.abs(dx) > 2 || Math.abs(dz) > 2) continue;
         const dy = t.y - f.pos.y;
         if (dy < -0.7 || dy > (t.art === 'sache' ? 1.3 : I.stockwerk)) continue;
-        const d = Math.hypot(dx, dz);
+        const d = hyp(dx, dz);
         if (d > (t.r || I.reichweite) || (t.art === 'feuer' && fackelAn())) continue;
         if (eigene[t.art] && eigene[t.art].text(t) == null) continue;
         const haus = hausVon(t, li === 0);
@@ -224,7 +225,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     else if (eigene[t.art] && eigene[t.art].anker && eigene[t.art].anker(t, f)) anker = eigene[t.art].anker(t, f);
     else {
       // Gegenstand, Feuer, Bewohner, eigene Arten ohne Anker: zum Ziel drehen, bei Bedarf bis auf Armlänge herangehen
-      const dx = t.x - f.pos.x, dz = t.z - f.pos.z, d = Math.hypot(dx, dz) || 1, soll = t.art === 'sache' ? 0.5 : t.art === 'feuer' ? 1.1 : (eigene[t.art] && eigene[t.art].naehe) || 0.95;
+      const dx = t.x - f.pos.x, dz = t.z - f.pos.z, d = hyp(dx, dz) || 1, soll = t.art === 'sache' ? 0.5 : t.art === 'feuer' ? 1.1 : (eigene[t.art] && eigene[t.art].naehe) || 0.95;
       const weg = d > soll + 0.15 ? d - soll : 0;
       anker = { x: f.pos.x + (dx / d) * weg, z: f.pos.z + (dz / d) * weg, gier: Math.atan2(dx, dz) };
     }
@@ -277,7 +278,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
       const t = z.ziel, m = M(), py = t.sy + 0.1, tief = f.pos.y + m.huefte - py;
       let k = 1;
       if (z.phase === 'runter') { k = weich(z.t / D.setzen); if (z.t >= D.setzen) weiter('halten'); }
-      else if (z.phase === 'halten') { z.text = 'Aufstehen'; if (gedrueckt || (z.t > 0.4 && Math.hypot(E.ex, E.ey) > 0.5)) { z.text = null; weiter('hoch'); } }
+      else if (z.phase === 'halten') { z.text = 'Aufstehen'; if (gedrueckt || (z.t > 0.4 && hyp(E.ex, E.ey) > 0.5)) { z.text = null; weiter('hoch'); } }
       else { k = 1 - weich(z.t / D.aufstehen); if (z.t >= D.aufstehen) return true; }
       stehpose();
       S.x = mische(S.x, t.sx, k); S.z = mische(S.z, t.sz, k); S.y = mische(S.y, py, k);
@@ -332,7 +333,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
         z.text = 'Laden schließen';
         S.neigung = 0.08;
         if (gedrueckt) { z.text = null; z.ego = false; rufe('ego', { an: false }); dorf.setzeOffen(o.id, 0); weiter('zu'); }
-        else if (z.t > 0.4 && Math.hypot(E.ex, E.ey) > 0.5) return true;
+        else if (z.t > 0.4 && hyp(E.ex, E.ey) > 0.5) return true;
       } else { greife(Math.sin(Math.PI * klemme(z.t / KD.ladenDauer, 0, 1))); if (z.t >= KD.ladenDauer) return true; }
       return false;
     },
@@ -340,7 +341,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     // Bett: mit dem Rücken zum Bett auf die Kante setzen, hinlegen, im Zeitraffer bis zum Morgen schlafen, aufstehen
     bett(dt, raffer) {
       const t = z.ziel, l = t.liege, m = M();
-      const ax = f.pos.x - l.x, az = f.pos.z - l.z, ad = Math.hypot(ax, az) || 1;
+      const ax = f.pos.x - l.x, az = f.pos.z - l.z, ad = hyp(ax, az) || 1;
       const kx = l.x + (ax / ad) * 0.3, kz = l.z + (az / ad) * 0.3, py = l.y - 0.02;
       const liegt = z.phase === 'hinlegen' || z.phase === 'schlaeft' || z.phase === 'aufwachen';
       if (!liegt) {
@@ -378,8 +379,8 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     // Leiter: auf die erste Sprosse, steigen (Hände und Füße im Wechsel), oben auf den Boden treten
     leiter(dt) {
       const L = z.ziel.leiter, m = M(), Sp = I.sprosse;
-      const dx = L.oben.x - L.unten.x, dy = L.oben.y - L.unten.y, dz = L.oben.z - L.unten.z, lang = Math.hypot(dx, dy, dz);
-      const ux = dx / lang, uy = dy / lang, uz = dz / lang, fx = Math.sin(L.gier), fz = Math.cos(L.gier), tan = Math.hypot(dx, dz) / dy;
+      const dx = L.oben.x - L.unten.x, dy = L.oben.y - L.unten.y, dz = L.oben.z - L.unten.z, lang = hyp3(dx, dy, dz);
+      const ux = dx / lang, uy = dy / lang, uz = dz / lang, fx = Math.sin(L.gier), fz = Math.cos(L.gier), tan = hyp(dx, dz) / dy;
       const s0 = Sp, s1 = (dy - 0.1) / uy;
       const punkt = (s, aus) => aus.set(L.unten.x + ux * s, L.unten.y + uy * s, L.unten.z + uz * s);
       // Haltung an der Leiter bei Fußhöhe s (Bogenlänge)
@@ -522,7 +523,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     E.ex = e.x; E.ey = e.y;
     z.t += dt;
     if (z.phase === 'hin') {
-      const p = weg.length ? weg[0] : anker, dx = p.x - f.pos.x, dz = p.z - f.pos.z, d = Math.hypot(dx, dz);
+      const p = weg.length ? weg[0] : anker, dx = p.x - f.pos.x, dz = p.z - f.pos.z, d = hyp(dx, dz);
       if (weg.length && d < 0.3) { weg.shift(); z.t = 0; still = 0; return; }
       if (d < I.ankerNah) { weiter('drehen'); return; }
       E.x = 0; E.y = 1; E.tempoMax = Math.min(I.hinTempo, Math.max(0.45, d * 4));

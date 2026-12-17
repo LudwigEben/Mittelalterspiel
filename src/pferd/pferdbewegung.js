@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { klemme, glattstufe, winkelDiff } from '../kern/rauschen.js';
 import { hangTempo, hangKosten } from '../physik/hang.js';
+import { hyp } from '../kern/mathe.js';
 
 export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
   const griffAuf = (art) => (umwelt ? umwelt.griff(art) : 1);
@@ -62,7 +63,7 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
   }
 
   function untergrundHier() {
-    if (Math.hypot(z.pos.x - artX, z.pos.z - artZ) > U.pruefAbstand) {
+    if (hyp(z.pos.x - artX, z.pos.z - artZ) > U.pruefAbstand) {
       art = gelaende.untergrund(z.pos.x, z.pos.z);
       artX = z.pos.x; artZ = z.pos.z;
     }
@@ -98,8 +99,8 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
     if (e) {
       const sg = Math.sin(kameraGier), cg = Math.cos(kameraGier);
       wx = sg * e.y - cg * e.x; wz = cg * e.y + sg * e.x;
-      staerke = Math.min(1, Math.hypot(e.x, e.y));
-      if (staerke > 0.01) { const l = Math.hypot(wx, wz); wx /= l; wz /= l; }
+      staerke = Math.min(1, hyp(e.x, e.y));
+      if (staerke > 0.01) { const l = hyp(wx, wz); wx /= l; wz /= l; }
     }
     // Zurücktreten (Etappe M1): langsam rückwärts, ohne zu lenken; erst aus dem Stand
     const zurueck = !!(e && e.zurueck) && !z.anhalten && !z.schwimmt && !sprung && (z.rueckwaerts || z.tempo < 0.15);
@@ -231,7 +232,7 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
     if (!z.schwimmt && !sprung && z.tempo > 0) {
       const vx = nx + fx * P.kreisAbstand * rich, vz = nz + fz * P.kreisAbstand * rich;
       gelaende.gefaelle(vx, vz, g);
-      const n = Math.hypot(g.x, g.z);
+      const n = hyp(g.x, g.z);
       if (n > maxSteigung && (g.x * fx + g.z * fz) * rich > 0) { nx = z.pos.x; nz = z.pos.z; z.gesperrt = 'steil'; }
     }
     // Rand des Geländes
@@ -288,7 +289,7 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
     // Gangart nach dem tatsächlichen Tempo
     const v = z.tempo;
     z.gang = z.schwimmt ? 'schwimmen' : v < 0.1 ? 'stand' : z.rueckwaerts || v < (P.schritt + P.trab) / 2 ? 'schritt' : v < (P.trab + P.galopp) / 2 ? 'trab' : 'galopp';
-    z.strecke += Math.hypot(z.pos.x - altX, z.pos.z - altZ);
+    z.strecke += hyp(z.pos.x - altX, z.pos.z - altZ);
 
     // Ausdauer: Schritt und Trab kosten nichts, nur Galopp (bergauf mehr), schwieriger Untergrund und Schwimmen
     let kosten = 0;

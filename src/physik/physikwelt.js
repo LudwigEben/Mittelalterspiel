@@ -4,6 +4,7 @@
 //   Gegenstände (Kisten, Fässer, Wurfgegenstände) mit ihnen zusammenstoßen.
 import * as CANNON from 'cannon-es';
 import { CONFIG } from '../config.js';
+import { hyp } from '../kern/mathe.js';
 
 const ZELLE = 8; // m, Raster für die Suche
 
@@ -35,7 +36,7 @@ export function erzeugePhysikwelt(gelaende) {
   // aus: der Körper ist vorübergehend abgeschaltet (offene Tür)
   function quader({ x, z, y0, y1, hx, hz, dreh = 0, cannonKoerper = true, decke = false }) {
     const k = { typ: 'quader', x, z, y0, y1, hx, hz, cos: Math.cos(dreh), sin: Math.sin(dreh), decke, aus: false };
-    trageEin(k, Math.hypot(hx, hz) + 0.5);
+    trageEin(k, hyp(hx, hz) + 0.5);
     if (cannonKoerper) {
       const b = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(hx, (y1 - y0) / 2, hz)) });
       b.position.set(x, (y0 + y1) / 2, z);
@@ -89,7 +90,7 @@ export function erzeugePhysikwelt(gelaende) {
         let nx = 0, nz = 0, tiefe = 0;
         const dx = p.x - k.x, dz = p.z - k.z;
         if (k.typ === 'zylinder') {
-          const d = Math.hypot(dx, dz), rr = k.r + radius;
+          const d = hyp(dx, dz), rr = k.r + radius;
           if (d >= rr) continue;
           if (d < 1e-5) { nx = 1; nz = 0; } else { nx = dx / d; nz = dz / d; }
           tiefe = rr - d;
@@ -97,7 +98,7 @@ export function erzeugePhysikwelt(gelaende) {
           const lx = dx * k.cos - dz * k.sin, lz = dx * k.sin + dz * k.cos;
           const cx = Math.max(-k.hx, Math.min(k.hx, lx)), cz = Math.max(-k.hz, Math.min(k.hz, lz));
           let ex = lx - cx, ez = lz - cz;
-          const d = Math.hypot(ex, ez);
+          const d = hyp(ex, ez);
           if (d >= radius) continue;
           if (d > 1e-5) { ex /= d; ez /= d; tiefe = radius - d; }
           else {

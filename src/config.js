@@ -1,7 +1,7 @@
 // Zentrale Konfiguration: alle Stellschrauben des Spiels an einer Stelle.
 // Spielinhalte (Orte, Hindernisse, Texte) stehen in src/daten/.
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 export const STUFE = '4a';
 export const SPIELSTAND_VERSION = 5;
 // Experiment (getrennte Fassung neben dem Hauptspiel): eigene Kennung, eigenes Format der Spielstand-Codes
@@ -666,24 +666,34 @@ export const CONFIG = {
       // texturen: größte Kantenlänge der Texturen (0 = keine); anisotropie; nachbearbeitung (0/1);
       // schattenTakt: jedes wievielte Bild die Schatten neu berechnet werden; wasser, vegetation: Detailgrad 0–2
       einfach: { name: 'einfach', sichtweite: 150, schatten: 0,    schattenRadius: 0,  pixel: 0.85, pflanzen: 500,  partikel: 250,  texturen: 0,    anisotropie: 1, nachbearbeitung: 0, schattenTakt: 1, wasser: 0, vegetation: 0 },
-      niedrig: { name: 'niedrig', sichtweite: 190, schatten: 0,    schattenRadius: 0,  pixel: 1.0,  pflanzen: 1200, partikel: 500,  texturen: 512,  anisotropie: 2, nachbearbeitung: 0, schattenTakt: 1, wasser: 1, vegetation: 1 },
+      // (pixelRetina, Etappe M2: auf Bildschirmen mit doppelter Pixeldichte etwas feiner, damit die Kanten nicht grob wirken;
+      // echte Kantenglättung ließe sich nur beim Anlegen der Grafik wählen und gälte dann für alle Stufen)
+      niedrig: { name: 'niedrig', sichtweite: 190, schatten: 0,    schattenRadius: 0,  pixel: 1.0,  pixelRetina: 1.25, pflanzen: 1200, partikel: 500,  texturen: 512,  anisotropie: 2, nachbearbeitung: 0, schattenTakt: 1, wasser: 1, vegetation: 1 },
       mittel:  { name: 'mittel',  sichtweite: 300, schatten: 1024, schattenRadius: 36, pixel: 1.5,  pflanzen: 4500, partikel: 1200, texturen: 1024, anisotropie: 4, nachbearbeitung: 0, schattenTakt: 2, wasser: 1, vegetation: 1 },
       hoch:    { name: 'hoch',    sichtweite: 430, schatten: 2048, schattenRadius: 60, pixel: 2.0,  pflanzen: 9000, partikel: 2200, texturen: 1024, anisotropie: 8, nachbearbeitung: 1, schattenTakt: 1, wasser: 2, vegetation: 2 },
     },
     reihenfolge: ['einfach', 'niedrig', 'mittel', 'hoch'],
     start: 'mittel',
-    startTablet: 'niedrig',   // Touch-Geräte beginnen ohne gemerkte Stufe darunter und stufen sich hoch (Experiment)
+    startTablet: 'mittel',    // Touch-Geräte ohne gemerkte Stufe beginnen hier und stufen sich hoch (Etappe M2: vorher „niedrig“)
     auto: {
       zielTablet: 30,       // Bilder pro Sekunde
       zielComputer: 60,
       messfensterSek: 3,
       hochNachSek: 12,      // so lange muss die Bildrate komfortabel sein, bevor hochgestuft wird
-      sperreNachAbstufungSek: 180,
-      langsamBilder: 3,     // so viele Bilder in Folge über einer halben Sekunde stufen sofort ab (Experiment)
-      ruheNachWechselSek: 3, // so lange ruht die Messung nach einem Stufenwechsel (Experiment)
+      sperreNachAbstufungSek: 90,
+      langsamBilder: 5,     // so viele Bilder in Folge über langsamAbSek stufen sofort ab (Experiment; Etappe M2: 5 statt 3)
+      langsamAbSek: 0.6,
+      ruheNachWechselSek: 6, // so lange ruht die Messung nach einem Stufenwechsel (neue Shader, Texturen; Etappe M2: 6 statt 3)
       ruheHoechstSek: 12,   // so lange ruht sie höchstens, während Medien nachgeladen werden
+      startRuheSek: 12,     // so lange ruht sie nach dem Spielbeginn (Aufbau, erste Shader)
+      schlechtFenster: 2,   // so viele Messfenster in Folge unter dem Ziel, bevor abgestuft wird (ein einzelner Ruckler stuft nicht ab)
     },
   },
+
+  // Verlorener Grafikkontext (Etappe M2): so lange nach dem Verlust (sichtbare Seite) erscheint „Neu laden“
+  grafikKontext: { meldungNachMs: 4000 },
+  // Start (Etappe M2): so lange wartet die Ladeanzeige höchstens auf das erste gezeichnete Bild
+  ladung: { erstesBildHoechstMs: 15000 },
 
   speichern: {
     // eigene Schlüssel: Experiment und Hauptspiel teilen sich im Browser dieselbe Herkunft und dürfen sich
@@ -694,7 +704,8 @@ export const CONFIG = {
     erinnerungMinuten: 30,
   },
 
-  ton: { lautstaerke: 0.7 },
+  // sitzung: Wiedergabe-Sitzung in Safari (iPadOS 16.4 und neuer): 'playback' spielt auch bei stumm geschaltetem Gerät
+  ton: { lautstaerke: 0.7, sitzung: 'playback' },
   // Geräusche der Umwelt (Pegel 0 … 1)
   umweltton: { schritt: 0.5, donner: 0.9, wind: 0.5, regen: 0.35, bach: 0.22, vogel: 0.08, vogelAlleSek: [3, 12], bachWeite: 26 },
   dorfton: { tuer: 0.5, truhe: 0.4, laden: 0.35, feuer: 0.3, hammer: 0.5, brunnen: 0.4 },

@@ -32,7 +32,7 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | Z | Abschluss | Gegenprüfung, Leistungsvergleich, EXPERIMENT.md, CREDITS.md, Bericht | fertig, gekürzt |
 | M0 | Vorbereitung | Ausgangsstand prüfen, Auftrag ablegen, Modellwechsel in EXPERIMENT.md, Plan ergänzen | fertig |
 | M1 | Bedienung und Steuerung | Tasche und Aktionsknopf, Aktionsregister, Zoom, figurbezogene Steuerung, Menü „Zeit und Wetter“, Kodex-Erklärung, offene Bedienungsbefunde | fertig (0.5.0) |
-| M2 | Robustheit auf dem iPad | Grafikkontext, Ton nach Unterbrechung, Home-Bildschirm, Automatik, Startzeit, Speicherabfall | offen |
+| M2 | Robustheit auf dem iPad | Grafikkontext, Ton nach Unterbrechung, Home-Bildschirm, Automatik, Startzeit, Speicherabfall | fertig (0.6.0) |
 | M3 | Fehler an Figur, Pferd, Tieren und Kindern | Mantel, Greifsystem, Ausstieg aus dem Wasser, Doppeltreppe, Aufsitzen, Zügel, Kinder, Tiere, Aufträge, Laub | offen |
 | M4 | Licht, Wasser und weiche Übergänge | Feuerlicht, Bachbett, Überblendung der Detailstufen, Ufer- und Ackerrand | offen |
 | M5 | Tätigkeiten mit Sinn | Lagerfeuer, Trinken, Pferd trinkt, Brunnen, Hunde | offen |

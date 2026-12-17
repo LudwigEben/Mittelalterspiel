@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { kurztonVon } from '../ton/kurzton.js';
 import { PFERDETEXTE as TX } from '../daten/taetigkeiten.js';
+import { hyp } from '../kern/mathe.js';
 
 export default {
   id: 'pferdruf', reihenfolge: 125,
@@ -14,7 +15,7 @@ export default {
     const zustand = { pfiffe: 0, letzter: null };
     let pause = 0, zeit = 0;
     const frei = () => K.reiten.zustand.zustand === 'frei';
-    const abstand = () => Math.hypot(pz.pos.x - f.pos.x, pz.pos.z - f.pos.z);
+    const abstand = () => hyp(pz.pos.x - f.pos.x, pz.pos.z - f.pos.z);
 
     // --- Pfiff ---
     function pfeife() {
@@ -41,7 +42,7 @@ export default {
       if (o.art !== 'anbinde') continue;
       const x = K.DORF.mitte.x + o.x, z = K.DORF.mitte.z + o.z, dreh = o.dreh || 0;
       // Standplatz: quer zum Balken, auf der Seite ohne Tränke (der Trog steht in den Daten dicht daneben)
-      const trog = (K.DORF.aussen || []).find((t) => t.art === 'trog' && Math.hypot(t.x - o.x, t.z - o.z) < 3);
+      const trog = (K.DORF.aussen || []).find((t) => t.art === 'trog' && hyp(t.x - o.x, t.z - o.z) < 3);
       let nx = Math.sin(dreh), nz = Math.cos(dreh);
       if (trog && (trog.x - o.x) * nx + (trog.z - o.z) * nz > 0) { nx = -nx; nz = -nz; }
       const y = K.gelaende.hoehe(x, z);
@@ -61,7 +62,7 @@ export default {
     // (Etappe M1: nur anbieten, wenn der Weg zum Standpunkt am Balken frei ist; von der anderen Seite des Balkens aus
     // käme die Figur nicht hin, und der Ablauf bräche wirkungslos ab)
     const wegFrei = (a) => {
-      const l = Math.hypot(a.x - f.pos.x, a.z - f.pos.z), n = Math.max(1, Math.ceil(l / 0.25));
+      const l = hyp(a.x - f.pos.x, a.z - f.pos.z), n = Math.max(1, Math.ceil(l / 0.25));
       for (let i = 1; i <= n; i++) if (K.physik.blockiert(f.pos.x + ((a.x - f.pos.x) * i) / n, f.pos.z + ((a.z - f.pos.z) * i) / n, f.pos.y, 0.12)) return false;
       return true;
     };
@@ -72,7 +73,7 @@ export default {
         if (!wegFrei(ziel.balken.anker)) return null;
         if (gebunden === ziel.balken) return 'Pferd losbinden';
         if (gebunden || pz.schwimmt) return null;
-        return Math.hypot(pz.pos.x - ziel.balken.x, pz.pos.z - ziel.balken.z) < C.bindeWeite && pz.tempo < 0.4 ? 'Pferd anbinden' : null;
+        return hyp(pz.pos.x - ziel.balken.x, pz.pos.z - ziel.balken.z) < C.bindeWeite && pz.tempo < 0.4 ? 'Pferd anbinden' : null;
       },
       anker: (ziel) => ziel.balken.anker,
       ablauf(c) {
@@ -89,7 +90,7 @@ export default {
         if (c.t >= C.dauer * 0.55 && !c.daten.getan) {
           c.daten.getan = true;
           if (c.daten.los) { binde(null); K.ui.meldung(TX.geloest, '', 2500); }
-          else if (Math.hypot(pz.pos.x - b.x, pz.pos.z - b.z) < C.bindeWeite + 1) { binde(b); K.ui.meldung(TX.gebunden, 'gut', 3500); }
+          else if (hyp(pz.pos.x - b.x, pz.pos.z - b.z) < C.bindeWeite + 1) { binde(b); K.ui.meldung(TX.gebunden, 'gut', 3500); }
           if (K.speichere) K.speichere('auto');
         }
         return c.t >= C.dauer;
@@ -109,7 +110,7 @@ export default {
     function spanne(netz, von, bis) { netz.position.copy(von); netz.lookAt(bis); netz.scale.set(1, 1, Math.max(0.01, von.distanceTo(bis))); }
     function bild(dt) {
       zeit += dt;
-      const an = !!gebunden && Math.hypot(pz.pos.x - K.kam.kamera.position.x, pz.pos.z - K.kam.kamera.position.z) < 90;
+      const an = !!gebunden && hyp(pz.pos.x - K.kam.kamera.position.x, pz.pos.z - K.kam.kamera.position.z) < 90;
       for (const s of strick) s.visible = an;
       if (an) {
         const b = gebunden, kopf = K.pferd.modell.kopf, k = K.pferd.modell.massstab || 1;
@@ -137,7 +138,7 @@ export default {
         const b = Number.isInteger(d.gebunden) ? balken[d.gebunden] : null;
         gebunden = null; V.binde(null);
         // (nur wenn das Pferd auch wirklich am Balken steht und niemand im Sattel sitzt)
-        if (b && frei() && Math.hypot(pz.pos.x - b.x, pz.pos.z - b.z) < C.bindeWeite) { gebunden = b; V.binde(b.platz); }
+        if (b && frei() && hyp(pz.pos.x - b.x, pz.pos.z - b.z) < C.bindeWeite) { gebunden = b; V.binde(b.platz); }
         pause = 0;
       },
     };

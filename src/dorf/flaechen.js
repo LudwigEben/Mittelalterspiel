@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { NATUR } from '../umwelt/natur.js';
 import { FLAECHEN, FLAECHEN_RASTER } from '../daten/dorfflaechen.js';
+import { hyp } from '../kern/mathe.js';
 
 const LAGEN = Object.keys(FLAECHEN).length;
 const farben = {};
@@ -47,7 +48,7 @@ export function belege(geo, farbe, ton = 1, o = {}) {
       else if (o.voll) { u = (px - o.voll[0]) / o.voll[2]; v = (py - o.voll[1]) / o.voll[3]; }
       else {
         // Projektion entlang der Flächennormale: u waagrecht in der Fläche, v nach oben bzw. den Hang hinauf
-        const l = Math.hypot(nx, nz), tx = l < 0.3 ? 1 : nz / l, tz = l < 0.3 ? 0 : -nx / l;
+        const l = hyp(nx, nz), tx = l < 0.3 ? 1 : nz / l, tz = l < 0.3 ? 0 : -nx / l;
         u = (px * tx + pz * tz) / m + vu;
         v = (px * ny * tz + py * (nz * tx - nx * tz) - pz * ny * tx) / m + vv;
       }
