@@ -76,6 +76,8 @@ export default {
       q.zielMitte = I.fuegeZielHinzu({ art: 'lagerfeuer', id: q.id, x, y, z, r: 1.7, vorrang: 0.3, q, aktiv: false });
       q.zielFackel = I.fuegeZielHinzu({ art: 'feuer', id: `${q.id}-fackel`, x, y, z, r: 1.7, feuer: q.dorf, aktiv: false });
       q.zielSitz = I.fuegeZielHinzu({ art: 'lagerrast', id: `${q.id}-sitz`, x: q.sitzX, y: q.sitzY, z: q.sitzZ, r: 1.1, vorrang: 0.5, q, aktiv: false });
+      // (solange es brennt, steht es im Weg: Figur und Pferd laufen nicht durch die Flammen)
+      q.koerper = K.physik.zylinder({ x, z, r: 0.4, y0: y - 0.3, y1: y + 0.75 }); q.koerper.aus = true;
       liste.push(q);
       setze(q, zustand);
       return q;
@@ -85,7 +87,7 @@ export default {
       q.zustand = zustand;
       const brennt = zustand === 'brennt', i = K.dorf.feuer.indexOf(q.dorf);
       if (brennt && i < 0) K.dorf.feuer.push(q.dorf); else if (!brennt && i >= 0) K.dorf.feuer.splice(i, 1);
-      q.flamme.visible = brennt;
+      q.flamme.visible = brennt; q.koerper.aus = !brennt;
       q.zielMitte.aktiv = zustand !== 'geschichtet'; q.zielFackel.aktiv = brennt; q.zielSitz.aktiv = zustand !== 'geschichtet';
       if (vorher !== zustand && zustand !== 'geschichtet') erneuereGestalt(q, 3);
     }

@@ -61,6 +61,10 @@ wendeStandAn, neuesSpiel`.
 | `auftrag` | Etappe E8: `{ art: 'angenommen' \| 'schritt' \| 'erledigt', id }` |
 | `ruf`, `handel`, `gegessen` | Etappe E8: `{ ruf, stufe }`, `{ art: 'kauf' \| 'verkauf', sache, preis }`, `{ art }` |
 | `tier` | Etappe E6: `{ art: 'gestreichelt' \| 'gefuettert', tier (Kennung oder 'pferd'), gabe }` |
+| `lagerfeuer` | Etappe E9: `{ art: 'entzuendet' \| 'genaehrt' \| 'erloschen', id }` |
+| `pferd` | Etappe E9: `{ art: 'pfiff', ergebnis: 'ok' \| 'fern' \| 'weg' \| 'nah' \| 'angebunden' }`, `{ art: 'angebunden' \| 'losgebunden' }` |
+| `fang`, `gebraten` | Etappe E9: `{ art (Fischart), wo: 'teich' \| 'bach' }`, `{ art: 'fisch' }` |
+| `muehle`, `glocke` | Etappe E9: `{ art: 'beginn' \| 'ende', sieger (1 Spieler, 2 Gegner, 3 unentschieden), einsatz }`, `{ art: 'gelaeutet' }` |
 
 ## Eigene Interaktionen (`K.interaktion`)
 
@@ -78,7 +82,8 @@ K.interaktion.entferneZiel(ziel);
 
 Ein Ziel mit `vorrang: 1` schiebt sich vor benachbarte Ziele (z. B. vor Sitze am selben Feuer). `K.bewohner.sage(b,
 text)` zeigt einen eigenen Satz in der Sprechblase; `K.bewohner.baueFigur(daten)` baut eine weitere Platzhalterfigur.
-Gegenstände (`src/daten/gegenstaende.js`): `essbar` (Knopf „Essen“ im Inventar), `fest` (lässt sich nicht ablegen).
+Gegenstände (`src/daten/gegenstaende.js`): `essbar` (Knopf „Essen“ im Inventar), `fest` (lässt sich nicht ablegen),
+`nutzen: [aktion, text]` (eigener Knopf im Inventar, löst `aktion(name, art)` der Erweiterungen aus).
 Aufträge, Leute, Preise und Rufstufen: `src/daten/auftraege.js`; Zustand über `K.erweiterungen.auftraege.zustand`.
 
 `c`: `ziel, f, dt, t` (Zeit in der Phase), `phase, weiter(name), gedrueckt` (Bedienelement gedrückt), `stick {x, y},

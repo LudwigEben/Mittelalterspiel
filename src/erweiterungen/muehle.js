@@ -122,7 +122,7 @@ export default {
         const w = partie ? partie.feld[i] : 0, l = partie && partie.letzter;
         b.className = `punkt${w ? ` s${w}` : ''}${i === gewaehlt ? ' wahl' : ''}${ziele.has(i) ? ' ziel' : ''}${nimm.has(i) ? ' nimm' : ''}${l && l.wer === 2 && l.nach === i && modus === 'spiel' ? ' neu' : ''}`;
       });
-      const vorrat = (wer) => `<i></i> ${wer === 1 ? 'Sie' : name}: ${M.zahl(partie, wer)} auf dem Brett${partie.hand[wer] ? `, ${partie.hand[wer]} in der Hand` : ''}`;
+      const vorrat = (wer) => `<i></i> ${wer === 1 ? 'Sie' : name}: ${M.zahl(partie, wer)} gesetzt${partie.hand[wer] ? `, ${partie.hand[wer]} in der Hand` : ''}`;
       feld.querySelector('.vorrat .a').innerHTML = partie ? vorrat(1) : '';
       feld.querySelector('.vorrat .b').innerHTML = partie ? vorrat(2) : '';
       knoepfe.textContent = '';
