@@ -22,7 +22,7 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | E6 | Tiere | Hoftiere und Wild mit Verhalten und Fährten, Vogelschwärme | fertig |
 | E7 | Kodex | Einträge durch Entdecken, mit Quellenstatus | fertig |
 | E8 | Aufträge und Ruf | kleine Aufträge im Dorf, Journal, Belohnung, Eigentum | fertig |
-| E9 | Tätigkeiten | Lagerfeuer anlegen, Angeln, Mühle (Brettspiel), Pferd rufen und füttern | offen |
+| E9 | Tätigkeiten | Lagerfeuer anlegen, Pferd rufen und anbinden, Angeln und Braten, Mühle (Brettspiel), Glocke läuten | fertig |
 | E10 | Figuren | glattere Figur, Stoffstruktur, Pferd mit Sattel, Bewohner in Tracht der Zeit | fertig |
 | E11 | Oberfläche und Musik | Pergament-Optik, Schrift, Melodien der Zeit | offen |
 | E12 | Himmel und Wetter | Höhennebel, Regenbogen, Glühwürmchen, fallendes Laub | offen |

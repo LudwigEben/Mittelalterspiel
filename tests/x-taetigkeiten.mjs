@@ -114,7 +114,7 @@ try {
     pruefe('Holz nachlegen (am Feuer und über das Inventar) verlängert die Brenndauer bis zur Höchstdauer', b.nachZiel && b.nachText === 'Holz nachlegen' && b.restNach > 5.5 && b.holzNach === 2 && b.restInv > 8.5 && b.holzInv === 1 && b.zahl === 1 && b.voll, `Rest ${b.restNach.toFixed(2)} → ${b.restInv.toFixed(2)} h`);
 
     // Nacht: Aufnahme, rasten am Feuer, niederbrennen, neu entfachen, zwei Feuer, Spielstand
-    await z(seite, () => { const s = window.__spiel, q = s.erweiterungen.lagerfeuer.liste[0]; s.fackel.setze(false); s.tageslauf.setzeStunden(22.5); q.bis = 22.5 + 6; s.setzeUmweltSofort(); window.T.stelle(q.x - 2.4, q.z - 1.6, 0.9); s.kam.zustand.neigung = -0.12; });
+    await z(seite, () => { const s = window.__spiel, q = s.erweiterungen.lagerfeuer.liste[0]; s.fackel.setze(false); s.tageslauf.setzeStunden(22.5); q.bis = 22.5 + 6; s.setzeUmweltSofort(); window.T.stelle(q.x - 1.5, q.z + 0.6, 1.2); s.kam.zustand.gier = 2.6; s.kam.zustand.neigung = -0.16; s.ui.setzeFackel(false); });
     await aufnahme(seite, 'x9-02-feuer-nacht');
     await aufnahme(seite, 'x9-03-feuer-nacht-hoch', 'hoch');
     const c = await z(seite, () => {
@@ -505,6 +505,50 @@ try {
 
   pruefe('keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();
+
+  // ======================= Tablet: Brettspiel und Knöpfe bei gehaltenem Stick =======================
+  if (will('tablet')) {
+    console.log('\n— Tablet: Mühlebrett und Bedienelemente bei gehaltenem Stick —');
+    const t = await oeffne({ touch: true, breite: 1024, hoehe: 768, umwelt: true });
+    const ts = t.seite, cdp = await t.kontext.newCDPSession(ts);
+    const touch = (type, punkte) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: punkte.map(([x, y, id]) => ({ x, y, id })) });
+    const mitte = (sel) => z(ts, (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+    await ts.tap('#s-neu'); await ts.tap('#b-start');
+    await z(ts, HILFEN);
+    await z(ts, () => { const s = window.__spiel, T = window.T, e = s.erweiterungen.muehle; s.tageslauf.setzeStunden(11); s.setzeUmweltSofort(); T.stelle(e.sitz.x + 0.9, e.sitz.z - 0.5, Math.atan2(-0.9, 0.5)); T.warteAuf('muehle', 4); s.aktion('aktion'); T.weiter(6, () => T.phase() === 'spiel'); s.simuliere(0.2); });
+    await warte(800);
+    const tf = await z(ts, () => {
+      const f = document.querySelector('#muehle'), r = f.getBoundingClientRect();
+      const frei = ['#stick', '#k-springen', '#k-sprint', '#k-schleichen', '#k-aktion', '#k-fackel', '#k-sicht', '#k-menue', '#k-pfiff'].filter((q) => { const el = document.querySelector(q); if (!el) return false; const o = el.getBoundingClientRect(); return o.width && !(r.right < o.left || r.left > o.right || r.bottom < o.top || r.top > o.bottom); });
+      const pt = [...f.querySelectorAll('.punkt')].map((b) => b.getBoundingClientRect()), kn = [...f.querySelectorAll('.knoepfe button')].map((b) => b.getBoundingClientRect());
+      return { sichtbar: !f.classList.contains('versteckt'), verdeckt: frei.join(','), imBild: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, punkt: Math.min(...pt.map((q) => Math.min(q.width, q.height))), knopf: Math.min(...kn.map((q) => q.height)), aktion: document.querySelector('#k-aktion').textContent };
+    });
+    const st = await mitte('#stick'), k1 = await mitte('#muehle .knoepfe button:nth-child(2)');
+    // Ein Finger ruht auf dem Stick, ein zweiter tippt „Ohne Einsatz“, ein dritter setzt einen Stein
+    const gier0 = await z(ts, () => window.__spiel.kam.zustand.gier);
+    await touch('touchStart', [[st[0], st[1], 1]]);
+    await touch('touchStart', [[st[0], st[1], 1], [k1[0], k1[1], 2]]); await warte(60); await touch('touchMove', [[st[0], st[1], 1]]);
+    await ts.waitForFunction(() => window.__spiel.erweiterungen.muehle.modus === 'spiel', null, { timeout: 20000 }).catch(() => {});
+    const p5 = await mitte('#muehle .punkt[data-i="5"]');
+    await touch('touchStart', [[st[0], st[1], 1], [p5[0], p5[1], 3]]); await warte(60); await touch('touchMove', [[st[0], st[1], 1]]);
+    await ts.waitForFunction(() => { const p = window.__spiel.erweiterungen.muehle.partie; return p && p.feld[5] === 1; }, null, { timeout: 20000 }).catch(() => {});
+    const tz = await z(ts, () => { const s = window.__spiel, e = s.erweiterungen.muehle, p = e.partie; return { modus: e.modus, stein: !!p && p.feld[5] === 1, finger: s.eingabe.stickFinger, gier: s.kam.zustand.gier, sitzt: s.interaktion.aktiv }; });
+    await touch('touchEnd', []);
+    await z(ts, () => { const s = window.__spiel; s.simuliere(3); });
+    await warte(900);
+    await ts.screenshot({ path: `${AUFNAHMEN}/x9-50-tablet-muehle.png` });
+    pruefe('Tablet: Das Brett liegt im Bild und verdeckt weder Stick noch Knöpfe; Tippflächen und Knöpfe mindestens 44 Bildpunkte', tf.sichtbar && tf.imBild && tf.verdeckt === '' && tf.punkt >= 44 && tf.knopf >= 44 && tf.aktion === 'Aufstehen', `Punkt ${Math.round(tf.punkt)}, Knopf ${Math.round(tf.knopf)}, verdeckt: „${tf.verdeckt}“`);
+    pruefe('Tablet: Knopf und Brettpunkt lösen bei der Berührung aus, während ein anderer Finger den Stick hält; die Figur bleibt sitzen, die Kamera dreht sich nicht', tz.modus === 'spiel' && tz.stein && tz.finger !== null && tz.sitzt && Math.abs(tz.gier - gier0) < 1e-6, JSON.stringify(tz));
+    // Pfiff per Berührung
+    await z(ts, () => { const s = window.__spiel, T = window.T; s.erweiterungen.muehle.schliesse(); T.weiter(4); T.stelle(-60, 40, 0); s.setzePferd(-60, 62, 0, false); s.simuliere(0.3); });
+    await warte(700);
+    const pk = await mitte('#k-pfiff');
+    await ts.touchscreen.tap(pk[0], pk[1]);
+    const tp = await z(ts, () => { const k = document.querySelector('#k-pfiff').getBoundingClientRect(); return { pfiffe: window.__spiel.erweiterungen.pferdruf.zustand.pfiffe, h: k.height, b: k.width }; });
+    pruefe('Tablet: Der Knopf „Pfiff“ löst bei der Berührung aus', tp.pfiffe === 1 && tp.h >= 34, `${Math.round(tp.b)} × ${Math.round(tp.h)}`);
+    pruefe('Tablet: keine Konsolenfehler', t.fehler.length === 0, t.fehler.slice(0, 3).join(' | '));
+    await t.browser.close();
+  }
 } catch (f) {
   abbruch = f;
   console.log(`\nABBRUCH: ${f.message}`);

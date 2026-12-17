@@ -162,6 +162,7 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
   }
   // Anbinden: platz = { x, z, bx, bz } (Standplatz, Punkt am Balken) oder null zum Losbinden
   function binde(platz) {
+    if (!platz && !z.angebunden) return;      // (nichts zu lösen: Der Zufall des Verhaltens bleibt unberührt)
     z.angebunden = !!platz; z.platz = platz || null; z.steht = false;
     if (platz) { waehle('stehen', R.bindeSek); z.steht = Math.hypot(platz.x - pz.pos.x, platz.z - pz.pos.z) < 0.6; }
     else { setzeMitte(pz.pos.x, pz.pos.z); }

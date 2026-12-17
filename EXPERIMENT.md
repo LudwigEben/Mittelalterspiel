@@ -95,6 +95,15 @@ Der Plan mit dem Stand der Etappen steht in `experiment/PLAN.md`, die Einzelheit
   Stufe 4a kennt acht Bewohner). Bewegung, Gelenke, Maße und Teilenamen sind unverändert; je Gelenk ein Netz, dadurch
   halb so viele Zeichenaufrufe je Figur und Pferd wie zuvor, aber mehr Dreiecke. Keine fremden Dateien. Die
   Datierung der Kopfbedeckungen ist nur teilweise geprüft. Einzelheiten: `experiment/etappen/E10-figuren.md`.
+- **Tätigkeiten (E9):** Mit einem Holzscheit lässt sich im Freien ein Lagerfeuer anlegen (Knopf im Inventar; es
+  brennt je Scheit drei Spielstunden, wärmt, trocknet, raucht, entzündet die Fackel, daneben kann man rasten;
+  höchstens zwei). Ein Pfiff ruft das Pferd (Knopf „Pfiff“, Taste P), am Anbindebalken im Dorf lässt es sich
+  anbinden. Mit einer Angel (liegt am Dorfplatz und am Teich) fängt man am Teich und am Bach Fische, die sich an jedem
+  Feuer braten lassen; Tageszeit und Regen ändern, was beißt. Am Feuer spielt Berthold Mühle, um einen Pfennig oder
+  ohne Einsatz (Brett zum Antippen), und am Portal der Kapelle lässt sich die Glocke läuten. Abweichungen von der
+  `CLAUDE.md`: Der Zustand „angebunden“ und das Rufen des Pferds waren dort nur als Schnittstellen vorgesehen;
+  Angeln, Brettspiel und eigene Feuer nennt sie nicht. Keine fremden Dateien. Einzelheiten:
+  `experiment/etappen/E9-taetigkeiten.md`.
 - **Kodex (E7):** Ein freiwilliges Nachschlagewerk (Hauptmenü, Taste K) mit 60 kurzen Einträgen in acht Rubriken
   (Orte, Bauen und Wohnen, Alltag, Kleidung, Pferd und Reiten, Natur und Tiere, Zeit und Wetter, Spielregeln). Die
   Einträge erscheinen durch Entdecken und Erleben: ein Haus betreten, den Brunnen benutzen, einen Krug aufheben, mit
