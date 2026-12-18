@@ -2,6 +2,7 @@
 // Mantel der Spielfigur in Bewegung (Lauf, Ritt, Wind) und Kinder, die am Tag unter der Linde Fangen spielen.
 import * as THREE from 'three';
 import { setzeStoff, stoffZustand } from '../figur/gestalt.js';
+import { erzeugeTuch } from '../figur/tuch.js';
 import { hyp } from '../kern/mathe.js';
 import { KINDER, KINDERLAGE } from '../daten/kinder.js';
 
@@ -15,6 +16,20 @@ export default {
     const winkelDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
     // --- Mantel: schwingt an der Schulterlinie nach hinten, je schneller die Figur ist; im Wind flattert er ---
+    // Etappe F6: Auf „hoch“, „mittel“ und „niedrig“ bewegt die Stoffsimulation Mantel und Rocksaum (src/figur/tuch.js);
+    // auf „einfach“ schwingt der Mantel wie bisher als Ganzes
+    let tuch = null, tuchFigur = null, stufeName = 'mittel';
+    function bewegeTuch(dt, lage) {
+      const fi = K.figur;
+      if (!fi) return false;
+      if (tuchFigur !== fi) { tuchFigur = fi; tuch = erzeugeTuch(fi, stufeName); }
+      tuch.setzeStufe(stufeName);
+      if (!tuch.zustand.an) return false;
+      if (fi.mantel) { fi.mantel.rotation.x = 0; fi.mantel.scale.z = 1; }
+      const wz = K.wetter.zustand, f = K.f, frei = K.reiten.zustand.zustand === 'frei' && !f.schwimmt;
+      tuch.schritt(dt, { reitet: !!lage.reitet, amPferd: K.reiten.zustand.zustand !== 'frei', pferd: K.pferd.modell, drinnen: !!lage.drinnen, windStaerke: wz.windStaerke || 0, windRichtung: wz.windRichtung || 0, boden: frei ? K.gelaende.hoehe(f.pos.x, f.pos.z) : -1e3 });
+      return true;
+    }
     function bewegeMantel(dt, lage) {
       const mantel = K.figur && K.figur.mantel;
       if (!mantel) return;
@@ -176,8 +191,9 @@ export default {
     }
 
     return {
-      schritt(dt, lage) { zeit += dt; bewegeMantel(dt, lage); lebe(dt); bewegeKinder(dt); },
-      qualitaet(q, name) { setzeStoff((q.texturen ?? 1024) > 0); anzahl = C.anzahl[name] ?? 3; sicht = C.sicht[name] ?? 90; blinzeln = name !== 'einfach'; },
+      schritt(dt, lage) { zeit += dt; if (!bewegeTuch(dt, lage)) bewegeMantel(dt, lage); lebe(dt); bewegeKinder(dt); },
+      qualitaet(q, name) { setzeStoff((q.texturen ?? 1024) > 0); anzahl = C.anzahl[name] ?? 3; sicht = C.sicht[name] ?? 90; blinzeln = name !== 'einfach'; stufeName = name; },
+      get tuch() { return tuch; },
       neu() { faenger = 1; saat = 4711; kinder.forEach((k) => { k.ziel = null; k.pause = k.nr * 0.7; k.haelt = 0; }); },
       kinder, sprichKind,
       get zustand() { return { stoff: stoffZustand(), faenger, kinder: kinder.map((k) => ({ id: k.id, sichtbar: k.sichtbar, x: k.x, z: k.z, tempo: k.tempo })), mantel: schwung, blinzeln, lid: lidZeit }; },

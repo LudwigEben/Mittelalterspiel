@@ -4,7 +4,9 @@
 // Kuppen am Griff höchstens 3 mm, weicher Wechsel in etwa 0,15 s, kein eigener Zeichenaufruf, Glieder je Stufe); F4
 // Standardausstattung (neues Spiel, Baukasten, Laden alter Stände, Kreuze schwarz auf Weiß, Kapuze des Kettenhemds,
 // Schwimmstrecke mit Kettenhemd); F5 Körperbewegung (Becken und Schultern gegenläufig, Ellbogen im Lauf, Neigung im
-// Sprint nach Antritt, Atmen 1 bis 2 cm, Blinzeln alle 3 bis 6 s, auf „einfach“ nicht).
+// Sprint nach Antritt, Atmen 1 bis 2 cm, Blinzeln alle 3 bis 6 s, auf „einfach“ nicht); F6 Stoff (Ruhe, Wind, Galopp
+// 10 bis 40 Grad, kein Eindringen in Körper und Pferd, keine ungültigen Zahlen, Rechenzeit, gleiches Bild bei 60, 30 und
+// 20 Bildern je Sekunde).
 // Aufruf: npm run build && TEST_PORT=4186 node tests/x-figur-f.mjs
 import { starteServer, oeffne, AUFNAHMEN } from './hilfe.mjs';
 import fs from 'node:fs';
@@ -258,6 +260,101 @@ try {
   pruefe('Lauf: Becken und Schultergürtel drehen gegenläufig um die Hochachse (je mindestens 3 Grad)', bew.lauf.kor < 0 && bew.lauf.bMax > 0.05 && bew.lauf.sMax > 0.05, 'Becken bis ' + grad(bew.lauf.bMax) + '°, Schultern bis ' + grad(bew.lauf.sMax) + '°');
   pruefe('Lauf: Ellbogen stärker angewinkelt (bis mindestens 75 Grad)', bew.lauf.eMax > 75 * Math.PI / 180, grad(bew.lauf.eMax) + '°');
   pruefe('Sprint: beim Antritt stärker vorgeneigt als bei voller Geschwindigkeit', bew.sprint.anfang > bew.sprint.voll + 0.08 && bew.sprint.tempo > 7, 'Antritt ' + grad(bew.sprint.anfang) + '°, voll ' + grad(bew.sprint.voll) + '° bei ' + bew.sprint.tempo.toFixed(1) + ' m/s');
+
+  // ----- F6 Stoff in Bewegung -----
+  console.log('\n— F6 Stoff in Bewegung —');
+  const stoff = await z(seite, () => {
+    const s = window.__spiel, f = s.f, aus = {};
+    window.__testAusstattung = null; s.neuesSpiel(); s.qualitaet.setzeModus('hoch'); s.wirkung.setzeAn(false);
+    s.wetter.setzeSofort('sonne'); s.wetter.zustand.wind = 0;
+    const T = () => s.erweiterungen.figuren.tuch;
+    const mantel = () => T().gitter.find((g) => g.art === 'mantel');
+    // Saummitte (Weltlage) und Schulter: Winkel der Linie in der Längsebene der Figur
+    const saum = () => { const g = mantel(), j = g.ny - 1, i = Math.floor(g.nx / 2), k = (j * g.nx + i) * 3; return new s.figur.wurzel.position.constructor(g.P[k], g.P[k + 1], g.P[k + 2]); };
+    const winkel = () => {
+      const fi = s.figur; fi.mantel.updateWorldMatrix(true, false);
+      const o = new s.figur.wurzel.position.constructor(0, 0, 0).applyMatrix4(fi.mantel.matrixWorld), p = saum();
+      const gier = s.reiten.zustand.zustand === 'reitet' ? s.pferd.zustand.gier : f.gier;
+      const vor = (p.x - o.x) * Math.sin(gier) + (p.z - o.z) * Math.cos(gier), ab = o.y - p.y;
+      return Math.atan2(-vor, ab);   // > 0: der Saum liegt hinter der Schulter
+    };
+    // Bewegung des Tuchs gegen die Schulter (im Raum des Mantels; das Atmen hebt Schultern und Mantel mit)
+    let alt = null;
+    const tempoSaum = (dt = 1 / 60) => {
+      const g = mantel(), m = s.figur.mantel; m.updateWorldMatrix(true, false);
+      const inv = m.matrixWorld.clone().invert(), V3 = s.figur.wurzel.position.constructor, neu = [];
+      for (let k = g.fest * g.nx; k < g.n; k++) neu.push(new V3(g.P[k * 3], g.P[k * 3 + 1], g.P[k * 3 + 2]).applyMatrix4(inv));
+      // (Mittel über die freien Punkte)
+      let v = 0; if (alt && alt.length === neu.length) { neu.forEach((p, i) => { v += p.distanceTo(alt[i]) / dt; }); v /= neu.length; }
+      alt = neu; return v;
+    };
+    // Lauf zu Fuß (Sprint): kein Eindringen in Beine, Arme und Rumpf
+    s.setzeFigur(-24, -2, Math.PI / 2); s.simuliere(0.5, {}); let lTief = 0;
+    s.simuliere(2.5, { y: 1, sprint: true }, () => { f.ausdauer = f.ausdauerMax; lTief = Math.max(lTief, T().pruefe({ pferd: null, boden: s.gelaende.hoehe(f.pos.x, f.pos.z) })); });
+    aus.lauf = lTief;
+    // Ruhe: nach dem Anhalten schwingt der Mantel kurz aus und kommt zur Ruhe
+    s.setzeFigur(-24, -2, Math.PI / 2); s.simuliere(1.5, { y: 1 }); alt = null; tempoSaum(); s.simuliere(1 / 60, {}); s.simuliere(0.3, {}, () => { aus.nachAnhalten = Math.max(aus.nachAnhalten || 0, tempoSaum()); });
+    s.simuliere(3, {}, () => tempoSaum()); aus.ruheTempo = 0; s.simuliere(0.5, {}, () => { aus.ruheTempo = Math.max(aus.ruheTempo, tempoSaum()); }); aus.ruheWinkel = winkel();
+    // Wind (Stärke 1, von der Seite): der Saum weht zur Seite und bewegt sich mit den Böen (größte Auslenkung der
+    // unteren Reihe gegen die Lage ohne Wind)
+    const unten = () => { const g = mantel(), j = g.ny - 1, a = []; for (let i = 0; i < g.nx; i++) { const k = (j * g.nx + i) * 3; a.push([g.P[k], g.P[k + 1], g.P[k + 2]]); } return a; };
+    const still = unten(), wr = f.gier + Math.PI / 2;
+    s.wetter.setzeSofort('gewitter'); s.wetter.zustand.wind = 1; s.wetter.zustand.windRichtung = wr;
+    let aMax = 0, aMin = 9; alt = null;
+    s.simuliere(5, {}, (ff, b, t) => { s.wetter.zustand.wind = 1; s.wetter.zustand.windRichtung = wr; if (t > 2) { const u = unten(); let m = 0; u.forEach((p, i) => { m = Math.max(m, Math.hypot(p[0] - still[i][0], p[2] - still[i][2])); }); aMax = Math.max(aMax, m); aMin = Math.min(aMin, m); } });
+    aus.wind = { auslenkung: aMax, spanne: aMax - aMin };
+    s.wetter.setzeSofort('sonne'); s.wetter.zustand.wind = 0;
+    // Reiten: Ruhe auf dem Pferd, dann Trab und Galopp; Winkel gegen die Ruhelage nach zwei Sekunden
+    s.setzeFigur(20, 22, 0.6); s.setzePferd(8, 14, 0.6, true); s.simuliere(2, {});
+    const ruhe = winkel(); let tief = 0;
+    const lageP = () => ({ pferd: s.pferd.modell, boden: s.gelaende.hoehe(f.pos.x, f.pos.z) - 5 });
+    s.simuliere(2.5, { y: 1, trab: true }, () => { tief = Math.max(tief, T().pruefe(lageP())); }); aus.trabTempo = s.pferd.zustand.tempo;
+    let galopp = 0, gTief = 0, nan = false;
+    s.simuliere(3.5, { y: 1, sprint: true }, () => { s.pferd.zustand.ausdauer = 100; galopp = Math.max(galopp, winkel() - ruhe); gTief = Math.max(gTief, T().pruefe(lageP())); });
+    aus.galopp = { winkel: galopp, tief: gTief, trabTief: tief, tempo: s.pferd.zustand.tempo };
+    // Absteigen (mehrteiliger Ablauf): kein Eindringen in Pferd und Beine
+    // (je Ablauf die durchlaufenen Zustände des Reitens und die größte Eindringtiefe)
+    const ablauf = (sek, e = {}) => { const z = [], aus = { tief: 0 }; s.simuliere(sek, e, () => { const r = s.reiten.zustand.zustand; if (z[z.length - 1] !== r) z.push(r); aus.tief = Math.max(aus.tief, T().pruefe({ pferd: s.pferd.modell, boden: -1e3 })); }); aus.folge = z.join('>'); return aus; };
+    s.simuliere(2, {});
+    s.aktion('pferd'); aus.absteigen = ablauf(3);
+    // Aufsitzen über die Taste am Pferd (die Taste E gälte hier den Zügeln, einem Ziel der Interaktion)
+    s.aktion('pferd', 'taste'); aus.aufsitzen = ablauf(3);
+    // Abspringen im Trab (seitlich mit Sturzrolle)
+    s.simuliere(2.5, { y: 1, trab: true }); aus.sprungTempo = s.pferd.zustand.tempo;
+    s.aktion('pferd'); aus.abspringen = ablauf(3);
+    // Sprung (Versetzen) und Tempowechsel: keine ungültigen Zahlen
+    s.setzeFigur(-120, 60, 1); s.simuliere(0.3, { y: 1, sprint: true }); s.setzeFigur(-24, -2, 0); s.simuliere(0.5, {});
+    for (const g of T().gitter) for (const v of g.P) if (!Number.isFinite(v)) nan = true;
+    aus.nan = nan; aus.neu = T().zustand.nachSprung;
+    // Rechenzeit je Bild
+    s.simuliere(2, { y: 1 }); aus.ms = T().zustand.ms; aus.punkte = T().zustand.punkte;
+    // Bildrate: Galopp mit Zeitschritten von 1/60, 1/30 und 1/20 s (die Spielschleife rechnet höchstens 0,05 s je Bild);
+    // Mittel der untersten Reihe und vorderster Punkt der mittleren Reihe im Raum des Mantels (z < 0: hinten)
+    const hinten = () => {
+      const g = mantel(), m = s.figur.mantel; m.updateWorldMatrix(true, false);
+      const inv = m.matrixWorld.clone().invert(), V3 = s.figur.wurzel.position.constructor, p = (j, i) => { const k = (j * g.nx + i) * 3; return new V3(g.P[k], g.P[k + 1], g.P[k + 2]).applyMatrix4(inv); };
+      let z = 0, vorn = -9; for (let i = 0; i < g.nx; i++) { z += p(g.ny - 1, i).z / g.nx; vorn = Math.max(vorn, p(g.ny >> 1, i).z); }
+      return [z, vorn];
+    };
+    aus.bildrate = {};
+    for (const dt of [1 / 60, 1 / 30, 1 / 20]) {
+      s.setzeFigur(20, 22, 0.6); s.setzePferd(8, 14, 0.6, true); s.simuliere(1, {});
+      let summe = 0, n = 0, vorn = -9, t = 0;
+      s.simuliere(3.5, { y: 1, sprint: true }, () => { s.pferd.zustand.ausdauer = 100; t += dt; if (t < 1.5) return; const [zz, v] = hinten(); summe += zz; n++; vorn = Math.max(vorn, v); }, dt);
+      aus.bildrate[Math.round(1 / dt)] = { saum: summe / n, vorn, tempo: s.pferd.zustand.tempo };
+    }
+    return aus;
+  });
+  const gr = (r) => (r * 180 / Math.PI).toFixed(1);
+  pruefe('Stehen ohne Wind: Der Mantel schwingt nach dem Anhalten kurz aus und kommt zur Ruhe (unter 2 mm/s gegen die Schultern)', stoff.nachAnhalten > 0.01 && stoff.ruheTempo < 0.002, (stoff.nachAnhalten * 1000).toFixed(0) + ' mm/s nach dem Anhalten, ' + (stoff.ruheTempo * 1000).toFixed(2) + ' mm/s nach 3 s');
+  pruefe('Wind: Der Saum weht zur Seite und bewegt sich mit den Böen', stoff.wind.auslenkung > 0.08 && stoff.wind.spanne > 0.02, 'Auslenkung bis ' + (stoff.wind.auslenkung * 100).toFixed(1) + ' cm, Böen ' + (stoff.wind.spanne * 100).toFixed(1) + ' cm');
+  pruefe('Galopp: Der Mantel flattert nach hinten, höchstens 40 Grad gegen die Ruhelage (gemessen 10 bis 40)', stoff.galopp.winkel > 10 * Math.PI / 180 && stoff.galopp.winkel <= 40 * Math.PI / 180 && stoff.galopp.tempo > 8, gr(stoff.galopp.winkel) + '° bei ' + stoff.galopp.tempo.toFixed(1) + ' m/s');
+  pruefe('Absteigen, Aufsitzen und Abspringen laufen in der Prüfung wirklich ab', stoff.absteigen.folge === 'absitzen>frei' && stoff.aufsitzen.folge.endsWith('aufsitzen>reitet') && stoff.abspringen.folge === 'abspringen>frei' && stoff.sprungTempo > 2, `${stoff.absteigen.folge}; ${stoff.aufsitzen.folge}; ${stoff.abspringen.folge} bei ${stoff.sprungTempo.toFixed(1)} m/s`);
+  pruefe('Kein Gitterpunkt im Pferd, in den Beinen oder im Rumpf (Trab, Galopp, Absteigen, Aufsitzen, Abspringen, Lauf)', Math.max(stoff.galopp.trabTief, stoff.galopp.tief, stoff.absteigen.tief, stoff.aufsitzen.tief, stoff.abspringen.tief, stoff.lauf) < 0.005 && stoff.trabTempo > 2.5, `Trab bei ${stoff.trabTempo.toFixed(1)} m/s: ` + ['Trab', 'Galopp', 'Absteigen', 'Aufsitzen', 'Abspringen', 'Lauf'].map((n, i) => n + ' ' + ([stoff.galopp.trabTief, stoff.galopp.tief, stoff.absteigen.tief, stoff.aufsitzen.tief, stoff.abspringen.tief, stoff.lauf][i] * 1000).toFixed(1) + ' mm').join(', '));
+  pruefe('Nach Versetzen und Tempowechsel keine ungültigen Zahlen; das Tuch beginnt in Ruhe neu', !stoff.nan && stoff.neu >= 1, stoff.neu + ' Neubeginne');
+  pruefe('Rechenzeit des Stoffs höchstens 0,3 ms je Bild (Testbrowser)', stoff.ms <= 0.3, stoff.ms.toFixed(3) + ' ms, ' + stoff.punkte + ' Punkte');
+  const br = stoff.bildrate, zm = (v) => (v * 100).toFixed(0);
+  pruefe('Bildrate: Im Galopp liegt der Saum bei 30 und 20 Bildern je Sekunde so weit hinten wie bei 60 (unter 5 cm Unterschied), die Mitte des Tuchs stets hinter dem Körper', [30, 20].every((k) => Math.abs(br[k].saum - br[60].saum) < 0.05) && [60, 30, 20].every((k) => br[k].vorn < -0.1 && br[k].tempo > 8), [60, 30, 20].map((k) => `${k}/s: Saum ${zm(br[k].saum)} cm, Mitte vorn ${zm(br[k].vorn)} cm`).join('; '));
 
   pruefe('Keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();

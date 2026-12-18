@@ -102,6 +102,22 @@ const BILDER = {
   maedchen: { was: 'bewohner:kind2', a: 2.6, h: 0.6, w: 0.5, sim: [4] },
   'frau-sitzt': { was: 'bewohner:baeuerin2', a: 3.0, h: 0.7, w: 0.9, sitzProbe: true },
   'mantel-lauf': { kleid: 'reise', a: 3.2, h: 0.95, w: 2.2, sim: [2.0, { y: 1, sprint: true }] },
+  // (Etappe F6/F7: Stoff und Abnahme in Standardausstattung; folge = [Zahl der Bilder, Abstand in s] mit derselben Eingabe,
+  // wind = Richtung relativ zur Figur (π/2 = von der Seite), aufsitzen = Sekunden nach dem Auslösen, sitz = Sitzplatz im Dorf)
+  'std-ruhe-hinten': { kleid: 'standard', a: 2.7, h: 0.95, w: 2.8, sim: [3.0, {}] },
+  'std-lauf-folge': { kleid: 'standard', a: 3.2, h: 0.95, w: 1.25, sim: [1.5, { y: 1 }], folge: [8, 0.09] },
+  'std-sprint-folge': { kleid: 'standard', a: 3.4, h: 0.95, w: 1.25, sim: [2.4, { y: 1, sprint: true }], folge: [8, 0.07] },
+  'std-wind': { kleid: 'standard', a: 3.0, h: 0.95, w: 0.9, wind: Math.PI / 2, sim: [3.0, {}], folge: [4, 0.6] },
+  'std-pferd-stand': { kleid: 'standard', was: 'pferd', reitet: true, a: 5.0, h: 1.5, w: 1.45, sim: [2.0, {}] },
+  'std-pferd-stand-hinten': { kleid: 'standard', was: 'pferd', reitet: true, a: 5.0, h: 1.6, w: 2.95, sim: [2.0, {}] },
+  'std-trab': { kleid: 'standard', was: 'pferd', reitet: true, a: 5.2, h: 1.5, w: 1.45, sim: [2.5, { y: 1, trab: true }] },
+  'std-trab-hinten': { kleid: 'standard', was: 'pferd', reitet: true, a: 5.2, h: 1.6, w: 2.95, sim: [2.5, { y: 1, trab: true }] },
+  'std-galopp': { kleid: 'standard', was: 'pferd', reitet: true, a: 5.4, h: 1.5, w: 1.45, sim: [3.0, { y: 1, sprint: true }] },
+  'std-galopp-hinten': { kleid: 'standard', was: 'pferd', reitet: true, a: 5.4, h: 1.6, w: 2.95, sim: [3.0, { y: 1, sprint: true }] },
+  'std-reiter-nah': { kleid: 'standard', was: 'pferd', reitet: true, a: 2.3, h: 1.75, w: 1.2, vor: 0.1, sim: [2.5, { y: 1, trab: true }] },
+  'std-reiter-vorn': { kleid: 'standard', was: 'pferd', reitet: true, a: 2.6, h: 1.75, w: 0.5, vor: 0.1, sim: [2.5, { y: 1, trab: true }] },
+  'std-aufsitzen': { kleid: 'standard', was: 'pferd', aufsitzen: 0.5, a: 4.4, h: 1.3, w: 1.9, folge: [3, 0.6] },
+  'std-bank': { kleid: 'standard', sitz: 'bank2', a: 2.6, h: 0.75, w: 0.45 },
 };
 
 const server = await starteServer();
@@ -131,6 +147,9 @@ try {
         for (const [id, wert] of Object.entries(K.kleidung)) s.aendereInventar({ art: 'kleidung', id, wert });
         for (const id of K.an) s.aendereInventar({ art: 'teil', id, wert: true });
       }
+      // Wind (Stärke 1, Richtung relativ zur Blickrichtung der Figur); sonst ruhig
+      if (B.wind !== undefined) { s.wetter.setzeSofort('gewitter'); s.wetter.zustand.wind = 1; s.wetter.zustand.windRichtung = 2.4 + B.wind; } else if (window.__nahWind !== false) { s.wetter.setzeSofort('sonne'); s.wetter.zustand.wind = 0; }
+      window.__nahWind = B.wind !== undefined;
       // Gegenstand in der Hand, Fackel
       if (B.hand !== undefined || window.__nahHand) {
         const t = s.erweiterungen.tasche; window.__nahHand = !!B.hand;
@@ -138,25 +157,40 @@ try {
         if (s.fackel.zustand.an !== !!(B.hand && B.hand[1])) s.aktion('fackel');
       }
       const was = B.was || 'figur';
-      let ziel, gier, probe = null;
+      // (Wind bleibt während der Simulation auf Stärke 1, sonst zieht ihn das Wetter zu seinem Zielwert)
+      const halte = B.wind === undefined ? undefined : () => { s.wetter.zustand.wind = 1; s.wetter.zustand.windRichtung = 2.4 + B.wind; };
+      let ziel, gier, probe = null, lage = null;
       if (was === 'pferd') {
         s.setzeFigur(20, 22, 0.6); s.setzePferd(8, 14, 0.6, !!B.reitet);
-        if (B.sim) s.simuliere(B.sim[0], B.sim[1]); else s.simuliere(0.6);
-        ziel = s.pferd.zustand.pos; gier = s.pferd.zustand.gier;
+        if (B.aufsitzen !== undefined) {
+          // links neben dem Pferd (Pferd mit Blick 0,6 rad), dann Aufsitzen über die Taste am Pferd auslösen
+          s.setzeFigur(8 + Math.cos(0.6) * 1.2, 14 - Math.sin(0.6) * 1.2, 0.6); s.simuliere(0.5); s.aktion('pferd', 'taste'); s.simuliere(B.aufsitzen);
+        } else if (B.sim) s.simuliere(B.sim[0], B.sim[1], halte); else s.simuliere(0.6);
+        lage = () => ({ ziel: s.pferd.zustand.pos, gier: s.pferd.zustand.gier });
       } else if (was.startsWith('bewohner:')) {
         const kind = s.erweiterungen.figuren.kinder.find((x) => x.id === was.slice(9));
         const b = kind ? { pos: kind, get gier() { return kind.gier; }, modell: kind.modell } : s.bewohner.liste.find((x) => x.id === was.slice(9));
         if (!b) return { fehlt: true };
         s.setzeFigur(b.pos.x + 7, b.pos.z + 7, 0); s.kam.zustand.gier = Math.atan2(-9, -9); s.simuliere(B.sim ? B.sim[0] : 0.5);
-        ziel = { x: b.pos.x, y: s.gelaende.hoehe(b.pos.x, b.pos.z), z: b.pos.z }; gier = b.gier; probe = B.sitzProbe ? b : null;
+        const z0 = { x: b.pos.x, y: s.gelaende.hoehe(b.pos.x, b.pos.z), z: b.pos.z }, g0 = b.gier; probe = B.sitzProbe ? b : null;
+        lage = () => ({ ziel: z0, gier: g0 });
       } else {
         if (s.reiten.zustand.zustand !== 'frei') s.setzePferd(8, 14, 0.6, false);
         s.setzePferd(40, 40, 0, false); s.setzeFigur(3, 10, 2.4);
         if ((s.kam.zustand.modus === 'ego') !== !!B.ego) s.aktion('perspektive');
         if (B.neigung !== undefined) s.kam.zustand.neigung = B.neigung;
-        if (B.sim) s.simuliere(B.sim[0], B.sim[1]); else s.simuliere(0.5);
-        ziel = s.f.pos; gier = s.f.gier;
+        if (B.sitz) {
+          // vor den Sitzplatz stellen, warten, bis er das nächste Ziel ist, Hinsetzen bis zum Halten
+          const q = s.dorf.sitze.get(B.sitz), vx = Math.sin(q.gier), vz = Math.cos(q.gier);
+          s.setzeFigur(q.ax + vx * 0.6, q.az + vz * 0.6, q.gier + Math.PI); s.kam.zustand.gier = q.gier + Math.PI; s.simuliere(0.3);
+          for (let t = 0; t < 20 && (s.interaktion.zustand.kandidat || {}).id !== B.sitz; t += 0.5) s.simuliere(0.5);
+          s.aktion('aktion');
+          for (let t = 0; t < 8 && s.interaktion.aktiv && s.interaktion.zustand.phase !== 'halten'; t += 1 / 60) s.simuliere(1 / 60);
+          s.simuliere(1.0);
+        } else if (B.sim) s.simuliere(B.sim[0], B.sim[1], halte); else s.simuliere(0.5);
+        lage = () => ({ ziel: s.f.pos, gier: s.f.gier });
       }
+      ({ ziel, gier } = lage());
       const zaehle = (...wurzeln) => { let netze = 0, schatten = 0, dreiecke = 0; for (const w of wurzeln) w.traverse((o) => { if (!o.isMesh || !o.visible) return; netze++; if (o.castShadow) schatten++; const g = o.geometry; dreiecke += (g.index ? g.index.count : g.attributes.position.count) / 3; }); return `${netze} Netze (${schatten} mit Schatten), ${Math.round(dreiecke)} Dreiecke`; };
       const zahl = was === 'pferd' ? zaehle(s.pferd.modell.wurzel, s.pferd.modell.beinGruppe) + (B.reitet ? ' | Figur ' + zaehle(s.figur.wurzel, s.figur.beinGruppe) : '') : was === 'figur' ? zaehle(s.figur.wurzel, s.figur.beinGruppe) : zaehle((s.erweiterungen.figuren.kinder.find((x) => x.id === was.slice(9)) || s.bewohner.liste.find((x) => x.id === was.slice(9))).modell.wurzel);
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -164,21 +198,36 @@ try {
       // Blickziel an einer Hand (Weltlage des Haltepunkts)
       if (B.ziel) { s.simuliere(0.3, B.sim ? B.sim[1] : {}); const h = B.ziel === 'handLinks' ? s.figur.handLinks : s.figur.hand; h.updateWorldMatrix(true, false); const p = h.getWorldPosition(new s.figur.wurzel.position.constructor()); ziel = { x: p.x, y: p.y - B.h, z: p.z }; }
       if (probe) { s.bewohner.stelleBeine(probe.modell, 0, false, true); probe.modell.wurzel.position.y -= 0.42; }
-      let bild;
-      if (B.ego) { s.renderer.render(s.szene, s.kam.kamera); bild = s.renderer.domElement.toDataURL('image/jpeg', 0.9); }
-      else {
+      const aufnahme = () => {
+        if (B.ego) { s.renderer.render(s.szene, s.kam.kamera); return s.renderer.domElement.toDataURL('image/jpeg', 0.9); }
         const k = s.kam.kamera.clone(); k.fov = 34; k.near = 0.05; k.aspect = s.renderer.domElement.width / s.renderer.domElement.height; k.updateProjectionMatrix();
         const w = gier + B.w, vor = B.vor || 0;
         const zx = ziel.x + Math.sin(gier) * vor, zz = ziel.z + Math.cos(gier) * vor;
         k.position.set(zx + Math.sin(w) * B.a, ziel.y + B.h + (B.dh ?? 0.25), zz + Math.cos(w) * B.a); k.lookAt(zx, ziel.y + B.h, zz); k.updateMatrixWorld(true);
-        s.renderer.render(s.szene, k); bild = s.renderer.domElement.toDataURL('image/jpeg', 0.9);
+        // Himmelskuppel und Sterne folgen im Spiel der Spielkamera; für das Bild an die Bildkamera setzen
+        const kp = s.kam.kamera.position, mit = s.szene.children.filter((o) => o !== s.kam.kamera && o.position.equals(kp));
+        for (const o of mit) o.position.copy(k.position);
+        s.renderer.render(s.szene, k);
+        for (const o of mit) o.position.copy(kp);
+        return s.renderer.domElement.toDataURL('image/jpeg', 0.9);
+      };
+      // Bildfolge: weiter mit derselben Eingabe, Kamera folgt der Figur bzw. dem Pferd
+      const bilder = [aufnahme()];
+      if (B.folge) {
+        for (let i = 1; i < B.folge[0]; i++) {
+          s.simuliere(B.folge[1], B.sim && B.aufsitzen === undefined ? B.sim[1] : {}, halte);
+          ({ ziel, gier } = lage());
+          bilder.push(aufnahme());
+        }
       }
-      return { bild, zahl };
+      return { bilder, zahl };
     }, { B, K: B.kleid ? KLEIDER[B.kleid] : null });
     if (aus.fehlt) { console.log(`${name}: fehlt`); continue; }
-    const datei = path.join(ziel, `${name}-${stufe}.jpg`);
-    fs.writeFileSync(datei, Buffer.from(aus.bild.split(',')[1], 'base64'));
-    dateien.push(datei);
+    aus.bilder.forEach((bild, i) => {
+      const datei = path.join(ziel, `${name}${aus.bilder.length > 1 ? '-' + (i + 1) : ''}-${stufe}.jpg`);
+      fs.writeFileSync(datei, Buffer.from(bild.split(',')[1], 'base64'));
+      dateien.push(datei);
+    });
     console.log(`${name}: ${aus.zahl}`);
   }
   if (fehler.length) console.log('FEHLER:\n' + [...new Set(fehler)].slice(0, 12).join('\n'));

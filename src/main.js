@@ -806,9 +806,10 @@ async function baue() {
   }
 
   // Für Tests: die Simulation mit festem Zeitschritt und vorgegebener Eingabe vorspulen.
-  // rueckruf(f, beine) wird nach jedem Schritt aufgerufen.
-  function simuliere(sekunden, e = {}, rueckruf) {
-    const dt = 1 / 60;
+  // rueckruf(f, beine) wird nach jedem Schritt aufgerufen. schritt: Zeitschritt (Grundwert 1/60 s; Tests einer
+  // niedrigeren Bildrate setzen etwa 1/30 s, höchstens 0,05 s wie die Spielschleife)
+  function simuliere(sekunden, e = {}, rueckruf, schritt = 1 / 60) {
+    const dt = Math.min(0.05, schritt);
     for (let t = 0; t < sekunden; t += dt) {
       const ein = { ...leer, ...e, springen: !!e.springen && t === 0 };
       if (typeof e.springenBei === 'function') ein.springen = !!e.springenBei(f, t);

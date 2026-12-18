@@ -90,10 +90,20 @@ try {
     s.aktion('perspektive'); aus.ego = { kopf: s.figur.kopf.visible, arm: s.figur.arme[0].schulter.visible && s.figur.arme[0].ellbogen.children.some((o) => o.isMesh) }; s.aktion('perspektive');
     // Mantel: schwingt im Sprint nach hinten, hängt im Stand
     for (const id of ALLES) s.aendereInventar({ art: 'teil', id, wert: false });
+    // (Etappe F6: Auf „hoch“, „mittel“ und „niedrig“ schwingt das Tuch selbst; gemessen wird dann der Winkel der
+    // Saummitte gegen die Ruhelage im Raum des Mantels, sonst wie bisher die Drehung des ganzen Mantels)
+    const schwung = () => {
+      const t = s.erweiterungen.figuren.tuch, m = s.figur.mantel;
+      if (!t || !t.zustand.an) return m.rotation.x;
+      const g = t.gitter.find((x) => x.art === 'mantel'), k = ((g.ny - 1) * g.nx + Math.floor(g.nx / 2)) * 3;
+      m.updateWorldMatrix(true, false);
+      const p = new m.position.constructor(g.P[k], g.P[k + 1], g.P[k + 2]).applyMatrix4(m.matrixWorld.clone().invert());
+      return Math.atan2(-p.z, -p.y) - Math.atan2(-g.R[k + 2], -g.R[k + 1]);
+    };
     s.setzeFigur(3, 10, 2.4); s.simuliere(3);
-    aus.mantelStand = s.figur.mantel.rotation.x;
+    aus.mantelStand = schwung();
     s.simuliere(2.5, { y: 1, sprint: true });
-    aus.mantelSprint = s.figur.mantel.rotation.x; aus.tempo = s.f.tempo;
+    aus.mantelSprint = schwung(); aus.tempo = s.f.tempo;
     s.aendereInventar({ art: 'kleidung', id: 'mantel', wert: null }); s.aendereInventar({ art: 'kleidung', id: 'waffenrock', wert: null });
     aus.ohneMantel = s.figur.mantel === null; s.simuliere(0.3);
     return aus;

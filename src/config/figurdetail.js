@@ -25,6 +25,24 @@ export default {
     // (rad, vorher 1,0); Sprint: Neigung bei voller Geschwindigkeit und beim Antritt (rad; vorher immer 0,44) und
     // Beschleunigung, ab der die volle Antrittsneigung gilt (m/s²); Atmen: Hub von Brust und Schultern (m, Spitze zu Spitze) und Atemzüge je Sekunde in
     // Ruhe; Blinzeln: Abstand (s) und Dauer eines Lidschlags (s); auf „einfach“ ohne Blinzeln
+    // Stoff in Bewegung (Etappe F6): Gitter je Stufe [Spalten, Zeilen] für Mantel und Rocksaum und Rechenrate (Teilschritte
+    // je Sekunde; „niedrig“ kleineres Gitter mit halber Rate, „einfach“ ohne Simulation); Steifigkeit der Federn,
+    // Dämpfung je Teilschritt, Luftwiderstand (1/s; bestimmt, wie weit der Mantel im Lauf und Wind nach hinten weht),
+    // größte Geschwindigkeit gegen die Luft (m/s; begrenzt das Flattern im Galopp auf etwa galoppWinkelMax), Wind (m/s
+    // bei voller Stärke), Halbmesser der Körper für die Kollision (Anteil von H), Abstand zum Pferd und Sattelhöhe (m),
+    // Sprung, nach dem das Tuch in Ruhe neu beginnt (m je Bild); höchstens drei Teilschritte je Bild decken bei 60 je
+    // Sekunde die längste Bildzeit der Spielschleife (0,05 s)
+    tuch: {
+      stufen: { hoch: { mantel: [10, 6], saum: [8, 3], rate: 60 }, mittel: { mantel: [10, 6], saum: [8, 3], rate: 60 }, niedrig: { mantel: [7, 4], saum: [6, 3], rate: 30 }, einfach: null },
+      steifigkeit: 0.95, iterationen: 3, daempfung: 0.05, luftwiderstand: 0.55, windRelativMax: 15, windTempo: 7, hoechstSchritte: 3,
+      galoppWinkelMax: 40,
+      radien: { oberschenkel: 0.05, unterschenkel: 0.04, arm: 0.03, rumpf: 0.1 },
+      abstandPferd: 0.025, sattelHoehe: 0.09, sprungAb: 0.9, pferdNahe: 2.5,
+      // Rocksaum: Anteil des Luftwiderstands (schwerer, enger am Körper) und wie viel enger als in Ruhe er werden darf
+      saumLuft: 0.35, saumEnger: 0.004,
+      // Dynamische Falten: Falten je Gitterkante, größte Tiefe (Anteil von H), kleinste berücksichtigte Stauchung
+      falten: { jeKante: 1, hoechst: 0.016, stauchungMin: 0.35 },
+    },
     bewegung: {
       becken: [0.05, 0.085, 0.02], schultern: [0.04, 0.09, 0.04],
       ellbogenLauf: 1.25,

@@ -233,5 +233,6 @@ export function erzeugePferdmodell() {
   // Zügel: zwei Riemen vom Gebiss zu den Händen des Reiters, in Weltkoordinaten
   // (Etappe M3: kräftiger und flach wie ein Lederriemen, damit sie auch aus der Schulterkamera zu sehen sind)
   const zuegel = [0, 1].map(() => { const z = netz(faerbe(new THREE.CylinderGeometry(0.013 * k, 0.013 * k, 1, 6).scale(1, 1, 0.45).translate(0, -0.5, 0)), M.leder, beinGruppe, true); z.name = 'zuegel'; return z; });
-  return { wurzel, koerper, rumpf, hals, kopf, ohren, maehne, schweif, sattel, beinGruppe, beine, zuegel, masse, setzeFarben, massstab: k };
+  // (Etappe F6: rumpfBei für die Kollision des Mantels mit Rücken und Flanken, nur lesend; Maße ohne Maßstab k)
+  return { wurzel, koerper, rumpf, hals, kopf, ohren, maehne, schweif, sattel, beinGruppe, beine, zuegel, masse, setzeFarben, massstab: k, rumpfBei };
 }

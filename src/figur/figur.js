@@ -74,6 +74,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     schulterBreite: 0.128 * H * breit,
   };
   masse.bein = masse.oberschenkel + masse.unterschenkel;
+  masse.breit = breit;      // (Statur, für die Kollision des Stoffs, Etappe F6)
   masse.huefte = masse.knoechel + masse.bein * 0.985; // Hüfthöhe im Stand
 
   const netz = (geo, material, eltern, schatten = true, name = '') => {
@@ -143,6 +144,14 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   // Kotte (bzw. Gambeson oder Kettenhemd) mit Rock, Gürtel und Becken in einem Netz; das Kettenhemd reicht bis zum Knie
   const rockLang = (kette ? 0.26 : 0.2) * H, ueber = !!(kl.waffenrock || kl.ueberrock);       // (unter einem Obergewand fällt der Rock schmaler)
   const rockRinge = [];   // Ringe der Röcke (für die Lage der Gürtelwaffen, Etappe F4)
+  // Äußerster Rock für die Stoffsimulation des Saums (Etappe F6): Ecken des Gewands am Anfang des Netzes, Profil von der
+  // Hüfte bis zum Saum
+  let rockNetz = null;
+  const merkeRock = (n, g) => {
+    const r = g.userData.ringe, profil = [r[5], r[4], r[3], r[1]];
+    n.userData.rock = { start: 0, anzahl: g.attributes.position.count, ruhe: g.attributes.position.array.slice(), profil, yOben: profil[0].y, yUnten: profil[3].y };
+    rockNetz = n;
+  };
   const brustTeile = [
     gewand({ saumY: 0.04 * H - rockLang, saumR: (ueber ? 0.118 : 0.14) * H * Math.max(breit, bauch * 0.9) * dick, basis: RUMPF, deckel: HAUT }),
     faerbe(kugel(1, 0.088 * H * breit, 0.055 * H, 0.058 * H * tief).translate(0, -0.012 * H, 0), BEINLING, RUMPF),
@@ -171,7 +180,10 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     brustTeile.push(faerbe(rohr([{ y: oberHoehe + 0.052 * H, rx: 0.043 * H }, { y: oberHoehe + 0.014 * H, rx: sR * 0.95, rz: 0.086 * H * tief }, { y: oberHoehe - 0.036 * H, rx: sR + 0.024 * H, rz: 0.102 * H * tief * dick }, { y: oberHoehe - 0.03 * H, rx: sR + 0.014 * H, rz: 0.094 * H * tief * dick }], 14), METALL, RUMPF));
     marke(rumpf, 'kettenhaube-kragen');
   }
+  const brustGewand = brustTeile[0], brustRuhe = brustGewand.attributes.position.array.slice(), brustZahl = brustGewand.attributes.position.count;
   const brustNetz = netz(fuege(brustTeile), brustMat, rumpf, true, 'brust');
+  { const r = brustGewand.userData.ringe; brustNetz.userData.rock = { start: 0, anzahl: brustZahl, ruhe: brustRuhe, profil: [r[5], r[4], r[3], r[1]], yOben: r[5].y, yUnten: r[1].y }; }
+  rockNetz = brustNetz;
   const verformt = [[brustNetz, false]];        // Netze mit Rock (Etappe M3): [Netz, ist Mantel]
 
   // Waffenrock mit Kreuz: weißes, gegürtetes Obergewand über Kotte oder Kettenhemd, schwarzes Kreuz auf Brust und Rücken
@@ -180,7 +192,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     let kreuzMasse = null;
     const rock = gewand({ w, saumY: -0.27 * H, saumR: 0.155 * H * Math.max(breit, bauch * 0.9) * dick, aermel: false, basis: WEISS, falten: 0.06 });
     rockRinge.push(rock.userData.ringe);
-    const teile = [rock, ...guertel(w, WEISS)];
+    const teile = [rock, ...guertel(w, WEISS)], rockRuhe = rock.attributes.position.array.slice(), rockZahl = rock.attributes.position.count;
     // Kreuz auf Brust und Rücken (Etappe F4): schwarzes Balkenkreuz (etwa 27 × 18 cm) als Aufnäher, der den Facetten
     // des Stoffs folgt und 2,5 mm davor liegt; er gehört zum Netz des Waffenrocks (Eckfarben, kein eigener Zeichenaufruf)
     // und verformt sich mit ihm
@@ -197,6 +209,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     const wr = netz(fuege(teile), mat(WEISS, 'leinen', beidseitig), rumpf, true, 'waffenrock');
     verformt.push([wr, false]);
     if (kreuzMasse) wr.userData.kreuz = kreuzMasse;
+    { const r = rock.userData.ringe; wr.userData.rock = { start: 0, anzahl: rockZahl, ruhe: rockRuhe, profil: [r[5], r[4], r[3], r[1]], yOben: r[5].y, yUnten: r[1].y }; rockNetz = wr; }
     marke(rumpf, 'waffenrock-rock', 'waffenrock-guertel');
   } else if (kl.ueberrock) {
     const UF = farbeVon('ueberrock');
@@ -204,6 +217,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     rockRinge.push(ur.userData.ringe);
     const un = netz(ur, mat(UF, 'wolle', beidseitig), rumpf, true, 'ueberrock');
     verformt.push([un, false]);
+    merkeRock(un, ur);
     marke(rumpf, 'ueberrock-rock');
   }
   // Mantel: halbkreisförmiger Umhang über Schultern und Rücken, an der rechten Schulter geschlossen.
@@ -224,6 +238,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
       { y: unten, rx: 0.194 * H * breit, rz: 0.162 * H * tief, z: -0.018 * H, falten: 0.12, f: 0.74 },
     ];
     const tuch = rohr(tuchRinge, 28, { bogen: [a, Math.PI * 2 - a], faltenZahl: 9, basis: MF });
+    const tuchRuhe = tuch.attributes.position.array.slice();
     // Band über Brust und Schultern, an der rechten Schulter von einer Fibel gehalten
     // (Etappe F4: Das Band reicht vorn ein Stück auf die Brust; das kleine Kreuz sitzt darauf)
     const bandRinge = [
@@ -241,6 +256,8 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     }
     mantel = netz(fuege([tuch, band, fibel, ...mKreuz]), mat(MF, 'wolle', beidseitig), schultergurt, true, 'mantel');
     mantel.position.y = oberHoehe;
+    // (Etappe F6: das Tuch steht am Anfang des Netzes; die Stoffsimulation bewegt diese Ecken)
+    mantel.userData.tuch = { ringe: tuchRinge, bogen: [a, Math.PI * 2 - a], anzahl: tuchRuhe.length / 3, ruhe: tuchRuhe };
     verformt.push([mantel, true]);
     marke(rumpf, 'fibel');
     if (mKreuz.length) { marke(mantel, 'mantel-kreuz'); mantel.userData.kreuz = { breite: 0.027 * H, hoehe: 0.039 * H }; }
@@ -558,5 +575,5 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
 
   // Atmen (Etappe F5): Hub von Brust und Schultern in Metern (setzt die Erweiterung „figuren“)
   const atmen = { hub: 0 };
-  return { wurzel, rumpf, schultergurt, atmen, kopf, arme, beinGruppe, beine, masse, mantel, stoff, setzeEgo, hand, handLinks, armRechts: rechts, armLinks: links, greifeMit, wendeGriffAn, stelleHin, entsorge, teile, setzeStufe, setzeGesicht, lider, details, merkmale: m, kleidung: kl, ausruestung: [...ausruestung] };
+  return { wurzel, rumpf, schultergurt, atmen, rock: rockNetz, kopf, arme, beinGruppe, beine, masse, mantel, stoff, setzeEgo, hand, handLinks, armRechts: rechts, armLinks: links, greifeMit, wendeGriffAn, stelleHin, entsorge, teile, setzeStufe, setzeGesicht, lider, details, merkmale: m, kleidung: kl, ausruestung: [...ausruestung] };
 }
