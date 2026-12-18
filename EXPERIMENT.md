@@ -353,6 +353,17 @@ Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichti
   Einträge, 155 Dateien; CC BY-SA 3.0 nur bei 38 Tondateien aus 0 A.D.). Unterlagen auf dem Endstand, Schlussbericht
   `experiment/SCHLUSSBERICHT-M.md`. Vollständiger Testlauf: alle 30 Läufe bestanden, 1069 von 1069 Prüfungen. Kein
   Fable-Bedarf. Abweichungen von der `CLAUDE.md`: keine neuen. Einzelheiten: `experiment/etappen/M10-abschluss.md`.
+- **Figur (F, Version 0.15.0, Auftrag F außer der Reihe):** Kräftigerer Körperbau mit Gelenkformen; Gesicht mit
+  Augen, Lidern, Nase, Lippen und Ohren, Haar aus Büscheln, sechs Feinregler im Baukasten (Spielstand Version 6);
+  Hände mit Fingern, die sich um den gehaltenen Gegenstand schließen, Zügelgriff beim Reiten. Ein neues Spiel beginnt
+  in der Standardausstattung (Kettenhemd mit Kapuze im Nacken, weißer Waffenrock mit schwarzem Kreuz, weißer Mantel
+  mit kleinem Kreuz auf der linken Brust); geladene Stände behalten ihre Ausstattung. Becken und Schultern drehen im
+  Gang gegenläufig, Atmen und Blinzeln. Mantel und Rocksaum bewegen sich als Stoff (Verlet-Gitter mit Wind, Böen,
+  Kollision mit Körper und Pferd; „einfach“ ohne). Abweichungen von der `CLAUDE.md`: die Standardausstattung im
+  Kreuzritter-Look (Spielzugeständnis, im Kodex vermerkt). Fable-Bedarf: Der Waffenrock deckt beim Laufen vorn Kotte und
+  Oberschenkel nicht ganz (`FABLE-BEDARF.md`). Vollständiger Testlauf: 30 von 31 Läufen, 1114 von 1115 Prüfungen; rot
+  ist eine zeitabhängige Prüfung in `stufe3b` (Kehrtwende in 3 s Echtzeit bei 2 Bildern je Sekunde im Testbrowser,
+  näher in der Notiz). Einzelheiten: `experiment/etappen/F-figur.md`.
 
 ## Stand nach den Etappen M0 bis M10
 
@@ -374,12 +385,14 @@ Prüfungen. Nicht gebaut ist nur das zweite Minispiel (Würfeln, freigestellt). 
 
 - **iPad** (auf dem Gerät nichts geprüft): Bildrate im Dorf mit acht gehenden Bewohnern, im Gastraum, an den
   Räuberlagern und vor den Dickichten (Bildkarten mit Alpha-Test, rund 750 Sperren); Mehrfachberührung in Safari;
-  Wiederherstellen der Grafik nach App-Wechsel; Ton nach Anruf oder Sperre; Startzeit; Automatik der Grafikstufe.
+  Wiederherstellen der Grafik nach App-Wechsel; Ton nach Anruf oder Sperre; Startzeit; Automatik der Grafikstufe;
+  Rechenzeit der Stoffsimulation und Aussehen von Fingern und Ringgeflecht (Etappe F).
 - **Leistung** (aus Z, offen): Gelände als ein Netz (259 200 Dreiecke); Pferd mit 29 Zeichenaufrufen in jeder
   Entfernung; kein Leistungsvergleich an den Dorf-Standorten; Puffer und Shader-Programme bleiben nach dem Abstufen
   angelegt; Uniform-Zwischenspeicher von three.js.
-- **Bild**: Schaf, Schwein und Hund sind einfache Formen (Grafikrunde, laut Auftrag später); der Mantel weht nicht und
-  legt sich beim Sitzen nicht; die Hand hat drei feste Formen; das Pferd bewegt beim Zurücktreten die Beine wie
+- **Bild**: Schaf, Schwein und Hund sind einfache Formen (Grafikrunde, laut Auftrag später); Mantel und Rock stoßen
+  nicht an Bänke, Betten und Wände, im Sitzen liegt der Rock unter den Oberschenkeln; beim Laufen schaut vorn am
+  Waffenrock die Kotte durch (Fable-Bedarf, Etappe F); das Pferd bewegt beim Zurücktreten die Beine wie
   vorwärts; Feuerlichter werfen keine Schatten (kein Herdlicht nach draußen); Kies nur im Gewässergrund; die
   Schneeschmelze wirkt nicht auf Dächer und Bäume; im Brunnenschacht ist kein Wasser; Rinder liegen im Stall nicht;
   die Apsis ist nicht betretbar; die Sträucher der Dickichte wirken von oben dünn; Rehe tragen kein Geweih.

@@ -58,7 +58,7 @@ const BILDER = {
   'hand-becher': { kleid: 'knappe', a: 0.5, h: 1.05, dh: 0.05, w: 0.8, hand: ['becher'], ziel: 'handRechts' },
   'hand-fackel': { kleid: 'knappe', a: 0.55, h: 1.3, dh: 0.05, w: -1.0, hand: [null, true], ziel: 'handLinks' },
   'hand-zuegel': { kleid: 'knappe', was: 'pferd', reitet: true, a: 0.7, h: 1.85, dh: 0.15, w: 1.3, ziel: 'handRechts' },
-  'ego-hand': { kleid: 'ritter-ego', ego: true, hand: ['krug', true], sim: [0.6, {}], neigung: -0.55 },
+  'ego-hand': { kleid: 'ritter-ego', ego: true, hand: ['krug', true], sim: [0.6, {}], neigung: -0.55, fov: 95 },
   // (Etappe F4: Standardausstattung)
   'std-vorn': { kleid: 'standard', a: 2.7, h: 0.95, w: 0.25 },
   'std-seite': { kleid: 'standard', a: 2.7, h: 0.95, w: 1.57 },
@@ -178,6 +178,7 @@ try {
         if (s.reiten.zustand.zustand !== 'frei') s.setzePferd(8, 14, 0.6, false);
         s.setzePferd(40, 40, 0, false); s.setzeFigur(3, 10, 2.4);
         if ((s.kam.zustand.modus === 'ego') !== !!B.ego) s.aktion('perspektive');
+        if (B.ego) s.kam.zustand.gier = 2.4;   // (Ego: Blick in Richtung der Figur, nicht in die der vorigen Aufnahme)
         if (B.neigung !== undefined) s.kam.zustand.neigung = B.neigung;
         if (B.sitz) {
           // vor den Sitzplatz stellen, warten, bis er das nächste Ziel ist, Hinsetzen bis zum Halten
@@ -199,7 +200,15 @@ try {
       if (B.ziel) { s.simuliere(0.3, B.sim ? B.sim[1] : {}); const h = B.ziel === 'handLinks' ? s.figur.handLinks : s.figur.hand; h.updateWorldMatrix(true, false); const p = h.getWorldPosition(new s.figur.wurzel.position.constructor()); ziel = { x: p.x, y: p.y - B.h, z: p.z }; }
       if (probe) { s.bewohner.stelleBeine(probe.modell, 0, false, true); probe.modell.wurzel.position.y -= 0.42; }
       const aufnahme = () => {
-        if (B.ego) { s.renderer.render(s.szene, s.kam.kamera); return s.renderer.domElement.toDataURL('image/jpeg', 0.9); }
+        if (B.ego) {
+          // (Kamera ausdrücklich an die Augen setzen; sonst stünde sie nach einem Ortswechsel noch am alten Platz)
+          if (B.neigung !== undefined) s.kam.zustand.neigung = B.neigung;
+          s.kam.aktualisiere(0, s.f, s.figur.masse.groesse, s.figur.masse.augen); s.kam.kamera.updateMatrixWorld(true);
+          // (fov: weiterer Bildwinkel, damit im quadratischen Bild beide Hände zu sehen sind wie im Querformat)
+          const ke = B.fov ? s.kam.kamera.clone() : s.kam.kamera;
+          if (B.fov) { ke.fov = B.fov; ke.updateProjectionMatrix(); }
+          s.renderer.render(s.szene, ke); return s.renderer.domElement.toDataURL('image/jpeg', 0.9);
+        }
         const k = s.kam.kamera.clone(); k.fov = 34; k.near = 0.05; k.aspect = s.renderer.domElement.width / s.renderer.domElement.height; k.updateProjectionMatrix();
         const w = gier + B.w, vor = B.vor || 0;
         const zx = ziel.x + Math.sin(gier) * vor, zz = ziel.z + Math.cos(gier) * vor;

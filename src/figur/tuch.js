@@ -102,8 +102,19 @@ export function erzeugeTuch(figur, stufe) {
     werte = C.stufen[zustand.stufe];
     zustand.an = !!werte;
     if (!werte) return;
-    for (const g of [mantelGitter(), saumGitter()]) if (g) { gitter.push(g); setzeZurueck(g); }
+    for (const g of [mantelGitter(), saumGitter()]) if (g) { g.dreiecke = dreieckeDes(g); gitter.push(g); setzeZurueck(g); }
     zustand.punkte = gitter.reduce((s, g) => s + g.n, 0);
+  }
+  // Dreiecke des Netzes, die eine bewegte Ecke berühren: Nur deren Normalen werden je Bild neu berechnet (die übrigen
+  // Teile des Netzes, etwa Leib und Band, bewegt das Tuch nicht)
+  function dreieckeDes(g) {
+    const geo = g.anker.geometry, a = g.ziel.start, b = a + g.ziel.anzahl, idx = geo.index, n = idx ? idx.count : geo.attributes.position.count, liste = [];
+    const drin = (i) => i >= a && i < b;
+    for (let t = 0; t + 2 < n; t += 3) {
+      const i0 = idx ? idx.getX(t) : t, i1 = idx ? idx.getX(t + 1) : t + 1, i2 = idx ? idx.getX(t + 2) : t + 2;
+      if (drin(i0) || drin(i1) || drin(i2)) liste.push(i0, i1, i2);
+    }
+    return new Uint32Array(liste);
   }
 
   // Lage im Weltraum aus der Ruhelage (im Raum des Ankers)
@@ -303,8 +314,24 @@ export function erzeugeTuch(figur, stufe) {
       pos.setXYZ(z.start + k, x, y, zz);
     }
     pos.needsUpdate = true;
-    geo.computeVertexNormals();
+    normalen(g, z.start, z.start + z.anzahl);
     geo.computeBoundingSphere();
+  }
+  // Normalen der bewegten Ecken a … b−1 aus den Dreiecken, die sie berühren (wie computeVertexNormals: Summe der
+  // Flächennormalen, dann normiert)
+  function normalen(g, a, b) {
+    const geo = g.anker.geometry, p = geo.attributes.position.array, na = geo.attributes.normal, nr = na.array, D = g.dreiecke;
+    nr.fill(0, a * 3, b * 3);
+    for (let t = 0; t < D.length; t += 3) {
+      const A = D[t], B = D[t + 1], Cc = D[t + 2], i0 = A * 3, i1 = B * 3, i2 = Cc * 3;
+      const ux = p[i1] - p[i0], uy = p[i1 + 1] - p[i0 + 1], uz = p[i1 + 2] - p[i0 + 2], vx = p[i2] - p[i0], vy = p[i2 + 1] - p[i0 + 1], vz = p[i2 + 2] - p[i0 + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (A >= a && A < b) { nr[i0] += nx; nr[i0 + 1] += ny; nr[i0 + 2] += nz; }
+      if (B >= a && B < b) { nr[i1] += nx; nr[i1 + 1] += ny; nr[i1 + 2] += nz; }
+      if (Cc >= a && Cc < b) { nr[i2] += nx; nr[i2 + 1] += ny; nr[i2 + 2] += nz; }
+    }
+    for (let k = a * 3; k < b * 3; k += 3) { const l = hyp3(nr[k], nr[k + 1], nr[k + 2]) || 1; nr[k] /= l; nr[k + 1] /= l; nr[k + 2] /= l; }
+    na.needsUpdate = true;
   }
 
   // dt: Zeit seit dem letzten Bild; lage: { reitet, pferd (Modell oder null), drinnen, windStaerke, windRichtung, boden,

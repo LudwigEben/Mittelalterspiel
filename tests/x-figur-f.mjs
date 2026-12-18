@@ -6,7 +6,7 @@
 // Schwimmstrecke mit Kettenhemd); F5 Körperbewegung (Becken und Schultern gegenläufig, Ellbogen im Lauf, Neigung im
 // Sprint nach Antritt, Atmen 1 bis 2 cm, Blinzeln alle 3 bis 6 s, auf „einfach“ nicht); F6 Stoff (Ruhe, Wind, Galopp
 // 10 bis 40 Grad, kein Eindringen in Körper und Pferd, keine ungültigen Zahlen, Rechenzeit, gleiches Bild bei 60, 30 und
-// 20 Bildern je Sekunde).
+// 20 Bildern je Sekunde); dazu Budget je Grafikstufe, entsorge() ohne Zuwachs, Konsole ohne Fehler und Warnungen.
 // Aufruf: npm run build && TEST_PORT=4186 node tests/x-figur-f.mjs
 import { starteServer, oeffne, AUFNAHMEN } from './hilfe.mjs';
 import fs from 'node:fs';
@@ -28,6 +28,10 @@ const server = await starteServer();
 let abbruch = null;
 try {
   const { browser, seite, fehler } = await oeffne({ breite: 1024, hoehe: 700, umwelt: true });
+  // (Abschnitt 7.5: auch Warnungen der Konsole zählen; ausgenommen ist nur die Leistungsmeldung des Grafiktreibers
+  // „GPU stall due to ReadPixels“, die schon das Startbild beim Auslesen gezeichneter Bildkacheln auslöst, vor jeder Figur)
+  const warnungen = [];
+  seite.on('console', (m) => { if (m.type() === 'warning' && !/GL Driver Message .*ReadPixels/.test(m.text())) warnungen.push(m.text()); });
   await seite.click('#s-neu');
 
   // ----- F2 im Baukasten: Feinregler und Gesichtsformen -----
@@ -356,7 +360,28 @@ try {
   const br = stoff.bildrate, zm = (v) => (v * 100).toFixed(0);
   pruefe('Bildrate: Im Galopp liegt der Saum bei 30 und 20 Bildern je Sekunde so weit hinten wie bei 60 (unter 5 cm Unterschied), die Mitte des Tuchs stets hinter dem Körper', [30, 20].every((k) => Math.abs(br[k].saum - br[60].saum) < 0.05) && [60, 30, 20].every((k) => br[k].vorn < -0.1 && br[k].tempo > 8), [60, 30, 20].map((k) => `${k}/s: Saum ${zm(br[k].saum)} cm, Mitte vorn ${zm(br[k].vorn)} cm`).join('; '));
 
+  // ----- Budget je Grafikstufe und Speicher (Auftrag F, Abschnitt 5) -----
+  console.log('\n— Budget und Speicher —');
+  const budget = await z(seite, () => {
+    const s = window.__spiel, aus = { stufen: {} };
+    window.__testAusstattung = null; s.neuesSpiel(); s.wirkung.setzeAn(false); s.setzePferd(60, 60, 0, false); s.setzeFigur(-24, -2, 0);
+    // Netze der Figur ohne Schattenlauf (= Zeichenaufrufe) und Dreiecke, je Stufe
+    const zaehle = () => { let netze = 0, dreiecke = 0; for (const w of [s.figur.wurzel, s.figur.beinGruppe]) w.traverse((o) => { if (!o.isMesh || !o.visible) return; netze++; const g = o.geometry; dreiecke += (g.index ? g.index.count : g.attributes.position.count) / 3; }); return { netze, dreiecke: Math.round(dreiecke) }; };
+    for (const st of ['hoch', 'mittel', 'niedrig', 'einfach']) { s.qualitaet.setzeModus(st); s.simuliere(0.3, {}); s.renderer.render(s.szene, s.kam.kamera); aus.stufen[st] = zaehle(); }
+    // entsorge(): die Figur zehnmal neu bauen (Mantelfarbe wechseln); Geometrien und Texturen des Renderers wachsen nicht
+    s.qualitaet.setzeModus('hoch'); s.simuliere(0.2, {});
+    const bau = (farbe) => { s.aendereInventar({ art: 'kleidung', id: 'mantel', wert: farbe }); s.simuliere(0.05, {}); s.renderer.render(s.szene, s.kam.kamera); return { ...s.renderer.info.memory }; };
+    aus.speicher = [];
+    for (let i = 0; i < 10; i++) aus.speicher.push(bau(i % 2 ? 'weiss' : 'waidblau'));
+    aus.speicher.push(bau('weiss'));
+    return aus;
+  });
+  const GRENZE = { hoch: [32, 14000], mittel: [32, 12000], niedrig: [26, 9000], einfach: [22, 7000] };
+  pruefe('Zeichenaufrufe und Dreiecke der Figur in Standardausstattung je Stufe im Budget (ohne Schattenlauf)', Object.entries(GRENZE).every(([st, [n, d]]) => budget.stufen[st].netze <= n && budget.stufen[st].dreiecke <= d), Object.entries(budget.stufen).map(([st, x]) => `${st} ${x.netze}/${x.dreiecke}`).join(', '));
+  const sp = budget.speicher, sp1 = sp[1], spN = sp[sp.length - 1];
+  pruefe('entsorge(): Nach zehnmaligem Neubau wachsen Geometrien und Texturen des Renderers nicht', spN.geometries <= sp1.geometries && spN.textures <= sp1.textures, sp.map((m) => `${m.geometries}/${m.textures}`).join(' '));
   pruefe('Keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
+  pruefe('Keine Warnungen der Konsole (alle Grafikstufen)', warnungen.length === 0, [...new Set(warnungen)].slice(0, 3).join(' | '));
   await browser.close();
 } catch (f) {
   abbruch = f;

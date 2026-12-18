@@ -39,7 +39,7 @@ Abweichungen von der [CLAUDE.md](CLAUDE.md) stehen in [EXPERIMENT.md](EXPERIMENT
 | Wasser | Wellen, Himmelsspiegelung, Fließen, Eis; Schilf, Seerosen, Fischringe, Libellen |
 | Dorf | Lehmputz, Strohdächer, Rauchlöcher, Kapelle, Schmiede, Gärten, Äcker im Jahreslauf, eingerichtete Häuser, Lichtschein bei Nacht |
 | Tiere | Hoftiere mit Tagesrhythmus, Hofhund, Rotwild, Hasen, Fuchs, Enten, Vögel; Fährten; streicheln und füttern |
-| Figuren | Spielfigur, Pferd und Dorfbewohner mit glatter Gestalt, Gesicht, Kleidung der Zeit; Kinder am Dorfplatz |
+| Figuren | Spielfigur in Kettenhemd, weißem Waffenrock und Mantel mit schwarzem Kreuz, mit Gesicht, Fingerhänden, Atmen und Blinzeln; Mantel und Rocksaum bewegen sich als Stoff in Wind, Lauf und Ritt; Pferd und Dorfbewohner mit glatter Gestalt; Kinder am Dorfplatz |
 | Aufträge und Ruf | Gespräche mit Antwortauswahl, sieben Aufträge, Journal, Ruf im Dorf, Pfennige, Handel, Essen |
 | Tätigkeiten | Lagerfeuer anlegen, Pferd rufen und anbinden, Angeln, Mühlespiel, Glocke läuten |
 | Kodex | 60 kurze Einträge, die sich durch Entdecken freischalten, jeder mit Quellenstatus |
@@ -133,7 +133,9 @@ Häuser zum Betreten, Gegenstände zum Aufheben, Sitze, Türen, Truhen, Fensterl
 Brunnen, Feuerstellen und Dorfbewohner zum Ansprechen. Aufgehobene Gegenstände stehen im Inventar und
 lassen sich dort wieder ablegen.
 
-„Neues Spiel“ öffnet den Figurenbaukasten (Aussehen und Kleidung, Vorschau mit dem Finger drehbar).
+„Neues Spiel“ öffnet den Figurenbaukasten (Aussehen mit sechs Feinreglern für das Gesicht und Kleidung, Vorschau mit
+dem Finger drehbar). Ohne eigene Wahl beginnt die Figur in der Standardausstattung: Kettenhemd, weißer Waffenrock
+und weißer Mantel mit schwarzem Kreuz, Übungsschwert.
 Im Menü steht „Inventar und Ausrüstung“: Kleidung, Rüstung und Waffen mit Gewicht; in dieser Stufe frei wählbar.
 Das Gewicht wirkt vorerst nur beim Schwimmen der Figur zu Fuß.
 
