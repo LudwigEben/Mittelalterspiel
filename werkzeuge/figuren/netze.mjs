@@ -1,11 +1,11 @@
 // Netze und Dreiecke der Spielfigur je Teil (Werkzeug der Etappe F, kein Test).
 // Aufruf (nach „npm run build“): TEST_PORT=4183 node werkzeuge/figuren/netze.mjs <Stufe> [Ausstattung]
-// Ausstattung: standard (Kettenhemd, Waffenrock, Mantel, Übungsschwert), knappe oder ritter.
+// Ausstattung: standard (Kettenhemd, Waffenrock, Mantel, Schwert), knappe oder ritter.
 import { starteServer, oeffne } from '../../tests/hilfe.mjs';
 
 const [stufe = 'hoch', wahl = 'standard'] = process.argv.slice(2);
 const KLEIDER = {
-  standard: { kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: 'weiss', kapuze: null, mantel: 'weiss' }, an: ['kettenhemd', 'uebungsschwert'] },
+  standard: { kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: 'weiss', kapuze: null, mantel: 'weiss' }, an: ['kettenhemd', 'schwert'] },
   knappe: { kleidung: { kotte: 'krapprot', beinlinge: 'braun', mantel: null, kapuze: null, ueberrock: null, waffenrock: null }, an: ['uebungsschwert'] },
   ritter: { kleidung: { waffenrock: 'weiss', mantel: null, kapuze: null, ueberrock: null }, an: ['gambeson', 'kettenhemd', 'kettenhaube', 'helm', 'schwert', 'schild'] },
 };

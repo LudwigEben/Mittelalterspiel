@@ -22,8 +22,9 @@
 - **F4 Standardausstattung** (`src/daten/gegenstaende.js` `AUSSTATTUNG_STANDARD`, `src/inventar/inventar.js`): Ein
   neues Spiel (auch über den Baukasten) beginnt in Kotte (waidblau), Beinlingen, Schuhen, Gürtel, Kettenhemd, weißem
   Waffenrock mit schwarzem Kreuz vorn und hinten, weißem Mantel mit kleinem schwarzem Kreuz auf der linken Brust,
-  Übungsschwert und Becher. Laden und Code behalten die gespeicherte Ausstattung, alte Stände ohne Angabe die des
-  Knappen. Weiß nur in der Farbtabelle des Mantels. Ringgeflecht als Kachel mit Normalenkarte (Ring etwa 1 cm, auf
+  Schwert und Becher (Schwert statt Übungsschwert: Entscheidung nach Abschluss der Etappe, Version 0.15.1). Laden und
+  Code behalten die gespeicherte Ausstattung, alte Stände ohne Angabe die des Knappen. Weiß nur in der Farbtabelle des
+  Mantels. Ringgeflecht als Kachel mit Normalenkarte (Ring etwa 1 cm, auf
   „einfach“ die schlichte Kachel); Kettenhemd mit zurückgeschlagener Kapuze (Kragen und Rolle im Nacken). Die Kreuze
   sind Aufnäher auf den Facetten des Stoffs im Netz des Waffenrocks bzw. Mantels. Waffen am Gürtel sitzen außen am
   Rock. Kodex: Kettenhemd, Waffenrock, Mantel.
@@ -64,22 +65,23 @@
 
 ## Messwerte
 
-**Leistung je Stufe** (Spielfigur in Standardausstattung, ohne Schattenlauf; `x-figur-f`, `nah.mjs`):
+**Leistung je Stufe** (Spielfigur in Standardausstattung mit Schwert, ohne Schattenlauf; `x-figur-f`, `nah.mjs`; mit dem
+Übungsschwert waren es je Stufe 80 Dreiecke weniger):
 
 | Stufe | Zeichenaufrufe (Budget) | Dreiecke (Budget) | Stoff |
 | --- | --- | --- | --- |
-| hoch | 19 (32) | 12 070 (14 000) | 84 Punkte, 60/s, 0,18–0,21 ms je Bild |
-| mittel | 19 (32) | 10 390 (12 000) | wie hoch |
-| niedrig | 19 (26) | 8 592 (9 000) | 46 Punkte, 30/s, 0,07–0,11 ms |
-| einfach | 19 (22) | 6 842 (7 000) | keine Simulation |
+| hoch | 19 (32) | 12 150 (14 000) | 84 Punkte, 60/s, 0,18–0,21 ms je Bild |
+| mittel | 19 (32) | 10 470 (12 000) | wie hoch |
+| niedrig | 19 (26) | 8 672 (9 000) | 46 Punkte, 30/s, 0,07–0,11 ms |
+| einfach | 19 (22) | 6 922 (7 000) | keine Simulation |
 
 Vor der Etappe: Ritter mit allem 25 Zeichenaufrufe, bis 6 000 Dreiecke. Die Rechenzeit stammt aus dem Testbrowser
 (Software-Grafik); sie ist kein Leistungsnachweis für das iPad. `entsorge()`: Nach elf Neubauten der Figur bleiben
-155 Geometrien und 28 Texturen. Texturen der Figur: Kacheln und Normalenkarte je 64 × 64 Bildpunkte (Budget 256 × 256).
+155 Geometrien und 27 Texturen. Texturen der Figur: Kacheln und Normalenkarte je 64 × 64 Bildpunkte (Budget 256 × 256).
 
-**Schwimmen mit Standardausstattung** (16,5 kg, davon Kettenhemd 11 kg): im Teich 14,4 m in 18,7 s, dann setzt das
-Spiel die Figur ans Ufer zurück. Der Bach ist an der Stelle z = −90 auf 5,8 m Breite schwimmtief und wurde in der
-Messung überquert. Die Schwimmregel ist unverändert.
+**Schwimmen mit Standardausstattung** (16,8 kg, davon Kettenhemd 11 kg und Schwert 1,2 kg): im Teich 13,8 m in 18,1 s,
+dann setzt das Spiel die Figur ans Ufer zurück (mit dem Übungsschwert, 16,5 kg: 14,4 m in 18,7 s). Der Bach ist an der
+Stelle z = −90 auf 5,8 m Breite schwimmtief und wurde in der Messung überquert. Die Schwimmregel ist unverändert.
 
 **Stoff**: Nach dem Anhalten 1 401 mm/s, nach 3 s 1,9 mm/s gegen die Schultern; Wind Stärke 1 von der Seite: Saum bis
 18,6 cm ausgelenkt, Böen 6,9 cm; Galopp (12,8 m/s): 24,6° gegen die Ruhelage (Grenze 40°); Eindringen in Pferd, Beine
@@ -128,6 +130,7 @@ zweimal rot; Stand nach F5 zweimal grün. Die Prüfung ist nicht angepasst (die 
   im Sprint 0,38 → 0,28 rad (der Auftrag verlangt bei vollem Tempo eine aufrechtere Haltung); `x-figuren`: Der
   Mantelschwung wird am Saum gemessen statt an der Drehung des ganzen Netzes (das Netz dreht sich mit der
   Stoffsimulation nicht mehr). Neue Testhilfe: `simuliere` mit wählbarem Zeitschritt (Grundwert 1/60 s unverändert).
+  Seit 0.15.1 erwartet `x-figur-f` das Schwert in der Standardausstattung (Anforderung nach der Etappe geändert).
 - **Konsole**: `x-figur-f` prüft Fehler und Warnungen auf allen Stufen; ausgenommen ist die Leistungsmeldung des
   Grafiktreibers „GPU stall due to ReadPixels“, die schon das Startbild beim Auslesen gezeichneter Bildkacheln auslöst.
 - **Fable-Bedarf**: Der Waffenrock deckt beim Laufen vorn Kotte und Oberschenkel nicht ganz (Auslöser 4, Eintrag in

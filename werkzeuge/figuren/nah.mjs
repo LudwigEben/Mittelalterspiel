@@ -18,7 +18,7 @@ const KLEIDER = {
   hell: { kleidung: { kotte: 'natur', beinlinge: 'natur', mantel: null, kapuze: null, ueberrock: null, waffenrock: null }, an: [] },
   // (Etappe F2: Helm ohne Kettenhaube, damit das Haar darunter zu sehen ist)
   // (Etappe F4: Standardausstattung; mit zusätzlichen Waffen für die Prüfung, dass nichts in Rock und Mantel steckt)
-  standard: { kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: 'weiss', kapuze: null, mantel: 'weiss' }, an: ['kettenhemd', 'uebungsschwert'] },
+  standard: { kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: 'weiss', kapuze: null, mantel: 'weiss' }, an: ['kettenhemd', 'schwert'] },
   'standard-waffen': { kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: 'weiss', kapuze: null, mantel: 'weiss' }, an: ['kettenhemd', 'schwert', 'dolch', 'axt'] },
   'standard-ruecken': { kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: 'weiss', kapuze: null, mantel: 'weiss' }, an: ['kettenhemd', 'kolben', 'bogen', 'schild', 'speer'] },
   // (Etappe F3: Kettenhemd ohne Helm, für die Ego-Sicht der Arme)

@@ -360,7 +360,8 @@ Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichti
   mit kleinem Kreuz auf der linken Brust); geladene Stände behalten ihre Ausstattung. Becken und Schultern drehen im
   Gang gegenläufig, Atmen und Blinzeln. Mantel und Rocksaum bewegen sich als Stoff (Verlet-Gitter mit Wind, Böen,
   Kollision mit Körper und Pferd; „einfach“ ohne). Abweichungen von der `CLAUDE.md`: die Standardausstattung im
-  Kreuzritter-Look (Spielzugeständnis, im Kodex vermerkt). Fable-Bedarf: Der Waffenrock deckt beim Laufen vorn Kotte und
+  Kreuzritter-Look (Spielzugeständnis, im Kodex vermerkt), seit 0.15.1 mit Schwert statt Übungswaffe (die `CLAUDE.md`
+  sieht das Schwert erst zur Schwertleite vor). Fable-Bedarf: Der Waffenrock deckt beim Laufen vorn Kotte und
   Oberschenkel nicht ganz (`FABLE-BEDARF.md`). Vollständiger Testlauf: 30 von 31 Läufen, 1114 von 1115 Prüfungen; rot
   ist eine zeitabhängige Prüfung in `stufe3b` (Kehrtwende in 3 s Echtzeit bei 2 Bildern je Sekunde im Testbrowser,
   näher in der Notiz). Einzelheiten: `experiment/etappen/F-figur.md`.

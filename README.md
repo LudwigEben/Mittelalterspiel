@@ -135,7 +135,7 @@ lassen sich dort wieder ablegen.
 
 „Neues Spiel“ öffnet den Figurenbaukasten (Aussehen mit sechs Feinreglern für das Gesicht und Kleidung, Vorschau mit
 dem Finger drehbar). Ohne eigene Wahl beginnt die Figur in der Standardausstattung: Kettenhemd, weißer Waffenrock
-und weißer Mantel mit schwarzem Kreuz, Übungsschwert.
+und weißer Mantel mit schwarzem Kreuz, Schwert.
 Im Menü steht „Inventar und Ausrüstung“: Kleidung, Rüstung und Waffen mit Gewicht; in dieser Stufe frei wählbar.
 Das Gewicht wirkt vorerst nur beim Schwimmen der Figur zu Fuß.
 

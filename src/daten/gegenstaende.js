@@ -104,10 +104,11 @@ export const AUSSTATTUNG_KNAPPE = {
   sachen: { becher: 1 },
 };
 // Standardausstattung eines neuen Spiels (Etappe F4, Aussehen eines Kreuzritters): Kotte unter dem Kettenhemd, weißer
-// Waffenrock mit schwarzem Kreuz, weißer Mantel mit kleinem schwarzem Kreuz, Übungsschwert. Ein neues Spiel (auch über
+// Waffenrock mit schwarzem Kreuz, weißer Mantel mit kleinem schwarzem Kreuz, Schwert (Entscheidung nach Etappe F statt
+// des Übungsschwerts). Ein neues Spiel (auch über
 // den Figurenbaukasten) beginnt damit; geladene Stände behalten ihre Ausstattung (fehlt sie: die des Knappen).
 export const AUSSTATTUNG_STANDARD = {
   kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: 'weiss', kapuze: null, mantel: 'weiss' },
-  ausruestung: ['kettenhemd', 'uebungsschwert'],
+  ausruestung: ['kettenhemd', 'schwert'],
   sachen: { becher: 1 },
 };
