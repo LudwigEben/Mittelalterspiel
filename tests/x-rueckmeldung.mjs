@@ -1,8 +1,11 @@
 // Browsertest des Mega-Auftrags, Teil R (Korrekturen aus dem Spieltest vom 18.12.2026). Prüfungen mit Zahlen je
 // Teilschritt: R1 Steuerung und Kamera (Standards, Übernahme älterer Einstellungen, rückwärts, drehen, Rückschwenk
-// nach Bewegung am Stück, Wisch bricht ab, Zoom, Kamerakollision, Dämpfung).
+// nach Bewegung am Stück, Wisch bricht ab, Zoom, Kamerakollision, Dämpfung); R2 Abstand der Stoffschichten je Lage und
+// Grafikstufe (tests/schichten.mjs), Schultern, Waffenrock mit Schlitzen, Mantel beim Reiten, Löffel.
 // Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4186 node tests/x-rueckmeldung.mjs
 import { starteServer, oeffne } from './hilfe.mjs';
+import { messeSchichtenImBrowser } from './schichten.mjs';
+import { EINTRAEGE } from '../src/daten/kodex.js';
 
 const ergebnisse = [];
 function pruefe(name, ok, info = '') {
@@ -172,8 +175,174 @@ try {
   pruefe('Kamera-Dämpfung: Standard 1,5-mal die bisherige Zeitkonstante; höhere Dämpfung folgt langsamer', daempf.standard === 1.5 && daempf[2] < daempf[1] * 0.75 && daempf[2] > 0.02, `aufgeholt in 0,3 s: Dämpfung 1 ${grad(daempf[1])}°, 2 ${grad(daempf[2])}°`);
   pruefe('Regler „Kamera-Dämpfung“ in den Einstellungen', regler !== false);
 
-  pruefe('Keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
+  pruefe('Keine Konsolenfehler (R1)', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();
+
+  // ----- R2 Durchdringungen und Kleidung -----
+  console.log('\n— R2 Durchdringungen und Kleidung —');
+  const r2 = await oeffne({ breite: 800, hoehe: 600, ausstattung: 'standard' });
+  const s2 = r2.seite;
+  await s2.click('#s-neu'); await s2.click('#b-start');
+  await s2.waitForFunction(() => window.__spiel.spiel.laeuft, null, { timeout: 60000 });
+  await s2.evaluate(`window.__messe = ${messeSchichtenImBrowser.toString()};`);
+  // Lagen (3.2): je Lage über einen Zyklus in Schritten gemessen; Zahl der Ecken unter 1 cm (Höchstwert), kleinster
+  // Abstand (negativ: eingedrungen)
+  const lagen = (stufe, nur) => z(s2, ({ stufe, nur }) => {
+    const s = window.__spiel, aus = {}, OST = Math.PI / 2;
+    s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false; s.wetter.halteFest('sonne'); s.qualitaet.setzeModus(stufe); s.spiel.pausiert = true;
+    if (s.reiten.zustand.zustand !== 'frei') { s.setzePferd(60, 60, 0, false); s.simuliere(0.5); }
+    const probe = (name, vor, e, dauer, schritt, opt = {}) => {
+      if (nur && !nur.includes(name)) return;
+      vor();
+      const w = { zahl: 0, min: 9, je: {}, auf: 0, aufMin: 9 };
+      for (let t = 0; t < dauer; t += schritt) {
+        s.simuliere(schritt, typeof e === 'function' ? e(t) : e);
+        const m = window.__messe({ grenze: 0.01, pferd: !!opt.pferd });
+        w.zahl = Math.max(w.zahl, m.zahl); w.min = Math.min(w.min, m.min); w.auf = Math.max(w.auf, m.auf); if (m.aufMin !== null) w.aufMin = Math.min(w.aufMin, m.aufMin);
+        for (const [k, v] of Object.entries(m.je)) w.je[k] = Math.max(w.je[k] || 0, v);
+      }
+      aus[name] = w;
+    };
+    const frei = () => { s.setzePferd(60, 60, 0, false); s.setzeFigur(-200, 200, OST); s.simuliere(1.5); };
+    probe('stehen', frei, {}, 1.0, 0.2);
+    probe('gehen', () => { frei(); s.simuliere(1, { y: 1, tempoMax: 1.6 }); }, { y: 1, tempoMax: 1.6 }, 1.2, 0.1);
+    probe('laufen', () => { frei(); s.simuliere(1, { y: 1 }); }, { y: 1 }, 1.0, 0.1);
+    probe('sprint', () => { frei(); s.simuliere(1, { y: 1, sprint: true }); }, { y: 1, sprint: true }, 1.0, 0.1);
+    probe('schleichen', () => { frei(); s.simuliere(1, { y: 1, schleichen: true }); }, { y: 1, schleichen: true }, 1.2, 0.1);
+    probe('hocke', () => { frei(); }, { schleichen: true }, 1.0, 0.2);
+    probe('sprung', () => { frei(); s.simuliere(0.5, { y: 1 }); }, (t) => ({ y: 1, springen: t < 0.05 }), 1.0, 0.05);
+    probe('sitzen', () => {
+      const sitz = s.dorf.sitze.get('kirche-bank-n1'), g = s.dorf.gebaeude.find((q) => q.id === 'kapelle');
+      s.setzeFigur(sitz.ax, sitz.az, sitz.gier, g.y0 + 0.05); s.simuliere(0.3);
+      for (let t = 0; t < 6 && !(s.interaktion.zustand.kandidat && s.interaktion.zustand.kandidat.id === 'kirche-bank-n1'); t += 0.25) s.simuliere(0.25);
+      s.aktion('aktion'); for (let t = 0; t < 6 && s.interaktion.zustand.phase !== 'sitzen'; t += 1 / 30) s.simuliere(1 / 30);
+    }, {}, 1.0, 0.2);
+    if (s.interaktion.aktiv) { s.aktion('aktion'); for (let i = 0; i < 180 && s.interaktion.aktiv; i++) s.simuliere(1 / 30); }
+    probe('treppe', () => { frei(); const t = s.WELT.treppen.find((q) => q.id === 'treppe-flach'); s.setzeFigur(t.x, t.z + 3.2, Math.PI); s.simuliere(0.5); }, { y: 1, tempoMax: 2.2 }, 2.4, 0.15);
+    probe('leiter', () => {
+      const l = s.dorf.ziele.find((q) => q.art === 'leiter' && q.ende === 'unten');
+      s.setzeFigur(l.x + Math.sin(l.gier || 0) * 0.6, l.z + Math.cos(l.gier || 0) * 0.6, (l.gier || 0) + Math.PI, l.y ?? null); s.simuliere(0.3);
+      for (let t = 0; t < 5 && !(s.interaktion.zustand.kandidat && s.interaktion.zustand.kandidat.art === 'leiter'); t += 0.25) s.simuliere(0.25);
+      s.aktion('aktion'); s.simuliere(1.2);
+    }, {}, 1.6, 0.2);
+    if (s.interaktion.aktiv) { for (let i = 0; i < 300 && s.interaktion.aktiv; i++) s.simuliere(1 / 30); }
+    probe('schwimmen', () => { s.setzeFigur(95, 60, OST); s.simuliere(5, { y: 1, tempoMax: 1.9 }); }, { y: 1, tempoMax: 1.9 }, 1.2, 0.15);
+    probe('aufsitzen', () => { frei(); s.setzePferd(-30, 30, 0.3, false); const p = s.pferd.zustand; s.setzeFigur(p.pos.x + Math.cos(p.gier) * 1.4, p.pos.z - Math.sin(p.gier) * 1.4, 0); s.reiten.sitzeAuf(); s.simuliere(0.6); }, {}, 2.2, 0.1, { pferd: true });
+    for (let i = 0; i < 200 && s.reiten.zustand.zustand !== 'reitet' && s.reiten.zustand.zustand !== 'frei'; i++) s.simuliere(1 / 30);
+    probe('reiten-stand', () => { s.setzePferd(-200, 200, OST, true); s.simuliere(1.5); }, {}, 1.0, 0.2, { pferd: true });
+    probe('reiten-schritt', () => { s.setzePferd(-200, 200, OST, true); s.simuliere(1.5, { y: 0.4 }); }, { y: 0.4 }, 1.2, 0.1, { pferd: true });
+    probe('reiten-trab', () => { s.setzePferd(-200, 200, OST, true); s.simuliere(2, { y: 1 }); }, { y: 1 }, 1.0, 0.1, { pferd: true });
+    probe('reiten-galopp', () => { s.setzePferd(-200, 200, OST, true); s.simuliere(3, { y: 1, sprint: true }); }, { y: 1, sprint: true }, 1.0, 0.1, { pferd: true });
+    s.setzePferd(60, 60, 0, false); s.simuliere(0.5);
+    return aus;
+  }, { stufe, nur });
+  const ALLE = null, AUSWAHL = ['gehen', 'sprint', 'schleichen', 'sprung', 'aufsitzen', 'reiten-galopp'];
+  for (const [stufe, nur] of [['mittel', ALLE], ['hoch', AUSWAHL], ['niedrig', AUSWAHL]]) {
+    const L = await lagen(stufe, nur);
+    for (const [name, w] of Object.entries(L)) pruefe(`Schichten (${stufe}, ${name}): keine Ecke von Mantel oder Waffenrock näher als 1 cm an dem, was darunter liegt; Gürtelwaffen über dem Waffenrock ohne Durchdringung`, w.zahl === 0 && w.auf === 0, `${w.zahl} Ecken; kleinster Abstand ${f2(w.min)} m${w.zahl ? ' ' + JSON.stringify(w.je) : ''}; Waffe über Waffenrock: kleinster Abstand ${f2(w.aufMin)} m, eingedrungen ${w.auf}`);
+  }
+  const E = await lagen('einfach', AUSWAHL);
+  for (const [name, w] of Object.entries(E)) pruefe(`Schichten (einfach, ${name}): ohne Durchdringung`, w.min >= 0 && w.auf === 0, `kleinster Abstand ${f2(w.min)} m; unter 1 cm: ${w.zahl}; Waffe über Waffenrock eingedrungen ${w.auf}`);
+
+  // Schultern (3.3): Strahlen von oben, vorn und hinten auf die Schulterkuppe treffen zuerst Stoff, kein Kettenhemd
+  const kuppe = await z(s2, () => {
+    const s = window.__spiel, fi = s.figur;
+    const V = s.f.pos.constructor;
+    fi.wurzel.updateWorldMatrix(true, true);
+    const netze = []; fi.wurzel.traverse((o) => { if (o.isMesh && o.visible) { let sicht = true; for (let q = o; q; q = q.parent) if (!q.visible) sicht = false; if (sicht) netze.push(o); } });
+    const ray = new s.Raycaster();
+    const treffer = [];
+    for (const a of fi.arme) {
+      const P = new V(); a.schulter.getWorldPosition(P);
+      // (Kuppe: über dem Schultergelenk; Richtungen von oben, vorn und hinten im Raum der Figur)
+      const g = s.f.gier, vor = new V(Math.sin(g), 0, Math.cos(g));
+      for (const [name, d] of [['oben', new V(0, -1, 0)], ['vorn', vor.clone().negate()], ['hinten', vor.clone()]]) {
+        const start = P.clone().addScaledVector(d, -0.6).add(new V(0, 0.03, 0));
+        ray.set(start, d); ray.far = 0.9;
+        const h = ray.intersectObjects(netze, false)[0];
+        // (die Kappe ist Teil des Oberarmnetzes: Ecken ab userData.kappe.start)
+        const k = h && h.object.userData.kappe, teil = !h ? '-' : k && h.face && h.face.a >= k.start ? 'schulterkappe' : h.object.name || (h.object.parent && h.object.parent.name) || 'netz';
+        treffer.push(`${a.seite > 0 ? 'links' : 'rechts'}-${name}:${teil}`);
+      }
+    }
+    return treffer;
+  });
+  const KETTE = /^(brust|oberarm|unterarm)$/;
+  pruefe('Schultern: von oben, vorn und hinten zuerst Stoff (Schulterkappe, Waffenrock oder Mantel), kein Kettenmuster', kuppe.every((t) => !KETTE.test(t.split(':')[1])), kuppe.join(', '));
+
+  // Waffenrock mit Schlitzen (3.4): zwei Bahnen, vorn und hinten bis zur Hüfte geschlitzt, Kreuze auf dem Oberteil
+  const rock = await z(s2, () => {
+    const r = window.__spiel.figur.rock, d = r && r.userData;
+    return { name: r && r.name, bahnen: d && d.bahnen ? d.bahnen.map((b) => ({ a0: +b.a0.toFixed(2), a1: +b.a1.toFixed(2), oben: +b.yOben.toFixed(3), unten: +b.yUnten.toFixed(3) })) : null, oberteil: !!(d && d.rock && d.rock.oberteil) };
+  });
+  pruefe('Waffenrock aus zwei Bahnen mit Schlitz vorn und hinten bis zur Hüfte, Oberteil darüber', rock.name === 'waffenrock' && rock.bahnen && rock.bahnen.length === 2 && rock.oberteil, JSON.stringify(rock.bahnen));
+
+  // Mantel beim Reiten (3.5): Saum seitlich nicht breiter als Rumpf des Pferdes plus Bein des Reiters (0,15 m)
+  const mantel = await z(s2, () => {
+    const s = window.__spiel, aus = {};
+    s.qualitaet.setzeModus('mittel');
+    const messe = () => {
+      const m = s.figur.mantel, d = m.userData.tuch, p = m.geometry.attributes.position, mo = s.pferd.modell, k = mo.massstab;
+      m.updateWorldMatrix(true, false); mo.rumpf.updateWorldMatrix(true, false);
+      const inv = mo.rumpf.matrixWorld.clone().invert(), v = new (m.position.constructor)();
+      let ymin = Infinity; for (let i = 0; i < d.anzahl; i++) ymin = Math.min(ymin, p.getY(i));
+      let ueber = -1;
+      for (let i = 0; i < d.anzahl; i++) {
+        if (p.getY(i) > ymin + 0.06) continue;
+        v.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
+        const zz = v.z / k; if (zz < -0.84 || zz > 0.84) continue;
+        ueber = Math.max(ueber, Math.abs(v.x) - mo.rumpfBei(zz).rx * k);
+      }
+      return +ueber.toFixed(3);
+    };
+    // (Beine des Reiters: wie weit Knie samt Oberschenkel seitlich über den Rumpf des Pferdes hinausreichen)
+    const beine = () => {
+      const mo = s.pferd.modell, k = mo.massstab, inv = mo.rumpf.matrixWorld.clone().invert(), H = s.figur.masse.groesse, v = new (s.f.pos.constructor)();
+      let ueber = 0;
+      for (const b of s.figur.beine) { b.unter.getWorldPosition(v); v.applyMatrix4(inv); const zz = Math.max(-0.84, Math.min(0.84, v.z / k)); ueber = Math.max(ueber, Math.abs(v.x) + 0.048 * H - mo.rumpfBei(zz).rx * k); }
+      return +ueber.toFixed(3);
+    };
+    s.setzePferd(-200, 200, Math.PI / 2, true); s.simuliere(2); aus.stand = messe(); aus.beine = beine();
+    s.simuliere(2, { y: 1 }); aus.trab = messe();
+    s.setzePferd(60, 60, 0, false); s.simuliere(0.5);
+    return aus;
+  });
+  pruefe('Mantel im Sattel: Saum seitlich nicht breiter als Rumpf des Pferdes plus Beine des Reiters (Stand, Trab)', mantel.stand <= mantel.beine + 0.02 && mantel.trab <= mantel.beine + 0.02, `Überstand Stand ${f2(mantel.stand)} m, Trab ${f2(mantel.trab)} m; Beine ${f2(mantel.beine)} m`);
+
+  // Löffel (3.6): Eintopf am Schanktisch; Kuppen am Stiel, Schale vor dem Mund
+  const loeffel = await z(s2, () => {
+    const s = window.__spiel, G = s.erweiterungen.gasthaus, h = G.haus, O = G.daten.orte, aus = { kuppen: 0, schale: Infinity, faust: false };
+    s.spiel.pausiert = false; s.tageslauf.setzeStunden(24 + 15); s.erweiterungen.auftraege.zustand.pf = 200;
+    const q = h.welt(O.gastStand.x, O.gastStand.z + 0.55); s.setzeFigur(q.x, q.z, O.gastStand.gier + h.dreh); s.simuliere(0.5);
+    const kand = () => s.interaktion.zustand.kandidat && s.interaktion.zustand.kandidat.id === 'gasthaus-schank';
+    for (let t = 0; t < 3 && !kand(); t += 0.1) s.simuliere(0.1);
+    s.aktion('aktion'); for (let t = 0; t < 4 && !G.schank.zustand.offen; t += 1 / 30) s.simuliere(1 / 30);
+    G.schank.waehle({ art: 'eintopf', preis: 1 });
+    for (let t = 0; t < 90 && !G.schank.zustand.bereit; t += 0.5) s.simuliere(0.5);
+    aus.bereit = G.schank.zustand.bereit;
+    for (let k = 0; k < 3 && !kand(); k++) s.simuliere(0.2);
+    s.aktion('aktion');
+    const arm = s.figur.arme.find((a) => a.seite === -1);
+    let warHeben = false;
+    for (let i = 0; i < 400 && s.interaktion.aktiv; i++) {
+      s.simuliere(1 / 30); s.figur.wendeGriffAn(true, 1 / 30);
+      const ph = s.interaktion.zustand.phase, m = G.schank.messe();
+      // (nach dem Wechsel der Handform, etwa 0,15 s: dann liegt die Faust)
+      if (arm.form === 'faust' && arm.hand.zustand.t >= 1) { aus.faust = true; aus.kuppen = Math.max(aus.kuppen, ...arm.hand.kuppen().map(Math.abs)); }
+      if (ph === 'heben') warHeben = true;
+      // (am Ende des Hebens: die Schale am Mund)
+      if (warHeben && ph !== 'heben') { if (m.schaleMund !== undefined) aus.schale = Math.min(aus.schale, m.schaleMund); warHeben = false; }
+      if (ph === 'heben' && m.schaleMund !== undefined) aus.schaleZuletzt = m.schaleMund;
+    }
+    if (aus.schale === Infinity && aus.schaleZuletzt !== undefined) aus.schale = aus.schaleZuletzt;
+    return aus;
+  });
+  pruefe('Löffel: Faustgriff, Kuppen am Stiel innerhalb 3 mm', loeffel.faust && loeffel.kuppen <= 0.003, `größter Abstand ${f2(loeffel.kuppen)} m; ${loeffel.bereit}`);
+  pruefe('Löffel: Schale am Ende des Hebens am Punkt 5 mm vor dem Mund (höchstens 3 mm daneben)', loeffel.schale <= 0.003, `${f2(loeffel.schale)} m`);
+  const kodex = (EINTRAEGE.find((k) => k.id === 'waffenrock') || {}).abweichung || '';
+  pruefe('Kodex „waffenrock“: Schlitz als ungeprüft vermerkt (Feld abweichung)', /geschlitzt/.test(kodex) && /ungeprüft/.test(kodex), kodex.slice(0, 60) + '…');
+  pruefe('Keine Konsolenfehler (R2)', r2.fehler.length === 0, r2.fehler.slice(0, 3).join(' | '));
+  await r2.browser.close();
 } catch (f) {
   abbruch = f;
 } finally {

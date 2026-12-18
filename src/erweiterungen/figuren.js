@@ -25,9 +25,10 @@ export default {
       if (tuchFigur !== fi) { tuchFigur = fi; tuch = erzeugeTuch(fi, stufeName); }
       tuch.setzeStufe(stufeName);
       if (!tuch.zustand.an) return false;
+      // (Stufe „einfach“: Das Tuch hängt in Ruheform und hält nur die Abstände, Mega-Auftrag 3.2)
       if (fi.mantel) { fi.mantel.rotation.x = 0; fi.mantel.scale.z = 1; }
       const wz = K.wetter.zustand, f = K.f, frei = K.reiten.zustand.zustand === 'frei' && !f.schwimmt;
-      tuch.schritt(dt, { reitet: !!lage.reitet, amPferd: K.reiten.zustand.zustand !== 'frei', pferd: K.pferd.modell, drinnen: !!lage.drinnen, windStaerke: wz.windStaerke || 0, windRichtung: wz.windRichtung || 0, boden: frei ? K.gelaende.hoehe(f.pos.x, f.pos.z) : -1e3 });
+      tuch.schritt(dt, { reitet: !!lage.reitet, amPferd: K.reiten.zustand.zustand !== 'frei', pferd: K.pferd.modell, pferdTempo: K.pferd.zustand.tempo || 0, drinnen: !!lage.drinnen, windStaerke: wz.windStaerke || 0, windRichtung: wz.windRichtung || 0, boden: frei ? K.gelaende.hoehe(f.pos.x, f.pos.z) : -1e3 });
       return true;
     }
     function bewegeMantel(dt, lage) {

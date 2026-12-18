@@ -10,7 +10,7 @@ uniform vec3 uStoffH[2];
 uniform vec3 uStoffK[2];
 uniform vec3 uStoffA[2];
 uniform vec4 uStoffP;     // x: Stärke, y: Höhe, ab der verformt wird, z: Höhe voller Wirkung (z < y), w: 1 = nur nach hinten
-uniform vec2 uStoffQ;     // x: halbe Breite des Übergangs zwischen den Beinen, y: Schwingen (seitlich, am Saum)
+uniform vec2 uStoffQ;     // x: halbe Breite des Übergangs zwischen den Beinen (Sinus des Winkels zur Mitte), y: Schwingen (seitlich, am Saum)
 uniform vec4 uStoffR;     // Etappe F5: x Drehung des Schultergürtels gegen das Becken, y/z Höhe Beginn/volle Drehung, w Atemhub (m)
 vec3 stoffBein(int i, float y) {
   vec3 h = uStoffH[i], k = uStoffK[i], a = uStoffA[i];
@@ -30,7 +30,9 @@ vec3 stoffRumpf(vec3 p) {
 vec3 stoffVersatz(vec3 p) {
   float tief = 1.0 - smoothstep(uStoffP.z, uStoffP.y, p.y);
   if (tief <= 0.0) return vec3(0.0);
-  float links = smoothstep(-uStoffQ.x, uStoffQ.x, p.x);
+  // (Mega-Auftrag 3.2: nach dem Winkel um die Achse, nicht nach dem seitlichen Abstand; so verschieben sich übereinander
+  // liegende Schichten an derselben Stelle gleich und schneiden sich in der Mitte nicht)
+  float links = smoothstep(-uStoffQ.x, uStoffQ.x, p.x / max(length(p.xz), 1e-3));
   vec3 d = vec3(0.0);
   for (int i = 0; i < 2; i++) {
     vec3 b = stoffBein(i, p.y);
@@ -52,7 +54,7 @@ function verforme(material, u) {
       // (die Normalen drehen mit; das Atmen ist zu klein, um sie zu ändern)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n{ float kN = smoothstep(uStoffR.y, uStoffR.z, position.y); float aN = uStoffR.x * kN; objectNormal = vec3(cos(aN) * objectNormal.x + sin(aN) * objectNormal.z, objectNormal.y, -sin(aN) * objectNormal.x + cos(aN) * objectNormal.z); }');
   };
-  material.customProgramCacheKey = () => 'stoff-bein-1';
+  material.customProgramCacheKey = () => 'stoff-bein-2';
   material.needsUpdate = true;
 }
 

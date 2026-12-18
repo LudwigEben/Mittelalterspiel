@@ -67,7 +67,7 @@ try {
   const stoff = await z(seite, () => {
     const s = window.__spiel, fi = s.figur, aus = {};
     aus.netze = fi.stoff.eintraege.map((e) => e.netz.name);
-    aus.shader = fi.stoff.eintraege.every((e) => e.netz.material.customProgramCacheKey() === 'stoff-bein-1' && e.netz.customDepthMaterial);
+    aus.shader = fi.stoff.eintraege.every((e) => e.netz.material.customProgramCacheKey().startsWith('stoff-bein') && e.netz.customDepthMaterial);   // (Mega-Auftrag R2: Kennung stoff-bein-2)
     // Gehen (Laufen): größte Lücke zwischen Bein und Tuch, über einige Schritte gemessen
     s.setzeFigur(-26, 4, 0); s.kam.zustand.gier = 0; s.simuliere(1.5, { y: 1 });
     const H = fi.masse.groesse;

@@ -17,7 +17,7 @@ import { erzeugeHindernisse } from './welt/hindernisse.js';
 import { erzeugeWald, erzeugeGras } from './welt/vegetation.js';
 import { erzeugePhysikwelt } from './physik/physikwelt.js';
 import { erzeugeFigurbewegung } from './physik/figurbewegung.js';
-import { erzeugeFigur, setzeFigurStufe } from './figur/figur.js';
+import { erzeugeFigur, setzeFigurStufe, stoffKlasseVon } from './figur/figur.js';
 import { erzeugeBeinanimation } from './figur/beine.js';
 import { erzeugeKamera } from './figur/kamera.js';
 import { erzeugeTageslauf } from './umwelt/tageslauf.js';
@@ -279,6 +279,7 @@ async function baue() {
   let mitteOffen = false;           // nach dem Abspringen: Areal festlegen, sobald das Pferd steht
   const pferd = { daten: WELT.pferde[0], modell: pModell, bewegung: pBewegung, animation: pAnimation, verhalten, zustand: pz, farbe: { fell: WELT.pferde[0].fell, maehne: WELT.pferde[0].maehne } };
   // Figur aus Aussehen, Kleidung und Ausrüstung (neu) bauen
+  let figurNeu = false;
   function baueFigur() {
     const fackelAn = fackel ? fackel.zustand.an : false, ego = kam.zustand.modus === 'ego';
     if (figur) { szene.remove(figur.wurzel, figur.beinGruppe); figur.entsorge(); }
@@ -343,7 +344,10 @@ async function baue() {
     dorf.setzeQualitaet(q.name); bewohner.setzeQualitaet(dorf.stufe);
     medien.setzeStufe(q);
     // Gesicht und Haar der Figur je Stufe (Etappe F2): nur Kopf und Haar werden neu gebaut
-    setzeFigurStufe(q.name); if (figur) figur.setzeStufe(q.name);
+    // (Etappe F2: Gesicht und Haar je Stufe; Mega-Auftrag R2: Wechselt die Feinheit der Stoffnetze, wird die Figur neu
+    // gebaut, zu Fuß und außerhalb eines Ablaufs sofort, sonst sobald es geht)
+    setzeFigurStufe(q.name);
+    if (figur && figur.stoffKlasse !== stoffKlasseVon(q.name)) { if (rz && rz.zustand === 'frei' && !interaktion.aktiv) baueFigur(); else figurNeu = true; } else if (figur) figur.setzeStufe(q.name);
     if (erweiterungen) erweiterungen.qualitaet(q, q.name);
     ereignisse.melde('qualitaet', q);
     // Die von der Automatik erreichte Stufe merken: Die nächste Sitzung beginnt dort statt wieder auf dem Startwert
@@ -729,6 +733,7 @@ async function baue() {
 
   // Ein Simulationsschritt: Bewegung von Figur und Pferd, Animation, Zeit, Hinweise, Speichern
   function simSchritt(dt, e) {
+    if (figurNeu && rz.zustand === 'frei' && !interaktion.aktiv) { figurNeu = false; baueFigur(); }
     const raffer = tageslauf.imZeitraffer;
     const ego = kam.zustand.modus === 'ego';
     if (raffer) e.springen = false;
@@ -1152,7 +1157,7 @@ requestAnimationFrame(() => setTimeout(async () => {
     setTimeout(frei, CONFIG.medien.startHoechstSek * 1000);
     // Zugriff für Tests und Fehlersuche
     // (die Figur wird bei Änderungen neu gebaut: Die Zugriffe darauf bleiben über Getter aktuell)
-    window.__spiel = Object.defineProperties({ VERSION, CONFIG, WELT, spiel, einstellungen, speicher, ton, ui, aktion, diagnose, baukasten, startZeit }, Object.getOwnPropertyDescriptors(S));
+    window.__spiel = Object.defineProperties({ VERSION, CONFIG, WELT, spiel, einstellungen, speicher, ton, ui, aktion, diagnose, baukasten, startZeit, Raycaster: THREE.Raycaster }, Object.getOwnPropertyDescriptors(S));
   } catch (f) {
     console.error(f);
     ui.startFehler(`Das Spiel konnte nicht gestartet werden: ${f.message}`);

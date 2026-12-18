@@ -66,6 +66,11 @@ export const HALTEN = {
   fundbeutel: { haltung: 'haengen', griff: 'faust', mass: { d: 0.016 } },
   fisch: { haltung: 'haengen', griff: 'faust', mass: { d: 0.02 } }, bratfisch: { haltung: 'haengen', griff: 'faust', mass: { d: 0.02 } },
   angel: { haltung: 'lang', griff: 'faust', mass: { d: 0.024 } }, axt: { haltung: 'haengen', griff: 'faust', mass: { d: 0.032 } },
+  // Löffel (Gasthaus, Mega-Auftrag 3.6): Der Stiel liegt quer durch die Faust zwischen Daumen und Fingern. stiel:
+  // Haltepunkt auf dem Stiel (m ab seinem Ende; Rahmen des Löffels in src/gasthaus/dinge.js), Mitte der Schale im Rahmen
+  // des Löffels, Richtung der Schale längs der Griffachse (−1: unten aus der Faust, so liegt die Hand vor und unter dem
+  // Mund, wenn der Unterarm zum Gesicht gehoben ist)
+  loeffel: { haltung: 'vorn', griff: 'faust', mass: { d: 0.011 }, stiel: { griff: 0.03, schale: [0, 0.006, 0.14], richtung: -1 } },
 };
 // Armhaltungen (rad): Schulter nach vorn, Ellbogen, Abspreizen; eigene Werte für die Ego-Sicht
 export const HALTUNGEN = {

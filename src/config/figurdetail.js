@@ -33,11 +33,37 @@ export default {
     // Sprung, nach dem das Tuch in Ruhe neu beginnt (m je Bild); höchstens drei Teilschritte je Bild decken bei 60 je
     // Sekunde die längste Bildzeit der Spielschleife (0,05 s)
     tuch: {
-      stufen: { hoch: { mantel: [10, 6], saum: [8, 3], rate: 60 }, mittel: { mantel: [10, 6], saum: [8, 3], rate: 60 }, niedrig: { mantel: [7, 4], saum: [6, 3], rate: 30 }, einfach: null },
+      // (Mega-Auftrag 3.4: Rock des Waffenrocks bzw. Überrocks aus zwei Bahnen, je ein Gitter [Spalten, Zeilen])
+      // (ersterLauf: Ecken gleich nach dem Gitter auf Abstand; dreiecke: Schritte gegen Kanten und Flächen, 'arme' nur der
+      // Mantel gegen die Arme; der Schlusslauf
+      // der Ecken läuft immer; einfach: ohne Bewegung, nur die Schlusskorrektur der Ruheform, Mega-Auftrag 3.4)
+      stufen: {
+        hoch: { mantel: [10, 6], bahn: [5, 4], rate: 60, ersterLauf: true, dreiecke: true },
+        mittel: { mantel: [10, 6], bahn: [5, 4], rate: 60, ersterLauf: false, dreiecke: true },
+        // (niedrig: Mantel mit sechs Zeilen wie auf „mittel“; bei vier Zeilen hingen die beiden festen Zeilen zu weit hinab,
+        // und die Ecken darunter gerieten beim Schwingen an Kragen und Oberteil)
+        niedrig: { mantel: [7, 6], bahn: [4, 3], rate: 30, ersterLauf: false, dreiecke: 'arme' },
+        // (ohne Bewegung: Ruheform am Körper, nur die Schlusskorrektur; der Mantel schwingt nicht, sonst träfe sein Kragen
+        // das Haar im Nacken)
+        einfach: { mantel: [4, 6], bahn: [3, 2], rate: 30, ersterLauf: false, dreiecke: false, statisch: true },
+      },
+      // Mega-Auftrag 3.2: Mindestabstand jeder Stoffschicht zu dem, was darunter liegt (m; Prüfgrenze 1 cm, mit
+      // Zuschlag für Facetten und Zwischenwerte), und der Schulterkappen zum Oberarm
+      schicht: { stoff: 0.016, kappe: 0.014 },
       steifigkeit: 0.95, iterationen: 3, daempfung: 0.05, luftwiderstand: 0.55, windRelativMax: 15, windTempo: 7, hoechstSchritte: 3,
       galoppWinkelMax: 40,
       radien: { oberschenkel: 0.05, unterschenkel: 0.04, arm: 0.03, rumpf: 0.1 },
       abstandPferd: 0.025, sattelHoehe: 0.09, sprungAb: 0.9, pferdNahe: 2.5,
+      // (Mega-Auftrag 3.5: Zuschlag für Muskeln, Decke und Gurt, die über die Ellipsen des Rumpfs hinausragen, m)
+      zuschlagPferd: 0.03,
+      // (im Sattel: Längsbiegung des Mantels nur gegen Dehnung bis zu diesem Tempo des Pferdes, m/s; darüber Galopp)
+      sattelWeichBis: 6.5, sattelBiegung: 0.2,
+      // Gürtelwaffen weichen dem Bein aus (Mega-Auftrag 3.2): Rückschwung je Sekunde (Abklingrate), größter Schwung (rad)
+      waffeZurueck: 2.5, waffeHoechst: 1.1, waffeVorHinten: 0.35, waffeVersatz: 0.1,
+      // (im Sattel: Grundlage der Gürtelwaffe [nach hinten rad, nach außen rad, vom Gürtel m])
+      waffeReiten: [0.45, 0.3, 0.05],
+      // Zuschlag beim letzten Eckenlauf des gezeichneten Netzes (m)
+      zuschlagSchluss: 0.003,
       // Rocksaum: Anteil des Luftwiderstands (schwerer, enger am Körper) und wie viel enger als in Ruhe er werden darf
       saumLuft: 0.35, saumEnger: 0.004,
       // Dynamische Falten: Falten je Gitterkante, größte Tiefe (Anteil von H), kleinste berücksichtigte Stauchung

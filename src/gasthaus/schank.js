@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { hebeEllbogen } from './figuren.js';
 import { hyp } from './mathe.js';
+import { HALTEN } from '../figur/handgegenstaende.js';
 
 const weich = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -119,7 +120,13 @@ export function erzeugeSchank({ K, haus, D, C, dinge, ablaeufe, ton, WAREN, HAND
   // des Spiels die Hand stellt (0,165 × Körpergröße unter dem Ellbogen, src/figur/beine.js). K.figur.hand liegt seit
   // Etappe M3 in der Mitte der Faust, gut 2 cm daneben; die Gefäße sind auf den Endpunkt und die offene Hand abgestimmt.
   const handPunkt = (aus) => { const F = K.figur, e = F.armRechts.ellbogen; e.updateWorldMatrix(true, false); return e.localToWorld(aus.set(0, -0.165 * F.masse.groesse, 0)); };
-  const halter = { welt: handPunkt, gier: () => f.gier, seite: 1, spieler: true };
+  // (Löffel, Mega-Auftrag 3.6: im Rahmen der Faust, der Stiel zwischen Daumen und Fingern; Haltedaten aus HALTEN)
+  const LOEF = HALTEN.loeffel;
+  const halter = { welt: handPunkt, gier: () => f.gier, seite: 1, spieler: true, rahmen: () => K.figur.hand, griffAuf: (d) => (d.art === 'loeffel' ? LOEF.stiel.griff : null), richtung: () => LOEF.stiel.richtung || 1 };
+  // Mitte der Schale (Welt) bei der jetzigen Lage der Hand (bei Richtung −1 um die Achse y der Hand gewendet)
+  const schaleJetzt = (aus) => { const S = LOEF.stiel, r = S.richtung || 1; return K.figur.hand.localToWorld(aus.set(S.schale[0] * r, S.schale[1], (S.schale[2] - S.griff) * r)); };
+  // Punkt knapp vor dem Mund (Test: Schale 5 mm davor)
+  const vorMund = (aus) => { const H = K.figur.masse.groesse; return K.figur.kopf.localToWorld(aus.set(0, -0.031 * H, 0.06 * H + 0.005)); };
   const mund = (aus) => { const H = K.figur.masse.groesse; return K.figur.kopf.localToWorld(aus.set(0, -0.031 * H, 0.06 * H)); };
   const vh = V(), vm = V(), vz = V();
   // Gegenstand der Tasche in der rechten Hand (Erweiterung „tasche“ des Spiels, seit Etappe M1): Für die Dauer des
@@ -260,8 +267,13 @@ export function erzeugeSchank({ K, haus, D, C, dinge, ablaeufe, ton, WAREN, HAND
     if (d.modus === 'loeffeln') {
       const l = b.speise, schale = b.ding, mal = b.w.loeffel || 3, spitze = dinge.punktSpitze(l);
       if (!d.nr) d.nr = 0;
-      const inSchale = () => { vm.copy(schale.netz.position); vm.y += 0.035; return dinge.handFuerPunkt(l, spitze, vm, gier, 1, vz, 0.55, 0, 0.3); };
-      const amMund = () => { mund(vm); return dinge.handFuerPunkt(l, spitze, vm, gier, 1, vz, -0.25, 0, 2.6); };
+      if (!d.korr) d.korr = V();
+      // (Faust um den Stiel, solange der Löffel in der Hand ist; Ziel der Hand mit Rückkopplung: Die Lage der Schale im
+      // letzten Bild verschiebt das Ziel, bis sie an ihrem Ort liegt, denn die Drehung der Hand folgt aus dem Arm)
+      if (l.lage === 'hand') K.figur.greifeMit('rechts', LOEF.griff, LOEF.mass);
+      const nachfuehren = (ziel) => { if (l.lage !== 'hand') return; schaleJetzt(vh); d.korr.addScaledVector(vh.sub(ziel).negate(), 0.6); if (d.korr.length() > 0.25) d.korr.setLength(0.25); };
+      const inSchale = () => { vm.copy(schale.netz.position); vm.y += 0.035; nachfuehren(vm); dinge.handFuerPunkt(l, spitze, vm, gier, 1, vz, 0.55, 0, 0.3); return vz.add(d.korr); };
+      const amMund = () => { vorMund(vm); nachfuehren(vm); dinge.handFuerPunkt(l, spitze, vm, gier, 1, vz, -0.25, 0, 2.6); return vz.add(d.korr); };
       if (c.phase === 'greifen') {
         const k = weich(c.t / D_.greifen);
         dinge.handFuer(l, l.netz.position, gier, 1, vh);
@@ -379,6 +391,9 @@ export function erzeugeSchank({ K, haus, D, C, dinge, ablaeufe, ton, WAREN, HAND
       if (b && b.ding.form.innen) { const rand = b.ding.netz.localToWorld(dinge.punktRand(b.ding)); aus.rand = r3(rand); aus.randMund = +rand.distanceTo(m).toFixed(3); }
       // Abstand der Hand zu ihrem Ziel (die Rechnung der Arme erreicht nicht jeden Punkt)
       if (z.handZiel) aus.handZiel = +h.distanceTo(z.handZiel).toFixed(3);
+      // Löffel: Mitte der Schale zum Punkt 5 mm vor dem Mund (m)
+      const l = b && b.speise;
+      if (l && l.art === 'loeffel' && l.lage === 'hand') aus.schaleMund = +schaleJetzt(V()).distanceTo(vorMund(V())).toFixed(4);
       return aus;
     },
   };

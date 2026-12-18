@@ -118,6 +118,19 @@ const BILDER = {
   'std-reiter-vorn': { kleid: 'standard', was: 'pferd', reitet: true, a: 2.6, h: 1.75, w: 0.5, vor: 0.1, sim: [2.5, { y: 1, trab: true }] },
   'std-aufsitzen': { kleid: 'standard', was: 'pferd', aufsitzen: 0.5, a: 4.4, h: 1.3, w: 1.9, folge: [3, 0.6] },
   'std-bank': { kleid: 'standard', sitz: 'bank2', a: 2.6, h: 0.75, w: 0.45 },
+  // (Mega-Auftrag R2: Saum und Schlitz des Waffenrocks, Schultern, Gang)
+  'r2-saum-vorn': { kleid: 'standard', a: 1.2, h: 0.55, w: 0.1, sim: [2.0, {}] },
+  'r2-saum-hinten': { kleid: 'standard', a: 1.3, h: 0.55, w: 2.95, sim: [2.0, {}] },
+  'r2-schulter': { kleid: 'standard', a: 1.0, h: 1.45, dh: 0.25, w: 0.55, sim: [1.0, {}] },
+  'r2-schulter-hinten': { kleid: 'standard', a: 1.1, h: 1.45, dh: 0.25, w: 2.5, sim: [1.0, {}] },
+  'r2-lauf-vorn': { kleid: 'standard', a: 2.6, h: 0.75, w: 0.3, sim: [1.3, { y: 1 }] },
+  'r2-sprint-seite': { kleid: 'standard', a: 2.8, h: 0.85, w: 1.5, sim: [2.0, { y: 1, sprint: true }] },
+  'r2-reiten-seite': { kleid: 'standard', was: 'pferd', reitet: true, a: 2.4, h: 1.5, w: 1.45, vor: 0.0, sim: [2.0, {}] },
+  'r2-reiten-schraeg': { kleid: 'standard', was: 'pferd', reitet: true, a: 2.4, h: 1.55, w: 0.6, vor: 0.0, sim: [2.0, {}] },
+  'r2-reiten-hinten': { kleid: 'standard', was: 'pferd', reitet: true, a: 2.6, h: 1.6, w: 2.7, vor: 0.0, sim: [2.0, {}] },
+  'r2-galopp-seite': { kleid: 'standard', was: 'pferd', reitet: true, a: 2.8, h: 1.5, w: 1.45, vor: 0.0, sim: [3.0, { y: 1, sprint: true }] },
+  'r2-galopp-hinten': { kleid: 'standard', was: 'pferd', reitet: true, a: 3.0, h: 1.6, w: 2.9, vor: 0.0, sim: [3.0, { y: 1, sprint: true }] },
+  'r2-trab-hinten': { kleid: 'standard', was: 'pferd', reitet: true, a: 2.8, h: 1.6, w: 3.0, vor: 0.0, sim: [2.5, { y: 1 }] },
 };
 
 const server = await starteServer();

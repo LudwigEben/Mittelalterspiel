@@ -234,7 +234,7 @@ export const EINTRAEGE = [
   {
     id: 'waffenrock', titel: 'Waffenrock mit Kreuz', rubrik: 'kleidung', status: 'umstritten',
     text: 'Weiß mit schwarzem Kreuz: die Farben des Deutschen Ordens, der seit 1198 ein Ritterorden ist und zum weißen Mantel das schwarze Kreuz trägt.',
-    abweichung: 'Spielzugeständnis: Als Waffenrock wird das Kreuz erst für das 13. Jahrhundert genannt, nach einer Angabe ab 1244. Hier geht der Spielspaß vor der Datierung; ein neues Spiel beginnt in dieser Tracht.',
+    abweichung: 'Spielzugeständnis: Als Waffenrock ist das Kreuz erst im 13. Jahrhundert genannt (eine Angabe: ab 1244). Vorn und hinten bis zum Gürtel geschlitzt, damit Beine und Ritt frei bleiben; dieser Schnitt ist ungeprüft.',
     ausloeser: { art: 'traegt', was: 'waffenrock' },
   },
   {

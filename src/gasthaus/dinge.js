@@ -127,9 +127,24 @@ export function erzeugeDinge({ haus, material, glas, fluessigkeit }) {
     drehung(qq, gierWelt, seite, kipp, roll);
     return vw.set(d.griff[0] * seite, d.griff[1], d.griff[2]).applyQuaternion(qq);
   }
+  // Im Rahmen einer Hand mit Fingern (Spielfigur, Mega-Auftrag 3.6): Achse des Dings längs der Griffachse z der Faust,
+  // der Haltepunkt (stiel.griff auf der Achse des Dings) in ihrer Mitte; Lage und Drehung folgen der Hand
+  const qr = new THREE.Quaternion(), qWende = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+  function folgeRahmen(d, h) {
+    const r = h.rahmen(d);
+    r.updateWorldMatrix(true, false);
+    r.getWorldQuaternion(qr);
+    if (h.richtung && h.richtung(d) < 0) qr.multiply(qWende);
+    d.netz.quaternion.copy(qr);
+    d.netz.position.set(0, 0, -h.griffAuf(d)).applyQuaternion(qr).add(r.getWorldPosition(w));
+    stelleFluessig(d);
+    for (const k of d.inhalt) stelleAuf(k, d);
+  }
   function folge(d) {
     if (d.lage !== 'hand') return;
-    const h = d.haelt, g = h.gier(), s = h.seite;
+    const h = d.haelt;
+    if (h.rahmen && h.griffAuf && h.griffAuf(d) !== null) { folgeRahmen(d, h); return; }
+    const g = h.gier(), s = h.seite;
     h.welt(w);
     d.netz.position.copy(w).add(versatz(d, g, s, d.kipp, d.roll));
     drehung(d.netz.quaternion, g, s, d.kipp, d.roll);
