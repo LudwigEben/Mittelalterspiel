@@ -40,7 +40,13 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | M7 | Geld und Ruf | Münzen, Preise, Ruf −10 bis +10, Räubersiedlungen, Wachposten | fertig (0.11.0) |
 | M8 | Alltag, Minispiele, Überraschungen | Tagesabläufe, Hirte, Kinder, Glocke, Bogenschießen, Einfälle (kein Würfelspiel) | fertig (0.12.0) |
 | M9 | Dichter Wald | Dickicht, Axt, Verstecke des Wilds, Rehe | fertig (0.13.0) |
-| M10 | Abschluss | Testlauf, Nachweise, Kodex, Unterlagen, Schlussbericht | offen |
+| M10 | Abschluss | Testlauf, Nachweise, Kodex, Unterlagen, Schlussbericht | fertig (0.14.0) |
+
+## Stand nach dem Weiterbau (Etappen M0 bis M10)
+
+Alle Etappen M0 bis M10 sind umgesetzt, getestet und hochgeladen (Version 0.14.0). Nicht gebaut: das zweite Minispiel
+(Würfeln). Offene Mängel und die Rechner zur Freigabe der Kodex-Fundstellen: `experiment/etappen/M10-abschluss.md`,
+Zusammenfassung: `experiment/SCHLUSSBERICHT-M.md`. Weitere Etappen gibt es erst nach einem neuen Auftrag.
 
 ## Stand vor dem Weiterbau (Etappen G0 bis Z)
 

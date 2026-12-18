@@ -461,6 +461,13 @@ export const EINTRAEGE = [
     abweichung: 'Hanno, Jutta und Kuno, ihre Spiele und der Dank der Eltern sind erfunden.',
     ausloeser: { art: 'ereignis', name: 'kinderspiel', wenn: { art: 'start' } },
   },
+  {
+    // (Etappe M10)
+    id: 'axt', titel: 'Die Axt', rubrik: 'alltag', status: 'ungeprueft',
+    text: 'Mit der Axt fällt man Bäume, schlägt Gestrüpp und spaltet Holz; zum Behauen von Balken dienen Beil und Dechsel. Eine Axt kann auch eine Waffe sein, hier bleibt sie Werkzeug.',
+    abweichung: 'Gefällt werden im Spiel nur Sträucher im Dickicht.',
+    ausloeser: { art: 'ereignis', name: 'dickicht', wenn: { art: 'start' } },
+  },
   // Gasthaus (Nebenzweig gasthaus, eingebaut in Etappe M6): neun Einträge, Daten in src/daten/gasthaus-kodex.js
   ...GASTHAUS_KODEX,
 ];

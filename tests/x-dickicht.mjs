@@ -219,11 +219,11 @@ try {
     aus.gleich = JSON.stringify(T.E.lies()) === vor && kern.every((b) => b.gefaellt !== null && b.k.aus);
     s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false;
     const ko = s.erweiterungen.kodex;
-    aus.kodex = ['dickicht', 'reh'].map((id) => ko.frei ? ko.frei(id) : (ko.zustand && ko.zustand.frei ? !!ko.zustand.frei[id] : null));
+    aus.kodex = ['dickicht', 'reh', 'axt'].map((id) => ko.frei ? ko.frei(id) : (ko.zustand && ko.zustand.frei ? !!ko.zustand.frei[id] : null));
     return aus;
   });
   pruefe('Spielstand: gefällte Sträucher (mit Zeit) überstehen Export und Import; ein neues Spiel beginnt mit dichtem Wald', stand.neu && stand.gleich);
-  pruefe('Kodex: „Dickicht und Niederwald“ und „Das Reh“ sind freigeschaltet', stand.kodex.every(Boolean), stand.kodex.join());
+  pruefe('Kodex: „Dickicht und Niederwald“, „Das Reh“ und (seit M10) „Die Axt“ sind freigeschaltet', stand.kodex.every(Boolean), stand.kodex.join());
 
   // ----- Bilder -----
   await z(seite, () => {

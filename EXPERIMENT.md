@@ -347,3 +347,53 @@ Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichti
   dort in der Deckung, brechen aus, wenn die Figur zu nah kommt, und kehren danach ins Revier zurück. Behoben: Die
   gekaufte Axt fehlte in der Tasche. Keine Jagd. Abweichungen von der `CLAUDE.md`: keine. Keine fremden Dateien (das
   vorhandene Strauchbild wird mitbenutzt). Einzelheiten: `experiment/etappen/M9-dichter-wald.md`.
+- **Abschluss (M10, Version 0.14.0):** Kodex um „Die Axt“ ergänzt (81 Einträge). Die Fundstellen der ungeprüften
+  Einträge ließen sich nicht öffnen (alle Rechner außerhalb der Netzfreigabe); Einträge ohne gelesene Fundstelle
+  tragen deshalb „ungeprüft“ (50), die Rechner zur Freigabe stehen in der Notiz. Nachweise unverändert und stimmig (86
+  Einträge, 155 Dateien; CC BY-SA 3.0 nur bei 38 Tondateien aus 0 A.D.). Unterlagen auf dem Endstand, Schlussbericht
+  `experiment/SCHLUSSBERICHT-M.md`. Vollständiger Testlauf: alle 30 Läufe bestanden, 1069 von 1069 Prüfungen. Kein
+  Fable-Bedarf. Abweichungen von der `CLAUDE.md`: keine neuen. Einzelheiten: `experiment/etappen/M10-abschluss.md`.
+
+## Stand nach den Etappen M0 bis M10
+
+Alle Etappen M0 bis M10 sind umgesetzt. Letzter vollständiger Testlauf: alle 30 Läufe bestanden, 1069 von 1069
+Prüfungen. Nicht gebaut ist nur das zweite Minispiel (Würfeln, freigestellt). Der Zweig
+`experiment` ist die Hauptlinie; `main`, `vor-experiment` und der Entwurf Nr. 9 sind unverändert.
+
+### Abweichungen von der `CLAUDE.md` (zusätzlich zu den oben genannten)
+
+- Die Testhilfen der Einstellungen stehen in einem eigenen Menü „Zeit, Wetter und Ruf“; „Zur nächsten Jahreszeit“
+  springt ohne Zeitraffer (M1).
+- Weitere Zusatzfunktionen aus dem Auftrag M (vorgezogen aus späteren Stufen der `CLAUDE.md`): Geld und Ruf mit
+  Räuberlagern und Wachposten, Tagesabläufe der Bewohner, Minispiel Bogenschießen, Dickichte mit Axt. Kein Kampf, kein
+  Töten, keine Jagd.
+- Die älteren Tests laufen mit abgeschaltetem Tagesplan (Testschalter), weil sie feste Plätze der Bewohner
+  voraussetzen; nur `x-alltag` prüft den Plan.
+
+### Offene Mängel
+
+- **iPad** (auf dem Gerät nichts geprüft): Bildrate im Dorf mit acht gehenden Bewohnern, im Gastraum, an den
+  Räuberlagern und vor den Dickichten (Bildkarten mit Alpha-Test, rund 750 Sperren); Mehrfachberührung in Safari;
+  Wiederherstellen der Grafik nach App-Wechsel; Ton nach Anruf oder Sperre; Startzeit; Automatik der Grafikstufe.
+- **Leistung** (aus Z, offen): Gelände als ein Netz (259 200 Dreiecke); Pferd mit 29 Zeichenaufrufen in jeder
+  Entfernung; kein Leistungsvergleich an den Dorf-Standorten; Puffer und Shader-Programme bleiben nach dem Abstufen
+  angelegt; Uniform-Zwischenspeicher von three.js.
+- **Bild**: Schaf, Schwein und Hund sind einfache Formen (Grafikrunde, laut Auftrag später); der Mantel weht nicht und
+  legt sich beim Sitzen nicht; die Hand hat drei feste Formen; das Pferd bewegt beim Zurücktreten die Beine wie
+  vorwärts; Feuerlichter werfen keine Schatten (kein Herdlicht nach draußen); Kies nur im Gewässergrund; die
+  Schneeschmelze wirkt nicht auf Dächer und Bäume; im Brunnenschacht ist kein Wasser; Rinder liegen im Stall nicht;
+  die Apsis ist nicht betretbar; die Sträucher der Dickichte wirken von oben dünn; Rehe tragen kein Geweih.
+- **Spiel**: Tiere und Räuber finden um große Hindernisse keinen Weg; die Räuber bleiben bei ihren Lagern, ihr Zustand
+  wird nicht gespeichert; Bewohner klettern keine Leitern (ins Bett im Obergeschoss werden sie versetzt), bleiben sie
+  hängen, werden sie ungesehen versetzt, ihr Zustand wird nicht gespeichert; Kinder haben keinen Tagesplan; Hunde
+  folgen nicht ins Haus, und was die Figur vor ihren Augen aus dem Haus trägt, hat keine Folge; Feiern bekommen keine
+  zusätzlichen Gäste; der Zaun der Flur sperrt in Stücken von etwa 6 m; ob Konrad die Herde auch führt, während die
+  Figur weit weg ist, ist ungeprüft; keine Jagd, Verhaftung, Strafen, kein Aufgebot (laut Auftrag später).
+- **Quellen**: 50 von 81 Kodex-Einträgen sind „ungeprüft“, weil sich keine Fundstelle öffnen ließ; nach Freigabe der
+  Rechner (Liste in `experiment/etappen/M10-abschluss.md`) lässt sich der Status anheben.
+
+### Ideen für später
+
+- Würfelspiel im Gasthaus (Quelle prüfen), Tagesplan für die Kinder, Bewohner auf Leitern und Treppen.
+- Jagd auf das Wild in den Dickichten (laut Auftrag später), Spuren des Wilds ins Dickicht als Fährte.
+- Leistung auf dem iPad messen, danach Gelände in Kacheln und eine Fernstufe für das Pferd.

@@ -71,6 +71,7 @@ Rotwild steht danach näher an der Figur, deshalb mindestens 15 statt 25 m mehr 
 Dickichts).
 Sichtprüfung (Aufnahmen): Dickicht im Sommer, im Winter und auf „einfach“, Ausholen und Treffer von der Seite, Rehe am
 Waldrand.
+Vollständiger Testlauf (`npm test`, Commit `6eb373a`): alle 30 Läufe bestanden, 1069 von 1069 Prüfungen.
 
 **Ungeprüft**: alles auf dem iPad (Bildrate vor einem Dickicht: sechs Netze mit Bildkarten und Alpha-Test, rund 750
 Sperren); wie sich das Hacken auf dem iPad anfühlt; ob 32 Spielstunden zum Nachwachsen passen.

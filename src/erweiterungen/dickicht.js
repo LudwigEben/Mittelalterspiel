@@ -187,7 +187,8 @@ export default {
       for (const b of D.buesche) feld.set([...FELD[b.art], b.zufall], b.nr * 4);
       geo.setAttribute('aFeld', new THREE.InstancedBufferAttribute(feld, 4));
       const n = new THREE.InstancedMesh(geo, kartenMat, D.buesche.length);
-      n.name = `dickicht-${D.id}-karten`; n.castShadow = D.kloetze.castShadow; n.receiveShadow = true;
+      // (keine Schatten der Karten: Der Schattendurchgang kennt die Felder des Pflanzenbilds nicht, wie beim Unterwuchs)
+      n.name = `dickicht-${D.id}-karten`; n.castShadow = false; n.receiveShadow = true;
       gruppe.add(n);
       D.karten = n;
     }
@@ -482,9 +483,8 @@ export default {
       schritt, bild,
       qualitaet(q0, name) {
         stufe = name; const sch = !!C.schatten[name];
-        for (const D of dickichte) { D.kloetze.castShadow = sch; if (D.karten) D.karten.castShadow = sch; }
+        for (const D of dickichte) D.kloetze.castShadow = sch;
         wendeBilder();
-        for (const D of dickichte) if (D.karten) D.karten.castShadow = sch;
       },
       get mitBild() { return mitBild; },
       neu() { leere(); alleSetzen(); },

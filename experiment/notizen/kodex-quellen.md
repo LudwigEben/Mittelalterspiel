@@ -147,3 +147,12 @@ oben tragen deshalb die Einträge der Etappen M7 bis M9, die sich nur auf Treffe
 „ungeprüft“: „Der Pfennig“ (vorher „gesichert“), „Der Weißstorch“ (vorher „gesichert“), „Das Reh“, „Dickicht und
 Niederwald“ (beide in M9 zuerst „gesichert“), „Ein Tag im Weiler“, „Bogenschießen“ und „Kinderspiele“ (vorher
 „Rekonstruktion“). Die Angaben selbst bleiben; nach einer Freigabe der Rechner lässt sich der Status anheben.
+
+## Etappe M10: Axt
+
+| Eintrag | Angabe | Fundstelle | Stand |
+| --- | --- | --- | --- |
+| axt | Beile und Äxte zum Behauen von Werkstücken, für Balken, Pfosten und Holzverbindungen | `https://dewiki.de/Lexikon/Axt` (Trefferauszug, 18.12.2026) | ungeprüft (Seite nicht geöffnet) |
+| axt | Beile im mittelalterlichen Werkzeugkasten neben Sägen, Hobeln, Dechseln und Bohrern | Universitätsbibliothek Heidelberg, Propylaeum: `https://books.ub.uni-heidelberg.de/propylaeum/catalog/view/492/751/85875` (Trefferauszug, 18.12.2026) | ungeprüft (Seite nicht geöffnet) |
+| axt | Beile als Werkzeug, Waffe und Hoheitssymbol | res montanarum (Trefferauszug): `https://opac.geologie.ac.at/ais312/dokumente/res-montanarum-Band-60_63_69.pdf` (18.12.2026) | ungeprüft (Seite nicht geöffnet) |
+| axt | Sträucher fällen statt Bäume | – | Spielregel (Abweichung im Kodex) |

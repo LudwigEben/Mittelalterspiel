@@ -6,7 +6,7 @@ export default {
     sperre: 0.8,                 // m, Halbmesser der Sperre je Strauch (Figur und Pferd kommen nicht hindurch)
     rand: 1.4,                   // m, Breite des Saums aus niedrigen Ranken außen (sperrt nicht)
     sicht: { einfach: 90, niedrig: 120, mittel: 170, hoch: 230 },   // m, so weit ist ein Dickicht zu sehen
-    schatten: { einfach: false, niedrig: false, mittel: true, hoch: true },
+    schatten: { einfach: false, niedrig: false, mittel: true, hoch: true },   // nur die Klumpen (ohne Bilder); die Bildkarten werfen keine
     reichweite: 1.6,             // m vom Rand der Sperre: so nah muss die Figur sein, damit „Dickicht hacken“ erscheint
     hiebe: 4,                    // Hiebe je Strauch
     ausdauer: 7,                 // Ausdauer je Hieb (die Leiste fasst 100)
