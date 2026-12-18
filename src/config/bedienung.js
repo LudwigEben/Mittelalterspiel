@@ -15,14 +15,18 @@ export default {
   // über 1 rückt sie heran (bis heranBis), danach wechselt die Sicht in einen Fernblick aus Augenhöhe, und der
   // Bildwinkel wird enger (bis zum größten Faktor). Die Kamerakollision bleibt bestehen.
   zoom: {
-    min: 0.55, max: 4.5,
+    min: 0.3, max: 4.5,     // (Mega-Auftrag 2.3: weiter hinaus, vorher 0,55)
     heranBis: 1.7,          // bis zu diesem Faktor rückt die Schulterkamera heran (Abstand: schulterAbstand / Faktor, mindestens nahAbstand)
     nahAbstand: 1.25,       // m, kürzester Abstand der Schulterkamera beim Heranzoomen
     fernAb: 2.1,            // um diesen Faktor wechselt die Kamera in den Blick aus Augenhöhe (die Figur verdeckt nichts)
     fernUebergang: 0.35,    // Breite des Übergangs (Faktor)
     mausrad: 0.0016,        // je Rad-Einheit
-    rate: 10,               // 1/s, weiches Nachführen
-    reitenMin: 0.7,         // beim Reiten weiter weg nur bis zu diesem Faktor
+    rate: 18,               // 1/s, weiches Nachführen (Mega-Auftrag 2.3: schneller, vorher 10)
+    reitenMin: 0.45,        // beim Reiten weiter weg nur bis zu diesem Faktor (vorher 0,7)
+    // Zwei Finger: Spreizen oder Kneifen um diesen Anteil der Bildbreite ändert den Faktor um das Doppelte
+    // (unabhängig vom Anfangsabstand der Finger; vorher galt das Verhältnis der Fingerabstände)
+    pinchVerdopplung: 0.5,
+    zeit: 0.22,             // s, Nachführen des Kameraabstands bei einer Zoomänderung (ohne Hindernis; sonst heranZeit/zurueckZeit)
   },
   // Figurbezogene Steuerung (Einstellung, Standard aus): Stick hoch vorwärts in Blickrichtung der Figur, runter
   // rückwärts (die Figur behält die Blickrichtung), links und rechts dreht sie sich. Die Kamera folgt gedämpft.

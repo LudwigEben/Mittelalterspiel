@@ -11,8 +11,9 @@ export const HINWEISE = {
     tastatur: 'E: aufheben, setzen, Türen öffnen, Leute ansprechen.',
   },
   bewegen: {
-    touch: 'Stick unten links: laufen. Übriges Bild wischen: umsehen.',
-    tastatur: 'W A S D: laufen. Ins Bild klicken, dann mit der Maus umsehen.',
+    // (Mega-Auftrag 2.2: ergänzt um die figurbezogene Steuerung, die seit 0.16 Standard ist)
+    touch: 'Stick unten links: laufen (hoch vorwärts, runter rückwärts, zur Seite drehen). Übriges Bild wischen: umsehen.',
+    tastatur: 'W A S D: laufen (W vorwärts, S rückwärts, A und D drehen). Ins Bild klicken, dann mit der Maus umsehen.',
   },
   gangarten: {
     touch: '„Sprint“: kurz schneller, kostet Ausdauer. „Schleichen“: geduckt, langsam und leise.',

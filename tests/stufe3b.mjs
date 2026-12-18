@@ -171,7 +171,8 @@ try {
   console.log('\n— Kamera folgt der Blickrichtung —');
   const diff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
   const lage = () => z(seite, () => { const s = window.__spiel; return { kam: s.kam.zustand.gier, figur: s.f.gier, pferd: s.pferd.zustand.gier, an: s.einstellungen.kameraFolgt, gewicht: s.folgeGewicht }; });
-  pruefe('Umschalter „Kamera folgt der Blickrichtung“ in den Einstellungen, Standard aus', !(await lage()).an);
+  // (Mega-Auftrag 2.2: Standard seit 0.16 an, geprüft in x-rueckmeldung; hier zunächst aus nach der Testvorgabe)
+  pruefe('Umschalter „Kamera folgt der Blickrichtung“ in den Einstellungen, in diesem Test zunächst aus', !(await lage()).an);
   await z(seite, () => { const s = window.__spiel; s.kam.zustand.modus = 'schulter'; s.kam.zustand.gier = Math.PI / 2; s.setzeFigur(-200, 200, Math.PI / 2); });
   await seite.keyboard.down('KeyD'); await warte(1500); await seite.keyboard.up('KeyD');
   const aus0 = await lage();
@@ -179,16 +180,19 @@ try {
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="einstellungen"]'); await seite.click('#e-kamerafolgt'); await z(seite, () => document.activeElement.blur()); await seite.keyboard.press('KeyM');
   // Stick zur Seite und nach hinten: keine Rückkopplung, die Kamera dreht nicht
   await z(seite, () => { const s = window.__spiel; s.kam.zustand.gier = Math.PI / 2; s.setzeFigur(-200, 200, Math.PI / 2); });
-  await seite.keyboard.down('KeyD'); await warte(3000); const seite1 = await lage(); await seite.keyboard.up('KeyD');
+  // (Zeitkorrektur, Mega-Auftrag: Bei 2 bis 3 Bildern je Sekunde im Testbrowser erreichte die Figur ihre Richtung in festen
+  // 3 s Echtzeit nicht immer, auch schon vor dem Auftrag; jetzt mindestens 3 s und bis die Richtung erreicht ist, höchstens 8 s)
+  const bisRichtung = async (ziel) => { for (let t = 0; t < 8000; t += 250) { if (t >= 3000 && Math.abs(diff((await lage()).figur, ziel)) < 0.2) break; await warte(250); } return lage(); };
+  await seite.keyboard.down('KeyD'); const seite1 = await bisRichtung(0); await seite.keyboard.up('KeyD');
   await z(seite, () => { const s = window.__spiel; s.kam.zustand.gier = Math.PI / 2; s.setzeFigur(-200, 200, Math.PI / 2); });
-  await seite.keyboard.down('KeyS'); await warte(3000); const hinten = await lage(); await seite.keyboard.up('KeyS');
+  await seite.keyboard.down('KeyS'); const hinten = await bisRichtung(-Math.PI / 2); await seite.keyboard.up('KeyS');
   pruefe('Stick zur Seite oder nach hinten: Die Kamera dreht nicht weiter (keine Rückkopplung)', seite1.an && Math.abs(diff(seite1.kam, Math.PI / 2)) < 0.02 && Math.abs(diff(seite1.figur, 0)) < 0.2 && Math.abs(diff(hinten.kam, Math.PI / 2)) < 0.02 && Math.abs(diff(hinten.figur, -Math.PI / 2)) < 0.2, `Kamera ${f2(diff(seite1.kam, Math.PI / 2))} / ${f2(diff(hinten.kam, Math.PI / 2))} rad nach 3 s`);
-  // Im Stand schwenkt sie gedämpft hinter die Figur
+  // Im Stand bleibt sie, wie sie ist (Mega-Auftrag 2.4; vorher: im Stand schwenkt sie gedämpft hinter die Figur)
   await warte(3500); const stand = await lage();
-  pruefe('Im Stand schwenkt die Kamera gedämpft hinter die Figur', Math.abs(diff(stand.kam, stand.figur)) < 0.15, `Abweichung ${f2(diff(stand.kam, stand.figur))} rad`);
-  // Wischen übersteuert kurz
+  pruefe('Im Stand bleibt die Kamera, wie sie ist (Mega-Auftrag 2.4)', Math.abs(diff(stand.kam, hinten.kam)) < 0.02, `Änderung ${f2(diff(stand.kam, hinten.kam))} rad in 3,5 s`);
+  // Wischen übersteuert; im Stand bleibt die Kamera danach, wohin sie gedreht wurde (2.4; vorher: schwenkt zurück)
   const vorWisch = await lage(); await z(seite, () => { window.__spiel.eingabe.zustand.blickX = 0.5; }); await warte(120); const nachWisch = await lage(); await warte(600); const kurzDanach = await lage(); await warte(3500); const spaeter = await lage();
-  pruefe('Wischen übersteuert die Kamera kurz, danach schwenkt sie zurück', Math.abs(diff(nachWisch.kam, vorWisch.kam)) > 0.2 && Math.abs(diff(kurzDanach.kam, nachWisch.kam)) < 0.02 && Math.abs(diff(spaeter.kam, spaeter.figur)) < 0.15, `gewischt ${f2(diff(nachWisch.kam, vorWisch.kam))} rad`);
+  pruefe('Wischen übersteuert die Kamera; im Stand bleibt sie danach, wohin sie gedreht wurde (2.4)', Math.abs(diff(nachWisch.kam, vorWisch.kam)) > 0.2 && Math.abs(diff(kurzDanach.kam, nachWisch.kam)) < 0.02 && Math.abs(diff(spaeter.kam, nachWisch.kam)) < 0.02, `gewischt ${f2(diff(nachWisch.kam, vorWisch.kam))} rad, danach ${f2(diff(spaeter.kam, nachWisch.kam))} rad`);
   // Stick schräg nach vorn: Die Kamera folgt gedämpft (begrenztes Tempo)
   await z(seite, () => { const s = window.__spiel; s.kam.zustand.gier = Math.PI / 2; s.setzeFigur(-200, 200, Math.PI / 2); });
   const tempo = await z(seite, async () => { const s = window.__spiel; let alt = s.kam.zustand.gier, max = 0, t0 = performance.now(), tAlt = t0; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); while (performance.now() - t0 < 2500) { await new Promise((r) => requestAnimationFrame(r)); const jetzt = performance.now(); const d = Math.abs(Math.atan2(Math.sin(s.kam.zustand.gier - alt), Math.cos(s.kam.zustand.gier - alt))); max = Math.max(max, d / Math.max(0.001, (jetzt - tAlt) / 1000)); alt = s.kam.zustand.gier; tAlt = jetzt; } window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); return { max, grenze: s.CONFIG.kamera.folgen.tempoMax }; });
@@ -196,7 +200,8 @@ try {
   // Zu Pferd
   await z(seite, () => { const s = window.__spiel; s.setzePferd(-148, 232.3, 1.44, true); s.kam.zustand.gier = 1.44 + 1.2; });
   await seite.keyboard.down('KeyD'); await warte(3000); const pfSeite = await lage(); await seite.keyboard.up('KeyD'); await warte(4000); const pfStand = await lage();
-  pruefe('Zu Pferd: Stick zur Seite dreht die Kamera nicht; im Stand schwenkt sie hinter das Pferd', Math.abs(diff(pfSeite.kam, 1.44 + 1.2)) < 0.02 && Math.abs(diff(pfStand.kam, pfStand.pferd)) < 0.15, `Abweichung im Stand ${f2(diff(pfStand.kam, pfStand.pferd))} rad`);
+  // (Mega-Auftrag 2.4; vorher: im Stand schwenkt sie hinter das Pferd)
+  pruefe('Zu Pferd: Stick zur Seite dreht die Kamera nicht; im Stand bleibt sie (2.4)', Math.abs(diff(pfSeite.kam, 1.44 + 1.2)) < 0.02 && Math.abs(diff(pfStand.kam, pfSeite.kam)) < 0.02, `Änderung im Stand ${f2(diff(pfStand.kam, pfSeite.kam))} rad`);
   await z(seite, () => { const s = window.__spiel; s.einstellungen.kameraFolgt = false; s.setzePferd(60, 60, 0, false); });
 
   // ----- Spielstand -----

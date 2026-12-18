@@ -151,7 +151,8 @@ export function erzeugeEingabe(flaeche, ereignis) {
       const w = e.pointerId === wisch.id ? wisch : wisch2;
       w.x = e.clientX; w.y = e.clientY;
       const d = hyp(wisch2.x - wisch.x, wisch2.y - wisch.y);
-      if (pinchAbstand > 20 && d > 20) z.zoomFaktor *= d / pinchAbstand;
+      // (Mega-Auftrag 2.3: je pinchVerdopplung der Bildbreite verdoppelt bzw. halbiert sich der Faktor)
+      if (pinchAbstand > 20 && d > 20) z.zoomFaktor *= Math.exp(Math.LN2 * (d - pinchAbstand) / (Math.max(320, innerWidth) * CONFIG.zoom.pinchVerdopplung));
       pinchAbstand = d;
     } else if (e.pointerId === wisch.id) {
       const k = CONFIG.kamera.empfindlichkeitTouch * z.empfindlichkeit;

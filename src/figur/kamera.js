@@ -90,7 +90,9 @@ export function erzeugeKamera(physik, gelaende) {
     const soll = Math.max(minAb, frei - 0.1);
     // (gedämpfte Feder: Die Bewegung setzt sanft ein und klingt sanft aus)
     if (dt > 0) {
-      const omega = 2 / (soll < z.abstand ? K.heranZeit : K.zurueckZeit), x = omega * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+      // (Mega-Auftrag 2.3: Ändert der Zoom den Abstand und steht nichts im Weg, folgt die Kamera schneller)
+      const zoomt = Math.abs(z.zoom - z.zoomIst) > 0.004 && frei >= abstandSoll - 0.05;
+      const omega = 2 / (zoomt ? Z.zeit : soll < z.abstand ? K.heranZeit : K.zurueckZeit), x = omega * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
       const diff = z.abstand - soll, temp = (tempoAbstand + omega * diff) * dt;
       tempoAbstand = (tempoAbstand - omega * temp) * ex;
       z.abstand = soll + (diff + temp) * ex;

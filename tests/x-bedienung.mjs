@@ -430,7 +430,9 @@ try {
     for (let i = 1; i <= 6; i++) await touch('touchMove', [[W / 2 - 40 - i * 20, H / 2, 3], [W / 2 + 40 + i * 20, H / 2, 4]]);
     const zoomZwei = await z(seite, () => ({ zoom: window.__spiel.kam.zustand.zoom, gier: window.__spiel.kam.zustand.gier }));
     await touch('touchEnd', [[W / 2 + 160, H / 2, 4]]); await touch('touchEnd', []);
-    pruefe('Zwei Finger auseinander: heranzoomen, ohne die Kamera zu drehen', zoomZwei.zoom > 2.5 && Math.abs(zoomZwei.gier - gierVor) < 0.02, `Zoom ${f2(zoomZwei.zoom)}, Drehung ${f2(zoomZwei.gier - gierVor)} rad`);
+    // (Mega-Auftrag 2.3: Spreizen über die halbe Bildbreite verdoppelt den Faktor; vorher galt das Verhältnis der
+    // Fingerabstände, hier 80 → 320 Bildpunkte, also Faktor 4. Erwartet jetzt 2^(240/590) ≈ 1,33)
+    pruefe('Zwei Finger auseinander: heranzoomen, ohne die Kamera zu drehen', Math.abs(zoomZwei.zoom - Math.pow(2, 240 / (W * 0.5))) < 0.06 && Math.abs(zoomZwei.gier - gierVor) < 0.02, `Zoom ${f2(zoomZwei.zoom)}, Drehung ${f2(zoomZwei.gier - gierVor)} rad`);
     // Stick und Zoom zugleich: Die Figur läuft weiter
     const p0 = await z(seite, () => window.__spiel.f.pos.toArray());
     await touch('touchStart', [[sr.x, sr.y - 30, 1]]);
@@ -441,7 +443,8 @@ try {
     await warte(500);
     const gemeinsam = await z(seite, (p) => ({ weg: Math.hypot(window.__spiel.f.pos.x - p[0], window.__spiel.f.pos.z - p[2]), zoom: window.__spiel.kam.zustand.zoom }), p0);
     await touch('touchEnd', []);
-    pruefe('Stick und Zoom zugleich: Die Figur läuft, der Zoom geht zurück', gemeinsam.weg > 1 && gemeinsam.zoom < zoomZwei.zoom - 0.5, `${f2(gemeinsam.weg)} m, Zoom ${f2(gemeinsam.zoom)}`);
+    // (2.3: Kneifen um 200 Bildpunkte ergibt den Faktor 2^(−200/590) ≈ 0,79; vorher 100/300)
+    pruefe('Stick und Zoom zugleich: Die Figur läuft, der Zoom geht zurück', gemeinsam.weg > 1 && gemeinsam.zoom < zoomZwei.zoom * 0.85, `${f2(gemeinsam.weg)} m, Zoom ${f2(zoomZwei.zoom)} → ${f2(gemeinsam.zoom)}`);
     await z(seite, () => window.__spiel.kam.setzeZoom(1));
 
     console.log('\n— Aktionsknopf und Leiste (Touch), Mühle, Fotomodus —');

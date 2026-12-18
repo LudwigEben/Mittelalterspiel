@@ -463,15 +463,22 @@ export const CONFIG = {
       schwankenMax: 0.07,   // m, größte Auslenkung der Kamera
       sichtfeldGalopp: 7,   // Grad, um die sich der Blickwinkel im vollen Galopp weitet
     },
-    // „Kamera folgt der Blickrichtung“ (Einstellungen, Standard aus): Die Kamera schwenkt gedämpft hinter die
-    // Figur bzw. das Pferd. Sie folgt nur, wenn der Stick nach vorn zeigt oder die Figur steht: Stick zur Seite
-    // oder nach hinten dreht die Kamera nicht (sonst liefe die Figur endlos im Kreis).
+    // „Kamera folgt der Blickrichtung“ (Einstellungen, seit dem Mega-Auftrag R1 Standard an): Die Kamera schwenkt
+    // gedämpft hinter die Figur bzw. das Pferd. Bei kamerabezogener Steuerung folgt sie nur, wenn der Stick nach vorn
+    // zeigt: Stick zur Seite oder nach hinten dreht die Kamera nicht (sonst liefe die Figur endlos im Kreis). Von Hand
+    // gedreht (Wischen) bleibt sie, wohin sie gedreht wurde, bis die Figur rueckNachSek am Stück in Bewegung ist.
     folgen: {
-      rate: 2.2,            // 1/s, Dämpfung des Schwenks
+      rate: 2.2,            // 1/s, Grundrate des Schwenks (geteilt durch die Dämpfung)
+      daempfung: 1.5,       // Faktor der Zeitkonstante (Mega-Auftrag 2.5: 1,5-mal so weich wie bis Etappe F); Einstellung „Kamera-Dämpfung“
+      daempfungMin: 0.5, daempfungMax: 3,
       tempoMax: 1.6,        // rad/s, höchstes Drehtempo
       vornAb: 0.5,          // Anteil der Stickrichtung nach vorn (Kosinus), unter dem die Kamera nicht folgt (0,5 = 60°)
       pauseSek: 1.5,        // s nach dem Wischen, in denen die Kamera nicht folgt
-      ruheNachSek: 0.8,     // s Stillstand, nach denen sie hinter die stehende Figur schwenkt
+      rueckNachSek: 2.0,    // s Bewegung am Stück, nach denen die frei gedrehte Kamera hinter die Figur zurückschwenkt
+      rueckGewicht: 1.6,    // Stärke dieses Rückschwenks gegenüber dem gewöhnlichen Folgen (sanft, aber zügig)
+      tempoStill: 0.3,      // m/s: darunter gilt die Figur als stehend …
+      stillSek: 0.25,       // … wenn das so lange anhält (Einzelschritte und Ruckeln setzen den Zähler nicht zurück)
+      hinterRad: 0.06,      // rad: so nah hinter der Figur gilt der Rückschwenk als erledigt
     },
     empfindlichkeitMaus: 0.0024,
     empfindlichkeitTouch: 0.0052,

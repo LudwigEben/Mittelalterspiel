@@ -33,7 +33,10 @@ export async function starteServer() {
 // ausstattung: 'knappe' (Grundwert) lässt neue Spiele in den Tests wie bis Etappe M10 mit der Ausstattung des Knappen
 // beginnen (die Tests prüfen damit Schwimmen, Reiten, Kleidung usw. wie bisher); 'standard' zeigt die Standardausstattung
 // der Etappe F4, wie sie im Spiel gilt (tests/x-figur-f.mjs).
-export async function oeffne({ touch = false, breite = 1180, hoehe = 820, umwelt = false, hunde = false, alltag = false, ausstattung = 'knappe' } = {}) {
+// steuerung: 'alt' (Grundwert) beginnt ohne gespeicherte Einstellungen mit dem Standard bis Etappe F: kamerabezogene
+// Steuerung, „Kamera folgt der Blickrichtung“ aus (die älteren Tests prüfen diese Steuerung mit Stick-Eingaben);
+// 'neu' zeigt die Standards des Mega-Auftrags R1 (beide an; tests/x-rueckmeldung.mjs).
+export async function oeffne({ touch = false, breite = 1180, hoehe = 820, umwelt = false, hunde = false, alltag = false, ausstattung = 'knappe', steuerung = 'alt' } = {}) {
   const browser = await chromium.launch();
   const kontext = await browser.newContext({
     viewport: { width: breite, height: hoehe }, hasTouch: touch, isMobile: touch,
@@ -43,6 +46,12 @@ export async function oeffne({ touch = false, breite = 1180, hoehe = 820, umwelt
   if (!hunde) await seite.addInitScript(() => { window.__testHundeRuhig = true; });
   if (!alltag) await seite.addInitScript(() => { window.__testAlltagAus = true; });
   if (ausstattung === 'knappe') await seite.addInitScript(() => { window.__testAusstattung = 'knappe'; });
+  if (steuerung === 'alt') {
+    await seite.addInitScript(() => {
+      const k = 'mittelalterspiel-experiment.einstellungen';
+      try { if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ kameraFolgt: false, figurSteuerung: false, stand: 2 })); } catch { /* ohne Speicher */ }
+    });
+  }
   const fehler = [];
   seite.on('console', (m) => { if (m.type() === 'error') fehler.push(`Konsole: ${m.text()}`); });
   seite.on('pageerror', (f) => fehler.push(`Seitenfehler: ${f.message}`));

@@ -1,0 +1,185 @@
+// Browsertest des Mega-Auftrags, Teil R (Korrekturen aus dem Spieltest vom 18.12.2026). Prüfungen mit Zahlen je
+// Teilschritt: R1 Steuerung und Kamera (Standards, Übernahme älterer Einstellungen, rückwärts, drehen, Rückschwenk
+// nach Bewegung am Stück, Wisch bricht ab, Zoom, Kamerakollision, Dämpfung).
+// Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4186 node tests/x-rueckmeldung.mjs
+import { starteServer, oeffne } from './hilfe.mjs';
+
+const ergebnisse = [];
+function pruefe(name, ok, info = '') {
+  ergebnisse.push({ name, ok: !!ok });
+  console.log(`${ok ? '  ok   ' : 'FEHLER '} ${name}${info ? `  (${info})` : ''}`);
+}
+const z = (seite, fn, arg) => seite.evaluate(fn, arg);
+const f2 = (x) => (Number.isFinite(x) ? x.toFixed(3) : String(x));
+const grad = (r) => (r * 180 / Math.PI).toFixed(1);
+const SCHLUESSEL = 'mittelalterspiel-experiment.einstellungen';
+
+const server = await starteServer();
+let abbruch = null;
+try {
+  const { browser, seite, fehler } = await oeffne({ breite: 1180, hoehe: 820, steuerung: 'neu' });
+
+  // ----- R1 Steuerung und Kamera -----
+  console.log('\n— R1 Steuerung und Kamera —');
+  const std = await z(seite, () => { const e = window.__spiel.einstellungen; return { folgt: e.kameraFolgt, figur: e.figurSteuerung, stand: e.stand, daempfung: e.kameraDaempfung }; });
+  pruefe('Neues Spiel ohne gespeicherte Einstellungen: „Kamera folgt“ und „Steuerung nach Blickrichtung der Figur“ an', std.folgt === true && std.figur === true && std.stand === 2, JSON.stringify(std));
+  // Übernahme: ein älterer Speicher (ohne stand) mit dem alten Standard „aus“ erhält den neuen Standard; eine neue
+  // Wahl („aus“ mit stand 2) bleibt
+  const lade = async (inhalt) => {
+    await seite.evaluate(({ k, v }) => localStorage.setItem(k, JSON.stringify(v)), { k: SCHLUESSEL, v: inhalt });
+    await seite.reload(); await seite.waitForFunction(() => window.__spiel, null, { timeout: 60000 });
+    return z(seite, () => { const e = window.__spiel.einstellungen; return { folgt: e.kameraFolgt, figur: e.figurSteuerung, empf: e.empfindlichkeit }; });
+  };
+  const alt = await lade({ kameraFolgt: false, figurSteuerung: false, empfindlichkeit: 1.3 });
+  const gewaehlt = await lade({ kameraFolgt: false, figurSteuerung: false, empfindlichkeit: 1.3, stand: 2 });
+  const altAn = await lade({ kameraFolgt: true, figurSteuerung: false, empfindlichkeit: 1.3, stand: 2 });
+  pruefe('Älterer Speicher mit dem alten Standard „aus“: einmalig neuer Standard; übrige Werte bleiben', alt.folgt && alt.figur && alt.empf === 1.3, JSON.stringify(alt));
+  pruefe('Eigene Wahl nach der Umstellung bleibt erhalten (aus bleibt aus, an bleibt an)', !gewaehlt.folgt && !gewaehlt.figur && altAn.folgt && !altAn.figur);
+  await seite.evaluate((k) => localStorage.removeItem(k), SCHLUESSEL);
+  await seite.reload(); await seite.waitForFunction(() => window.__spiel, null, { timeout: 60000 });
+  await seite.click('#s-neu'); await seite.click('#b-start');
+  await seite.waitForFunction(() => window.__spiel.spiel.laeuft, null, { timeout: 60000 });
+
+  const r1 = await z(seite, () => {
+    const s = window.__spiel, f = s.f, aus = {}, K = s.kam.zustand;
+    const diff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+    s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false; s.setzePferd(60, 60, 0, false);
+    // Stick nach hinten: rückwärts bei gleicher Blickrichtung, Kamera bleibt hinter der Figur; kein Sprint rückwärts
+    s.setzeFigur(-24, -2, 0.4); K.gier = 0.4; K.modus = 'schulter'; s.simuliere(0.5, { kamera: true });
+    const x0 = f.pos.x, z0 = f.pos.z;
+    s.simuliere(2, { y: -1, kamera: true });
+    const weg = (f.pos.x - x0) * Math.sin(0.4) + (f.pos.z - z0) * Math.cos(0.4);
+    aus.rueck = { gier: diff(f.gier, 0.4), weg, kam: diff(K.gier, f.gier) };
+    let vMax = 0; s.simuliere(2, { y: -1, sprint: true, kamera: true }, () => { vMax = Math.max(vMax, f.tempo); });
+    aus.rueckSprint = vMax;
+    // Stick zur Seite: Die Figur dreht sich, die Kamera folgt (nicht von Hand gedreht)
+    s.setzeFigur(-24, -2, 0.4); K.gier = 0.4; s.simuliere(0.3, { kamera: true });
+    s.simuliere(1, { x: 1, kamera: true });
+    aus.seite = { figur: diff(f.gier, 0.4), kam: diff(K.gier, 0.4), weg: Math.hypot(f.pos.x + 24, f.pos.z + 2) };
+    // Rückschwenk: von Hand gedreht bleibt die Kamera, solange die Figur steht oder einzelne Schritte macht
+    s.setzeFigur(-24, -2, 0.4); K.gier = 0.4; s.simuliere(0.5, { kamera: true });
+    s.simuliere(1 / 60, { blickX: 1.2, kamera: true });
+    const kg = K.gier;
+    s.simuliere(10, { kamera: true });
+    aus.stand10 = diff(K.gier, kg);
+    s.simuliere(0.35, { y: 1, kamera: true }); s.simuliere(1.5, { kamera: true });
+    aus.schritt = diff(K.gier, kg);
+    // Laufen am Stück: nach etwa 2 s schwenkt sie zügig hinter die Figur
+    const verlauf = []; let t = 0;
+    s.simuliere(4, { y: 1, kamera: true }, () => { t += 1 / 60; verlauf.push([t, diff(K.gier, f.gier)]); });
+    const erst = verlauf.find((v) => Math.abs(diff(v[1], verlauf[0][1])) > 0.02);
+    aus.lauf = { beginn: erst ? erst[0] : null, ende: verlauf[verlauf.length - 1][1], anfang: verlauf[0][1] };
+    // Stehen setzt den Zähler zurück: 1,5 s laufen, 0,6 s stehen, 1,5 s laufen: kein Rückschwenk; weitere 1 s: Rückschwenk
+    s.setzeFigur(-24, -2, 0.4); K.gier = 0.4; s.simuliere(0.5, { kamera: true });
+    s.simuliere(1 / 60, { blickX: 1.0, kamera: true }); const kg2 = K.gier;
+    s.simuliere(1.5, { y: 1, kamera: true }); s.simuliere(0.6, { kamera: true }); s.simuliere(1.5, { y: 1, kamera: true });
+    aus.zurueckgesetzt = diff(K.gier, kg2);
+    s.simuliere(1.2, { y: 1, kamera: true });
+    aus.danach = diff(K.gier, kg2);
+    // Nach einem Wisch: Rückwärtsgehen und Drehen mit dem Stick zur Seite schwenken die Kamera nicht (auch nach 3 s)
+    s.setzeFigur(-24, -2, 0.4); K.gier = 0.4; s.simuliere(0.5, { kamera: true });
+    s.simuliere(1 / 60, { blickX: 1.0, kamera: true }); const kg4 = K.gier;
+    s.simuliere(3, { y: -1, kamera: true }); aus.rueckNachWisch = diff(K.gier, kg4);
+    s.simuliere(1.5, { x: 1, kamera: true }); aus.seiteNachWisch = diff(K.gier, kg4);
+    // Ein Wisch während des Rückschwenks bricht ihn ab
+    s.setzeFigur(-24, -2, 0.4); K.gier = 0.4; s.simuliere(0.5, { kamera: true });
+    s.simuliere(1 / 60, { blickX: 1.2, kamera: true });
+    s.simuliere(2.4, { y: 1, kamera: true });
+    s.simuliere(1 / 60, { blickX: 0.3, kamera: true }); const kg3 = K.gier;
+    s.simuliere(1.0, { y: 1, kamera: true });
+    aus.abbruch = diff(K.gier, kg3);
+    // Reiten: Stick nach hinten lässt das Pferd langsam zurücktreten, die Kamera bleibt hinter ihm
+    s.setzePferd(-26, -2, Math.PI / 2, true); K.gier = Math.PI / 2; s.simuliere(1, { kamera: true });
+    const pz = s.pferd.zustand, px0 = pz.pos.x, pz0 = pz.pos.z; let pv = 0, rueck = false;
+    s.simuliere(2, { y: -1, kamera: true }, () => { pv = Math.max(pv, pz.tempo); rueck = rueck || !!pz.rueckwaerts; });
+    aus.pferd = { tempo: pv, rueck, weg: (pz.pos.x - px0) * Math.sin(pz.gier) + (pz.pos.z - pz0) * Math.cos(pz.gier), gier: diff(pz.gier, Math.PI / 2), kam: diff(K.gier, pz.gier) };
+    s.setzePferd(60, 60, 0, false);
+    // Ego-Sicht: Stick zur Seite dreht die Sicht
+    s.setzeFigur(-24, -2, 0.4); K.gier = 0.4; K.modus = 'ego'; s.simuliere(0.3, { kamera: true });
+    s.simuliere(0.5, { x: 1, kamera: true }); aus.ego = diff(K.gier, 0.4); K.modus = 'schulter';
+    return aus;
+  });
+  pruefe('Stick nach hinten: rückwärts bei gleicher Blickrichtung, die Kamera bleibt hinter der Figur', Math.abs(r1.rueck.gier) < 0.02 && r1.rueck.weg < -2 && Math.abs(r1.rueck.kam) < 0.05, `Blick ${grad(r1.rueck.gier)}°, Weg ${f2(r1.rueck.weg)} m, Kamera ${grad(r1.rueck.kam)}°`);
+  pruefe('Kein Sprint rückwärts (höchstens 1,7 m/s)', r1.rueckSprint <= 1.75, f2(r1.rueckSprint) + ' m/s');
+  pruefe('Stick zur Seite: Die Figur dreht sich, die Kamera folgt', Math.abs(r1.seite.figur) > 1.2 && Math.abs(r1.seite.kam) > 0.3 && r1.seite.weg < 0.3, `Figur ${grad(r1.seite.figur)}°, Kamera ${grad(r1.seite.kam)}°, Weg ${f2(r1.seite.weg)} m`);
+  pruefe('Von Hand gedreht: Steht die Figur, bleibt die Kamera (nach 10 s unverändert)', Math.abs(r1.stand10) < 0.005, grad(r1.stand10) + '°');
+  pruefe('Ein einzelner Schritt löst keinen Rückschwenk aus', Math.abs(r1.schritt) < 0.005, grad(r1.schritt) + '°');
+  pruefe('Nach etwa 2 s Laufen am Stück schwenkt sie zügig hinter die Figur', r1.lauf.beginn !== null && r1.lauf.beginn >= 1.9 && r1.lauf.beginn <= 2.6 && Math.abs(r1.lauf.ende) < 0.15, `Beginn nach ${f2(r1.lauf.beginn)} s, Abweichung ${grad(r1.lauf.anfang)}° → ${grad(r1.lauf.ende)}°`);
+  pruefe('Stehen setzt den Zähler zurück (1,5 s + 1,5 s Laufen mit Halt dazwischen: kein Rückschwenk; danach schon)', Math.abs(r1.zurueckgesetzt) < 0.005 && Math.abs(r1.danach) > 0.1, `${grad(r1.zurueckgesetzt)}°, danach ${grad(r1.danach)}°`);
+  pruefe('Nach einem Wisch: Rückwärtsgehen (3 s) und Drehen mit dem Stick zur Seite schwenken die Kamera nicht', Math.abs(r1.rueckNachWisch) < 0.005 && Math.abs(r1.seiteNachWisch) < 0.005, `${grad(r1.rueckNachWisch)}° / ${grad(r1.seiteNachWisch)}°`);
+  pruefe('Ein Wisch während des Rückschwenks bricht ihn ab', Math.abs(r1.abbruch) < 0.005, grad(r1.abbruch) + '° in 1 s nach dem Wisch');
+  pruefe('Reiten: Stick nach hinten, das Pferd tritt langsam zurück, die Kamera bleibt hinter ihm', r1.pferd.rueck && r1.pferd.tempo > 0.2 && r1.pferd.tempo <= 0.75 && r1.pferd.weg < -0.4 && Math.abs(r1.pferd.gier) < 0.05 && Math.abs(r1.pferd.kam) < 0.05, `höchstens ${f2(r1.pferd.tempo)} m/s, Weg ${f2(r1.pferd.weg)} m, Drehung ${grad(r1.pferd.gier)}°, Kamera ${grad(r1.pferd.kam)}°`);
+  pruefe('Ego-Sicht: Stick zur Seite dreht die Sicht', Math.abs(r1.ego) > 0.5, grad(r1.ego) + '°');
+
+  // Zoom: Spreizen über die halbe Bildbreite verdoppelt den Faktor; schneller und weiter hinaus; Kamerakollision
+  const pinch = await z(seite, async () => {
+    const s = window.__spiel, el = document.getElementById('leinwand') || document.querySelector('canvas'), W = innerWidth;
+    s.kam.setzeZoom(1); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const vor = s.kam.zustand.zoom;
+    const ev = (typ, id, x, y) => el.dispatchEvent(new PointerEvent(typ, { pointerId: id, clientX: x, clientY: y, pointerType: 'touch', isPrimary: id === 11, bubbles: true }));
+    ev('pointerdown', 11, 500, 420); ev('pointerdown', 12, 700, 420);
+    for (let i = 1; i <= 10; i++) ev('pointermove', 12, 700 + (W / 2) * i / 10, 420);
+    ev('pointerup', 12, 700 + W / 2, 420); ev('pointerup', 11, 500, 420);
+    for (let i = 0; i < 40 && Math.abs(s.kam.zustand.zoom - vor) < 1e-6; i++) await new Promise((r) => setTimeout(r, 100));
+    return { vor, nach: s.kam.zustand.zoom };
+  });
+  pruefe('Zwei Finger über die halbe Bildbreite gespreizt: Faktor etwa verdoppelt', Math.abs(pinch.nach / pinch.vor - 2) < 0.2, `${f2(pinch.vor)} → ${f2(pinch.nach)}`);
+  const zoom = await z(seite, () => {
+    const s = window.__spiel, k = s.kam, C = s.CONFIG, aus = {};
+    const schritt = (n) => { for (let i = 0; i < n; i++) k.aktualisiere(1 / 60, s.f, s.figur.masse.groesse, s.figur.masse.augen); };
+    s.setzeFigur(-24, -2, 0.4); k.zustand.gier = 0.4; k.zustand.modus = 'schulter'; k.setzeZoom(1); schritt(120);
+    const a1 = k.zustand.abstand;
+    k.setzeZoom(C.zoom.min); schritt(9); aus.zoomIst = k.zustand.zoomIst; schritt(51);
+    aus.weit = { vorher: a1, nach1s: k.zustand.abstand, min: C.zoom.min, reitenMin: C.zoom.reitenMin };
+    // im Wohnhaus: Die Kamera rückt an der Wand heran (Mindestabstand, bei Bedarf Blick durch die Wand)
+    const g = s.dorf.gebaeude.find((x) => x.id === 'wohnhaus1'), m = s.dorf.welt(g, 0, 0);
+    s.setzeFigur(m.x, m.z, g.dreh); k.zustand.gier = g.dreh; k.setzeZoom(C.zoom.min); schritt(180);
+    const soll = C.kamera.schulterAbstand / C.zoom.min;
+    aus.haus = { abstand: k.zustand.abstand, frei: k.zustand.frei, soll, minAb: C.kamera.minAbstand, innen: !!s.dorf.innen(s.f.pos.x, s.f.pos.z) };
+    // am Hang (steilste begehbare Stelle in Dorfnähe, Blick hangab): Die Kamera bleibt über dem Gelände
+    let best = null;
+    for (let x = -300; x <= 300; x += 6) for (let zz = -300; zz <= 300; zz += 6) {
+      if (s.gelaende.wassertiefe(x, zz) > 0 || s.physik.blockiert(x, zz, s.gelaende.hoehe(x, zz), 0.6)) continue;
+      const gx = (s.gelaende.hoehe(x + 1, zz) - s.gelaende.hoehe(x - 1, zz)) / 2, gz = (s.gelaende.hoehe(x, zz + 1) - s.gelaende.hoehe(x, zz - 1)) / 2, n = Math.hypot(gx, gz);
+      if (n < 0.62 && (!best || n > best.n)) best = { x, z: zz, n, gier: Math.atan2(-gx, -gz) };
+    }
+    s.setzeFigur(best.x, best.z, best.gier); k.zustand.gier = best.gier; k.zustand.neigung = 0.5; k.setzeZoom(C.zoom.min); schritt(180);
+    const q = k.kamera.position; aus.hang = { ueber: q.y - s.gelaende.hoehe(q.x, q.z), steig: best.n, x: best.x, z: best.z };
+    k.zustand.neigung = -0.08; k.setzeZoom(1); schritt(60);
+    return aus;
+  });
+  pruefe('Zoom folgt schneller (nach 0,15 s mindestens 90 % des Wegs)', zoom.zoomIst < 0.3 + (1 - 0.3) * 0.1 + 0.01, `Faktor nach 0,15 s ${f2(zoom.zoomIst)} (Ziel ${zoom.weit.min})`);
+  pruefe('Weiter hinaus: kleinste Zoomstufe 0,3 (Reiten 0,45), Abstand nach 1 s mehr als dreimal so groß', zoom.weit.min === 0.3 && zoom.weit.reitenMin === 0.45 && zoom.weit.nach1s > zoom.weit.vorher * 2.9, `${f2(zoom.weit.vorher)} m → ${f2(zoom.weit.nach1s)} m`);
+  pruefe('Kamerakollision bleibt bei kleinster Zoomstufe: im Haus rückt sie heran (Mindestabstand), am Hang bleibt sie über dem Gelände', zoom.haus.innen && zoom.haus.abstand <= Math.max(zoom.haus.minAb, zoom.haus.frei - 0.1) + 0.15 && zoom.haus.abstand < zoom.haus.soll * 0.5 && zoom.hang.ueber >= 0.25, `Haus: ${f2(zoom.haus.abstand)} m statt ${f2(zoom.haus.soll)} m (frei ${f2(zoom.haus.frei)} m); Hang (Steigung ${f2(zoom.hang.steig)}) ${f2(zoom.hang.ueber)} m über dem Boden`);
+
+  // Dämpfung: Regler in den Einstellungen; doppelte Dämpfung folgt etwa halb so schnell
+  const daempf = await z(seite, () => {
+    const s = window.__spiel, K = s.kam.zustand, aus = {};
+    const diff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+    // (nach 3 s Laufen am Stück folgt die Kamera; dann um 1 rad versetzt und 0,3 s weiter: wie weit holt sie auf?)
+    for (const d of [1, 2]) {
+      s.einstellungen.kameraDaempfung = d;
+      s.setzeFigur(-24, -2, 0.4); K.gier = 0.4; s.simuliere(0.5, { kamera: true });
+      s.simuliere(3, { y: 1, kamera: true });
+      K.gier = s.f.gier + 1.0; s.simuliere(0.3, { y: 1, kamera: true });
+      aus[d] = 1.0 - Math.abs(diff(K.gier, s.f.gier));
+    }
+    s.einstellungen.kameraDaempfung = s.CONFIG.kamera.folgen.daempfung;
+    aus.standard = s.CONFIG.kamera.folgen.daempfung;
+    return aus;
+  });
+  const regler = await z(seite, () => !!document.querySelector('#e-daempfung') || window.__spiel.ui.seiten?.includes?.('einstellungen'));
+  pruefe('Kamera-Dämpfung: Standard 1,5-mal die bisherige Zeitkonstante; höhere Dämpfung folgt langsamer', daempf.standard === 1.5 && daempf[2] < daempf[1] * 0.75 && daempf[2] > 0.02, `aufgeholt in 0,3 s: Dämpfung 1 ${grad(daempf[1])}°, 2 ${grad(daempf[2])}°`);
+  pruefe('Regler „Kamera-Dämpfung“ in den Einstellungen', regler !== false);
+
+  pruefe('Keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
+  await browser.close();
+} catch (f) {
+  abbruch = f;
+} finally {
+  server.kill();
+}
+if (abbruch) { console.error('ABBRUCH:', abbruch); process.exitCode = 1; }
+const n = ergebnisse.filter((e) => e.ok).length;
+console.log(`\n${n} von ${ergebnisse.length} Prüfungen bestanden.`);
+if (n !== ergebnisse.length) { console.log('Nicht bestanden:'); for (const e of ergebnisse) if (!e.ok) console.log(' - ' + e.name); process.exitCode = 1; }

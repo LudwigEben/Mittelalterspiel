@@ -60,13 +60,21 @@ const speicher = erzeugeSpeicher();
 const ton = erzeugeTon();
 
 // Einstellungen (bleiben unabhängig vom Spielstand erhalten)
+// Mega-Auftrag R1: „Kamera folgt der Blickrichtung“ und „Steuerung nach Blickrichtung der Figur“ sind Standard.
+// Ältere Speicher enthalten alle Einstellungen samt dem alten Standard „aus“, ohne Unterschied zur eigenen Wahl; sie
+// erhalten einmalig den neuen Standard (stand < 2), danach gilt jede Wahl dauerhaft. Gespeichertes „an“ bleibt an.
+const einstellungenGespeichert = speicher.ladeEinstellungen();
 const einstellungen = {
   qualitaet: 'auto', lautstaerke: CONFIG.ton.lautstaerke, stumm: false, empfindlichkeit: 1,
   stundenDauer: CONFIG.zeit.echtSekundenProSpielstunde / 60,   // Echtminuten je Spielstunde
   nachtHelligkeit: CONFIG.nacht.helligkeit,
-  hinweise: true, gesehen: {}, diagnose: false, kameraFolgt: false, figurSteuerung: false,
-  ...speicher.ladeEinstellungen(),
+  hinweise: true, gesehen: {}, diagnose: false, kameraFolgt: true, figurSteuerung: true,
+  kameraDaempfung: CONFIG.kamera.folgen.daempfung,
+  ...einstellungenGespeichert,
 };
+if ((einstellungenGespeichert.stand || 1) < 2) { einstellungen.kameraFolgt = true; einstellungen.figurSteuerung = true; }
+einstellungen.stand = 2;
+if (!(einstellungen.kameraDaempfung >= CONFIG.kamera.folgen.daempfungMin && einstellungen.kameraDaempfung <= CONFIG.kamera.folgen.daempfungMax)) einstellungen.kameraDaempfung = CONFIG.kamera.folgen.daempfung;
 if (!CONFIG.zeit.stundenDauerWahl.includes(einstellungen.stundenDauer)) einstellungen.stundenDauer = CONFIG.zeit.echtSekundenProSpielstunde / 60;
 const sichereEinstellungen = () => speicher.speichereEinstellungen(einstellungen);
 
@@ -661,11 +669,51 @@ async function baue() {
   // --- Hauptschleife ---
   const leer = { x: 0, y: 0, laufen: false, sprint: false, schleichen: false, springen: false, tempoMax: 0 };
   let seitBlick = 9, stillSeit = 0, folgeGewicht = 0;
+  // Mega-Auftrag R1: kamFrei – die Kamera wurde von Hand gedreht und bleibt so, bis die Figur (oder das Pferd) eine
+  // Weile am Stück in Bewegung ist; bewegtSeit zählt diese Zeit, ein echtes Stehenbleiben setzt sie zurück
+  let kamFrei = false, bewegtSeit = 0;
   // Bezugsrichtung der Steuerung (Etappe M1): Schwenkt die Kamera von selbst nach („Kamera folgt der Blickrichtung“),
   // bleibt die Richtung, in die der Stick die Figur schickt, so lange fest. So kann das Nachschwenken die Richtung der
   // Figur nicht verstellen (keine Rückkopplung). Ohne Nachschwenken gilt die Blickrichtung der Kamera.
   let folgeFest = null;
   const steuerRichtung = () => (folgeGewicht > 0 && folgeFest !== null ? folgeFest : kam.zustand.gier);
+  // Kameraführung je Bild (Mega-Auftrag R1, auch für Tests über simuliere mit e.kamera): Wischen dreht die Kamera frei.
+  // Bei „Kamera folgt der Blickrichtung“ bleibt sie danach, wohin sie gedreht wurde, solange die Figur steht oder nur
+  // einzelne Schritte macht; erst nach rueckNachSek Bewegung am Stück schwenkt sie zügig hinter die Figur bzw. das
+  // Pferd zurück (ein Wisch bricht das ab). Ohne freies Drehen folgt sie gedämpft: bei figurbezogener Steuerung immer
+  // (die Richtung der Figur hängt nicht an der Kamera), sonst nur bei Stick nach vorn; Stick zur Seite oder nach
+  // hinten dreht sie nicht (keine Rückkopplung). Die Dämpfung ist als Einstellung regelbar (kameraDaempfung).
+  function fuehreKamera(echtDt, e) {
+    const KF = CONFIG.kamera.folgen, reitet = rz.zustand === 'reitet', st = hyp(e.x, e.y), tempo = reitet ? pz.tempo : f.tempo;
+    const bx = e.blickX || 0, by = e.blickY || 0;
+    if (bx !== 0 || by !== 0) { seitBlick = 0; kamFrei = true; bewegtSeit = 0; } else seitBlick += echtDt;
+    // Bewegung am Stück: Stehen heißt Tempo unter tempoStill für mindestens stillSek
+    stillSeit = tempo < KF.tempoStill ? stillSeit + echtDt : 0;
+    if (stillSeit >= KF.stillSek) bewegtSeit = 0; else if (tempo >= KF.tempoStill) bewegtSeit += echtDt;
+    const kannFolgen = !tageslauf.imZeitraffer && (rz.zustand === 'frei' || reitet) && !(kam.zustand.modus === 'ego' && !reitet);
+    const vorn = st >= 0.01 ? Math.max(0, Math.min(1, (e.y / st - KF.vornAb) / (1 - KF.vornAb))) : 0;
+    let gewicht = 0;
+    if (kannFolgen && einstellungen.kameraFolgt) {
+      if (kamFrei) {
+        // zurück erst nach Bewegung am Stück, und nur mit Stick nach vorn oder losgelassen (Stick zur Seite oder
+        // nach hinten dreht die Kamera nicht, auch nicht bei figurbezogener Steuerung)
+        if (bewegtSeit >= KF.rueckNachSek) gewicht = KF.rueckGewicht * (st < 0.01 ? 1 : vorn);
+      } else gewicht = einstellungen.figurSteuerung ? CONFIG.steuerung.kameraRate / KF.rate : vorn;
+      if (seitBlick < KF.pauseSek) gewicht = 0;
+    } else if (kannFolgen && einstellungen.figurSteuerung) {
+      if (seitBlick >= CONFIG.steuerung.kameraPauseSek) gewicht = CONFIG.steuerung.kameraRate / KF.rate;
+    }
+    // (die Bezugsrichtung bleibt fest, solange die Kamera bei gehaltenem Stick nachschwenkt)
+    if (gewicht > 0 && st >= 0.01 && !einstellungen.figurSteuerung) { if (folgeFest === null) folgeFest = kam.zustand.gier; } else folgeFest = null;
+    const zielGier = reitet ? pz.gier : f.gier;
+    if (gewicht > 0) kam.folge(echtDt, zielGier, gewicht / (einstellungen.kameraDaempfung || 1));
+    // wieder hinter der Figur: frei gedreht endet
+    if (kamFrei && gewicht > 0 && Math.abs(Math.atan2(Math.sin(zielGier - kam.zustand.gier), Math.cos(zielGier - kam.zustand.gier))) < KF.hinterRad) kamFrei = false;
+    folgeGewicht = gewicht;
+    const fein = 1 / Math.max(1, kam.zustand.bildZoom || 1);
+    kam.drehe(bx * fein, by * fein);
+    e.blickX = 0; e.blickY = 0;
+  }
   // Figurbezogene Steuerung (Einstellung, Etappe M1): Stick hoch vorwärts, runter rückwärts, links und rechts drehen
   const figurEin = { x: 0, y: 0, laufen: false, sprint: false, schleichen: false, springen: false, tempoMax: 0 };
   function figurEingabe(dt, ein, ego) {
@@ -813,6 +861,7 @@ async function baue() {
     for (let t = 0; t < sekunden; t += dt) {
       const ein = { ...leer, ...e, springen: !!e.springen && t === 0 };
       if (typeof e.springenBei === 'function') ein.springen = !!e.springenBei(f, t);
+      if (e.kamera) fuehreKamera(dt, ein);
       simSchritt(dt, ein);
       if (rueckruf) rueckruf(f, beine, t);
     }
@@ -833,27 +882,7 @@ async function baue() {
       const e = eingabe.lies();
       // Zoom (zwei Finger, Mausrad); gezoomt dreht die Kamera entsprechend feiner
       if (e.zoomFaktor !== 1) { kam.zoome(e.zoomFaktor); e.zoomFaktor = 1; }
-      // Kamera folgt der Blickrichtung (wahlweise): nur bei Stick nach vorn oder im Stand, nie beim Wischen.
-      // Bei figurbezogener Steuerung folgt sie immer gedämpft (die Richtung der Figur hängt dann nicht an ihr).
-      if (e.blickX !== 0 || e.blickY !== 0) seitBlick = 0; else seitBlick += echtDt;
-      const KF = CONFIG.kamera.folgen, reitet = rz.zustand === 'reitet', st = hyp(e.x, e.y), tempo = reitet ? pz.tempo : f.tempo;
-      const kannFolgen = !tageslauf.imZeitraffer && (rz.zustand === 'frei' || reitet) && !(kam.zustand.modus === 'ego' && !reitet);
-      let gewicht = 0;
-      if (kannFolgen && einstellungen.figurSteuerung) {
-        if (seitBlick >= CONFIG.steuerung.kameraPauseSek) gewicht = CONFIG.steuerung.kameraRate / KF.rate;
-      } else if (kannFolgen && einstellungen.kameraFolgt) {
-        stillSeit = st < 0.01 && tempo < 0.3 ? stillSeit + echtDt : 0;
-        if (st >= 0.01) gewicht = Math.max(0, Math.min(1, (e.y / st - KF.vornAb) / (1 - KF.vornAb)));
-        else gewicht = tempo >= 0.3 || stillSeit > KF.ruheNachSek ? 1 : 0;
-        if (seitBlick < KF.pauseSek) gewicht = 0;
-      }
-      // (die Bezugsrichtung bleibt fest, solange die Kamera bei gehaltenem Stick nachschwenkt)
-      if (gewicht > 0 && st >= 0.01 && !einstellungen.figurSteuerung) { if (folgeFest === null) folgeFest = kam.zustand.gier; } else folgeFest = null;
-      if (gewicht > 0) kam.folge(echtDt, reitet ? pz.gier : f.gier, gewicht);
-      folgeGewicht = gewicht;
-      const fein = 1 / Math.max(1, kam.zustand.bildZoom || 1);
-      kam.drehe(e.blickX * fein, e.blickY * fein);
-      e.blickX = 0; e.blickY = 0;
+      fuehreKamera(echtDt, e);
       simSchritt(dt, e);
     }
     // Fernblick beim starken Heranzoomen: Der Kopf der Figur wird wie in der Ego-Sicht ausgeblendet
@@ -1079,6 +1108,7 @@ function aktion(name, wert) {
       else if (n === 'laut') { einstellungen.lautstaerke = Number(w); }
       else if (n === 'stumm') einstellungen.stumm = !!w;
       else if (n === 'empf') einstellungen.empfindlichkeit = Number(w);
+      else if (n === 'daempfung') einstellungen.kameraDaempfung = Math.min(CONFIG.kamera.folgen.daempfungMax, Math.max(CONFIG.kamera.folgen.daempfungMin, Number(w) || CONFIG.kamera.folgen.daempfung));
       else if (n === 'tag') einstellungen.stundenDauer = Number(w);
       else if (n === 'nacht') einstellungen.nachtHelligkeit = Number(w);
       else if (n === 'wetter') { S.wetter.halteFest(w === 'auto' ? null : String(w)); break; }

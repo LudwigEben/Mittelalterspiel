@@ -305,7 +305,8 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       <div class="zeile"><label for="e-laut">Lautstärke</label><input id="e-laut" type="range" min="0" max="1" step="0.05"></div>
       <div class="zeile"><label for="e-stumm">Ton aus<small class="unter" id="e-ton-hinweis"></small></label><input id="e-stumm" type="checkbox"></div>
       <div class="zeile"><label for="e-empf">Kamera-Empfindlichkeit</label><input id="e-empf" type="range" min="0.4" max="2" step="0.1"></div>
-      <div class="zeile"><label for="e-kamerafolgt">Kamera folgt der Blickrichtung</label><input id="e-kamerafolgt" type="checkbox"></div>
+      <div class="zeile"><label for="e-kamerafolgt">Kamera folgt der Blickrichtung<small class="unter">Von Hand gedreht bleibt sie, bis die Figur gut zwei Sekunden läuft</small></label><input id="e-kamerafolgt" type="checkbox"></div>
+      <div class="zeile"><label for="e-daempfung">Kamera-Dämpfung<small class="unter">weiter rechts: weicheres Nachführen</small></label><input id="e-daempfung" type="range" min="${CONFIG.kamera.folgen.daempfungMin}" max="${CONFIG.kamera.folgen.daempfungMax}" step="0.1"></div>
       <div class="zeile"><label for="e-figursteuerung">Steuerung nach Blickrichtung der Figur<small class="unter">Stick hoch: vorwärts, runter: rückwärts, zur Seite: drehen</small></label><input id="e-figursteuerung" type="checkbox"></div>
       <div class="zeile"><label for="e-nacht">Nachthelligkeit</label><input id="e-nacht" type="range" min="${CONFIG.nacht.helligkeitMin}" max="${CONFIG.nacht.helligkeitMax}" step="0.1"></div>
       <div class="zeile"><label for="e-tag">Dauer einer Spielstunde</label><select id="e-tag">
@@ -320,8 +321,8 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     steuerung: () => `<h2>Steuerung</h2>
       <p class="klein">iPad / Touch</p>
       <dl class="steuerung">
-        <dt>Stick unten links</dt><dd>laufen (fest verankert, reagiert nur innerhalb des Rings; jede Auslenkung ergibt Lauftempo)</dd>
-        <dt>Übriges Bild</dt><dd>wischen: umsehen; zwei Finger auseinander: heranzoomen, zusammen: wegzoomen</dd>
+        <dt>Stick unten links</dt><dd>hoch: vorwärts, runter: rückwärts (die Figur behält ihre Blickrichtung), zur Seite: drehen (fest verankert, reagiert nur innerhalb des Rings)</dd>
+        <dt>Übriges Bild</dt><dd>wischen: umsehen (die Kamera bleibt so, bis die Figur gut zwei Sekunden läuft, dann schwenkt sie hinter sie zurück); zwei Finger auseinander: heranzoomen, zusammen: wegzoomen</dd>
         <dt>Sprung · Schleichen</dt><dd>Tasten unten rechts</dd>
         <dt>Sprint</dt><dd>Taste links neben „Sprung“: antippen schaltet ein und wieder aus; endet auch nach ${CONFIG.bewegung.sprintNachlaufSek} s Stillstand und bei leerer Ausdauer</dd>
         <dt>Aufsitzen · Absteigen</dt><dd>Taste rechts über den Bewegungstasten, erscheint am Pferd</dd>
@@ -333,7 +334,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
       </dl>
       <p class="klein">Tastatur und Maus</p>
       <dl class="steuerung">
-        <dt>W A S D / Pfeile</dt><dd>laufen</dd>
+        <dt>W A S D / Pfeile</dt><dd>W vorwärts, S rückwärts, A und D drehen</dd>
         <dt>Maus</dt><dd>umsehen (vorher ins Bild klicken); Mausrad: zoomen</dd>
         <dt>R</dt><dd>Sprint ein/aus</dd>
         <dt>C</dt><dd>schleichen ein/aus</dd>
@@ -351,7 +352,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
         <dt>1 bis 4</dt><dd>Antwort im Gespräch wählen</dd>
         <dt>I</dt><dd>Diagnoseanzeige</dd>
       </dl>
-      <p class="klein">Einstellung „Steuerung nach Blickrichtung der Figur“: Stick bzw. W und S gehen vorwärts und rückwärts in Blickrichtung der Figur, links und rechts dreht sie sich; die Kamera folgt von selbst.</p>
+      <p class="klein">Standard: „Steuerung nach Blickrichtung der Figur“ und „Kamera folgt der Blickrichtung“ sind an. Ohne die erste Einstellung läuft die Figur in Stickrichtung relativ zur Kamera (Stick zurück: sie dreht sich um); „Kamera-Dämpfung“ regelt, wie weich die Kamera nachführt (Einstellungen).</p>
       <div class="knoepfe"><button data-s="haupt" type="button">Zurück</button></div>`,
   };
   let vomStart = false;
@@ -412,6 +413,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     $('#e-stumm').checked = e.stumm;
     $('#e-empf').value = e.empfindlichkeit;
     $('#e-kamerafolgt').checked = !!e.kameraFolgt;
+    $('#e-daempfung').value = e.kameraDaempfung;
     $('#e-figursteuerung').checked = !!e.figurSteuerung;
     $('#e-nacht').value = e.nachtHelligkeit;
     $('#e-tag').value = String(e.stundenDauer);
