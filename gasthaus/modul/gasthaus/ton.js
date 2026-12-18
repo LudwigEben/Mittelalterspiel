@@ -142,6 +142,8 @@ function murmeln(sr, L, dumpf) {
 export function erzeugeGasthausTon({ K, C }) {
   const maschine = () => (K.erweiterungen && K.erweiterungen.klang && K.erweiterungen.klang.maschine) || null;
   const z = { bereit: false, erzeugt: 0, offen: Object.keys(KLAENGE), schleifen: false };
+  // Varianten (eine davon wird zufällig gespielt). Sie stehen nicht als Satz in der Klangmaschine: Deren Sätze bestehen
+  // aus Dateien des Spiels, und sein Klangtest prüft das (tests/x-klang.mjs).
   const SAETZE = { gh_knack: ['gh_knack_1', 'gh_knack_2', 'gh_knack_3'], gh_lachen: ['gh_lachen_1', 'gh_lachen_2'] };
   // Je Bild höchstens einen Klang erzeugen (kein Stocken), sobald der Audio-Kontext besteht
   function erzeuge() {
@@ -156,10 +158,7 @@ export function erzeugeGasthausTon({ K, C }) {
       m.registrierePuffer(id, puffer);
       z.erzeugt++;
     } catch (f) { console.error(`Gasthaus, Klang „${id}“:`, f); }
-    if (!z.offen.length) {
-      for (const [name, ids] of Object.entries(SAETZE)) m.registriereSatz(name, ids);
-      z.bereit = true;
-    }
+    if (!z.offen.length) z.bereit = true;
   }
   function schleifen() {
     const m = maschine();
@@ -176,6 +175,8 @@ export function erzeugeGasthausTon({ K, C }) {
     const m = maschine();
     // (eigene Klänge erst, wenn alle erzeugt sind: sonst fragte die Maschine die Medien nach Dateien, die es nicht gibt)
     if (!m || (name.startsWith('gh_') && !z.bereit)) return null;
+    const v = SAETZE[name];
+    if (v) name = v[Math.floor(Math.random() * v.length)];
     return m.spiele(name, { ort: ort ? { x: ort.x, y: ort.y, z: ort.z } : null, weite: C.weite, nah: 1.2, bus: 'nah', pegel: pegel * C.pegel * (1 - gedaempft * C.wandDaempfung), nach, ton, tiefpass: gedaempft > 0.5 ? C.wandTiefpass : 0 });
   }
   // Je Bild: erzeugen, Schleifen führen. lage: { drin (Hörer im Haus), offen (Tür 0 … 1), mitte (Welt), herd (Welt),

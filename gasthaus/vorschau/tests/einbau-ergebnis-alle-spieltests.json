@@ -1,0 +1,517 @@
+{
+ "zeit": "2026-12-18T00:47:28.599Z",
+ "stand": "origin/experiment",
+ "kennung": "7f29a45",
+ "werte": {
+  "stand": "7f29a45",
+  "grundstueck": {
+   "x0": -5.5,
+   "x1": 6.5,
+   "z0": -4,
+   "z1": 7.55
+  },
+  "gasse": 10.6,
+  "abstaende": {
+   "haeuser": 5.15,
+   "aussenanlagen": 7,
+   "dorfbaeume": 2,
+   "wege": 10.6,
+   "bewohnerwege": 18.76,
+   "baeche": 138.71,
+   "teiche": 37.53,
+   "tiere": 15.28,
+   "spielplatz": 10,
+   "startpunkte": 22.85
+  },
+  "gelaende": {
+   "unterHaus": 0,
+   "vorplatz": 0
+  },
+  "mitte": 27.29,
+  "spieltests": {
+   "stufe1": {
+    "ok": true,
+    "sek": 345,
+    "schluss": "161 von 161 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "stufe1b": {
+    "ok": true,
+    "sek": 225,
+    "schluss": "84 von 84 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "stufe1c": {
+    "ok": true,
+    "sek": 156,
+    "schluss": "38 von 38 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "stufe2": {
+    "ok": true,
+    "sek": 132,
+    "schluss": "44 von 44 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "stufe3": {
+    "ok": true,
+    "sek": 118,
+    "schluss": "31 von 31 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "stufe3b": {
+    "ok": true,
+    "sek": 222,
+    "schluss": "32 von 32 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "stufe4a": {
+    "ok": true,
+    "sek": 83,
+    "schluss": "44 von 44 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-auftraege": {
+    "ok": true,
+    "sek": 81,
+    "schluss": "42 von 42 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-bedienung": {
+    "ok": true,
+    "sek": 185,
+    "schluss": "55 von 55 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-dorf-optik": {
+    "ok": true,
+    "sek": 66,
+    "schluss": "31 von 31 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-fehler": {
+    "ok": true,
+    "sek": 46,
+    "schluss": "34 von 34 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-figuren": {
+    "ok": true,
+    "sek": 28,
+    "schluss": "21 von 21 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-gelaende": {
+    "ok": true,
+    "sek": 78,
+    "schluss": "18 von 18 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-grundlage": {
+    "ok": true,
+    "sek": 71,
+    "schluss": "20 von 20 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-himmel": {
+    "ok": true,
+    "sek": 141,
+    "schluss": "23 von 23 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-klang": {
+    "ok": false,
+    "sek": 85,
+    "schluss": "Nicht bestanden:",
+    "fehler": [
+     "FEHLER  Alle Einzelklänge laden und entschlüsseln im Hintergrund ohne Fehler  (101 von 101 Einzelklängen, 32 Sätze)"
+    ],
+    "ohne": {
+     "ok": true,
+     "sek": 79,
+     "schluss": "44 von 44 Prüfungen bestanden.",
+     "fehler": []
+    },
+    "nurMitGasthaus": [
+     "FEHLER  Alle Einzelklänge laden und entschlüsseln im Hintergrund ohne Fehler  (101 von 101 Einzelklängen, 32 Sätze)"
+    ]
+   },
+   "x-kodex": {
+    "ok": true,
+    "sek": 99,
+    "schluss": "43 von 43 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-oberflaeche": {
+    "ok": true,
+    "sek": 25,
+    "schluss": "21 von 21 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-robustheit": {
+    "ok": true,
+    "sek": 73,
+    "schluss": "31 von 31 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-taetigkeiten": {
+    "ok": true,
+    "sek": 81,
+    "schluss": "47 von 47 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-tiere": {
+    "ok": true,
+    "sek": 32,
+    "schluss": "28 von 28 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-wald": {
+    "ok": true,
+    "sek": 67,
+    "schluss": "20 von 20 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-wasser": {
+    "ok": true,
+    "sek": 54,
+    "schluss": "22 von 22 Prüfungen bestanden.",
+    "fehler": []
+   }
+  },
+  "dauerSek": 2621
+ },
+ "abbruch": null,
+ "ergebnisse": [
+  {
+   "name": "Tabelle in EINBAU.md gelesen, Dateien kopiert",
+   "ok": true,
+   "info": "9 Zeilen, 17 Dateien"
+  },
+  {
+   "name": "Keine kopierte Datei überschreibt eine Datei des Spiels",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Diffs aus EINBAU.md lassen sich anwenden",
+   "ok": true,
+   "info": "4 Diffs: src/dorf/dorf.js, src/daten/kodex.js, tests/x-kodex.mjs, experiment/notizen/kodex-quellen.md"
+  },
+  {
+   "name": "npm run nachweise läuft durch, die Prüfung der Nachweise besteht",
+   "ok": true,
+   "info": "Nachweise: 86 Einträge für 155 Dateien geprüft."
+  },
+  {
+   "name": "Das Spiel mit Gasthaus baut ohne Fehler",
+   "ok": true,
+   "info": "1 s"
+  },
+  {
+   "name": "Das Spiel startet, die Erweiterung „gasthaus“ ist geladen",
+   "ok": true,
+   "info": "29 Erweiterungen"
+  },
+  {
+   "name": "Das Gasthaus meldet seinen Gastraum bei K.dorf.innen an (Einhängestelle aus EINBAU.md)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Keine Fehler in der Konsole beim Start",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Das Haus steht an der Lage aus den Daten (relativ zur Dorfmitte)",
+   "ok": true,
+   "info": "Dorfmitte (-25, 100), Lage (-27, 4), Welt (-52, 104)"
+  },
+  {
+   "name": "Standort: Häuser des Weilers mindestens 2 m vom Grundstück (mit Dachüberstand)",
+   "ok": true,
+   "info": "5.15 m"
+  },
+  {
+   "name": "Standort: Außenanlagen (Zaun, Garten, Holzstoß, Brunnen …) mindestens 2 m entfernt",
+   "ok": true,
+   "info": "7 m"
+  },
+  {
+   "name": "Standort: Bäume des Dorfs mindestens 2 m entfernt (Krone), kein Baum des Walds auf dem Grundstück",
+   "ok": true,
+   "info": "2 m; Waldbäume: 0"
+  },
+  {
+   "name": "Standort: kein Weg und kein Weg eines Bewohners über das Grundstück",
+   "ok": true,
+   "info": "Wege 10.6 m, Bewohner 18.76 m"
+  },
+  {
+   "name": "Standort: Bäche und Teiche mindestens 10 m entfernt, kein Wasser auf dem Grundstück",
+   "ok": true,
+   "info": "Bach 138.71 m, Teich 37.53 m"
+  },
+  {
+   "name": "Standort: Weide, Tiergruppen und Spielplatz der Kinder mindestens 2 m entfernt",
+   "ok": true,
+   "info": "Tiere 15.28 m, Spielplatz 10 m"
+  },
+  {
+   "name": "Standort: Startpunkte von Figur und Pferd, Ankunft im Dorf nicht auf dem Grundstück",
+   "ok": true,
+   "info": "22.85 m"
+  },
+  {
+   "name": "Standort: keine Sammelstelle, kein Ort eines Auftrags und kein Gegenstand des Dorfs auf dem Grundstück",
+   "ok": true,
+   "info": "Orte 0, Gegenstände 0"
+  },
+  {
+   "name": "Standort: ebener Boden (unter dem Haus ≤ 0,6 m, Vorplatz ≤ 1 m Höhenunterschied), kein Wald",
+   "ok": true,
+   "info": "unter dem Haus 0 m, Vorplatz 0 m, Waldwert 0"
+  },
+  {
+   "name": "Mauern sperren (vier Stichproben)",
+   "ok": true,
+   "info": "[true,true,true,true]"
+  },
+  {
+   "name": "Die geschlossene Tür sperrt den Durchgang",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Vor der Tür: Ziel „Tür öffnen“ (Symbol Tür)",
+   "ok": true,
+   "info": "gasthaus-tuer-aussen, Tür öffnen, tuer"
+  },
+  {
+   "name": "Tür öffnet sich (Ring greifen, Riegel heben, aufdrücken, loslassen), Durchgang frei, Ereignis „tuer“",
+   "ok": true,
+   "info": "hin → drehen → greifen → heben → bewegen → los; Stellung 1"
+  },
+  {
+   "name": "Im Gastraum: K.dorf.innen meldet „gasthaus“, Ereignis „ort“ mit haus: gasthaus, Ereignis „betreten“",
+   "ok": true,
+   "info": "{\"haus\":\"gasthaus\",\"vorher\":null}"
+  },
+  {
+   "name": "Beim Hinausgehen: Ereignis „ort“ mit haus: null",
+   "ok": true,
+   "info": "{\"haus\":null,\"vorher\":\"gasthaus\"}"
+  },
+  {
+   "name": "Im Regen wird die Figur drinnen nicht nass, draußen schon",
+   "ok": true,
+   "info": "drinnen 0, draußen 0.32"
+  },
+  {
+   "name": "Am Schanktisch: Ziel „Bestellen“",
+   "ok": true,
+   "info": "Bestellen, Symbol sprechen"
+  },
+  {
+   "name": "Das Auswahlfeld des Wirts öffnet sich mit Waren und Preisen",
+   "ok": true,
+   "info": "1Bier1 Pfennig | 2Met2 Pfennige | 3Wein3 Pfennige"
+  },
+  {
+   "name": "Bezahlt mit den Pfennigen des Spiels (Erweiterung „auftraege“), Ereignis „handel“",
+   "ok": true,
+   "info": "2 → 1; {\"art\":\"kauf\",\"sache\":\"bier\",\"preis\":1,\"wer\":\"wirt\"}"
+  },
+  {
+   "name": "Der Wirt zapft und stellt das Bier auf den Schanktisch",
+   "ok": true,
+   "info": "nach 14.5 s; nahe, tuer, betreten, verlassen, amSchank, bestellt, bezahlt, serviert"
+  },
+  {
+   "name": "Ziel „Bier trinken“ (Symbol Becher)",
+   "ok": true,
+   "info": "Bier trinken, becher"
+  },
+  {
+   "name": "Trinken: Rand des Bechers am Mund (≤ 1,5 cm), Hand an ihrem Ziel (≤ 2,5 cm), Ereignis „getrunken“",
+   "ok": true,
+   "info": "Rand 0.005 m, Hand 0.000 m; drehen → greifen → heben → trinken → absetzen → los"
+  },
+  {
+   "name": "Apfel in der Hand: während des Trinkens weggesteckt, danach wieder in der Hand",
+   "ok": true,
+   "info": "apfel → apfel"
+  },
+  {
+   "name": "Die Figur geht nicht durch die Leute (wird aus dem Reisenden hinausgeschoben)",
+   "ok": true,
+   "info": "0.50 m"
+  },
+  {
+   "name": "Speichern: Tür offen und bezahltes Bier stehen im Spielstand",
+   "ok": true,
+   "info": "{\"v\":1,\"tuer\":1,\"ware\":\"bier\",\"pf\":12}"
+  },
+  {
+   "name": "Neues Spiel: keine Bestellung, Tür zu",
+   "ok": true,
+   "info": "{\"bereit\":null,\"auftrag\":null,\"tuer\":0,\"kodex\":false}"
+  },
+  {
+   "name": "Laden: Bier steht wieder auf dem Schanktisch (ohne zu bezahlen), Tür offen, Pfennige wie gespeichert",
+   "ok": true,
+   "info": "{\"pf\":0,\"bereit\":\"bier\",\"tuer\":1,\"kodex\":true}"
+  },
+  {
+   "name": "Das geladene Bier lässt sich trinken",
+   "ok": true,
+   "info": "Bier trinken"
+  },
+  {
+   "name": "Kodex: alle neun Einträge des Gasthauses sind durch Erleben freigeschaltet",
+   "ok": true,
+   "info": "frei: 9; fehlt: "
+  },
+  {
+   "name": "Kodex: Auslöser aller Einträge gültig (Prüfung des Spiels), Einträge insgesamt ≤ 70",
+   "ok": true,
+   "info": "69 Einträge; "
+  },
+  {
+   "name": "Grafikstufen: Leute, Rauch und Funken je Stufe wie in der Konfiguration, Innenraum sichtbar",
+   "ok": true,
+   "info": "{\"einfach\":{\"leute\":4,\"rauch\":4,\"funken\":0,\"sicht\":true},\"niedrig\":{\"leute\":5,\"rauch\":6,\"funken\":10,\"sicht\":true},\"mittel\":{\"leute\":6,\"rauch\":10,\"funken\":18,\"sicht\":true},\"hoch\":{\"leute\":6,\"rauch\":14,\"funken\":28,\"sicht\":true}}"
+  },
+  {
+   "name": "Bildschirmaufnahmen gespeichert (gasthaus/vorschau/einbau/)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Keine Fehler in der Konsole während des ganzen Tests",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Kein Abruf von fremden Servern",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Test des Spiels: stufe1",
+   "ok": true,
+   "info": "161 von 161 Prüfungen bestanden. (345 s)"
+  },
+  {
+   "name": "Test des Spiels: stufe1b",
+   "ok": true,
+   "info": "84 von 84 Prüfungen bestanden. (225 s)"
+  },
+  {
+   "name": "Test des Spiels: stufe1c",
+   "ok": true,
+   "info": "38 von 38 Prüfungen bestanden. (156 s)"
+  },
+  {
+   "name": "Test des Spiels: stufe2",
+   "ok": true,
+   "info": "44 von 44 Prüfungen bestanden. (132 s)"
+  },
+  {
+   "name": "Test des Spiels: stufe3",
+   "ok": true,
+   "info": "31 von 31 Prüfungen bestanden. (118 s)"
+  },
+  {
+   "name": "Test des Spiels: stufe3b",
+   "ok": true,
+   "info": "32 von 32 Prüfungen bestanden. (222 s)"
+  },
+  {
+   "name": "Test des Spiels: stufe4a",
+   "ok": true,
+   "info": "44 von 44 Prüfungen bestanden. (83 s)"
+  },
+  {
+   "name": "Test des Spiels: x-auftraege",
+   "ok": true,
+   "info": "42 von 42 Prüfungen bestanden. (81 s)"
+  },
+  {
+   "name": "Test des Spiels: x-bedienung",
+   "ok": true,
+   "info": "55 von 55 Prüfungen bestanden. (185 s)"
+  },
+  {
+   "name": "Test des Spiels: x-dorf-optik",
+   "ok": true,
+   "info": "31 von 31 Prüfungen bestanden. (66 s)"
+  },
+  {
+   "name": "Test des Spiels: x-fehler",
+   "ok": true,
+   "info": "34 von 34 Prüfungen bestanden. (46 s)"
+  },
+  {
+   "name": "Test des Spiels: x-figuren",
+   "ok": true,
+   "info": "21 von 21 Prüfungen bestanden. (28 s)"
+  },
+  {
+   "name": "Test des Spiels: x-gelaende",
+   "ok": true,
+   "info": "18 von 18 Prüfungen bestanden. (78 s)"
+  },
+  {
+   "name": "Test des Spiels: x-grundlage",
+   "ok": true,
+   "info": "20 von 20 Prüfungen bestanden. (71 s)"
+  },
+  {
+   "name": "Test des Spiels: x-himmel",
+   "ok": true,
+   "info": "23 von 23 Prüfungen bestanden. (141 s)"
+  },
+  {
+   "name": "Test des Spiels: x-klang (Fehler, die nur mit Gasthaus auftreten)",
+   "ok": false,
+   "info": "Nicht bestanden: (85 s); ohne Gasthaus: bestanden; nur mit Gasthaus gescheitert: FEHLER  Alle Einzelklänge laden und entschlüsseln im Hintergrund ohne Fehler  (101 von 101 Einzelklängen, 32 Sätze)"
+  },
+  {
+   "name": "Test des Spiels: x-kodex",
+   "ok": true,
+   "info": "43 von 43 Prüfungen bestanden. (99 s)"
+  },
+  {
+   "name": "Test des Spiels: x-oberflaeche",
+   "ok": true,
+   "info": "21 von 21 Prüfungen bestanden. (25 s)"
+  },
+  {
+   "name": "Test des Spiels: x-robustheit",
+   "ok": true,
+   "info": "31 von 31 Prüfungen bestanden. (73 s)"
+  },
+  {
+   "name": "Test des Spiels: x-taetigkeiten",
+   "ok": true,
+   "info": "47 von 47 Prüfungen bestanden. (81 s)"
+  },
+  {
+   "name": "Test des Spiels: x-tiere",
+   "ok": true,
+   "info": "28 von 28 Prüfungen bestanden. (32 s)"
+  },
+  {
+   "name": "Test des Spiels: x-wald",
+   "ok": true,
+   "info": "20 von 20 Prüfungen bestanden. (67 s)"
+  },
+  {
+   "name": "Test des Spiels: x-wasser",
+   "ok": true,
+   "info": "22 von 22 Prüfungen bestanden. (54 s)"
+  }
+ ]
+}

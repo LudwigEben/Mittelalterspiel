@@ -1,0 +1,318 @@
+{
+ "zeit": "2026-12-18T00:55:16.079Z",
+ "stand": "origin/experiment",
+ "kennung": "7f29a45",
+ "werte": {
+  "stand": "7f29a45",
+  "grundstueck": {
+   "x0": -5.5,
+   "x1": 6.5,
+   "z0": -4,
+   "z1": 7.55
+  },
+  "gasse": 10.6,
+  "abstaende": {
+   "haeuser": 5.15,
+   "aussenanlagen": 7,
+   "dorfbaeume": 2,
+   "wege": 10.6,
+   "bewohnerwege": 18.76,
+   "baeche": 138.71,
+   "teiche": 37.53,
+   "tiere": 15.28,
+   "spielplatz": 10,
+   "startpunkte": 22.85
+  },
+  "gelaende": {
+   "unterHaus": 0,
+   "vorplatz": 0
+  },
+  "mitte": 27.29,
+  "spieltests": {
+   "x-klang": {
+    "ok": true,
+    "sek": 79,
+    "schluss": "44 von 44 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-kodex": {
+    "ok": true,
+    "sek": 95,
+    "schluss": "43 von 43 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "stufe4a": {
+    "ok": true,
+    "sek": 69,
+    "schluss": "44 von 44 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-auftraege": {
+    "ok": true,
+    "sek": 68,
+    "schluss": "42 von 42 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-dorf-optik": {
+    "ok": true,
+    "sek": 64,
+    "schluss": "31 von 31 Prüfungen bestanden.",
+    "fehler": []
+   }
+  },
+  "dauerSek": 422
+ },
+ "abbruch": null,
+ "ergebnisse": [
+  {
+   "name": "Tabelle in EINBAU.md gelesen, Dateien kopiert",
+   "ok": true,
+   "info": "9 Zeilen, 17 Dateien"
+  },
+  {
+   "name": "Keine kopierte Datei überschreibt eine Datei des Spiels",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Diffs aus EINBAU.md lassen sich anwenden",
+   "ok": true,
+   "info": "4 Diffs: src/dorf/dorf.js, src/daten/kodex.js, tests/x-kodex.mjs, experiment/notizen/kodex-quellen.md"
+  },
+  {
+   "name": "npm run nachweise läuft durch, die Prüfung der Nachweise besteht",
+   "ok": true,
+   "info": "Nachweise: 86 Einträge für 155 Dateien geprüft."
+  },
+  {
+   "name": "Das Spiel mit Gasthaus baut ohne Fehler",
+   "ok": true,
+   "info": "0 s"
+  },
+  {
+   "name": "Das Spiel startet, die Erweiterung „gasthaus“ ist geladen",
+   "ok": true,
+   "info": "29 Erweiterungen"
+  },
+  {
+   "name": "Das Gasthaus meldet seinen Gastraum bei K.dorf.innen an (Einhängestelle aus EINBAU.md)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Keine Fehler in der Konsole beim Start",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Das Haus steht an der Lage aus den Daten (relativ zur Dorfmitte)",
+   "ok": true,
+   "info": "Dorfmitte (-25, 100), Lage (-27, 4), Welt (-52, 104)"
+  },
+  {
+   "name": "Standort: Häuser des Weilers mindestens 2 m vom Grundstück (mit Dachüberstand)",
+   "ok": true,
+   "info": "5.15 m"
+  },
+  {
+   "name": "Standort: Außenanlagen (Zaun, Garten, Holzstoß, Brunnen …) mindestens 2 m entfernt",
+   "ok": true,
+   "info": "7 m"
+  },
+  {
+   "name": "Standort: Bäume des Dorfs mindestens 2 m entfernt (Krone), kein Baum des Walds auf dem Grundstück",
+   "ok": true,
+   "info": "2 m; Waldbäume: 0"
+  },
+  {
+   "name": "Standort: kein Weg und kein Weg eines Bewohners über das Grundstück",
+   "ok": true,
+   "info": "Wege 10.6 m, Bewohner 18.76 m"
+  },
+  {
+   "name": "Standort: Bäche und Teiche mindestens 10 m entfernt, kein Wasser auf dem Grundstück",
+   "ok": true,
+   "info": "Bach 138.71 m, Teich 37.53 m"
+  },
+  {
+   "name": "Standort: Weide, Tiergruppen und Spielplatz der Kinder mindestens 2 m entfernt",
+   "ok": true,
+   "info": "Tiere 15.28 m, Spielplatz 10 m"
+  },
+  {
+   "name": "Standort: Startpunkte von Figur und Pferd, Ankunft im Dorf nicht auf dem Grundstück",
+   "ok": true,
+   "info": "22.85 m"
+  },
+  {
+   "name": "Standort: keine Sammelstelle, kein Ort eines Auftrags und kein Gegenstand des Dorfs auf dem Grundstück",
+   "ok": true,
+   "info": "Orte 0, Gegenstände 0"
+  },
+  {
+   "name": "Standort: ebener Boden (unter dem Haus ≤ 0,6 m, Vorplatz ≤ 1 m Höhenunterschied), kein Wald",
+   "ok": true,
+   "info": "unter dem Haus 0 m, Vorplatz 0 m, Waldwert 0"
+  },
+  {
+   "name": "Mauern sperren (vier Stichproben)",
+   "ok": true,
+   "info": "[true,true,true,true]"
+  },
+  {
+   "name": "Die geschlossene Tür sperrt den Durchgang",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Vor der Tür: Ziel „Tür öffnen“ (Symbol Tür)",
+   "ok": true,
+   "info": "gasthaus-tuer-aussen, Tür öffnen, tuer"
+  },
+  {
+   "name": "Tür öffnet sich (Ring greifen, Riegel heben, aufdrücken, loslassen), Durchgang frei, Ereignis „tuer“",
+   "ok": true,
+   "info": "hin → drehen → greifen → heben → bewegen → los; Stellung 1"
+  },
+  {
+   "name": "Offene Tür: Die Figur passt durch den Durchgang, das Pferd nicht",
+   "ok": true,
+   "info": "Figur frei, Pferd gesperrt"
+  },
+  {
+   "name": "Im Gastraum: K.dorf.innen meldet „gasthaus“, Ereignis „ort“ mit haus: gasthaus, Ereignis „betreten“",
+   "ok": true,
+   "info": "{\"haus\":\"gasthaus\",\"vorher\":null}"
+  },
+  {
+   "name": "Beim Hinausgehen: Ereignis „ort“ mit haus: null",
+   "ok": true,
+   "info": "{\"haus\":null,\"vorher\":\"gasthaus\"}"
+  },
+  {
+   "name": "Im Regen wird die Figur drinnen nicht nass, draußen schon",
+   "ok": true,
+   "info": "drinnen 0, draußen 0.32"
+  },
+  {
+   "name": "Am Schanktisch: Ziel „Bestellen“",
+   "ok": true,
+   "info": "Bestellen, Symbol sprechen"
+  },
+  {
+   "name": "Das Auswahlfeld des Wirts öffnet sich mit Waren und Preisen",
+   "ok": true,
+   "info": "1Bier1 Pfennig | 2Met2 Pfennige | 3Wein3 Pfennige"
+  },
+  {
+   "name": "Bezahlt mit den Pfennigen des Spiels (Erweiterung „auftraege“), Ereignis „handel“",
+   "ok": true,
+   "info": "2 → 1; {\"art\":\"kauf\",\"sache\":\"bier\",\"preis\":1,\"wer\":\"wirt\"}"
+  },
+  {
+   "name": "Der Wirt zapft und stellt das Bier auf den Schanktisch",
+   "ok": true,
+   "info": "nach 13 s; nahe, tuer, betreten, verlassen, amSchank, bestellt, bezahlt, serviert"
+  },
+  {
+   "name": "Ziel „Bier trinken“ (Symbol Becher)",
+   "ok": true,
+   "info": "Bier trinken, becher"
+  },
+  {
+   "name": "Trinken: Rand des Bechers am Mund (≤ 1,5 cm), Hand an ihrem Ziel (≤ 2,5 cm), Ereignis „getrunken“",
+   "ok": true,
+   "info": "Rand 0.005 m, Hand 0.000 m; drehen → greifen → heben → trinken → absetzen → los"
+  },
+  {
+   "name": "Apfel in der Hand: während des Trinkens weggesteckt, danach wieder in der Hand",
+   "ok": true,
+   "info": "apfel → apfel"
+  },
+  {
+   "name": "Die Figur geht nicht durch die Leute (wird aus dem Reisenden hinausgeschoben)",
+   "ok": true,
+   "info": "0.50 m"
+  },
+  {
+   "name": "Abbruch mitten im Trinken: Der Becher steht wieder auf dem Schanktisch, die Bestellung bleibt",
+   "ok": true,
+   "info": "trinken; {\"bereit\":\"bier\",\"lage\":\"frei\",\"aktiv\":false}"
+  },
+  {
+   "name": "Speichern: Tür offen und bezahltes Bier stehen im Spielstand",
+   "ok": true,
+   "info": "{\"v\":1,\"tuer\":1,\"ware\":\"bier\",\"pf\":12}"
+  },
+  {
+   "name": "Neues Spiel: keine Bestellung, Tür zu",
+   "ok": true,
+   "info": "{\"bereit\":null,\"auftrag\":null,\"tuer\":0,\"kodex\":false}"
+  },
+  {
+   "name": "Laden: Bier steht wieder auf dem Schanktisch (ohne zu bezahlen), Tür offen, Pfennige wie gespeichert",
+   "ok": true,
+   "info": "{\"pf\":0,\"bereit\":\"bier\",\"tuer\":1,\"kodex\":true}"
+  },
+  {
+   "name": "Das geladene Bier lässt sich trinken",
+   "ok": true,
+   "info": "Bier trinken"
+  },
+  {
+   "name": "Kodex: alle neun Einträge des Gasthauses sind durch Erleben freigeschaltet",
+   "ok": true,
+   "info": "frei: 9; fehlt: "
+  },
+  {
+   "name": "Kodex: Auslöser aller Einträge gültig (Prüfung des Spiels), Einträge insgesamt ≤ 70",
+   "ok": true,
+   "info": "69 Einträge; "
+  },
+  {
+   "name": "Grafikstufen: Leute, Rauch und Funken je Stufe wie in der Konfiguration, Innenraum sichtbar",
+   "ok": true,
+   "info": "{\"einfach\":{\"leute\":4,\"rauch\":4,\"funken\":0,\"sicht\":true},\"niedrig\":{\"leute\":5,\"rauch\":6,\"funken\":10,\"sicht\":true},\"mittel\":{\"leute\":6,\"rauch\":10,\"funken\":18,\"sicht\":true},\"hoch\":{\"leute\":6,\"rauch\":14,\"funken\":28,\"sicht\":true}}"
+  },
+  {
+   "name": "Bildschirmaufnahmen gespeichert (gasthaus/vorschau/einbau/)",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Keine Fehler in der Konsole während des ganzen Tests",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Kein Abruf von fremden Servern",
+   "ok": true,
+   "info": ""
+  },
+  {
+   "name": "Test des Spiels: x-klang",
+   "ok": true,
+   "info": "44 von 44 Prüfungen bestanden. (79 s)"
+  },
+  {
+   "name": "Test des Spiels: x-kodex",
+   "ok": true,
+   "info": "43 von 43 Prüfungen bestanden. (95 s)"
+  },
+  {
+   "name": "Test des Spiels: stufe4a",
+   "ok": true,
+   "info": "44 von 44 Prüfungen bestanden. (69 s)"
+  },
+  {
+   "name": "Test des Spiels: x-auftraege",
+   "ok": true,
+   "info": "42 von 42 Prüfungen bestanden. (68 s)"
+  },
+  {
+   "name": "Test des Spiels: x-dorf-optik",
+   "ok": true,
+   "info": "31 von 31 Prüfungen bestanden. (64 s)"
+  }
+ ]
+}

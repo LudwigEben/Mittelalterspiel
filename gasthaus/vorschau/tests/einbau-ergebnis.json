@@ -1,9 +1,9 @@
 {
- "zeit": "2026-12-18T00:03:21.072Z",
+ "zeit": "2026-12-18T01:32:08.694Z",
  "stand": "origin/experiment",
- "kennung": "7f29a45",
+ "kennung": "4d84176",
  "werte": {
-  "stand": "7f29a45",
+  "stand": "4d84176",
   "grundstueck": {
    "x0": -5.5,
    "x1": 6.5,
@@ -28,7 +28,63 @@
    "vorplatz": 0
   },
   "mitte": 27.29,
-  "dauerSek": 48
+  "spieltests": {
+   "x-uebergaenge": {
+    "ok": true,
+    "sek": 258,
+    "schluss": "16 von 16 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-klang": {
+    "ok": true,
+    "sek": 94,
+    "schluss": "44 von 44 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-kodex": {
+    "ok": true,
+    "sek": 106,
+    "schluss": "43 von 43 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "stufe4a": {
+    "ok": true,
+    "sek": 80,
+    "schluss": "44 von 44 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-auftraege": {
+    "ok": true,
+    "sek": 72,
+    "schluss": "42 von 42 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-dorf-optik": {
+    "ok": true,
+    "sek": 79,
+    "schluss": "31 von 31 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "stufe1": {
+    "ok": true,
+    "sek": 329,
+    "schluss": "161 von 161 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-wald": {
+    "ok": true,
+    "sek": 78,
+    "schluss": "20 von 20 Prüfungen bestanden.",
+    "fehler": []
+   },
+   "x-wasser": {
+    "ok": true,
+    "sek": 68,
+    "schluss": "22 von 22 Prüfungen bestanden.",
+    "fehler": []
+   }
+  },
+  "dauerSek": 1214
  },
  "abbruch": null,
  "ergebnisse": [
@@ -55,12 +111,12 @@
   {
    "name": "Das Spiel mit Gasthaus baut ohne Fehler",
    "ok": true,
-   "info": "1 s"
+   "info": "2 s"
   },
   {
    "name": "Das Spiel startet, die Erweiterung „gasthaus“ ist geladen",
    "ok": true,
-   "info": "29 Erweiterungen"
+   "info": "30 Erweiterungen"
   },
   {
    "name": "Das Gasthaus meldet seinen Gastraum bei K.dorf.innen an (Einhängestelle aus EINBAU.md)",
@@ -143,6 +199,11 @@
    "info": "hin → drehen → greifen → heben → bewegen → los; Stellung 1"
   },
   {
+   "name": "Offene Tür: Die Figur passt durch den Durchgang, das Pferd nicht",
+   "ok": true,
+   "info": "Figur frei, Pferd gesperrt"
+  },
+  {
    "name": "Im Gastraum: K.dorf.innen meldet „gasthaus“, Ereignis „ort“ mit haus: gasthaus, Ereignis „betreten“",
    "ok": true,
    "info": "{\"haus\":\"gasthaus\",\"vorher\":null}"
@@ -175,7 +236,7 @@
   {
    "name": "Der Wirt zapft und stellt das Bier auf den Schanktisch",
    "ok": true,
-   "info": "nach 13.5 s; nahe, tuer, betreten, verlassen, amSchank, bestellt, bezahlt, serviert"
+   "info": "nach 14 s; nahe, tuer, betreten, verlassen, amSchank, bestellt, bezahlt, serviert"
   },
   {
    "name": "Ziel „Bier trinken“ (Symbol Becher)",
@@ -196,6 +257,11 @@
    "name": "Die Figur geht nicht durch die Leute (wird aus dem Reisenden hinausgeschoben)",
    "ok": true,
    "info": "0.50 m"
+  },
+  {
+   "name": "Abbruch mitten im Trinken: Der Becher steht wieder auf dem Schanktisch, die Bestellung bleibt",
+   "ok": true,
+   "info": "trinken; {\"bereit\":\"bier\",\"lage\":\"frei\",\"aktiv\":false}"
   },
   {
    "name": "Speichern: Tür offen und bezahltes Bier stehen im Spielstand",
@@ -246,6 +312,51 @@
    "name": "Kein Abruf von fremden Servern",
    "ok": true,
    "info": ""
+  },
+  {
+   "name": "Test des Spiels: x-uebergaenge",
+   "ok": true,
+   "info": "16 von 16 Prüfungen bestanden. (258 s)"
+  },
+  {
+   "name": "Test des Spiels: x-klang",
+   "ok": true,
+   "info": "44 von 44 Prüfungen bestanden. (94 s)"
+  },
+  {
+   "name": "Test des Spiels: x-kodex",
+   "ok": true,
+   "info": "43 von 43 Prüfungen bestanden. (106 s)"
+  },
+  {
+   "name": "Test des Spiels: stufe4a",
+   "ok": true,
+   "info": "44 von 44 Prüfungen bestanden. (80 s)"
+  },
+  {
+   "name": "Test des Spiels: x-auftraege",
+   "ok": true,
+   "info": "42 von 42 Prüfungen bestanden. (72 s)"
+  },
+  {
+   "name": "Test des Spiels: x-dorf-optik",
+   "ok": true,
+   "info": "31 von 31 Prüfungen bestanden. (79 s)"
+  },
+  {
+   "name": "Test des Spiels: stufe1",
+   "ok": true,
+   "info": "161 von 161 Prüfungen bestanden. (329 s)"
+  },
+  {
+   "name": "Test des Spiels: x-wald",
+   "ok": true,
+   "info": "20 von 20 Prüfungen bestanden. (78 s)"
+  },
+  {
+   "name": "Test des Spiels: x-wasser",
+   "ok": true,
+   "info": "22 von 22 Prüfungen bestanden. (68 s)"
   }
  ]
 }

@@ -1,5 +1,5 @@
 {
- "datum": "2026-12-18T00:12:38.398Z",
+ "datum": "2026-12-18T00:56:33.380Z",
  "ergebnisse": [
   {
    "name": "Vorschau startet (Gasthaus und K vorhanden)",
@@ -114,12 +114,12 @@
   {
    "name": "Wirt bringt das Bier auf den Schanktisch (Becher vom Brett, am Fass gefüllt)",
    "ok": true,
-   "info": "{\"maxFehl\":0.0010574600386831503,\"folgt\":4.440892098500626e-16,\"t\":22.75,\"bereit\":\"bier\",\"amPlatz\":true,\"fuell\":0.9}"
+   "info": "{\"maxFehl\":1.616509124176106e-15,\"folgt\":4.440892098500626e-16,\"t\":22.25,\"bereit\":\"bier\",\"amPlatz\":true,\"fuell\":0.9}"
   },
   {
    "name": "Hände des Wirts erreichen ihre Ziele beim Bedienen (≤ 3 cm)",
    "ok": true,
-   "info": "0.0010574600386831503"
+   "info": "1.616509124176106e-15"
   },
   {
    "name": "Gefäße folgen der Hand des Wirts (≤ 1 mm)",
@@ -174,12 +174,12 @@
   {
    "name": "wirt: alle Bewegungen kommen vor",
    "ok": true,
-   "info": "{\"schritte\":[\"fuellt\",\"raeumt\",\"bereit\",\"putzt\",\"wartet\",\"zaehlt\",\"sticht an\",\"redet\"],\"fehlen\":[]}"
+   "info": "{\"schritte\":[\"fuellt\",\"raeumt\",\"bereit\",\"putzt\",\"wartet\",\"zaehlt\",\"redet\",\"sticht an\"],\"fehlen\":[]}"
   },
   {
    "name": "wirt: Hände mit Gefäßen erreichen ihr Ziel (≤ 5 cm)",
    "ok": true,
-   "info": "0.014"
+   "info": "0.015"
   },
   {
    "name": "wirt: keine Hand steckt in Tisch, Brett, Fass oder Herd",
@@ -199,7 +199,7 @@
   {
    "name": "magd: Hände mit Gefäßen erreichen ihr Ziel (≤ 5 cm)",
    "ok": true,
-   "info": "0.033"
+   "info": "0.036"
   },
   {
    "name": "magd: keine Hand steckt in Tisch, Brett, Fass oder Herd",
@@ -214,7 +214,7 @@
   {
    "name": "herdgast: alle Bewegungen kommen vor",
    "ok": true,
-   "info": "{\"schritte\":[\"trinkt\",\"schaut\",\"waermt\"],\"fehlen\":[]}"
+   "info": "{\"schritte\":[\"schaut\",\"waermt\",\"trinkt\"],\"fehlen\":[]}"
   },
   {
    "name": "herdgast: Hände mit Gefäßen erreichen ihr Ziel (≤ 5 cm)",

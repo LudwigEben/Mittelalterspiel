@@ -139,6 +139,9 @@ export default {
     };
     const innenAngemeldet = !!(K.dorf && typeof K.dorf.registriereInnen === 'function');
     if (innenAngemeldet) K.dorf.registriereInnen(innenPruefung);
+    // (seit Etappe M4 leuchtet ein Feuer mit „haus“ nur, solange die Figur in diesem Haus ist, wie die Herdfeuer des
+    // Weilers; ohne Einhängestelle bliebe der Herd sonst dunkel)
+    if (innenAngemeldet) herdFeuer.haus = INNEN;
     // Ohne die Feuer des Dorfs (Vorschau): eigenes Licht für den Herd, gleiche Werte wie ein Dorffeuer
     const eigenesFeuer = !(K.dorf && K.dorf.feuer);
     const FD = K.CONFIG.dorf.feuer;

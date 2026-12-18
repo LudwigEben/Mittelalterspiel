@@ -1,7 +1,8 @@
 # Einbau des Gasthauses in das Spiel
 
-Stand: Etappe G3, gebaut und geprüft gegen `experiment` 7f29a45 (17.12.2026). Die Hauptsitzung ändert `experiment`
-laufend; der Einbautest (Abschnitt 11) zeigt, ob die Anleitung noch passt.
+Stand: Etappe G3, gebaut und geprüft gegen `experiment` 7f29a45 (17.12.2026); die Anleitung passt auch zum
+neueren Stand 4d84176 (18.12.2026, Einbautest bestanden). Die Hauptsitzung ändert `experiment` laufend; der
+Einbautest (Abschnitt 11) zeigt, ob die Anleitung noch passt.
 
 Kurz: 1. Dateien kopieren, 2. vier kleine Änderungen an bestehenden Dateien (Diffs), 3. `npm run nachweise` und
 `npm run build`, 4. testen. Das Gasthaus ist eine Erweiterung wie die übrigen unter `src/erweiterungen/`; es wird
@@ -35,7 +36,7 @@ davor.
 
 **a) `src/dorf/dorf.js`: Einhängestelle für weitere Innenräume.** `innen(x, z)` fragt zuerst angemeldete Prüfungen
 von Erweiterungen; das Gasthaus meldet seinen Gastraum an. Ohne diese Änderung läuft das Gasthaus auch, zählt für
-das Spiel aber als draußen (es regnet im Gastraum, die Figur wird nass, Tiere laufen hinein).
+das Spiel aber als draußen (es regnet im Gastraum, die Figur wird nass, Tiere könnten durch die offene Tür hinein).
 
 ```diff
 diff --git a/src/dorf/dorf.js b/src/dorf/dorf.js
@@ -218,7 +219,9 @@ Spiel behandelt ihn dann wie die Häuser des Weilers:
   Fußspuren auf dem Boden.
 - Tiere laufen nicht hinein, im Haus lässt sich kein Lagerfeuer anlegen; Ziele (Tür, Schanktisch, Bänke) bietet
   die Interaktion nur an, wenn Figur und Ziel beide drinnen bzw. beide draußen sind.
-- Das Herdfeuer wärmt und trocknet wie ein Feuer des Dorfs (es steht in `K.dorf.feuer`, solange man nah ist).
+- Das Herdfeuer wärmt und trocknet wie ein Feuer des Dorfs (es steht in `K.dorf.feuer`, solange man nah ist). Seit
+  Etappe M4 trägt es das Feld `haus`: Es leuchtet dann wie die Herdfeuer des Weilers nur, solange die Figur im
+  Gastraum ist (die Lichter werfen keine Schatten und schienen sonst durch die Mauern).
 
 ## 7. Ereignisse
 
@@ -293,8 +296,11 @@ sie erst zur Laufzeit zu).
   `origin/experiment`, sonst `EINBAU_STAND=<Zweig oder Commit>`) in einen temporären Ordner außerhalb des
   Repositorys, kopiert die Dateien nach der Tabelle in Abschnitt 1, wendet die Diffs aus Abschnitt 2 an, baut das
   Spiel und prüft es im Testbrowser: Standort, Kollision, Tür, „drinnen“, Ereignisse, Bestellen und Trinken,
-  Gegenstand der Tasche, Ausweichen, Kodex, Spielstand, Grafikstufen, keine Fehler in der Konsole. Mit
-  `EINBAU_SPIELTESTS=x-kodex,stufe4a` (oder `alle`) laufen zusätzlich Tests des Spiels in der Kopie. Ergebnis:
-  `gasthaus/vorschau/tests/einbau-ergebnis.json`, Bilder: `gasthaus/vorschau/einbau/`. Dauer: knapp eine Minute ohne die Tests des Spiels.
+  Gegenstand der Tasche, Ausweichen, Kodex, Spielstand, Grafikstufen, keine Fehler in der Konsole, kein Abruf aus
+  dem Netz. Mit `EINBAU_SPIELTESTS=x-kodex,stufe4a` (oder `alle`) laufen zusätzlich Tests des Spiels in der Kopie;
+  scheitert einer, läuft er zum Vergleich in einer Kopie ohne Gasthaus, und als Fehler zählt nur, was allein mit
+  Gasthaus scheitert. Weitere Schalter: `TEST_PORT` (Vorgabe 4197), `EINBAU_BEHALTEN=1` (Kopie nicht löschen).
+  Ergebnis: `gasthaus/vorschau/tests/einbau-ergebnis.json`, Bilder: `gasthaus/vorschau/einbau/`. Dauer: knapp eine
+  Minute ohne die Tests des Spiels, mit allen Tests des Spiels gut eine Stunde.
 - **Vorschau:** `node gasthaus/vorschau/tests/ablaeufe.test.mjs` prüft die Abläufe ohne Spiel (65 Prüfungen).
 - **Spiel:** nach dem Einbau `npm test`. Das Ergebnis meines Laufs in der Kopie steht in `gasthaus/BERICHT-G3.md`.
