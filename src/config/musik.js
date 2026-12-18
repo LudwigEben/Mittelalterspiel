@@ -1,9 +1,9 @@
-// Musik (Etappe E11): Gesang aus der Kapelle. Die Tonfolgen stehen in src/daten/musik.js.
+// Musik (Etappe E11): Gesang aus der Kirche. Die Tonfolgen stehen in src/daten/musik.js.
 export default {
   musik: {
     standard: 0.7,          // Startwert des Reglers „Musik“
     pegel: 0.9,             // Pegel der Stimme bei vollem Regler (vor Entfernung, Gesamtlautstärke und Stummschaltung)
-    weite: 70, nah: 6,      // m: so weit dringt der Gesang aus der Kapelle, voller Pegel bis „nah“
+    weite: 70, nah: 6,      // m: so weit dringt der Gesang aus der Kirche, voller Pegel bis „nah“
     tiefpass: 1700,         // Hz: Die Stimme kommt durch Mauer und Tür, die Höhen bleiben drinnen
     rate: 22050,            // Abtastrate der erzeugten Stimme (halbe Rechenzeit; über 4 kHz liegt ohnehin nichts)
     // Stimme: Sekunden je einfachem Ton, Dehnung der gedehnten Töne, Versatz in Halbtönen gegenüber der Notation

@@ -1,7 +1,7 @@
 // Musik (Experiment, Etappe E11): sparsam und nur, was sich belegen lässt. Am Abend, nach dem Läuten, singt in der
-// Kapelle eine einzelne Männerstimme das „Salve Regina“ (Tonfolge unverändert aus einer nachprüfbaren Quelle, siehe
+// Kirche (bis Etappe M6: Kapelle) eine einzelne Männerstimme das „Salve Regina“ (Tonfolge unverändert aus einer nachprüfbaren Quelle, siehe
 // quellen/musik/LIESMICH.md). Die Stimme wird vom Spiel selbst erzeugt (src/ton/gesang.js), Atembogen für
-// Atembogen, und kommt räumlich aus der Kapelle: Wer vorbeigeht, hört sie durch Mauer und Tür, in einiger
+// Atembogen, und kommt räumlich aus der Kirche: Wer vorbeigeht, hört sie durch Mauer und Tür, in einiger
 // Entfernung verliert sie sich. Sonst bleibt es still. Eigener Regler und Ausschalter „Musik“.
 // Weggelassen (nichts Belegbares erreichbar): Musik auf dem Startbildschirm und ein Spielmann am Feuer.
 import { STUECKE } from '../daten/musik.js';
@@ -18,7 +18,7 @@ export default {
     // laeuft: Kennung des Stücks | null; bogen: nächster Atembogen; die Zähler dienen den Tests
     const zustand = { laeuft: null, bogen: 0, boegen: 0, rest: 0, warte: 0, begonnen: 0, beendet: 0, abgebrochen: 0, erzeugt: 0, hoerbar: 0, letzterPegel: 0, zuletzt: null };
     let plan = [];
-    K.ui.registriereEinstellung({ name: 'musik', standard: C.standard, zeile: '<div class="zeile"><label for="e-musik">Musik (Gesang aus der Kapelle am Abend)</label><input id="e-musik" type="range" min="0" max="1" step="0.05"></div>' });
+    K.ui.registriereEinstellung({ name: 'musik', standard: C.standard, zeile: '<div class="zeile"><label for="e-musik">Musik (Gesang aus der Kirche am Abend)</label><input id="e-musik" type="range" min="0" max="1" step="0.05"></div>' });
     K.ui.registriereEinstellung({ name: 'musikAus', standard: false, zeile: '<div class="zeile"><label for="e-musikAus">Musik aus</label><input id="e-musikAus" type="checkbox"></div>' });
     function wert() {
       if (K.einstellungen.musikAus) return 0;

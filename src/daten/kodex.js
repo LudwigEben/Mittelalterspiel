@@ -21,6 +21,7 @@
 //   { art: 'traegt', was }                        Kleidungsstück oder Ausrüstungsteil angelegt
 //   { art: 'tier', arten: [...], wild }           ein Tier dieser Arten in der Nähe
 //   { art: 'stunde', stunde, nahe: { … } }        volle Spielstunde (außerhalb des Zeitraffers)
+import { GASTHAUS_KODEX } from './gasthaus-kodex.js';
 
 export const RUBRIKEN = [
   { id: 'orte', name: 'Orte', wink: 'Wer sich im Weiler und an Bach und Teich umsieht, findet mehr.' },
@@ -45,13 +46,15 @@ export const EINTRAEGE = [
   // ------------------------------------------------------------------ Orte
   {
     id: 'weiler', titel: 'Der Weiler', rubrik: 'orte', status: 'erfunden',
-    text: 'Eine Handvoll Höfe um einen Brunnen, dazu Kapelle, Schmiede, Scheune und Stall. Diesen Weiler hat es nie gegeben, darum trägt er auch keinen Namen. Er zeigt, wie eine kleine ländliche Siedlung im Reich um 1200 ausgesehen haben könnte.',
+    text: 'Eine Handvoll Höfe um einen Brunnen, dazu Kirche, Schmiede, Scheune und Stall. Diesen Weiler hat es nie gegeben, darum trägt er auch keinen Namen. Er zeigt, wie eine kleine ländliche Siedlung im Reich um 1200 ausgesehen haben könnte.',
     ausloeser: { art: 'nahe', dorf: [0, 0], r: 40 },
   },
   {
-    id: 'kapelle', titel: 'Die Kapelle', rubrik: 'orte', status: 'rekonstruktion',
-    text: 'Ein schlichter Saal aus Bruchstein, im Osten eine halbrunde Apsis für den Altar, kleine Rundbogenfenster. Viele kleine Landkirchen der Zeit sind Säle mit Apsis oder eckigem Chor. Statt eines Turms sitzt hier ein offener Glockenträger auf dem Giebel; ob das um 1200 üblich war, ist nicht geprüft.',
-    ausloeser: { art: 'nahe', geb: 'kapelle', r: 10 },
+    // (Etappe M6: aus der kleinen Kapelle wird die Dorfkirche; die Kennung bleibt „kapelle“ wegen der Spielstände)
+    id: 'kapelle', titel: 'Die Kirche', rubrik: 'orte', status: 'rekonstruktion',
+    text: 'Ein Saal aus Bruchstein mit flacher Holzdecke, im Osten der Chorturm mit der Glockenstube und die halbrunde Apsis. Innen ist alles gekalkt und bemalt. Bänke gibt es nicht: Man steht, und wer nicht mehr kann, setzt sich auf die Mauerbank.',
+    abweichung: 'Chorturmkirchen gab es etwa in Hessen und Thüringen. Größe und Ausstattung sind nach verbreiteten Formen zusammengestellt.',
+    ausloeser: { art: 'nahe', geb: 'kapelle', r: 12 },
   },
   {
     id: 'schmiede', titel: 'Die Schmiede', rubrik: 'orte', status: 'ungeprueft',
@@ -119,6 +122,20 @@ export const EINTRAEGE = [
     text: 'Einen Schrank hat das Bauernhaus nicht. Was Wert hat, liegt in der Truhe: Kleider, Leinen, Vorräte, ein paar Münzen. Sie ist Stauraum, Sitzbank und notfalls Tisch.',
     ausloeser: { art: 'ereignis', name: 'truhe', wenn: { auf: true } },
   },
+  {
+    // (Etappe M6)
+    id: 'hausrat', titel: 'Webstuhl, Spindel, Handmühle', rubrik: 'bauen', status: 'rekonstruktion',
+    text: 'Im Weberhaus lehnt ein Gewichtswebstuhl an der Wand: Die Kettfäden hängen senkrecht, Ringe aus Ton halten sie straff. Gesponnen wird mit Rocken und Spindel, gemahlen auf der Handmühle.',
+    abweichung: 'Webgewichte werden nach 1200 selten, als der Trittwebstuhl aufkommt. Das Spinnrad wird erst im späten 13. Jahrhundert fassbar.',
+    ausloeser: { art: 'nahe', geb: 'wohnhaus2', r: 3 },
+  },
+  {
+    // (Etappe M6)
+    id: 'scheune', titel: 'Scheune und Stall', rubrik: 'bauen', status: 'ungeprueft',
+    text: 'In der Scheune liegen die Garben links und rechts; auf der Tenne wird im Winter mit dem Flegel gedroschen. Im Stall stehen die Rinder an der Krippe, die Schweine im Koben, die Hühner schlafen auf der Stange.',
+    abweichung: 'Ob alles Vieh eines Weilers unter einem Dach stand, ist nicht geprüft; hier teilen sie sich einen Stall.',
+    ausloeser: [{ art: 'nahe', geb: 'scheune', r: 3 }, { art: 'nahe', geb: 'stall', r: 3 }],
+  },
 
   // ------------------------------------------------------------------ Alltag
   {
@@ -183,9 +200,16 @@ export const EINTRAEGE = [
     ausloeser: [{ art: 'ereignis', name: 'handel' }, { art: 'ereignis', name: 'auftrag', wenn: { art: 'erledigt' } }],
   },
   {
+    // (Etappe M6)
+    id: 'feier', titel: 'Feiern im Gasthaus', rubrik: 'alltag', status: 'erfunden',
+    text: 'An manchen Abenden ist das Gasthaus voller Lärm: Hochzeit, Taufe, ein guter Handel, das Ende der Ernte. Wer dann eine Runde ausgibt, dem trinkt man zu, und im Dorf spricht es sich herum.',
+    abweichung: 'Gemeinsames Zechen und Zutrinken sind für die Zeit allgemein bezeugt; Anlässe, Tage und die Runde als Spielregel sind erfunden.',
+    ausloeser: { art: 'ereignis', name: 'gasthaus', wenn: { art: 'feier' } },
+  },
+  {
     id: 'glocke', titel: 'Die Glocke', rubrik: 'alltag', status: 'rekonstruktion',
-    text: 'Morgens und abends läutet die Glocke der Kapelle über Weiler und Flur. Nach dem Abendläuten singt drinnen eine Männerstimme das Salve Regina, einen Mariengesang der Klöster.',
-    abweichung: 'Feste Läutezeiten sind für ein Dorf um 1200 nicht gesichert; das Abendläuten zum Gebet ist erst später belegt. Der tägliche Abendgesang in einer Dorfkapelle ist ebenfalls eine Annahme, das Alter der Melodie ungeprüft.',
+    text: 'Morgens und abends läutet die Glocke der Kirche über Weiler und Flur. Nach dem Abendläuten singt drinnen eine Männerstimme das Salve Regina, einen Mariengesang der Klöster.',
+    abweichung: 'Feste Läutezeiten sind für ein Dorf um 1200 nicht gesichert; das Abendläuten zum Gebet ist erst später belegt. Der tägliche Abendgesang in einer Dorfkirche ist ebenfalls eine Annahme, das Alter der Melodie ungeprüft.',
     ausloeser: [{ art: 'stunde', stunde: [6, 18], nahe: { geb: 'kapelle', r: 160 } }, { art: 'benutzt', was: 'gelaeut' }],
   },
   {
@@ -385,4 +409,6 @@ export const EINTRAEGE = [
     text: 'Im Weiler kennt jeder jeden. Wer hilft oder etwas schenkt, gilt bald etwas; wer vor Zeugen aus fremden Häusern nimmt, über den wird geredet. Vom Ruf hängt ab, wie man gegrüßt wird und wer Arbeit, Handel oder ein Bett anbietet.',
     ausloeser: { art: 'ereignis', name: 'ruf' },
   },
+  // Gasthaus (Nebenzweig gasthaus, eingebaut in Etappe M6): neun Einträge, Daten in src/daten/gasthaus-kodex.js
+  ...GASTHAUS_KODEX,
 ];

@@ -117,10 +117,12 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
   let innenFigur = null;
   // (feste Ziele des Dorfs merken sich ihr Haus; alle übrigen können wandern und werden je Suche neu bestimmt;
   // undefined: gilt drinnen wie draußen)
+  // (Etappe M6: Ein offenes Gebäude wie die Schmiede zählt hier als draußen)
+  const geschlossen = (g) => (g && !g.offen ? g : null);
   function hausVon(t, fest) {
     if (t.art === 'tuer' || t.ueberall) return undefined;
-    if (!fest) return dorf.innen(t.x, t.z);
-    if (t.haus === undefined) t.haus = dorf.innen(t.x, t.z);
+    if (!fest) return geschlossen(dorf.innen(t.x, t.z));
+    if (t.haus === undefined) t.haus = geschlossen(dorf.innen(t.x, t.z));
     return t.haus;
   }
   function suche() {
@@ -130,7 +132,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     angebote.length = 0;
     if (f.amBoden && !f.schwimmt && !f.klettert && f.wattiefe < 0.4) {
       const fx = Math.sin(f.gier), fz = Math.cos(f.gier);
-      innenFigur = dorf.innen(f.pos.x, f.pos.z);
+      innenFigur = geschlossen(dorf.innen(f.pos.x, f.pos.z));
       for (let li = 0; li < listen.length; li++) for (const t of listen[li]) {
         if (!t.aktiv || t.besetzt || (!ABLAUF[t.art] && !eigene[t.art])) continue;
         const dx = t.x - f.pos.x, dz = t.z - f.pos.z;

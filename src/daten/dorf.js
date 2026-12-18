@@ -68,13 +68,105 @@ export const DORF = {
         { art: 'kraeuter', x: 1.2, z: 0.35 },
       ],
     },
-    { id: 'wohnhaus2', art: 'haus', name: 'Wohnhaus', wand: 'lehm', dach: 'stroh', x: 11, z: -18, dreh: -P / 2, b: 6.5, t: 5, wandH: 2.4, tuer: { x: 1.2 } },
-    { id: 'wohnhaus3', art: 'haus', name: 'Wohnhaus', wand: 'holz', dach: 'stroh', x: 10, z: -30, dreh: 0, b: 6, t: 4.5, wandH: 2.3, tuer: { x: -1.2 } },
-    { id: 'wohnhaus4', art: 'haus', name: 'Wohnhaus', wand: 'lehm', dach: 'stroh', x: -9, z: 28, dreh: P, b: 6, t: 4.5, wandH: 2.3, tuer: { x: 1.0 } },
-    { id: 'kapelle', art: 'kapelle', name: 'Kapelle', wand: 'stein', dach: 'schindel', x: 6, z: 22, dreh: -P / 2, b: 5, t: 9, wandH: 3.6, tuer: { x: 0 } },
-    { id: 'schmiede', art: 'schmiede', name: 'Schmiede', wand: 'holz', dach: 'schindel', x: -13, z: 17, dreh: P / 2, b: 5, t: 4, wandH: 2.5 },
-    { id: 'scheune', art: 'scheune', name: 'Scheune', wand: 'holz', dach: 'stroh', x: 15, z: 11, dreh: -P / 2, b: 7, t: 5.5, wandH: 3.0, tuer: { x: 0 } },
-    { id: 'stall', art: 'scheune', name: 'Stall', wand: 'holz', dach: 'stroh', x: -10, z: -28, dreh: 0, b: 6, t: 4.5, wandH: 2.3, tuer: { x: 0 } },
+    // (Etappe M6: Alle Gebäude sind begehbar. Hausrat nach der Zeit, siehe dorf/hausrat.js und den Kodex-Eintrag
+    // „Hausrat“; die Bewohner kommen mit M8.)
+    // Haus einer Weberfamilie: Gewichtswebstuhl an der Rückwand, Wiege am Bett, Handmühle, Spinnrocken
+    {
+      id: 'wohnhaus2', art: 'haus', name: 'Wohnhaus', wand: 'lehm', dach: 'stroh', x: 11, z: -18, dreh: -P / 2, b: 6.5, t: 5, wandH: 2.4, begehbar: true, tuer: { x: 1.2 },
+      laeden: [{ seite: 'hinten', pos: -1.2, stock: 0 }, { seite: 'rechts', pos: 0.4, stock: 0 }],
+      moebel: [
+        { art: 'herd', x: -0.4, z: 0.0 },
+        { art: 'hocker', x: -0.4, z: 1.15, dreh: P },
+        { art: 'webstuhl', x: 1.45, z: -1.88, b: 1.4 },
+        { art: 'bett', x: -2.45, z: -1.0, seite: 1 },
+        { art: 'wiege', x: -1.6, z: 0.4, dreh: 0.2 },
+        { art: 'truhe', x: -2.72, z: 1.45, dreh: P / 2 },
+        { art: 'bank', x: -1.2, z: 1.95, dreh: P, l: 1.4 },
+        { art: 'rocken', x: 0.2, z: 1.85 },
+        { art: 'muehle', x: 2.35, z: -0.6 },
+        { art: 'regal', x: 2.83, z: -0.75, dreh: -P / 2 },
+        { art: 'korb', x: 2.5, z: 1.8, inhalt: 'rueben' },
+        { art: 'kienspan', x: 0.55, z: -1.0 },
+        { art: 'kraeuter', x: -1.2, z: -0.7 },
+      ],
+    },
+    // Haus eines Böttchers: Werkbank, Fässer, ein halbfertiges Fass, Hackklotz
+    {
+      id: 'wohnhaus3', art: 'haus', name: 'Wohnhaus', wand: 'holz', dach: 'stroh', x: 10, z: -30, dreh: 0, b: 6, t: 4.5, wandH: 2.3, begehbar: true, tuer: { x: -1.2 },
+      laeden: [{ seite: 'links', pos: 0.6, stock: 0 }, { seite: 'hinten', pos: 0.9, stock: 0 }],
+      moebel: [
+        { art: 'herd', x: 0.5, z: -0.2 },
+        { art: 'bett', x: 2.2, z: -1.0, seite: -1 },
+        { art: 'werkbank', x: -1.45, z: -1.72, l: 1.7 },
+        { art: 'fass', x: -2.35, z: -1.0, r: 0.3, h: 0.8 },
+        { art: 'fass', x: -2.4, z: -0.3, r: 0.26, h: 0.7 },
+        { art: 'dauben', x: -1.1, z: 0.45 },
+        { art: 'hackklotz', x: -2.2, z: 1.35 },
+        { art: 'truhe', x: 1.9, z: 1.68, dreh: P },
+        { art: 'hocker', x: 1.1, z: 0.6, dreh: -P / 2 },
+        { art: 'regal', x: 0.6, z: -1.83, dreh: 0 },
+        { art: 'kienspan', x: 1.3, z: -1.3 },
+      ],
+    },
+    // Haus der Alten: Kräuter, Mörser, Backtrog, Spinnrocken, Tisch mit Hocker
+    {
+      id: 'wohnhaus4', art: 'haus', name: 'Wohnhaus', wand: 'lehm', dach: 'stroh', x: -9, z: 28, dreh: P, b: 6, t: 4.5, wandH: 2.3, begehbar: true, tuer: { x: 1.0 },
+      laeden: [{ seite: 'hinten', pos: -1.0, stock: 0 }, { seite: 'rechts', pos: -1.2, stock: 0 }],
+      moebel: [
+        { art: 'herd', x: -0.3, z: 0.1 },
+        { art: 'hocker', x: -0.3, z: 1.2, dreh: P },
+        { art: 'bett', x: -2.2, z: -1.0, seite: 1 },
+        { art: 'tisch', x: 1.35, z: -1.4, b: 1.0, t: 0.6 },
+        { art: 'hocker', x: 1.35, z: -0.75, dreh: P, tisch: true },
+        { art: 'truhe', x: -2.47, z: 1.35, dreh: P / 2 },
+        { art: 'rocken', x: -1.0, z: 1.7 },
+        { art: 'moerser', x: 2.2, z: 0.0 },
+        { art: 'backtrog', x: 2.4, z: 1.0, dreh: P / 2 },
+        { art: 'regal', x: -0.6, z: -1.83, dreh: 0 },
+        { art: 'kraeuter', x: 0.9, z: 0.3 },
+        { art: 'kraeuter', x: -1.0, z: -1.1 },
+        { art: 'kienspan', x: 0.9, z: -1.05 },
+      ],
+    },
+    // Kirche (Etappe M6, statt der kleinen Kapelle; die Kennung bleibt „kapelle“ wegen der Spielstände): romanische
+    // Chorturmkirche, Saal 7,6 × 12 m mit 6 m Mauerhöhe, Turm 5,4 m im Geviert und 16 m hoch, Apsis im Osten
+    {
+      id: 'kapelle', art: 'kirche', name: 'Kirche', wand: 'stein', dach: 'schindel', x: 7.6, z: 22, dreh: -P / 2, b: 7.6, t: 12, wandH: 6.0, begehbar: true,
+      tuer: { x: 0, breite: 1.5, hoehe: 2.6, fluegel: 2 }, turm: { seite: 5.4, hoehe: 16 }, apsis: { r: 2.1, hoehe: 4.6 },
+    },
+    // Schmiede: offen (drei Wände), überdacht; offen: zählt als drinnen (Wetter), Ziele bleiben von draußen anwählbar
+    { id: 'schmiede', art: 'schmiede', name: 'Schmiede', wand: 'holz', dach: 'schindel', x: -13, z: 17, dreh: P / 2, b: 5, t: 4, wandH: 2.5, begehbar: true, offen: true },
+    // Scheune mit zweiflügeligem Tor: Garben in den Bansen links und rechts, in der Mitte die Tenne zum Dreschen
+    {
+      id: 'scheune', art: 'scheune', name: 'Scheune', wand: 'holz', dach: 'stroh', x: 15, z: 11, dreh: -P / 2, b: 7, t: 5.5, wandH: 3.0, begehbar: true,
+      tuer: { x: 0, breite: 2.0, hoehe: 2.4, fluegel: 2 },
+      laeden: [{ seite: 'hinten', pos: -0.6, stock: 0 }],
+      moebel: [
+        { art: 'garben', x: -2.55, z: -0.35, dreh: P / 2, l: 3.9, t: 1.2, h: 1.65 },
+        { art: 'garben', x: 2.6, z: -0.7, dreh: -P / 2, l: 3.1, t: 1.1, h: 1.1 },
+        { art: 'saecke', x: 0.7, z: -1.85 },
+        { art: 'flegel', x: -1.1, z: -2.37 },
+        { art: 'flegel', x: -0.75, z: -2.37, dreh: 0.1 },
+        { art: 'geraet', x: 2.0, z: 2.3, dreh: P },
+        { art: 'korb', x: -1.5, z: -1.5 },
+        { art: 'streu', x: 0, z: 0.3, b: 2.6, t: 3.6 },
+      ],
+    },
+    // Stall mit zweiflügeligem Tor: Krippe und Raufe für die Rinder, Koben für die Schweine, Hühnerstange;
+    // nachts liegen die Tiere auf ihren Plätzen (daten/tiere.js, STALL.plaetze)
+    {
+      id: 'stall', art: 'scheune', name: 'Stall', wand: 'holz', dach: 'stroh', x: -10, z: -28, dreh: 0, b: 6, t: 4.5, wandH: 2.3, begehbar: true,
+      tuer: { x: 0, breite: 1.6, hoehe: 2.0, fluegel: 2 },
+      laeden: [{ seite: 'links', pos: 1.3, stock: 0 }],
+      moebel: [
+        { art: 'streu', x: 0, z: 0, b: 5.4, t: 3.9 },
+        { art: 'krippe', x: -1.5, z: -1.76, l: 2.4 },
+        { art: 'trennwand', x: -1.5, z: -0.75, l: 1.5 },
+        { art: 'koben', x: 1.85, z: -1.25, b: 1.7, t: 1.5 },
+        { art: 'stange', x: 2.0, z: 1.2, dreh: P, l: 1.4 },
+        { art: 'geraet', x: -1.9, z: 1.75, dreh: P },
+      ],
+    },
   ],
   // Schmiede: Esse, Amboss und Standplatz des Schmieds (relativ zur Gebäudemitte)
   schmiede: { esse: { x: -1.4, z: -1.2 }, amboss: { x: 0.5, z: 0.1 }, stand: { x: 0.5, z: 0.85, gier: P } },
@@ -94,7 +186,7 @@ export const DORF = {
     { art: 'holzstoss', x: -10.6, z: 19.6, dreh: P / 2 },
     { art: 'zaun', x: -15.5, z: -23, l: 5, dreh: 0 },
     { art: 'zaun', x: 17.5, z: -14, l: 6, dreh: P / 2 },
-    { art: 'zaun', x: 17.5, z: 20, l: 6, dreh: 0 },
+    { art: 'zaun', x: 23.5, z: 16.5, l: 6, dreh: 0 },
     { art: 'zaun', x: -16.5, z: 26, l: 5, dreh: 0 },
     // Hof und Flur (Etappe E5). Krautgarten: b × t, tor: Lage der Lücke an der Südseite, beete von West nach Ost.
     // Erbsen an Reisern statt „Bohnen an Stangen“: Die Stangenbohne kam erst aus Amerika (die Ackerbohne rankt nicht).
@@ -121,6 +213,9 @@ export const DORF = {
   wege: [
     { id: 'dorfweg', breite: 2.4, punkte: [[4, 26], [-8, 46], [-20, 60], [-25, 70], [-25, 128]] },
     { id: 'dorfgasse', breite: 1.8, punkte: [[-34, 102], [-13, 102]] },
+    // (Etappe M6: Weg zum Gasthaus nach dem Vorschlag der Einbauanleitung, von der Dorfstraße über den Platz unter der
+    // Linde bis an den Vorplatz)
+    { id: 'gasthausweg', breite: 1.8, punkte: [[-25, 107.5], [-46, 108.5]] },
   ],
 
   // Gegenstände zum Aufheben. haus: im Gebäude (Lage relativ zur Gebäudemitte, y über dem Boden des Geschosses),
@@ -166,7 +261,7 @@ export const DORF = {
     bauer: ['Am Feuer redet es sich am besten.', 'Die letzte Ernte war ordentlich. Mehr sage ich dazu nicht.', 'Der nächste Winter kommt früh genug.', 'Das Holz dort ist für den Herd gedacht.'],
     knecht: ['Ich muss weiter, der Stall macht sich nicht von selbst.', 'Auf dem Weg nach Norden liegt der Übungsplatz.', 'Viel los ist hier nie.'],
     magd: ['In der Scheune ist noch Vorrat, zum Glück.', 'Ich bin den ganzen Tag auf den Beinen.', 'Das Pferd dort drüben ist ein schönes Tier.'],
-    alte: ['Die Kapelle steht länger, als ich lebe.', 'Früher standen hier nur drei Höfe.', 'Abends wird es kalt. Das Feuer hilft.', 'Ich sehe den Leuten gern zu.'],
+    alte: ['Die Kirche steht länger, als ich lebe.', 'Früher standen hier nur drei Höfe.', 'Abends wird es kalt. Das Feuer hilft.', 'Ich sehe den Leuten gern zu.'],
     dank: ['Danke. Das kann ich gut brauchen.', 'Das ist freundlich. Danke.', 'Vergelt es Gott.'],
   },
 };

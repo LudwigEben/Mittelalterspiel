@@ -1,6 +1,6 @@
-// Glocke läuten (Experiment, Etappe E9): Am Portal der Kapelle hängt das Glockenseil (es führt vom Glockenträger über
-// den Giebel herab). „Glocke läuten“: Die Figur zieht im Takt am Seil, die Glocke der Etappe E1 schlägt (räumlich, weit
-// über das Dorf zu hören), die Bewohner sehen zur Kapelle herüber. Aufhören jederzeit (Bedienelement oder Stick);
+// Glocke läuten (Experiment, Etappe E9): Am Portal der Kapelle hing das Glockenseil (vom Glockenträger über den Giebel
+// herab); seit Etappe M6 hängt es in der Kirche im Chor aus der Decke des Turms. „Glocke läuten“: Die Figur zieht im Takt am Seil, die Glocke der Etappe E1 schlägt (räumlich, weit
+// über das Dorf zu hören), die Bewohner sehen zur Kirche herüber. Aufhören jederzeit (Bedienelement oder Stick);
 // die Glocke klingt dann mit wenigen Schlägen aus.
 import * as THREE from 'three';
 import { kurztonVon } from '../ton/kurzton.js';
@@ -19,9 +19,11 @@ export default {
     const klang = () => K.erweiterungen.klang || null;
     const takt = () => K.CONFIG.klang.glocke.abstandSek * 2;       // ein Zug (ab und auf) je zwei Schläge
     const west = kapelle.t / 2, first = kapelle.first || kapelle.wandH;
-    const unten = K.dorf.welt(kapelle, C.seil.x, west + C.seil.vor), giebel = K.dorf.welt(kapelle, 0, west + C.seil.vor), traeger = K.dorf.welt(kapelle, 0, west - 1.2);
-    const y0 = kapelle.y0, stand = K.dorf.welt(kapelle, C.seil.x, west + C.seil.vor + 0.5);
-    const hinein = Math.atan2(unten.x - stand.x, unten.z - stand.z);
+    // (Etappe M6: In der Kirche hängt das Seil im Chor aus der Decke des Turms; boden: Höhe des Chorbodens)
+    const S = kapelle.seil || null;
+    const unten = S ? { x: S.x, z: S.z } : K.dorf.welt(kapelle, C.seil.x, west + C.seil.vor), giebel = K.dorf.welt(kapelle, 0, west + C.seil.vor), traeger = K.dorf.welt(kapelle, 0, west - 1.2);
+    const y0 = S ? S.boden : kapelle.y0, stand = S ? S.stand : K.dorf.welt(kapelle, C.seil.x, west + C.seil.vor + 0.5);
+    const hinein = S ? S.gier : Math.atan2(unten.x - stand.x, unten.z - stand.z);
 
     // --- Seil: vom Glockenträger über den Giebel, dann vor der Wand herab bis neben das Portal ---
     const mat = new THREE.MeshLambertMaterial({ color: 0xb9a57c }), geo = new THREE.CylinderGeometry(0.014, 0.014, 1, 5).translate(0, 0.5, 0).rotateX(Math.PI / 2);
@@ -29,7 +31,8 @@ export default {
     const stuecke = [new THREE.Mesh(geo, mat), new THREE.Mesh(geo, mat)], knoten = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 5), mat);
     gruppe.add(...stuecke, knoten);
     K.szene.add(gruppe);
-    const a = new THREE.Vector3(traeger.x, y0 + first + 0.35, traeger.z), b = new THREE.Vector3(giebel.x, y0 + first + 0.06, giebel.z), c = new THREE.Vector3();
+    const a = S ? new THREE.Vector3(S.x, S.oben, S.z) : new THREE.Vector3(traeger.x, y0 + first + 0.35, traeger.z);
+    const b = S ? new THREE.Vector3(S.x, S.oben - 0.3, S.z) : new THREE.Vector3(giebel.x, y0 + first + 0.06, giebel.z), c = new THREE.Vector3();
     function spanne(netz, von, bis) { netz.position.copy(von); netz.lookAt(bis); netz.scale.set(1, 1, Math.max(0.01, von.distanceTo(bis))); }
     let zug = 0;      // 0 … 1: so weit ist das Seil herabgezogen
     function legeSeil() {
@@ -38,7 +41,8 @@ export default {
     }
     legeSeil();
 
-    const ziel = I.fuegeZielHinzu({ art: 'gelaeut', id: 'glockenseil', x: unten.x, y: y0, z: unten.z, r: 1.3, vorrang: 0.4 });
+    // (im Chor: schon aus gut zwei Metern angeboten, sobald man den Chor betritt)
+    const ziel = I.fuegeZielHinzu({ art: 'gelaeut', id: 'glockenseil', x: unten.x, y: y0, z: unten.z, r: S ? 2.2 : 1.3, vorrang: 0.4 });
     I.registriere('gelaeut', {
       symbol: 'glocke',
       text: () => (klang() && klang().glocke.rest > 0 ? null : 'Glocke läuten'),
@@ -68,7 +72,7 @@ export default {
       ende() { zug = 0; legeSeil(); },
     });
 
-    // --- Die Bewohner sehen zur Kapelle herüber, solange es läutet (und kurz danach) ---
+    // --- Die Bewohner sehen zur Kirche herüber, solange es läutet (und kurz danach) ---
     const mitte = K.dorf.welt(kapelle, 0, 0);
     let staerke = 0;
     function schritt(dt) { if (zustand.blick > 0) zustand.blick -= dt; }
@@ -86,7 +90,7 @@ export default {
         kopf.rotation.y += (klemme(w, -1.1, 1.1) - kopf.rotation.y) * weich(staerke);
       }
     }
-    // Wohin sieht ein Bewohner gerade (Tests)? Winkel zwischen Kopfrichtung und Kapelle
+    // Wohin sieht ein Bewohner gerade (Tests)? Winkel zwischen Kopfrichtung und Kirche
     function blickfehler(b2) {
       let w = Math.atan2(mitte.x - b2.pos.x, mitte.z - b2.pos.z) - b2.gier - b2.modell.kopf.rotation.y;
       return Math.abs(Math.atan2(Math.sin(w), Math.cos(w)));

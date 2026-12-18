@@ -66,7 +66,7 @@ export const AUFTRAEGE = [
     schritte: [
       { art: 'ereignis', warte: 'fund', ziel: 'Am Weg nördlich des Dorfs liegt links eine feuchte Senke. Dort nach Tritten suchen und ihnen folgen.',
         weg: 'Die Senke liegt am Weg nach Norden, auf halbem Weg zum Übungsplatz, auf der linken Seite.', ort: 'faehrte' },
-      { art: 'rede', bei: 'alte', ziel: 'Den Beutel zu Mechthild vor der Kapelle bringen.', weg: 'Mechthild steht meist vor der Kapelle, im Süden des Dorfs.', ort: 'alte',
+      { art: 'rede', bei: 'alte', ziel: 'Den Beutel zu Mechthild vor der Kirche bringen.', weg: 'Mechthild steht meist vor der Kirche, im Süden des Dorfs.', ort: 'alte',
         wahl: [
           { sage: 'Hier ist Euer Beutel.', nimmt: { fundbeutel: 1 }, antwort: 'Es ist noch alles darin. Ihr seid ein ehrlicher Mensch. Nehmt das.', ende: 'Beutel zurückgegeben' },
           { sage: 'Ich habe nichts gefunden.', nimmt: { fundbeutel: 1 }, antwort: 'Schade. Dann ist er wohl verloren.', lohn: { pf: 6, ruf: 0 }, ende: 'Beutel behalten' },
@@ -115,7 +115,7 @@ export const AUFTRAEGE = [
       { art: 'ereignis', warte: 'pferdTrinkt', ziel: 'Zur Tränke bei der Schmiede oder an ein flaches Ufer reiten, absteigen und das Pferd saufen lassen.',
         weg: 'Die Tränke steht am Anbindebalken, nördlich der Schmiede. Flaches Wasser gibt es auch an der Furt.', ort: 'trog' },
       { art: 'rede', bei: 'knecht', sage: 'Das Pferd hat gesoffen.', antwort: 'So ist es recht. Hier, der ist für Euch oder für das Tier.',
-        ziel: 'Dietrich Bescheid sagen. Er ist auf den Wegen im Dorf unterwegs.', weg: 'Dietrich läuft zwischen Stall und Kapelle hin und her.', ort: 'knecht' },
+        ziel: 'Dietrich Bescheid sagen. Er ist auf den Wegen im Dorf unterwegs.', weg: 'Dietrich läuft zwischen Stall und Kirche hin und her.', ort: 'knecht' },
     ],
   },
   {
@@ -129,7 +129,7 @@ export const AUFTRAEGE = [
       { art: 'ereignis', warte: 'feuerGehuetet', ziel: 'Nachts (ab 20 Uhr) mit einem Holzscheit zum Feuer auf dem Dorfplatz kommen und es bis zum Morgen hüten.',
         weg: 'Das Feuer brennt im Norden des Dorfplatzes, zwischen den Baumstämmen.', ort: 'feuer1' },
       { art: 'rede', bei: 'knecht', sage: 'Das Feuer hat die ganze Nacht gebrannt.', antwort: 'Und das Kalb steht schon. Eine gute Nacht für uns beide. Hier.',
-        ziel: 'Dietrich Bescheid sagen. Er ist auf den Wegen im Dorf unterwegs.', weg: 'Dietrich läuft zwischen Stall und Kapelle hin und her.', ort: 'knecht' },
+        ziel: 'Dietrich Bescheid sagen. Er ist auf den Wegen im Dorf unterwegs.', weg: 'Dietrich läuft zwischen Stall und Kirche hin und her.', ort: 'knecht' },
     ],
   },
 ];

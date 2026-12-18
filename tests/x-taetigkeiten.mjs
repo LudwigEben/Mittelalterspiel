@@ -504,8 +504,8 @@ try {
       aus.voll = kl.zaehler.glocke - n2; aus.gelaeutet = e.zustand.gelaeutet;
       return aus;
     });
-    pruefe('Am Portal der Kapelle: „Glocke läuten“; die Figur zieht im Takt am Seil, die Glocke schlägt', g1.ziel && g1.text === 'Glocke läuten' && g1.laeutet && g1.textZug === 'Aufhören' && g1.zugMax > 0.9 && g1.schlaege >= 3 && g1.seilTon >= 2, `${g1.schlaege} Schläge in 3 s`);
-    pruefe('Die Bewohner in der Nähe sehen zur Kapelle herüber', g2.bewohner >= 3 && g2.sehenHer >= g2.bewohner - 1, `${g2.sehenHer} von ${g2.bewohner}`);
+    pruefe('Im Chor der Kirche (Etappe M6, vorher am Portal der Kapelle): „Glocke läuten“; die Figur zieht im Takt am Seil, die Glocke schlägt', g1.ziel && g1.text === 'Glocke läuten' && g1.laeutet && g1.textZug === 'Aufhören' && g1.zugMax > 0.9 && g1.schlaege >= 3 && g1.seilTon >= 2, `${g1.schlaege} Schläge in 3 s`);
+    pruefe('Die Bewohner in der Nähe sehen zur Kirche herüber', g2.bewohner >= 3 && g2.sehenHer >= g2.bewohner - 1, `${g2.sehenHer} von ${g2.bewohner}`);
     pruefe('Aufhören jederzeit: Die Glocke klingt mit wenigen Schlägen aus; wer bis zum Ende zieht, läutet zwölf Schläge', g2.frei && g2.rest <= 2 && g2.ausklang <= 2 && g2.still && g2.seilOben && g2.voll === 12 && g2.gelaeutet === 2, `Ausklang ${g2.ausklang}, voll ${g2.voll}`);
   }
 

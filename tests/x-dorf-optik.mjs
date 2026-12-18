@@ -15,6 +15,9 @@ function pruefe(name, ok, info = '') {
 const z = (seite, fn, arg) => seite.evaluate(fn, arg);
 // Zeichenaufrufe der Dorfgruppe vor der Etappe (Stufe „mittel“, Standort vor dem Dorf, Innenräume außer Sicht)
 const AUFRUFE_VORHER = 32;
+// (Zuwachs durch spätere Etappen: M5 die Kurbel des Brunnens; M6 die gemeinsamen Netze der Läden und der üblichen
+// Türen, drei Tore mit je zwei Flügeln, das Portal der Kirche und der Zaun der Flur, Innenräume nur bei offener Tür)
+const ZUWACHS = 1 + 7;
 
 const server = await starteServer();
 let abbruch = null;
@@ -64,16 +67,19 @@ try {
       first: s.dorf.gebaeude.map((g) => +(g.first - g.wandH).toFixed(2)), kapelleLaengs: haus('kapelle').firstLaengs,
       ziele: s.dorf.ziele.length, zieleArt: s.dorf.ziele.reduce((m, q) => { m[q.art] = (m[q.art] || 0) + 1; return m; }, {}),
       materialien: [s.dorf.netz.material === s.dorf.materialien.aussen, s.szene.getObjectByName('dorf-innen').material === s.dorf.materialien.innen],
+      tueren: (s.szene.getObjectByName('dorf-tueren') || { count: 0 }).count, laeden: (s.szene.getObjectByName('dorf-laeden') || { count: 0 }).count,
     };
   });
   pruefe('Dorfnetz trägt Farben, Texturkoordinaten und Lagen', netz.attribute === 'color,dorfUv,normal,position' && netz.ecken > 3000, `${netz.attribute}; ${netz.ecken} Ecken`);
-  pruefe('Lagen: Lehm, Bohlen, Balken, Stein, Stroh, Schindeln, Tür, Flechtwerk kommen vor', [0, 1, 2, 3, 4, 5, 6, 7].every((l) => netz.lagen.includes(l)) && netz.lagen.includes(-1), netz.lagen.join(' '));
+  // (Etappe M6: Alle Gebäude sind begehbar; Türblätter und Läden liegen in eigenen gemeinsamen Netzen)
+  pruefe('Lagen: Lehm, Bohlen, Balken, Stein, Stroh, Schindeln, Flechtwerk kommen vor; Türen und Läden in je einem Netz', [0, 1, 2, 3, 4, 5, 7].every((l) => netz.lagen.includes(l)) && netz.lagen.includes(-1) && netz.tueren >= 6 && netz.laeden >= 12, `${netz.lagen.join(' ')}; ${netz.tueren} Türen, ${netz.laeden} Läden`);
   pruefe('Teile unter Dach sind vor Wetter geschützt, der Rest nicht', netz.geschuetzt > 100 && netz.geschuetzt < netz.ecken * 0.6, `${netz.geschuetzt} von ${netz.ecken}`);
-  pruefe('Rauchloch im First der Wohnhäuser und der Schmiede (kein Schornstein)', netz.loecher === 7 && netz.feuer === 6, `${netz.loecher} Rauchlöcher, ${netz.feuer} Feuer`);
-  pruefe('Dächer mit Firsthöhe; der First der Kapelle läuft längs', netz.first.every((h) => h > 1.5 && h < 4.2) && netz.kapelleLaengs === true, netz.first.join(' '));
+  pruefe('Rauchloch im First der Wohnhäuser und der Schmiede (kein Schornstein)', netz.loecher === 7 && netz.feuer === 9, `${netz.loecher} Rauchlöcher, ${netz.feuer} Feuer`);
+  pruefe('Dächer mit Firsthöhe; der First der Kirche läuft längs', netz.first.every((h) => h > 1.5 && h < 4.2) && netz.kapelleLaengs === true, netz.first.join(' '));
   pruefe('Außen- und Innennetze haben getrennte Materialien (Wetter nur außen)', netz.materialien.every(Boolean));
   // (feste Ziele des Dorfs; lose Gegenstände kommen mit späteren Etappen hinzu, seit E9 zwei Angeln)
-  pruefe('Ziele der Interaktion unverändert', netz.zieleArt.tuer === 3 && netz.zieleArt.laden === 4 && netz.zieleArt.truhe === 4 && netz.zieleArt.leiter === 2 && netz.zieleArt.sitz === 18 && netz.zieleArt.bett === 3 && netz.zieleArt.brunnen === 1 && netz.zieleArt.feuer === 6 && netz.zieleArt.sache >= 16, JSON.stringify(netz.zieleArt));
+  // (Etappe M6: zehn begehbare Gebäude mit ihren Türen, Läden, Truhen, Betten, Sitzen und Herdfeuern)
+  pruefe('Ziele der Interaktion wie erwartet', netz.zieleArt.tuer === 9 && netz.zieleArt.laden === 12 && netz.zieleArt.truhe === 7 && netz.zieleArt.leiter === 2 && netz.zieleArt.sitz === 32 && netz.zieleArt.bett === 6 && netz.zieleArt.brunnen === 1 && netz.zieleArt.feuer === 9 && netz.zieleArt.sache >= 16, JSON.stringify(netz.zieleArt));
 
   // --- Grafikstufen ---------------------------------------------------------------------------------------
   await z(seite, () => window.T.blick(-22, 131, -25, 100, -0.08));
@@ -81,13 +87,13 @@ try {
   await seite.waitForFunction(() => window.T.optik().texturen, null, { timeout: 60000 }).catch(() => {});
   const mittel = await z(seite, () => ({ ...window.T.optik(), aufrufe: window.T.aufrufe(), gpu: window.__spiel.renderer.info.memory.textures }));
   pruefe('„mittel“: Feldtextur mit zwölf Lagen von 512 Bildpunkten, beide Materialien nutzen sie', mittel.texturen && mittel.kante === 512 && mittel.lagen === 12 && mittel.material.every(Boolean), JSON.stringify(mittel));
-  pruefe('Zeichenaufrufe im Dorf höchstens 20 % über dem Stand vor der Etappe', mittel.aufrufe <= AUFRUFE_VORHER * 1.2, `${mittel.aufrufe} (vorher ${AUFRUFE_VORHER})`);
+  pruefe('Zeichenaufrufe im Dorf höchstens 20 % über dem Stand vor der Etappe (samt Zuwachs aus M5 und M6)', mittel.aufrufe <= (AUFRUFE_VORHER + ZUWACHS) * 1.2, `${mittel.aufrufe} (vorher ${AUFRUFE_VORHER}, Zuwachs ${ZUWACHS})`);
   await seite.screenshot({ path: `${AUFNAHMEN}/x-dorf-mittel.png` });
   await stufe('einfach');
   const einfach = await z(seite, () => ({ ...window.T.optik(), aufrufe: window.T.aufrufe(), gpu: window.__spiel.renderer.info.memory.textures }));
   pruefe('„einfach“: keine Feldtextur, Materialien ohne Textur', !einfach.texturen && !einfach.texturenAn && einfach.material.every((m) => !m), JSON.stringify(einfach));
   // (Etappe M5: die Kurbel des Brunnens dreht sich als eigenes Netz: ein Aufruf mehr)
-  pruefe('„einfach“: nicht mehr Zeichenaufrufe im Dorf als vor der Etappe (dazu die Brunnenkurbel aus M5)', einfach.aufrufe <= AUFRUFE_VORHER + 1, `${einfach.aufrufe}`);
+  pruefe('„einfach“: nicht mehr Zeichenaufrufe im Dorf als vor der Etappe (samt Zuwachs aus M5 und M6)', einfach.aufrufe <= AUFRUFE_VORHER + ZUWACHS, `${einfach.aufrufe}`);
   await seite.screenshot({ path: `${AUFNAHMEN}/x-dorf-einfach.png` });
   await stufe('niedrig');
   await seite.waitForFunction(() => window.T.optik().texturen, null, { timeout: 60000 }).catch(() => {});
@@ -140,7 +146,8 @@ try {
   pruefe('Hof: Krautgarten, Bienenkörbe, Heu- und Dunghaufen, Backofen, Karren, Trog, Anbindebalken', ['garten', 'bienen', 'dung', 'backofen', 'karren', 'trog', 'anbinde'].every((a) => hof.arten[a] === 1) && hof.arten.heuhaufen === 2, JSON.stringify(hof.arten));
   pruefe('Flur: elf Streifen (Winterfrucht, Sommerfrucht, Brache), weiche Erde ohne Bäume, daneben Wiese',
     hof.F.streifen.length === 11 && ['winterung', 'sommerung', 'brache'].every((a) => hof.F.streifen.includes(a)) && hof.untergrund === 'ufer' && hof.daneben === 'gras' && hof.baeume === 0, `${hof.F.streifen.join(' ')}; ${hof.untergrund}/${hof.daneben}; ${hof.baeume} Bäume`);
-  pruefe('Flur: ein Netz für den Boden, eines für die Halme (auf „mittel“ 1300 Karten)', hof.netze === 'flur-boden,flur-halme' && hof.F.halme === 1300 && hof.F.textur, `${hof.netze}; ${hof.F.halme}`);
+  // (Etappe M6: dazu der Flechtzaun und die Garbenhocken der Ernte)
+  pruefe('Flur: je ein Netz für Boden, Zaun, Garbenhocken und Halme (auf „mittel“ 1300 Karten)', hof.netze === 'flur-boden,flur-zaun,flur-hocken,flur-halme' && hof.F.halme === 1300 && hof.F.textur, `${hof.netze}; ${hof.F.halme}`);
   const rot = (h) => (h >> 16) & 255, gruen = (h) => (h >> 8) & 255, blau = (h) => h & 255;
   const lauf = {}, bild = {};
   await z(seite, () => { const s = window.__spiel; if (s.kam.zustand.modus !== 'ego') s.aktion('perspektive'); window.T.blick(-40, 165, -10, 185, -0.2); });
@@ -151,12 +158,14 @@ try {
     if (name === 'sommer') await seite.screenshot({ path: `${AUFNAHMEN}/x-dorf-flur-sommer.png` });
   }
   const so = lauf.sommer.sommerung, fr = lauf.fruehling.sommerung, he = lauf.herbst.sommerung;
-  pruefe('Äcker im Jahreslauf: im Frühjahr niedrige grüne Saat', fr.hoehe > 0.05 && fr.hoehe < 0.6 && gruen(fr.halm) > rot(fr.halm), JSON.stringify(fr));
-  pruefe('… im Sommer hohes gelbes Korn', so.hoehe > 0.8 && rot(so.halm) > gruen(so.halm) && rot(so.halm) > blau(so.halm) * 2 && lauf.sommer.winterung.hoehe > 0.9, JSON.stringify(so));
-  pruefe('… im Herbst Stoppeln', he.hoehe > 0.05 && he.hoehe < 0.2 && he.deckung > 0.3, JSON.stringify(he));
-  pruefe('… im Winter liegt die Sommerfrucht kahl, die Wintersaat steht niedrig; die Brache trägt nie Halme',
-    lauf.winter.sommerung.hoehe === 0 && lauf.winter.winterung.hoehe > 0.02 && lauf.winter.winterung.hoehe < 0.15 && Object.values(lauf).every((l) => l.brache.hoehe === 0), JSON.stringify(lauf.winter));
-  pruefe('Das Bild folgt: im Frühjahr grün, im Sommer gelb', bild.fruehling[1] > bild.fruehling[0] && bild.sommer[0] > bild.sommer[2] + 50 && bild.sommer[0] >= bild.sommer[1], `Frühjahr ${bild.fruehling.map(Math.round)}, Sommer ${bild.sommer.map(Math.round)}, Herbst ${bild.herbst.map(Math.round)}`);
+  // (Etappe M6: Jahreslauf nach Vorgabe: im Frühling Keimlinge, im Sommer hohes grünes Getreide, im Herbst reifes Korn,
+  // kurz vor dem Winter geerntet, im Winter kahle Erde; vorher war das Korn im Sommer gelb und im Herbst schon Stoppel)
+  pruefe('Äcker im Jahreslauf: im Frühjahr kleine grüne Pflänzchen', fr.hoehe > 0.03 && fr.hoehe < 0.3 && gruen(fr.halm) > rot(fr.halm), JSON.stringify(fr));
+  pruefe('… im Sommer hohes grünes Getreide', so.hoehe > 0.6 && gruen(so.halm) > rot(so.halm) && lauf.sommer.winterung.hoehe > 0.8, JSON.stringify(so));
+  pruefe('… im Herbst reifes gelbes Korn', he.hoehe > 0.8 && rot(he.halm) > gruen(he.halm) && rot(he.halm) > blau(he.halm) * 2 && he.deckung > 0.3, JSON.stringify(he));
+  pruefe('… im Winter kahle Erde: keine Halme; die Brache trägt nie Halme',
+    lauf.winter.sommerung.hoehe === 0 && lauf.winter.winterung.hoehe === 0 && Object.values(lauf).every((l) => l.brache.hoehe === 0), JSON.stringify(lauf.winter));
+  pruefe('Das Bild folgt: im Frühjahr und Sommer grün, im Herbst gelb', bild.fruehling[1] > bild.fruehling[0] && bild.sommer[1] > bild.sommer[0] && bild.herbst[0] > bild.herbst[2] + 50 && bild.herbst[0] >= bild.herbst[1] - 10, `Frühjahr ${bild.fruehling.map(Math.round)}, Sommer ${bild.sommer.map(Math.round)}, Herbst ${bild.herbst.map(Math.round)}`);
   await z(seite, () => { const s = window.__spiel; if (s.kam.zustand.modus === 'ego') s.aktion('perspektive'); window.T.jahr(0.55, 13); });
   await stufe('einfach');
   const flurEinfach = await z(seite, () => window.__spiel.erweiterungen.dorfflur.zustand);
@@ -171,11 +180,12 @@ try {
     window.T.jahr(0.55, 24);
     return { arten, netze, tags };
   });
-  pruefe('Innenräume: Regalbrett, Kienspanhalter und Kräuter in den drei begehbaren Häusern, je ein Netz', innen.arten.regal === 3 && innen.arten.kienspan === 3 && innen.arten.kraeuter === 3 && innen.netze.length === 3 && innen.netze.every((n) => n > 1500), `${JSON.stringify(innen.arten)}; ${innen.netze}`);
+  // (Etappe M6: alle Wohnhäuser, Scheune, Stall und Kirche mit Innenraum; nur die offene Schmiede nicht)
+  pruefe('Innenräume: Regalbrett, Kienspanhalter und Kräuter in den Wohnhäusern, je Gebäude ein Netz', innen.arten.regal >= 6 && innen.arten.kienspan >= 6 && innen.arten.kraeuter >= 6 && innen.netze.length === 9 && innen.netze.every((n) => n > 1000), `${JSON.stringify(innen.arten)}; ${innen.netze}`);
   await bilder(3);
   const nacht = await z(seite, () => ({ ...window.T.optik(), aufrufe: window.T.aufrufe() }));
   pruefe('Nachts scheint es aus Türritzen und Rauchlöchern, am Tag nicht', !innen.tags.scheinSichtbar && innen.tags.schein === 0 && nacht.scheinSichtbar && nacht.schein > 0.9, `Tag ${innen.tags.schein}, Nacht ${nacht.schein}`);
-  pruefe('Zeichenaufrufe im Dorf bleiben auch nachts im Rahmen', nacht.aufrufe <= AUFRUFE_VORHER * 1.2, `${nacht.aufrufe}`);
+  pruefe('Zeichenaufrufe im Dorf bleiben auch nachts im Rahmen', nacht.aufrufe <= (AUFRUFE_VORHER + ZUWACHS) * 1.2, `${nacht.aufrufe}`);
   await z(seite, () => window.T.blick(-25, 78, -14, 82, 0.02)); await bilder(3);
   await seite.screenshot({ path: `${AUFNAHMEN}/x-dorf-nacht.png` });
   await stufe('einfach');

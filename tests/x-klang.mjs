@@ -96,7 +96,8 @@ try {
     const einzel = Object.keys(v).filter((id) => v[id].gruppe === 'klang' && !v[id].schleife), schleifen = Object.keys(v).filter((id) => v[id].schleife);
     return { lade: m.ladeZustand(), fehler: [...s.medien.zustand.fehler], einzel: einzel.length, fertig: einzel.filter((id) => s.medien.tonFertig(id)).length,
       schleifen: schleifen.length, schleifenFertig: schleifen.filter((id) => s.medien.tonFertig(id)), saetze: [...m.saetze.keys()].length, kontext: s.ton.kontext.state,
-      leer: [...m.saetze.entries()].filter(([, ids]) => ids.some((id) => !v[id])).map(([n]) => n) };
+      // (Etappe M6: Die Sätze des Gasthauses, gh_…, sind im Programm erzeugte Klänge, keine Dateien)
+      leer: [...m.saetze.entries()].filter(([n, ids]) => !n.startsWith('gh_') && ids.some((id) => !v[id])).map(([n]) => n) };
   });
   pruefe('Der Ton startet erst nach der ersten Berührung; die Tondateien gehören nicht zur Gruppe „start“', !vorher.kontext && vorher.erweiterung && vorher.klang >= 100 && vorher.start === 0 && lade.kontext === 'running', `${vorher.klang} Dateien, davon ${vorher.schleifen} Schleifen`);
   pruefe('Alle Einzelklänge laden und entschlüsseln im Hintergrund ohne Fehler', lade.fehler.length === 0 && lade.lade.fehlt.length === 0 && lade.fertig === lade.einzel && lade.einzel >= 90 && lade.leer.length === 0, `${lade.fertig} von ${lade.einzel} Einzelklängen, ${lade.saetze} Sätze`);
@@ -385,7 +386,7 @@ try {
     T.jahr(0.3, 11); T.start(-200, 200);
     return aus;
   });
-  pruefe('Die Glocke der Kapelle läutet zur vollen Stunde am Morgen und am Abend (prozedural erzeugt, räumlich an der Kapelle), schwingt ein und aus',
+  pruefe('Die Glocke der Kirche läutet zur vollen Stunde am Morgen und am Abend (prozedural erzeugt, räumlich am Turm), schwingt ein und aus',
     glocke.stunden.join() === '6,18' && glocke.vorher === 0 && glocke.beginn >= 1 && glocke.uhr >= 6 && glocke.schlaege === 26 && glocke.ton && glocke.ende < 0.7 * glocke.mitte,
     `${glocke.schlaege} Schläge ab ${f2(glocke.uhr)} Uhr`);
   pruefe('Zu anderen Stunden und im Zeitraffer läutet sie nicht', glocke.sieben === 0 && glocke.raffer === 0 && glocke.nachRaffer > 18.3, `nach dem Zeitraffer ${f2(glocke.nachRaffer)} Uhr`);

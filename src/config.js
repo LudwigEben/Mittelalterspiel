@@ -1,7 +1,7 @@
 // Zentrale Konfiguration: alle Stellschrauben des Spiels an einer Stelle.
 // Spielinhalte (Orte, Hindernisse, Texte) stehen in src/daten/.
 
-export const VERSION = '0.9.0';
+export const VERSION = '0.10.0';
 export const STUFE = '4a';
 export const SPIELSTAND_VERSION = 5;
 // Experiment (getrennte Fassung neben dem Hauptspiel): eigene Kennung, eigenes Format der Spielstand-Codes
@@ -623,6 +623,7 @@ export const CONFIG = {
   dorf: {
     aktivRadius: 110,       // m um die Dorfmitte: nur hier werden Feuer, Rauch und Innenräume berechnet
     innenSicht: 30,         // m, bis hierhin ist ein Innenraum sichtbar
+    innenNah: 6,            // m über die halbe Hauslänge hinaus: so nah ist er auch bei geschlossener Tür sichtbar (Etappe M6)
     lichterMax: 3,          // Punktlichter der Feuer im Vorrat (die nächsten Feuer leuchten)
     rauchJeFeuerMax: 8,
     // je Qualitätsstufe: Lichter der Feuer, Rauchwolken je Feuer, Zahl der Dorfbewohner, ihre Sichtweite (m)

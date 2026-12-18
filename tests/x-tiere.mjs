@@ -81,18 +81,19 @@ try {
     const s = window.__spiel, T = window.T, E = s.erweiterungen.tiere, aus = {};
     const stalltiere = E.tiere.filter((t) => t.an && t.gr.stall);
     // Abend: Die Tiere gehen den Weg zum Stalltor und verschwinden
-    T.start(-25, 92); T.jahr(0.55, 17.5); T.neu(); aus.vorher = stalltiere.filter((t) => t.versteckt).length;
+    T.start(-25, 92); T.jahr(0.55, 17.5); T.neu(); aus.vorher = stalltiere.filter((t) => t.zustand === 'stall').length;
+    // (Etappe M6: Im begehbaren Stall liegen die Tiere sichtbar auf ihren Plätzen; „im Stall“ heißt jetzt Zustand „stall“)
     T.jahr(0.55, 22.5); aus.sonne = s.tageslauf.sonne.y;
-    let unterwegs = 0; for (let i = 0; i < 300 && stalltiere.some((t) => !t.versteckt); i++) { s.simuliere(0.5); unterwegs = Math.max(unterwegs, stalltiere.filter((t) => t.zustand === 'heim' && t.tempo > 0.2).length); }
-    aus.imStall = stalltiere.filter((t) => t.versteckt).length; aus.alle = stalltiere.length; aus.unterwegs = unterwegs;
+    let unterwegs = 0; for (let i = 0; i < 300 && stalltiere.some((t) => t.zustand !== 'stall'); i++) { s.simuliere(0.5); unterwegs = Math.max(unterwegs, stalltiere.filter((t) => t.zustand === 'heim' && t.tempo > 0.2).length); }
+    aus.imStall = stalltiere.filter((t) => t.zustand === 'stall').length; aus.alle = stalltiere.length; aus.unterwegs = unterwegs;
     // Morgen: Sie kommen wieder heraus
     T.jahr(0.55, 8);
-    for (let i = 0; i < 400 && stalltiere.some((t) => t.versteckt || t.zustand === 'raus'); i++) s.simuliere(0.5);
+    for (let i = 0; i < 400 && stalltiere.some((t) => t.versteckt || t.zustand === 'stall' || t.zustand === 'raus'); i++) s.simuliere(0.5);
     aus.draussen = stalltiere.filter((t) => !t.versteckt && E.verhalten.imAreal(t.gr, t.pos.x, t.pos.z, -1)).length;
     // Starker Regen: Die Hühner suchen den Stall auf, die Schafe bleiben
     T.wetter('regen', { regenfall: 0.9, regen: 0.9 });
-    for (let i = 0; i < 200 && T.gruppe('huehner').some((t) => !t.versteckt); i++) s.simuliere(0.5);
-    aus.huehnerRegen = T.gruppe('huehner').filter((t) => t.versteckt).length; aus.schafeRegen = T.gruppe('schafe').filter((t) => t.versteckt).length;
+    for (let i = 0; i < 200 && T.gruppe('huehner').some((t) => t.zustand !== 'stall'); i++) s.simuliere(0.5);
+    aus.huehnerRegen = T.gruppe('huehner').filter((t) => t.zustand === 'stall').length; aus.schafeRegen = T.gruppe('schafe').filter((t) => t.zustand === 'stall').length;
     T.wetter('sonne'); T.neu();
     return aus;
   });

@@ -5,8 +5,19 @@
 // folgen den kleinen, dunklen Landschlägen der Zeit (Rekonstruktion, im Einzelnen ungeprüft).
 // Koordinaten: Welt (x nach Osten, z nach Süden). Maße der Gestalt in Metern.
 
-// Stall des Weilers: Tor an der Südseite (dorthin gehen die Stalltiere am Abend und bei starkem Regen)
-export const STALL = { tor: [-35, 75.3], innen: [-35, 73.9] };
+// Stall des Weilers: Tor an der Südseite (dorthin gehen die Stalltiere am Abend und bei starkem Regen).
+// Etappe M6: Der Stall ist begehbar; nachts liegen die Tiere dort auf ihren Plätzen (je Gruppe in der Reihenfolge der
+// Tiere: x, z, Blickrichtung, Höhe über dem Boden): die Rinder an der Krippe, die Schweine im Koben, die Schafe auf
+// der Streu, die Hühner auf der Stange.
+export const STALL = {
+  tor: [-35, 75.3], innen: [-35, 73.9],
+  plaetze: {
+    rinder: [[-37.1, 71.45, Math.PI, 0], [-35.9, 71.45, Math.PI, 0]],
+    schweine: [[-33.5, 70.6, 0.6, 0], [-32.8, 71.0, -2.3, 0]],
+    schafe: [[-34.75, 70.6, 1.57, 0], [-34.6, 71.25, -1.3, 0], [-34.0, 72.1, 0.4, 0], [-33.1, 72.0, -1.2, 0], [-32.8, 72.9, 2.0, 0], [-34.55, 72.85, 1.57, 0]],
+    huehner: [[-33.5, 73.08, 0, 1.15], [-33.1, 73.08, 0, 1.15], [-32.7, 73.08, 0, 1.15], [-33.7, 73.32, Math.PI, 1.38], [-33.3, 73.32, Math.PI, 1.38], [-32.9, 73.32, Math.PI, 1.38], [-32.5, 73.32, Math.PI, 1.38]],
+  },
+};
 
 // Weide am Nordwestrand des Dorfs (erfunden wie der Weiler): Stangenzaun mit Gatter an der Südseite
 export const WEIDE = {

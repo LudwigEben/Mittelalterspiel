@@ -308,3 +308,13 @@ Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichti
   Sie bellen und stellen sich vor die Tür (kein Beißen); beruhigt (Hand hinhalten, streicheln, füttern) lassen sie jeden
   vorbei, der im Dorf nicht verrufen ist. Abweichungen von der `CLAUDE.md`: keine. Keine fremden Dateien. Einzelheiten:
   `experiment/etappen/M5-taetigkeiten-mit-sinn.md`.
+- **Häuser, Dorf und Gasthof (M6, Version 0.10.0):** Alle zehn Gebäude sind begehbar und nach Beruf eingerichtet
+  (Weberhaus mit Gewichtswebstuhl, Böttcher, Haus der Alten, Scheune mit Garben und Tenne, Stall mit Krippe, Koben und
+  Hühnerstange; nachts liegen die Tiere sichtbar im Stall; die offene Schmiede ist überdacht). Aus der Kapelle wird eine
+  romanische Chorturmkirche (Saal, 16 m hoher Turm mit Glockenstube, Apsis, Rundbogenfenster, innen gekalkt und bemalt,
+  Mauerbank statt Gestühl, Taufstein, Triumphkreuz, Altar; Glockenseil im Chor). Die Flur hat einen Flechtzaun mit vier
+  Toren; die Äcker zeigen Keimlinge, hohes Grün, reifes Korn, die Ernte mit Garbenhocken und kahlen Winter. Der Gasthof
+  ist das Gasthaus der Gasthaus-Sitzung (Nebenzweig `gasthaus`, Stand G3), eingebaut nach deren Anleitung am Westrand mit
+  Weg von der Dorfstraße; dazu Feiern an jedem zweiten Abend und zum Erntefest mit „Eine Runde ausgeben“ (Pfennige gegen
+  Ruf). Läden und Türen teilen sich Netze, Innenräume sind nur bei offener Tür sichtbar. Abweichungen von der
+  `CLAUDE.md`: keine. Keine fremden Dateien. Einzelheiten: `experiment/etappen/M6-haeuser-dorf-gasthof.md`.

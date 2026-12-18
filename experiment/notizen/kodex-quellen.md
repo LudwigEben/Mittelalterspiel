@@ -68,3 +68,34 @@ und Wald (Fichte von Natur aus vor allem in kühlen Berglagen, breiter Anbau ers
 `https://www.bpb.de/apuz/260676/kleine-mitteleuropaeische-wald-und-forstgeschichte`,
 `https://www.waldwissen.net/de/lebensraum-wald/baeume-und-waldpflanzen/nadelbaeume/die-fichte-baum-des-jahres-2017`).
 Beide Einträge nennen die Abweichung, der Status bleibt unverändert.
+
+## Gasthaus (Nebenzweig gasthaus)
+
+Neun Einträge in `src/daten/gasthaus-kodex.js`. Im Volltext gelesen sind nur die beiden Aufsätze von Beat Kümin
+(`warwick.ac.uk`); die übrigen Angaben stützen sich auf Trefferauszüge einer Websuche oder sind nicht nachgeschlagen.
+Die vollständige Abweichungstabelle steht in `gasthaus/BERICHT-G1.md` und `gasthaus/vorschau/gasthaus-standbilder.pdf`.
+
+| Eintrag | Angabe | Fundstelle | Auszug |
+|---|---|---|---|
+| gasthaus | Wirtshäuser seit dem Hochmittelalter, zuerst an größeren Orten und an Straßen | B. Kümin, Essen und Trinken unterwegs, Wege und Geschichte 2013/1 (gelesen): `https://warwick.ac.uk/fac/arts/history/people/staff_index/bkumin/impact/wege_und_geschichte_et_bk_2013_published.pdf` | Gastgewerbe „seit dem Hochmittelalter neu aufgebaut“; Wirtschaftsrecht „an jedem grösseren Ort sowie entlang der Verkehrsachsen“ |
+| hauszeichen | Zweige, Kränze, Schilder als Zeichen des Ausschanks | wie oben (gelesen); Dissertation über Wirtshausschilder, Universität Leiden (nur Trefferauszug): `https://scholarlypublications.universiteitleiden.nl/access/item%3A2867842/download` | „Zur Identifikation dienten ausgehängte Zweige, Kränze und Schilder“ (ohne Zeitangabe) |
+| schanktisch | keine feste Theke, Ausschank vom Fass an den Tisch | B. Kümin, Das Wirtshaus als sozialer Ort (gelesen; Alpenraum 1450 bis 1600): `https://warwick.ac.uk/fac/arts/history/people/staff_index/bkumin/essays/6_kmin_beat_das_wirtshaus_als_sozialer_ort.pdf` | Das Schankpersonal füllte aus Fässern Kannen und stellte sie auf den Tisch, „Tresen kamen erst viel später auf“ (für 1200 erst recht) |
+| gefaesse | Becher aus Holz und Ton, Glas selten | wie oben (gelesen); Th. Küntzel, Stadtwüstung Celle, NNU 80 (2011), nur Trefferauszug: `https://journals.ub.uni-heidelberg.de/index.php/nnu/article/view/69558/62905` | Holz-, Ton- oder Zinnbecher, Gläser nur in gehobenen städtischen Häusern; in Celle mehrere Rippenbecher aus Waldglas |
+| hornfenster | Horn, Pergament, geöltes Leinen statt Glas | Universität Basel (nur Trefferauszug): `https://emono.unibas.ch/sonderpublikationen-abbs/catalog/download/105/198/1531?inline=1` | Fensterverschlüsse bis in die Neuzeit auch aus geölter Leinwand, Pergament, Blase oder Horn |
+| herdfeuer | offener Herd ohne Schornstein | Heizen auf Burgen (nur Trefferauszug): `https://www.zeitensprung.de/Wie_heizte_man_auf_Burgen.pdf` | gemauerte Kamine vor dem ausgehenden 12. Jh. selten |
+| riegel | Zugring außen, Fallriegel innen | Romanischer Türzieher, Museum Halle (nur Trefferauszug): `https://st.museum-digital.de/pdf/object/13315.pdf?lang=de` | Türzieher an Kirchenportalen des 12. Jh.; die Form an einem Wirtshaus ist eine Annahme |
+| getraenke, preise | Bier, Met und Wein; Preise | nicht nachgeschlagen | ungeprüft bzw. Spielwerte |
+
+## Etappe M6: Kirche, Hausrat, Scheune und Stall
+
+| Eintrag | Angabe | Fundstelle | Stand |
+|---|---|---|---|
+| kapelle (Die Kirche) | Chorturmkirchen: Turm über dem Chor; Verbreitungsschwerpunkte u. a. Mittelhessen, Thüringen/Südsachsen-Anhalt, südlich von München (nach E. Bachmann) | `https://dewiki.de/Lexikon/Chorturm`; Saarland-Studie (Trefferauszug): `https://digital.sulb.uni-saarland.de/viewer/fullscreen/1655724975/166/` | nur Trefferauszüge einer Websuche |
+| kapelle (Die Kirche) | Saalkirchen mit Apsis, Westturm oder Chorturm; Rundbogenfenster, Lisenen | `https://wikiwand.com/de/articles/Chorturmkirche_(Sylbitz)`, `https://wikiwand.com/de/articles/Dorfkirche_Wusterwitz` | Trefferauszüge; Beispiele, keine Übersicht für 1200 |
+| kapelle (Die Kirche) | festes Gemeindegestühl erst gegen Ende des 15. Jh. verbreitet (in der Forschung als verallgemeinernd eingeschätzt), Wandbank als eigene Form | Leseprobe „Das Kirchengestühl im Wandel der Zeit“: `https://medialibrary.reichert-verlag.de/media/pdf/9783752003291_sample.pdf`; `https://www.wikipedia.org/wiki/Bench_table` | Trefferauszüge |
+| hausrat | Webgewichte in Siedlungen des 6. bis 12. Jh. häufig, nach 1200 verschwunden (liegender Webstuhl); Trittwebstuhl im 11. Jh. genannt, Braunschweiger Funde 1. Hälfte 13. Jh. | Archäologische Informationen (Trefferauszüge): `https://journals.ub.uni-heidelberg.de/index.php/arch-inf/article/view/19790/13585`, `https://journals.ub.uni-heidelberg.de/index.php/nbdpfbw/article/view/11661/5514` | Trefferauszüge |
+| hausrat | Spinnrad in Speyer bezeugt (Jahr im Auszug nicht sichtbar), stärkere Verbreitung erst im 16. Jh. | Schwäbische Heimat (Trefferauszug): `https://journals.wlb-stuttgart.de/index.php/sh/article/download/7063/6948/13101` | Jahreszahl ungeprüft; im Kodex nur „spätes 13. Jahrhundert“ |
+| scheune | gemeinsamer Stall für Rinder, Schweine, Schafe und Hühner | nicht nachgeschlagen | ungeprüft (Abweichung im Kodex) |
+| gasthaus (Auftrag 4.8) | Taverne im bayerischen Recht: herrschaftlich verliehenes Gast-, Schank- und Herbergsrecht; „tauernari“ in Regensburg im 12. Jh. | Bayerisches Wörterbuch (Trefferauszug): `https://publikationen.badw.de/de/bwb/a/3.1405.pdf` | Trefferauszug; Wortbeleg, kein Dorfgasthaus |
+| gasthaus (Auftrag 4.8) | in frühen Freisinger und Klosterquellen des Münchner Westens Mühlen, aber keine Tafernen oder Schänken | Mooseder/Laturell, Amperland 22 (1986) (Trefferauszug): `https://www.zeitschrift-amperland.de/wp-content/uploads/2025/08/1986-22_229_Mooseder_Laturell__rechtliche_allgemeine_Entwicklung_Tafernwirtschaften.pdf` | Trefferauszug; regionale Ortsstudie |
+| feier | Zutrinken und gemeinsames Zechen | nicht nachgeschlagen | allgemein angenommen; Anlässe und Regel erfunden |

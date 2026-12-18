@@ -1,4 +1,4 @@
-// Glocke der Kapelle (Experiment, Etappe E1): ein einzelner Schlag, prozedural erzeugt.
+// Glocke der Kirche (Experiment, Etappe E1): ein einzelner Schlag, prozedural erzeugt.
 // Eine Glocke klingt aus Teiltönen, die nicht in einfachen Verhältnissen stehen: Unterton, Prime (Schlagton), kleine
 // Terz, Quinte, Oktave und darüber dichter liegende Teiltöne; die tiefen klingen am längsten nach. Glocken der Zeit
 // um 1200 (Bienenkorb- und Zuckerhutform) waren weniger rein gestimmt als spätere: Die Verhältnisse weichen hier

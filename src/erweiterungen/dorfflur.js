@@ -2,12 +2,16 @@
 // Ein Netz für den Boden aller Streifen (Erde aus der Feldtextur des Dorfs, darüber die Bodendecke der Frucht)
 // und eines für die Halme (Karten mit Alpha-Test, Höhe und Farbe je Art im Shader). Beide folgen dem Jahreslauf:
 // Saat im Frühjahr, gelbes Korn im Sommer, Stoppeln im Herbst, Brache. Auf „einfach“ nur der gefärbte Boden.
+// Etappe M6: Flechtzaun mit vier Toren, Jahreslauf nach Vorgabe (Keimlinge, hohes Grün, reifes Korn, Ernte mit
+// Garbenhocken kurz vor dem Winter, kahle Erde im Winter).
 import * as THREE from 'three';
 import { FLUR } from '../daten/dorfflur.js';
 import { FLAECHEN } from '../daten/dorfflaechen.js';
-import { DORFOPTIK } from '../dorf/flaechen.js';
+import { DORFOPTIK, belege } from '../dorf/flaechen.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mitNatur, NATUR } from '../umwelt/natur.js';
 import { zufallsgenerator } from '../kern/rauschen.js';
+import { hyp } from '../kern/mathe.js';
 
 const ZEIT = { winter: 0, fruehling: 1, sommer: 2, herbst: 3 };
 
@@ -143,6 +147,69 @@ export default {
       gruppe.add(halme);
     }
 
+    // --- Flechtzaun ringsum mit vier Toren (Etappe M6): Staken alle 0,6 m, dazwischen Flechtwerk, dem Gelände
+    // folgend; ein Netz mit dem Material des Dorfs, Kollision in Stücken von etwa 6 m ---------------------------
+    const Z = FLUR.zaun, zx0 = x0 - Z.abstand, zx1 = x0 + FLUR.breite + Z.abstand, zz0 = z0 - Z.abstand, zz1 = z0 + FLUR.laenge + Z.abstand;
+    const zaunTeile = [], zaunStuecke = [];
+    {
+      const seiten = { nord: [[zx0, zz0], [zx1, zz0]], sued: [[zx0, zz1], [zx1, zz1]], west: [[zx0, zz0], [zx0, zz1]], ost: [[zx1, zz0], [zx1, zz1]] };
+      const geo = [], r2 = zufallsgenerator(K.WELT.seed + 79), H = Z.hoehe;
+      for (const [seite, [a, b]] of Object.entries(seiten)) {
+        const laengsX = a[1] === b[1], von = laengsX ? a[0] : a[1], bis = laengsX ? b[0] : b[1];
+        // Lücken der Tore auf dieser Seite
+        const luecken = Z.tore.filter((t) => t.seite === seite).map((t) => [t.bei - t.breite / 2, t.bei + t.breite / 2]);
+        const frei = (u) => !luecken.some(([p, q]) => u > p && u < q);
+        const punkt = (u) => (laengsX ? [u, a[1]] : [a[0], u]);
+        let lauf = [];
+        const schliesse = () => { if (lauf.length > 1) zaunStuecke.push({ laengsX, von: lauf[0], bis: lauf[lauf.length - 1], c: laengsX ? a[1] : a[0] }); lauf = []; };
+        const n = Math.round((bis - von) / 0.6);
+        for (let i = 0; i <= n; i++) {
+          const u = von + ((bis - von) * i) / n;
+          if (!frei(u)) { schliesse(); continue; }
+          const [x, z] = punkt(u), y = G.hoehe(x, z), h = H + 0.1 + 0.1 * r2();
+          geo.push(belege(new THREE.CylinderGeometry(0.03, 0.04, h, 5).translate(x, y + h / 2 - 0.05, z), 'balken', 0.8, { eigen: [0.2, 0.8] }));
+          if (lauf.length) {
+            // Flechtwerk zwischen diesem und dem vorigen Staken
+            const [px, pz] = punkt(lauf[lauf.length - 1]), py = G.hoehe(px, pz), l = hyp(x - px, z - pz);
+            const g2 = new THREE.BoxGeometry(laengsX ? l + 0.04 : 0.07, H - 0.18, laengsX ? 0.07 : l + 0.04);
+            g2.translate((x + px) / 2, (y + py) / 2 + 0.12 + (H - 0.18) / 2, (z + pz) / 2);
+            geo.push(belege(g2, 'flecht', 1));
+          }
+          lauf.push(u);
+          if (lauf.length > 1 && lauf[lauf.length - 1] - lauf[0] > 6) { const letzt = lauf[lauf.length - 1]; schliesse(); lauf = [letzt]; }
+        }
+        schliesse();
+      }
+      const netz = new THREE.Mesh(mergeGeometries(geo), K.dorf.materialien.aussen);
+      netz.name = 'flur-zaun'; netz.castShadow = true; netz.receiveShadow = true;
+      gruppe.add(netz);
+      for (const q of geo) q.dispose();
+      // Kollision: je Stück ein flacher Quader vom tiefsten Punkt bis über den höchsten
+      for (const t of zaunStuecke) {
+        let lo = Infinity, hi = -Infinity;
+        for (let u = t.von; u <= t.bis + 0.01; u += 0.6) { const y = G.hoehe(t.laengsX ? u : t.c, t.laengsX ? t.c : u); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+        const m = (t.von + t.bis) / 2, hl = (t.bis - t.von) / 2;
+        zaunTeile.push(K.physik.quader({ x: t.laengsX ? m : t.c, z: t.laengsX ? t.c : m, y0: lo - 0.3, y1: hi + Z.hoehe - 0.05, hx: t.laengsX ? hl : 0.06, hz: t.laengsX ? 0.06 : hl, dreh: 0, cannonKoerper: false }));
+      }
+    }
+
+    // --- Ernte (Etappe M6): kurz vor dem Winter stehen auf den Stoppeln Garbenhocken (aneinandergelehnte Garben) ---
+    let hocken = null;
+    {
+      const pos = [], r3 = zufallsgenerator(K.WELT.seed + 83);
+      for (const s2 of korn) for (let z = z0 + 3; z < z0 + FLUR.laenge - 2; z += 4.2 + r3() * 1.4) {
+        const x = s2.x0 + 1 + r3() * (s2.x1 - s2.x0 - 2);
+        pos.push([x, hoehe(s2, x, z), z, r3() * Math.PI]);
+      }
+      const form = new THREE.ConeGeometry(0.42, 1.05, 7, 1).translate(0, 0.5, 0);
+      const mat = new THREE.MeshLambertMaterial({ color: 0xc9a85a });
+      hocken = new THREE.InstancedMesh(form, mat, pos.length);
+      const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e4 = new THREE.Euler(), v4 = new THREE.Vector3(), s4 = new THREE.Vector3();
+      pos.forEach(([x, y, z, w], i) => { e4.set(0, w, 0.05 * Math.sin(w * 3)); q4.setFromEuler(e4); s4.set(1, 0.9 + 0.2 * ((i * 7) % 5) / 4, 1); hocken.setMatrixAt(i, m4.compose(v4.set(x, y - 0.05, z), q4, s4)); });
+      hocken.name = 'flur-hocken'; hocken.castShadow = true; hocken.receiveShadow = true; hocken.visible = false;
+      gruppe.add(hocken);
+    }
+
     // --- Jahreslauf ----------------------------------------------------------------------------------------
     const fa = new THREE.Color(), fb = new THREE.Color(), stand = {};
     function setzeZeit(t) {
@@ -168,13 +235,14 @@ export default {
       },
       bild() {
         const w = K.jahr.werte, t = (ZEIT[w.jahreszeit] ?? 1) + Math.max(0, Math.min(0.999, w.fortschritt));
-        if (Math.abs(t - zeit) > 0.002) { zeit = t; setzeZeit(t); }
+        if (Math.abs(t - zeit) > 0.002) { zeit = t; setzeZeit(t); hocken.visible = t >= FLUR.ernte[0] && t < FLUR.ernte[1]; }
         // (dieselbe Feldtextur wie das Dorf: an, sobald sie geladen ist)
         const karte = !!DORFOPTIK.uDorfKarte.value;
         if (!!boden.material.defines.DORF_KARTE !== karte) { if (karte) boden.material.defines.DORF_KARTE = 1; else delete boden.material.defines.DORF_KARTE; boden.material.needsUpdate = true; }
       },
       get zustand() {
-        return { zeit, arten: JSON.parse(JSON.stringify(stand)), streifen: streifen.map((s) => namen[s.art]), halme: halme && halme.visible ? halmZahl : 0, textur: !!boden.material.defines.DORF_KARTE, dreiecke: boden.geometry.index.count / 3 };
+        return { zeit, arten: JSON.parse(JSON.stringify(stand)), streifen: streifen.map((s) => namen[s.art]), halme: halme && halme.visible ? halmZahl : 0, textur: !!boden.material.defines.DORF_KARTE, dreiecke: boden.geometry.index.count / 3,
+          zaun: { stuecke: zaunStuecke.length, rechteck: [zx0, zx1, zz0, zz1], tore: FLUR.zaun.tore }, hocken: hocken.visible ? hocken.count : 0 };
       },
     };
   },

@@ -58,13 +58,14 @@ export default {
     dauer: { setzen: 0.8 },
     sichtweite: 70,
   },
-  // Glocke der Kapelle läuten: Seil am Portal (Lage relativ zur Tür), Schläge je Läuten, Wirkung auf die Bewohner
+  // Glocke der Kirche läuten: Seil (bis Etappe M6 am Portal der Kapelle, Lage relativ zur Tür; jetzt im Chor, siehe
+  // dorf/dorf.js), Schläge je Läuten, Wirkung auf die Bewohner
   gelaeut: {
     seil: { x: 0.85, vor: 0.16, unten: 0.95 },   // m neben der Türmitte, vor der Giebelwand, unteres Ende über dem Boden
     schlaege: 12,             // Schläge, wenn man bis zum Ende zieht
     ausklang: 2,              // so viele Schläge folgen noch, wenn man aufhört
     hub: 0.45,                // m, so weit geht das Seil beim Zug herab
-    blickWeite: 60,           // m, in diesem Umkreis sehen die Bewohner zur Kapelle
+    blickWeite: 60,           // m, in diesem Umkreis sehen die Bewohner zur Kirche
     blickSek: 5,              // s nach dem letzten Schlag sehen sie noch herüber
     dauer: { greifen: 0.45 },
   },

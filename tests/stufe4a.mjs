@@ -84,7 +84,8 @@ try {
     return aus;
   });
   pruefe('Das Dorf hat 8 bis 12 Gebäude auf flachem, trockenem Grund und ist als erfunden vermerkt', dorf.zahl >= 8 && dorf.zahl <= 12 && dorf.steil < 0.06 && dorf.wasser === 0 && dorf.status === 'erfunden', `${dorf.zahl} Gebäude, größtes Gefälle ${f2(dorf.steil)}, Abstand vom Start ${dorf.abstand.toFixed(0)} m`);
-  pruefe('Wohnhäuser, Steinhaus mit Treppe, Holzhaus mit Leiter, Kapelle, Schmiede, Scheune; drei Häuser sind begehbar', ['haus', 'kapelle', 'schmiede', 'scheune'].every((a) => dorf.arten.includes(a)) && dorf.stein && dorf.leiter && dorf.begehbar.length >= 3, dorf.begehbar.join(', '));
+  // (Etappe M6: Die Kapelle ist zur Kirche ausgebaut, alle Gebäude sind begehbar)
+  pruefe('Wohnhäuser, Steinhaus mit Treppe, Holzhaus mit Leiter, Kirche, Schmiede, Scheune; alle Gebäude sind begehbar', ['haus', 'kirche', 'schmiede', 'scheune'].every((a) => dorf.arten.includes(a)) && dorf.stein && dorf.leiter && dorf.begehbar.length === dorf.zahl, dorf.begehbar.join(', '));
   pruefe('Außen: Brunnen, Feuerstellen, Holzstöße, Bänke, Zäune, Weg', ['brunnen', 'feuer', 'holzstoss', 'bank', 'zaun'].every((a) => dorf.aussen.includes(a)) && dorf.feuer >= 5 && dorf.weg === 'weg', `${dorf.feuer} Feuer`);
   pruefe('Testhilfe „Zum Dorf“ setzt die Figur an den Dorfrand', dorf.dort);
   await warte(600); await seite.screenshot({ path: `${AUFNAHMEN}/80-dorf.png` });
@@ -376,6 +377,8 @@ try {
     // Qualitätsstufe niedrig: weniger Bewohner; fern vom Dorf ruhen Bewohner und Innenräume
     s.qualitaet.setzeModus('niedrig'); s.simuliere(0.2); aus.niedrig = s.bewohner.liste.filter((b) => b.sichtbar).length;
     s.qualitaet.setzeModus('mittel'); s.simuliere(0.2); aus.mittel = s.bewohner.liste.filter((b) => b.sichtbar).length;
+    // (Etappe M6: Bei geschlossener Tür ist ein Innenraum nur aus nächster Nähe zu sehen: deshalb ans Holzhaus)
+    { const lh = T.haus('leiterhaus'), lp = T.w('leiterhaus', 0, lh.t / 2 + 1.2); s.setzeFigur(lp.x, lp.z, 0); s.simuliere(0.3); }
     aus.innenNah = T.haus('leiterhaus').innenGruppe.visible;
     s.setzeFigur(150, 150, 0); s.simuliere(0.3); aus.fern = s.bewohner.liste.filter((b) => b.sichtbar).length; aus.innenFern = T.haus('leiterhaus').innenGruppe.visible;
     s.aktion('zumDorf'); s.simuliere(0.3);

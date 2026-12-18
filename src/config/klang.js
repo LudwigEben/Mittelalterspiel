@@ -62,7 +62,7 @@ export default {
     },
     // Hoftiere an Stall und Scheune: nur am Tag und nur in Hörweite
     tiere: { weite: 75, nah: 4, tagAb: 0.4, hahnPegel: 0.5, hahnTagAb: 0.3 },
-    // Glocke der Kapelle (prozedural erzeugt). Läuten am Morgen und am Abend; siehe Etappennotiz zum Quellenstatus.
+    // Glocke der Kirche (prozedural erzeugt). Läuten am Morgen und am Abend; siehe Etappennotiz zum Quellenstatus.
     glocke: {
       stunden: [6, 18], schlaege: 26, abstandSek: 0.68, streuung: 0.07,
       pegel: 0.6, weite: 320, nah: 14,

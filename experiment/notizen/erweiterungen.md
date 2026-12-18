@@ -163,6 +163,18 @@ Zugriff über `K.erweiterungen.tiere` (`tiere`, `verhalten`, `voegel`, `zuwendun
   `K.dorf.setzeEimer(y)`, `setzeEimerFrei(x, y, z, kipp, gier)`, `kurbelGriff(aus)`, `K.dorf.brunnen` (winkel, frei,
   fuellung). Pferd: Maulspitze `K.pferd.animation.maul`, Eintauchen über `verhalten.zustand.tauchZiel`.
   Wachhunde: Gruppe mit `haus` (Liegeplatz und Türpunkt aus dem Gebäude), `K.erweiterungen.tiere.verhalten.tuerGesperrt(g)`.
+- Etappe M6: Alle Gebäude sind begehbar. Hausrat in `src/dorf/hausrat.js` (`baueHausrat(m, h)`: neue Möbelarten dort
+  ergänzen und in `daten/dorf.js` eintragen). Türen: `tuer: { x, breite, hoehe, fluegel: 2 }` für Tore; Läden und übliche
+  Türen liegen in je einem gemeinsamen Netz (`dorf-laeden`, `dorf-tueren`), die Lage steht in `o.gruppe` (nicht in der
+  Szene). Innenräume sind von draußen nur bei offener Tür oder offenem Laden zu sehen (oder ganz nah, `dorf.innenNah`).
+  Weitere Räume eines Gebäudes: `g.raeume` ([x0, x1, z0, z1] lokal); `g.offen`: überdacht, aber für die Auswahl der Ziele
+  draußen (Schmiede). Weitere Innenräume von Erweiterungen: `K.dorf.registriereInnen((x, z) => haus | null)` (das
+  Gasthaus). Kirche: `g.seil` (Glockenseil im Chor), `g.glockeOrt` (Glocke im Turm), `g.kerzen`. Stalltiere nachts:
+  `STALL.plaetze` (daten/tiere.js). Tröge für das Pferd: `K.dorf.trogWasser(x, z, rand)`, `trogNah(x, z, r)`.
+  Gasthaus: Modul vom Nebenzweig `gasthaus` (Stand G3, 459e01d) in `src/gasthaus/`, `src/erweiterungen/gasthaus.js`,
+  `src/config/gasthaus.js`, `src/daten/gasthaus*.js` (unverändert übernommen, Anleitung `gasthaus/EINBAU.md` auf dem
+  Nebenzweig). Feiern: Erweiterung `gasthausfeier` (nur über die Schnittstelle des Gasthauses). Flur: Zaun und Tore in
+  `FLUR.zaun`, Ernte `FLUR.ernte` (Zeit im Jahreslauf).
 
 ## Konfiguration und Daten
 

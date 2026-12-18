@@ -129,23 +129,36 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     if (t.tempo < 0.05) t.neigung *= 1 - Math.min(1, dt * 2);
   }
 
-  // --- Stall: Abends gehen die Tiere über ihren Weg zum Stalltor und verschwinden; morgens kommen sie heraus ---
+  // --- Stall: Abends gehen die Tiere über ihren Weg zum Stalltor; morgens kommen sie heraus ---
+  // (Etappe M6: Im begehbaren Stall liegen sie nachts auf ihren Plätzen, die Hühner auf der Stange; ohne Platz
+  // verschwinden sie wie bisher)
+  function stalle(t) {
+    const p = ((STALL.plaetze || {})[t.gr.id] || [])[t.nr];
+    t.zustand = 'stall'; t.tempo = 0; t.ziel = null; t.ausschlag = 0;
+    if (!p) { t.versteckt = true; t.pos.x = STALL.innen[0]; t.pos.z = STALL.innen[1]; t.pos.y = G.hoehe(t.pos.x, t.pos.z); return; }
+    t.versteckt = false; t.daten.imStall = true;
+    // (Höhe: der Boden des Stalls mit der Streu; die Hühner sitzen auf der Stange)
+    const g = K.dorf && K.dorf.gebaeude ? K.dorf.gebaeude.find((q) => q.id === 'stall' && q.begehbar) : null;
+    t.pos.x = p[0]; t.pos.z = p[1]; t.gier = p[2]; t.pos.y = (g ? g.y0 + 0.08 : G.hoehe(p[0], p[1])) + (p[3] || 0); t.liegt = 1; t.kopfSoll = 0.15;
+  }
   function stallgang(t, dt) {
     const soll = stallzeit(t);
     if (soll && t.zustand !== 'heim' && t.zustand !== 'stall') { t.zustand = 'heim'; t.wegNr = 0; t.uhr = t.nr * 2.2 + zw(0, 2); t.kopfSoll = 0; }
     else if (!soll && t.zustand === 'stall') { t.zustand = 'raus'; t.uhr = t.nr * 2.6 + zw(0, 2); t.wegNr = t.gr.weg.length - 1; }
-    if (t.zustand === 'stall') return true;
+    // (nach Streicheln oder Füttern legt es sich wieder hin)
+    if (t.zustand === 'stall') { if (t.daten.imStall && !(t.daten.halt > 0)) t.liegt = Math.min(1, t.liegt + dt * 0.5); return true; }
     if (t.zustand === 'heim') {
       if (t.uhr > 0) { t.uhr -= dt; bremse(t, dt); return true; }
       const weg = t.gr.weg, p = t.wegNr < weg.length ? weg[t.wegNr] : STALL.tor;
       if (laufe(t, dt, p[0], p[1], t.A.tempo[0] * 1.7, false) === 'da') {
-        if (t.wegNr >= weg.length) { t.zustand = 'stall'; t.versteckt = true; t.tempo = 0; } else t.wegNr++;
+        if (t.wegNr >= weg.length) stalle(t); else t.wegNr++;
       }
       return true;
     }
     if (t.zustand === 'raus') {
-      if (t.uhr > 0) { t.uhr -= dt; return true; }
-      if (t.versteckt) { t.versteckt = false; t.pos.x = STALL.tor[0]; t.pos.z = STALL.tor[1]; t.pos.y = G.hoehe(t.pos.x, t.pos.z); t.gier = 0; }
+      // (im Stall erst aufstehen, dann zum Tor hinaus)
+      if (t.uhr > 0) { t.uhr -= dt; t.liegt = Math.max(0, t.liegt - dt * 1.5); return true; }
+      if (t.versteckt || t.daten.imStall) { t.versteckt = false; t.daten.imStall = false; t.liegt = 0; t.pos.x = STALL.tor[0]; t.pos.z = STALL.tor[1]; t.pos.y = G.hoehe(t.pos.x, t.pos.z); t.gier = 0; }
       if (t.wegNr < 0) { t.zustand = 'geht'; t.ziel = waehleZiel(t, 99) || punktImAreal(t.gr); return true; }
       const p = t.gr.weg[t.wegNr];
       if (laufe(t, dt, p[0], p[1], t.A.tempo[0] * 1.7, false) === 'da') t.wegNr--;
@@ -448,7 +461,7 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     if (t.gr.daemmerung && !imFreien()) { t.versteckt = true; p = { x: t.gr.bau[0], z: t.gr.bau[1] }; }
     if (t.gr.heim) { p = { x: t.gr.heim[0], z: t.gr.heim[1] }; t.zustand = 'liegt'; t.liegt = 1; t.gier = 2.4; }
     else { t.zustand = rnd() < 0.6 ? (t.A.wesen === 'huhn' ? 'pickt' : 'frisst') : 'steht'; t.uhr = zw(1, 9); }
-    if (stallzeit(t)) { t.zustand = 'stall'; t.versteckt = true; p = { x: STALL.innen[0], z: STALL.innen[1] }; }
+    if (stallzeit(t)) { stalle(t); return; }
     t.pos.x = p.x; t.pos.z = p.z; t.pos.y = G.hoehe(p.x, p.z);
   }
 
@@ -488,14 +501,15 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     if (lage.reitet || K.reiten.zustand.zustand !== 'frei' || K.interaktion.aktiv || f.schwimmt) return;
     const fr = K.CONFIG.figur.radius;
     for (const t of tiere) {
-      if (!t.an || !t.wach || t.versteckt || t.zustand === 'stall' || STOSS_AUS.includes(t.A.wesen)) continue;
+      // (Etappe M6: Die Tiere im Stall weichen nicht, die Figur geht um sie herum; die Hühner sitzen auf der Stange)
+      if (!t.an || !t.wach || t.versteckt || (t.zustand === 'stall' && (t.A.wesen === 'huhn' || !t.daten.imStall)) || STOSS_AUS.includes(t.A.wesen)) continue;
       const dx = f.pos.x - t.pos.x, dz = f.pos.z - t.pos.z, r = t.A.radius + fr - C.stoss.ueberlapp;
       if (Math.abs(dx) > r || Math.abs(dz) > r || Math.abs(f.pos.y - t.pos.y) > 1.5) continue;
       const d = hyp(dx, dz);
       if (d >= r || d < 1e-4) continue;
       const nx = dx / d, nz = dz / d, tief = r - d;
       // das Tier weicht um seinen Anteil zurück (schwere Tiere weniger), die Figur um den Rest
-      const anteil = t.festStellen ? 0 : C.stoss.tierAnteil * Math.min(1, C.stoss.leicht / Math.max(t.A.radius, 0.05));
+      const anteil = t.festStellen || t.zustand === 'stall' ? 0 : C.stoss.tierAnteil * Math.min(1, C.stoss.leicht / Math.max(t.A.radius, 0.05));
       const tx = t.pos.x - nx * tief * anteil, tz = t.pos.z - nz * tief * anteil;
       let tierWeg = 0;
       if (frei(t, tx, tz)) { t.pos.x = tx; t.pos.z = tz; t.pos.y = G.hoehe(tx, tz); tierWeg = anteil; }

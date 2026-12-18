@@ -5,7 +5,7 @@
 //  - Einzelklänge über die Haken der bestehenden Tonmodule (umweltton, pferdeton, dorfton): Schritte je Untergrund,
 //    Hufschlag, Schnauben, Wiehern, Donner, Vogelrufe, Tür, Truhe, Laden, Brunnen, Amboss;
 //  - neu: Hoftiere an Stall und Scheune (nur am Tag), der Hahn bei Tagesanbruch, der Waldkauz in der Nacht und die
-//    Glocke der Kapelle (prozedural erzeugt).
+//    Glocke der Kirche (prozedural erzeugt).
 // Solange eine Datei nicht geladen ist oder fehlt, klingen die prozeduralen Klänge der alten Module weiter.
 import { erzeugeKlang } from '../ton/klang.js';
 import { erzeugeGlockenschlag } from '../ton/glocke.js';
@@ -208,7 +208,9 @@ export default {
     const hahn = gebaeude(HAHN.bei) ? { ...HAHN, ort: ortAm(HAHN.bei, HAHN.versatz, 1.2), rest: 0, uhr: 0 } : null;
     const kapelle = gebaeude('kapelle');
     const glocke = { rest: 0, uhr: 0, gesamt: 0, ort: null, kontext: null };
-    if (kapelle) { const p = K.dorf.welt(kapelle, 0, kapelle.t / 2 - 1.2); glocke.ort = { x: p.x, y: kapelle.y0 + (kapelle.first || kapelle.wandH) + 0.6, z: p.z }; }
+    // (Etappe M6: Die Glocke hängt in der Glockenstube des Chorturms)
+    if (kapelle && kapelle.glockeOrt) glocke.ort = { ...kapelle.glockeOrt };
+    else if (kapelle) { const p = K.dorf.welt(kapelle, 0, kapelle.t / 2 - 1.2); glocke.ort = { x: p.x, y: kapelle.y0 + (kapelle.first || kapelle.wandH) + 0.6, z: p.z }; }
     let tagAlt = null, nachtUhr = zwischen(C.nacht.alleSek), wiehernUhr = 0;
     const dorfNah = (weite) => hyp(f.pos.x - DORF.mitte.x, f.pos.z - DORF.mitte.z) < DORF.radius + weite;
 

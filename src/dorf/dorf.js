@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
 import { SACHEN } from '../daten/gegenstaende.js';
 import { belege, vierecke, erzeugeDorfMaterial } from './flaechen.js';
+import { baueHausrat } from './hausrat.js';
 import { hyp } from '../kern/mathe.js';
 
 const FARBE = {
@@ -24,6 +25,9 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   // (daten/dorfflaechen.js) tragen auf den Stufen mit Texturen deren Bild, sonst ihre Farbe.
   const O = CONFIG.dorfoptik, matAussen = erzeugeDorfMaterial('aussen'), matInnen = erzeugeDorfMaterial('innen'), material = matInnen;
   const rauchloecher = [], schein = [], troege = [];
+  // (Etappe M6: Lagen der Läden und der üblichen Türen für die gemeinsamen Netze; Form der üblichen Tür)
+  const ladenLagen = [], tuerLagen = [];
+  let tuerForm = null, ladenNetz = null, tuerNetz = null;
 
   // --- Hilfen: Formen in Gebäudekoordinaten, Lage in der Welt ---
   const box = (sx, sy, sz, x, y, z, ry = 0) => { const q = new THREE.BoxGeometry(sx, sy, sz); if (ry) q.rotateY(ry); return q.translate(x, y, z); };
@@ -181,6 +185,13 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       const dy = (m.stock ? g.wandH - 0.1 : g.deckeU) - fy - 0.19, farben = [0x74744e, 0x8c865e, 0x676a4a];
       teil(liste, g, drehe(box(1.3, 0.012, 0.012, 0, dy, 0)), FARBE.stoff, 0.8);
       for (let i = 0; i < 5; i++) teil(liste, g, drehe(new THREE.ConeGeometry(0.05 + 0.015 * (i % 2), 0.26, 5).translate((i - 2) * 0.25, dy - 0.16 - 0.03 * (i % 3), 0)), farben[i % 3], ton());
+    } else {
+      // (Etappe M6: Hausrat der weiteren Häuser, der Scheune und des Stalls, siehe dorf/hausrat.js)
+      const c = Math.cos(d), sn = Math.sin(d);
+      baueHausrat(m, {
+        teil: (geo, farbe, t, o) => teil(liste, g, geo, farbe, t, o), drehe, box, walze, ton, FARBE,
+        koerper: (hx, hz, y1, dx = 0, dz = 0) => koerper(g, m.x + dx * c + dz * sn, m.z - dx * sn + dz * c, hx, hz, fy, fy + y1, false, d),
+      });
     }
   }
 
@@ -212,7 +223,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   }
 
   // --- Dach: Satteldach mit Dicke, Überstand an Traufe und Giebel und einer Firstlage. Der First läuft entlang
-  // der Breite b (firstLaengs: entlang der Tiefe t, Kapelle). Querschnitt je Seite: Unterkante vom First R zur
+  // der Breite b (firstLaengs: entlang der Tiefe t, Kirche). Querschnitt je Seite: Unterkante vom First R zur
   // Traufe, Oberseite um die Dicke darüber; die Oberseiten treffen sich im Scheitel ---
   function dachhaut(x0, x1, yR, al, lang, dicke) {
     const c = Math.cos(al), s = Math.sin(al), aus = [];
@@ -262,21 +273,38 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   }
 
   // --- Tür (Drehtür an einem Scharnier), wert: Öffnung −1 … 1 (positiv: nach innen) ---
+  // (Etappe M6: Breite und Höhe aus den Daten, zwei Flügel für die Tore von Scheune und Stall; der zweite Flügel
+  // folgt dem ersten gespiegelt, gegriffen wird der erste an seiner freien Kante)
   function tuer(g) {
-    const x = g.tuer.x, zc = g.t / 2 - g.w / 2, h = welt(g, x - T.breite / 2, zc), gr = new THREE.Group();
+    const TB = g.tuer.breite || T.breite, TH = g.tuer.hoehe || T.hoehe, zwei = g.tuer.fluegel === 2, FB = zwei ? TB / 2 : TB;
+    const x = g.tuer.x, zc = g.t / 2 - g.w / 2, h = welt(g, x - TB / 2, zc), gr = new THREE.Group();
     gr.position.set(h.x, g.y0, h.z); gr.rotation.y = g.dreh;
     // Bohlentür mit Eisenbändern (das Bild der Lage „tuer“ liegt einmal über dem ganzen Blatt)
-    // (Blatt und Griff in einem Netz: ein Zeichenaufruf je Tür)
-    const blatt = new THREE.Mesh(mergeGeometries([belege(box(T.breite - 0.04, T.hoehe - 0.06, 0.06, T.breite / 2, (T.hoehe - 0.06) / 2 + 0.03, 0), 'tuer', 1.05, { voll: [0.02, 0.03, T.breite - 0.04, T.hoehe - 0.06] }),
-      belege(box(0.05, 0.05, 0.14, T.breite - 0.12, 1.02, 0), FARBE.eisen, 1, { hoch: 1 })]), matAussen);
-    blatt.castShadow = true;
-    gr.add(blatt);
-    gruppe.add(gr);
-    tuerrahmen(g, x, zc, T.breite, T.hoehe, g.w + 0.07);
+    // (Blatt und Griff in einem Netz: ein Zeichenaufruf je Flügel)
+    const blattForm = (sx) => mergeGeometries([belege(box(FB - 0.04, TH - 0.06, 0.06, sx * FB / 2, (TH - 0.06) / 2 + 0.03, 0), 'tuer', 1.05, { voll: [0.02, 0.03, FB - 0.04, TH - 0.06] }),
+      belege(box(0.05, 0.05, 0.14, sx * (FB - 0.12), 1.02, 0), FARBE.eisen, 1, { hoch: 1 })]);
+    // (Etappe M6: Einzeltüren in der üblichen Größe teilen sich ein Netz; Tore und das Portal haben eigene)
+    const ueblich = !zwei && TB === T.breite && TH === T.hoehe;
+    let tuerNr = -1;
+    if (ueblich) { tuerNr = tuerLagen.length; tuerLagen.push(gr); if (!tuerForm) tuerForm = blattForm(1); }
+    else {
+      const blatt = new THREE.Mesh(blattForm(1), matAussen);
+      blatt.castShadow = true;
+      gr.add(blatt);
+      gruppe.add(gr);
+    }
+    let gr2 = null;
+    if (zwei) {
+      const h2 = welt(g, x + TB / 2, zc);
+      gr2 = new THREE.Group(); gr2.position.set(h2.x, g.y0, h2.z); gr2.rotation.y = g.dreh;
+      const blatt2 = new THREE.Mesh(blattForm(-1), matAussen); blatt2.castShadow = true;
+      gr2.add(blatt2); gruppe.add(gr2);
+    }
+    if (g.art !== 'kirche') tuerrahmen(g, x, zc, TB, TH, g.w + 0.07);
     if (g.art === 'haus') tuerschein(g, x, zc + 0.036);
-    const id = `${g.id}-tuer`, o = { art: 'tuer', id, wert: 0, soll: 0, gruppe: gr, g, sperre: koerper(g, x, zc, T.breite / 2, 0.07, 0, T.hoehe) };
+    const id = `${g.id}-tuer`, o = { art: 'tuer', id, wert: 0, soll: 0, gruppe: gr, gruppe2: gr2, g, sperre: koerper(g, x, zc, TB / 2, 0.07, 0, TH), nr: tuerNr };
     // Griff in Weltkoordinaten (für die Hand)
-    o.griff = (aus) => { const w = g.dreh + o.wert * T.winkel; return aus.set(h.x + Math.cos(w) * (T.breite - 0.12), g.y0 + 1.02, h.z - Math.sin(w) * (T.breite - 0.12)); };
+    o.griff = (aus) => { const w = g.dreh + o.wert * T.winkel; return aus.set(h.x + Math.cos(w) * (FB - 0.12), g.y0 + 1.02, h.z - Math.sin(w) * (FB - 0.12)); };
     objekte.set(id, o);
     const p = welt(g, x, zc), a = welt(g, x, g.t / 2 + 0.72), b = welt(g, x, g.t / 2 - g.w - 0.72);
     o.ziel = ziel({ art: 'tuer', id, x: p.x, y: g.y0, z: p.z, r: 1.35, obj: o, anker: [{ x: a.x, z: a.z, gier: P + g.dreh, innen: false }, { x: b.x, z: b.z, gier: g.dreh, innen: true }] });
@@ -290,15 +318,15 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     const quer = n[0] === 0, cx = quer ? l.pos : n[0] * g.b / 2, cz = quer ? n[1] * g.t / 2 : l.pos, phi = Math.atan2(n[0], n[1]);
     oeffnungen[l.seite].push({ von: l.pos - 0.3, bis: l.pos + 0.3, unten: fy + 1.0, oben: fy + 1.7 });
     const tx = Math.cos(phi), tz = -Math.sin(phi), h = welt(g, cx - tx * 0.3 + n[0] * 0.03, cz - tz * 0.3 + n[1] * 0.03), gr = new THREE.Group();
+    // (Etappe M6: Alle Läden des Dorfs teilen sich ein Netz mit je einer Stellung; gr ist nur noch die Lage)
     gr.position.set(h.x, g.y0 + fy + 1.35, h.z); gr.rotation.y = g.dreh + phi;
-    const blatt = new THREE.Mesh(ladenForm(), matAussen);
-    gr.add(blatt); gruppe.add(gr);
+    const ladenNr = ladenLagen.length; ladenLagen.push(gr);
     // Gewände der Öffnung: Bank, Sturz und zwei Pfosten, etwas vor der Wand
     const mx = cx - n[0] * g.w / 2, mz = cz - n[1] * g.w / 2, tief = g.w + 0.06;
     for (const y of [fy + 0.965, fy + 1.735]) teil(aussen, g, quer ? box(0.74, 0.07, tief, mx, y, mz) : box(tief, 0.07, 0.74, mx, y, mz), 'balken', 0.76, { quer: true });
     for (const s of [-1, 1]) teil(aussen, g, quer ? box(0.07, 0.7, tief, mx + s * 0.335, fy + 1.35, mz) : box(tief, 0.7, 0.07, mx, fy + 1.35, mz + s * 0.335), 'balken', 0.76);
     if (g.art === 'haus') ladenschein(g, cx, cz, n, fy + 1.0);
-    const id = `${g.id}-laden-${nr}`, o = { art: 'laden', id, wert: 0, soll: 0, gruppe: gr, basis: g.dreh + phi };
+    const id = `${g.id}-laden-${nr}`, o = { art: 'laden', id, wert: 0, soll: 0, gruppe: gr, basis: g.dreh + phi, nr: ladenNr, g };
     objekte.set(id, o);
     const ab = g.w + 0.42;
     o.ziel = zielBei(g, 'laden', id, cx - n[0] * g.w, cz - n[1] * g.w, fy, cx - n[0] * ab, cz - n[1] * ab, phi, { obj: o, r: 1.15, augen: g.y0 + fy + 1.4 });
@@ -310,8 +338,9 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     const H = g.wandH, scheune = d.art === 'scheune';
     // Wandfläche: Lehmputz, Bruchstein, liegende Bohlen zwischen den Pfosten (Wohnhäuser) oder stehende Bretter
     const wf = d.wand === 'holz' ? 'bohlen' : d.wand, wo = d.wand === 'holz' && d.art === 'haus' ? { quer: true } : {};
-    g.ix = g.b / 2 - g.w; g.iz = g.t / 2 - g.w; g.firstLaengs = d.art === 'kapelle';
+    g.ix = g.b / 2 - g.w; g.iz = g.t / 2 - g.w; g.firstLaengs = false;
     if (d.art === 'schmiede') return baueSchmiede(g);
+    if (d.art === 'kirche') return baueKirche(g);
     const oeff = { vorn: [], hinten: [], links: [], rechts: [] };
     const belegt = { vorn: [], hinten: [] };      // Öffnungen der Längsseiten (Mitte, halbe Breite): dort steht kein Zwischenpfosten
     if (!d.begehbar) {
@@ -321,7 +350,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       if (d.tuer) {
         const tb = scheune ? 1.9 : T.breite, th = scheune ? 2.2 : T.hoehe;
         teil(aussen, g, box(tb, th, 0.08, d.tuer.x, th / 2, g.t / 2 + 0.02), 'tuer', 1.0, { voll: [d.tuer.x - tb / 2, 0, tb, th] });
-        if (d.art !== 'kapelle') tuerrahmen(g, d.tuer.x, g.t / 2 + 0.01, tb, th, 0.16);
+        tuerrahmen(g, d.tuer.x, g.t / 2 + 0.01, tb, th, 0.16);
         belegt.vorn.push([d.tuer.x, tb / 2 + 0.13]);
         if (d.art === 'haus') tuerschein(g, d.tuer.x, g.t / 2 + 0.066);
       }
@@ -333,8 +362,9 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
         ladenschein(g, x * g.b / 4, z * g.t / 2, [0, z], 1.0);
       }
     } else {
-      oeff.vorn.push({ von: d.tuer.x - T.breite / 2, bis: d.tuer.x + T.breite / 2, unten: 0, oben: T.hoehe, tuer: true });
-      belegt.vorn.push([d.tuer.x, T.breite / 2 + 0.13]);
+      const TB = d.tuer.breite || T.breite, TH = d.tuer.hoehe || T.hoehe;
+      oeff.vorn.push({ von: d.tuer.x - TB / 2, bis: d.tuer.x + TB / 2, unten: 0, oben: TH, tuer: true });
+      belegt.vorn.push([d.tuer.x, TB / 2 + 0.13]);
       (d.laeden || []).forEach((l, i) => { laden(g, l, i, oeff); if (belegt[l.seite]) belegt[l.seite].push([l.pos, 0.42]); });
       for (const s of Object.keys(oeff)) wand(aussen, g, s, oeff[s], wf, wo);
       tuer(g);
@@ -352,7 +382,6 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     }
     dach(g, wf, d.wand === 'holz' ? {} : wo);
     if (d.art === 'haus') rauchloch(g, Math.max(-g.b / 2 + 1, Math.min(g.b / 2 - 1, ((d.moebel || []).find((m) => m.art === 'herd') || { x: 0.4 }).x)));
-    if (d.art === 'kapelle') baueKapelle(g);
     return g;
   }
 
@@ -411,38 +440,238 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     for (const q of liste) q.dispose();
   }
 
-  // Kapelle als kleine Saalkirche: Saal aus Bruchstein (der Baukörper steht schon), halbrunde Apsis im Osten,
-  // Rundbogenfenster, Rundbogenportal im Westen, offener Glockenträger mit Kreuz über dem Westgiebel
-  function baueKapelle(g) {
-    const R = 1.8, AH = 2.9, ost = -g.t / 2, west = g.t / 2, sand = 0xb9ae98, dunkel = 0x14181c;
-    // Apsis: halber Zylinder mit halbem Kegeldach
-    teil(aussen, g, new THREE.CylinderGeometry(R, R, AH, 10, 1, true, P / 2, P).translate(0, AH / 2, ost), 'stein', 1, { eigen: [2.8, 1.45] });
-    teil(aussen, g, new THREE.ConeGeometry(R + 0.28, 1.5, 10, 1, true, P / 2, P).translate(0, AH + 0.7, ost + 0.02), 'schindel', 0.95, { eigen: [3, 0.9] });
-    rund(g, 0, ost, R, AH);
-    // Rundbogen: Gewände aus hellem Haustein, darin die dunkle Öffnung (flach vor der Wand)
-    function bogen(lx, y, lz, gier, b, h, tief = 0.03) {
-      const setzeBogen = (geo, farbe) => teil(aussen, g, geo.rotateY(gier).translate(lx, y, lz), farbe, 1);
-      setzeBogen(box(b + 0.16, h + 0.08, tief, 0, h / 2 - 0.04, 0), sand); setzeBogen(halbrund(b / 2 + 0.08, tief).translate(0, h, 0), sand);
-      setzeBogen(box(b, h, tief + 0.02, 0, h / 2, 0), dunkel); setzeBogen(halbrund(b / 2, tief + 0.02).translate(0, h, 0), dunkel);
+  // --- Mauerstück mit Öffnungen (Etappe M6, für die Kirche) in Gebäudekoordinaten: achse 'x' läuft von a0 bis a1
+  // entlang x bei z = c, achse 'z' entlang z bei x = c; Höhe y0 … y1, Dicke dicke. oe: [{ von, bis, unten, oben,
+  // bogen, durch }]: bogen füllt die Ecken über einem Rundbogen (Scheitel bei oben), durch ist begehbar (Kollision nur
+  // darüber). fest: mit Kollision (Wand bis y1). bo: Angaben zur Belegung.
+  function bogenfuell(liste, g, achse, c, m, oben, r, dicke, farbe, bo = {}) {
+    const f = new THREE.Shape();
+    f.moveTo(-r, 0); f.lineTo(-r, r); f.lineTo(r, r); f.lineTo(r, 0); f.absarc(0, 0, r, 0, P, false);
+    const geo = new THREE.ExtrudeGeometry(f, { depth: dicke, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -dicke / 2);
+    // (ExtrudeGeometry hat keinen Index; alle Teile eines Netzes brauchen einen)
+    geo.setIndex([...Array(geo.getAttribute('position').count).keys()]);
+    if (achse === 'z') geo.rotateY(-P / 2);
+    geo.translate(achse === 'x' ? m : c, oben - r, achse === 'x' ? c : m);
+    teil(liste, g, geo, farbe, 1, bo);
+  }
+  function mauer(liste, g, achse, c, a0, a1, y0, y1, dicke, oe, farbe, fest = true, bo = {}) {
+    const stueck = (von, bis, u, ob) => {
+      if (bis - von < 0.005 || ob - u < 0.005) return;
+      teil(liste, g, achse === 'x' ? box(bis - von, ob - u, dicke, (von + bis) / 2, (u + ob) / 2, c) : box(dicke, ob - u, bis - von, c, (u + ob) / 2, (von + bis) / 2), farbe, 1, bo);
+    };
+    const kollision = (von, bis, u, ob, decke = false) => {
+      if (bis - von < 0.005 || ob - u < 0.005) return;
+      if (achse === 'x') koerper(g, (von + bis) / 2, c, (bis - von) / 2, dicke / 2, u, ob, decke); else koerper(g, c, (von + bis) / 2, dicke / 2, (bis - von) / 2, u, ob, decke);
+    };
+    let a = a0, k = a0;
+    for (const o of [...oe].sort((p, q) => p.von - q.von)) {
+      stueck(a, o.von, y0, y1);
+      if (o.unten > y0) stueck(o.von, o.bis, y0, o.unten);
+      if (o.oben < y1) stueck(o.von, o.bis, o.oben, y1);
+      if (o.bogen) bogenfuell(liste, g, achse, c, (o.von + o.bis) / 2, o.oben, (o.bis - o.von) / 2, dicke, farbe, bo);
+      a = o.bis;
+      if (o.durch && fest) { kollision(k, o.von, y0 - 0.3, y1); kollision(o.von, o.bis, o.oben - (o.bogen ? (o.bis - o.von) / 2 : 0), y1, true); k = o.bis; }
     }
-    for (const z of [-2.5, 0, 2.5]) for (const sx of [-1, 1]) bogen(sx * g.b / 2, 1.75, z, sx * P / 2, 0.34, 0.85);
-    bogen(0, 1.5, ost - R, P, 0.3, 0.7);
-    // Portal: Bohlentür im Rundbogen (die Tür steht schon), Gewände und Bogenfeld aus Haustein
-    const tb = T.breite, th = T.hoehe;
-    for (const sx of [-1, 1]) teil(aussen, g, box(0.2, th, 0.14, sx * (tb / 2 + 0.1), th / 2, west + 0.04), sand, 0.95);
-    teil(aussen, g, halbrund(tb / 2 + 0.2, 0.14).translate(0, th, west + 0.04), sand, 0.95);
-    teil(aussen, g, halbrund(tb / 2, 0.16).translate(0, th, west + 0.04), sand, 0.8);
-    teil(aussen, g, box(tb + 0.5, 0.1, 0.5, 0, 0.05, west + 0.22), sand, 0.85);      // Stufe vor dem Portal
-    // Glockenträger: vier Pfosten auf dem First, Zeltdach aus Schindeln, Glocke, Kreuz
-    const gz = west - 1.2, gy = g.first;
-    teil(aussen, g, box(0.86, 0.12, 0.86, 0, gy + 0.02, gz), 'balken', 0.8);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) teil(aussen, g, box(0.1, 1.0, 0.1, sx * 0.34, gy + 0.5, gz + sz * 0.34), 'balken', 0.8);
-    teil(aussen, g, box(0.86, 0.1, 0.86, 0, gy + 1.0, gz), 'balken', 0.8);
-    teil(aussen, g, new THREE.ConeGeometry(0.78, 0.95, 4).rotateY(P / 4).translate(0, gy + 1.52, gz), 'schindel', 0.95, { eigen: [2, 0.6] });
-    teil(aussen, g, box(0.7, 0.06, 0.06, 0, gy + 0.86, gz), 'balken', 0.7);
-    teil(aussen, g, new THREE.CylinderGeometry(0.1, 0.21, 0.32, 8).translate(0, gy + 0.66, gz), 0x8a6a34, 1, { geschuetzt: true });
-    teil(aussen, g, box(0.07, 0.75, 0.07, 0, gy + 2.3, gz), FARBE.dunkel);
-    teil(aussen, g, box(0.42, 0.07, 0.07, 0, gy + 2.42, gz), FARBE.dunkel);
+    stueck(a, a1, y0, y1);
+    if (fest) kollision(k, a1, y0 - 0.3, y1);
+  }
+  // Fläche, die nach innen zeigt (Wendung und Normalen umgekehrt), für Apsis und Halbkuppel
+  function innenSeite(geo) {
+    geo.scale(-1, 1, 1);
+    const n = geo.getAttribute('normal');
+    for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+    return geo;
+  }
+
+  // --- Kirche (Etappe M6, statt der kleinen Kapelle): romanische Chorturmkirche aus Bruchstein ---
+  // Saal mit flacher Holzdecke; im Osten der quadratische Chorturm (unten der Chor, oben die Glockenstube mit
+  // gekuppelten Schallöffnungen, Zeltdach), daran die halbrunde Apsis. Rundbogenfenster hoch in der Wand,
+  // Rundbogenportal im Westen. Innen Kalkputz mit gemaltem Sockel (Vorhang) und Band, Weihekreuze, steinerne Wandbank
+  // (kein Gestühl), Taufstein am Eingang, Triumphbogen mit Triumphkreuz auf dem Balken, Chor zwei Stufen höher,
+  // Blockaltar mit Tuch, Kreuz und zwei Leuchtern, in der Apsis die ausgemalte Halbkuppel. Das Glockenseil hängt im
+  // Chor aus der Decke. (Quellenstatus: Rekonstruktion nach verbreiteten Formen, siehe Kodex „Die Kirche“.)
+  function baueKirche(g) {
+    const W = 0.75, B = g.b, Tl = g.t, H = g.wandH, TS = g.turm.seite, TH = g.turm.hoehe, AR = g.apsis.r, AH = g.apsis.hoehe;
+    g.w = W; g.ix = B / 2 - W; g.iz = Tl / 2 - W; g.firstLaengs = true;
+    const zO = -Tl / 2, zT = zO - TS / 2, zA = zO - TS, ti = TS / 2 - W;       // Ostwand des Saals, Turmmitte, Ostseite des Turms
+    const sand = 0xc2b59a, liste = [], beweglich = new THREE.Group(), bo = { meter: 2.0, toenung: 0xf2e4cc };
+    g.innenGruppe = beweglich;
+    // Chor im Turm als weiterer Raum (drinnen: kein Regen, keine Spuren)
+    g.raeume = [[-ti, ti, zA + W, zO + 0.05]];
+    const TB = g.tuer.breite, THt = g.tuer.hoehe, fenster = [-3.3, 0, 3.3];
+    const fensterOe = (z) => ({ von: z - 0.3, bis: z + 0.3, unten: 3.3, oben: 4.75, bogen: true });
+    const arkade = (m) => [{ von: m - 0.62, bis: m - 0.1, unten: TH - 3.0, oben: TH - 1.35, bogen: true }, { von: m + 0.1, bis: m + 0.62, unten: TH - 3.0, oben: TH - 1.35, bogen: true }];
+    const portal = { von: -TB / 2, bis: TB / 2, unten: 0, oben: THt + TB / 2, bogen: true, durch: true };
+    const triumph = { von: -1.4, bis: 1.4, unten: 0, oben: 4.2, bogen: true, durch: true };
+    const apsisBogen = { von: -1.25, bis: 1.25, unten: 0, oben: 3.5, bogen: true };
+
+    // --- Außenbau ---
+    // Saal: West- und Ostwand über die ganze Breite, Längswände dazwischen
+    mauer(aussen, g, 'x', Tl / 2 - W / 2, -B / 2, B / 2, 0, H, W, [portal], 'stein', true, bo);
+    mauer(aussen, g, 'x', zO + W / 2, -B / 2, B / 2, 0, H, W, [triumph], 'stein', true, bo);
+    for (const sx of [-1, 1]) mauer(aussen, g, 'z', sx * (B / 2 - W / 2), zO + W, Tl / 2 - W, 0, H, W, fenster.map(fensterOe), 'stein', true, bo);
+    // Turm: Nord- und Südwand, Ostwand (mit dem Bogen zur Apsis), über dem Saal auch die Westwand; Eckquader.
+    // (Unten und oben getrennt: Die Öffnungen eines Mauerstücks dürfen sich entlang der Wand nicht überdecken.)
+    const TU = 8;
+    for (const sx of [-1, 1]) {
+      mauer(aussen, g, 'z', sx * (TS / 2 - W / 2), zA, zO, 0, TU, W, [{ von: zT - 0.25, bis: zT + 0.25, unten: 2.6, oben: 3.75, bogen: true }], 'stein', true, bo);
+      mauer(aussen, g, 'z', sx * (TS / 2 - W / 2), zA, zO, TU, TH, W, arkade(zT), 'stein', false, bo);
+    }
+    mauer(aussen, g, 'x', zA + W / 2, -TS / 2 + W, TS / 2 - W, 0, TU, W, [apsisBogen], 'stein', true, bo);
+    mauer(aussen, g, 'x', zA + W / 2, -TS / 2 + W, TS / 2 - W, TU, TH, W, arkade(0), 'stein', false, bo);
+    mauer(aussen, g, 'x', zO + W / 2, -TS / 2, TS / 2, H, TU, W, [], 'stein', false, bo);
+    mauer(aussen, g, 'x', zO + W / 2, -TS / 2, TS / 2, TU, TH, W, arkade(0), 'stein', false, bo);
+    for (const sx of [-1, 1]) for (const sz of [zA + 0.16, zO - 0.16]) teil(aussen, g, box(0.34, TH, 0.34, sx * (TS / 2 - 0.16), TH / 2, sz), sand, 0.92, { meter: 1.4 });
+    for (const sx of [-1, 1]) for (const sz of [-Tl / 2 + 0.16, Tl / 2 - 0.16]) teil(aussen, g, box(0.34, H, 0.34, sx * (B / 2 - 0.16), H / 2, sz), sand, 0.92, { meter: 1.4 });
+    // Gesims unter dem Zeltdach, Zeltdach aus Schindeln, Kreuz
+    teil(aussen, g, box(TS + 0.2, 0.18, TS + 0.2, 0, TH - 0.09, zT), sand, 0.9);
+    teil(aussen, g, new THREE.ConeGeometry((TS / 2 + 0.32) * Math.SQRT2, 6.4, 4, 1).rotateY(P / 4).translate(0, TH + 3.2, zT), 'schindel', 0.95, { eigen: [3, 1.2] });
+    teil(aussen, g, box(0.08, 1.1, 0.08, 0, TH + 6.75, zT), FARBE.eisen);
+    teil(aussen, g, box(0.5, 0.08, 0.08, 0, TH + 6.95, zT), FARBE.eisen);
+    // Glockenstube: Balken des Glockenstuhls und die Glocke (durch die Schallöffnungen zu sehen)
+    teil(aussen, g, box(TS - 2 * W, 0.2, 0.24, 0, TH - 1.45, zT), 'balken', 0.7);
+    const glocke = [[0.02, 0.62], [0.17, 0.6], [0.23, 0.46], [0.26, 0.2], [0.35, 0.03], [0.36, 0], [0.3, 0.02], [0.2, 0.22], [0.15, 0.48], [0.02, 0.56]].map(([x, y]) => new THREE.Vector2(x, y));
+    teil(aussen, g, new THREE.LatheGeometry(glocke, 12).translate(0, TH - 2.25, zT), 0x8a6a34, 1, { geschuetzt: true });
+    const gw = welt(g, 0, zT);
+    g.glockeOrt = { x: gw.x, y: g.y0 + TH - 2.0, z: gw.z };
+    // Apsis: halber Zylinder aus Stein mit halbem Kegeldach, drei kleine Fenster (als Gewände mit dunkler Öffnung)
+    teil(aussen, g, new THREE.CylinderGeometry(AR, AR, AH, 14, 1, true, P / 2, P).translate(0, AH / 2, zA), 'stein', 1, { eigen: [3.2, 1.6], toenung: 0xf2e4cc });
+    teil(aussen, g, new THREE.ConeGeometry(AR + 0.3, 1.7, 14, 1, true, P / 2, P).translate(0, AH + 0.8, zA + 0.02), 'schindel', 0.95, { eigen: [3, 0.9] });
+    for (const w of [-0.75, 0, 0.75]) {
+      const x = Math.sin(P + w) * (AR + 0.01), z = zA + Math.cos(P + w) * (AR + 0.01);
+      teil(aussen, g, box(0.4, 0.95, 0.04, 0, 0, 0, P + w).translate(x, 2.55, z), sand, 0.95);
+      teil(aussen, g, box(0.24, 0.75, 0.05, 0, 0, 0, P + w).translate(x, 2.5, z), 0x14181c);
+      teil(aussen, g, halbrund(0.12, 0.05).rotateY(P + w).translate(x, 2.875, z), 0x14181c);
+    }
+    // Portal: Gewände und Bogen aus hellem Haustein, Bogenfeld über der Tür, Stufe davor
+    const west = Tl / 2;
+    for (const sx of [-1, 1]) teil(aussen, g, box(0.24, THt, 0.16, sx * (TB / 2 + 0.12), THt / 2, west + 0.05), sand, 0.95);
+    teil(aussen, g, halbrund(TB / 2 + 0.24, 0.16).translate(0, THt, west + 0.05), sand, 0.95);
+    teil(aussen, g, halbrund(TB / 2, 0.2).translate(0, THt, Tl / 2 - W / 2), sand, 0.8);
+    teil(aussen, g, box(TB + 0.9, 0.12, 0.7, 0, 0.06, west + 0.35), sand, 0.85);
+    // Steinkreuz auf dem Westgiebel (nach dem Dach, das den First bestimmt)
+    g.portalBreite = TB;
+
+    // --- Innenraum (eigenes Netz, nur in der Nähe sichtbar) ---
+    const I = { meter: 1.6 }, kalk = 'kalk', rot = 0x8e5a44, rot2 = 0x7a4a38, ocker = 0xb08a4a;
+    // Böden: Steinplatten im Saal, der Chor zwei Stufen (je 15 cm) höher
+    const platte = { meter: 1.2, toenung: 0xf0dcc0 };
+    teil(liste, g, box(g.ix * 2, 0.04, g.iz * 2, 0, 0.02, 0), 'stein', 1.15, platte);
+    koerper(g, 0, 0, g.ix, g.iz, -0.3, g.boden);
+    const chorY = 0.3;
+    teil(liste, g, box(1.4 * 2, 0.15, W / 2, 0, 0.075, zO + W * 0.75), 'stein', 1.1, platte);
+    koerper(g, 0, zO + W * 0.75, 1.4, W / 4, -0.3, 0.15);
+    teil(liste, g, box(1.4 * 2, chorY, W / 2, 0, chorY / 2, zO + W / 4), 'stein', 1.1, platte);
+    koerper(g, 0, zO + W / 4, 1.4, W / 4, -0.3, chorY);
+    teil(liste, g, box(ti * 2, chorY, TS - 2 * W, 0, chorY / 2, zT), 'stein', 1.12, platte);
+    teil(liste, g, box(2.6, chorY, W + 0.04, 0, chorY / 2, zA + W / 2), 'stein', 1.08, platte);      // (im Bogen zur Apsis)
+    koerper(g, 0, zT, ti, TS / 2 - W, -0.3, chorY);
+    // Flache Balkendecke im Saal, im Chor eine niedrigere Bohlendecke (darüber der Turm)
+    teil(liste, g, box(g.ix * 2, 0.1, g.iz * 2, 0, H - 0.05, 0), 'bohlen', 0.62);
+    for (let z = -g.iz + 0.7; z < g.iz - 0.3; z += 1.4) teil(liste, g, box(g.ix * 2, 0.22, 0.18, 0, H - 0.21, z), 'balken', 0.5, { quer: true });
+    koerper(g, 0, 0, g.ix, g.iz, H - 0.1, H + 0.1, true);
+    const chorDecke = 5.0;
+    teil(liste, g, box(ti * 2, 0.12, TS - 2 * W, 0, chorDecke, zT), 'bohlen', 0.55);
+    koerper(g, 0, zT, ti, TS / 2 - W, chorDecke - 0.06, chorDecke + 0.2, true);
+    // Kalkputz auf den Innenseiten (dünne Schale vor dem Mauerwerk, gleiche Öffnungen)
+    const d = 0.02, e = 0.012;
+    mauer(liste, g, 'x', Tl / 2 - W - e, -g.ix, g.ix, 0.04, H - 0.1, d, [portal], kalk, false, I);
+    mauer(liste, g, 'x', zO + W + e, -g.ix, g.ix, 0.04, H - 0.1, d, [triumph], kalk, false, I);
+    for (const sx of [-1, 1]) mauer(liste, g, 'z', sx * (g.ix - e), -g.iz, g.iz, 0.04, H - 0.1, d, fenster.map(fensterOe), kalk, false, I);
+    mauer(liste, g, 'x', zO - e, -ti, ti, chorY, chorDecke, d, [triumph], kalk, false, I);
+    mauer(liste, g, 'x', zA + W + e, -ti, ti, chorY, chorDecke, d, [apsisBogen], kalk, false, I);
+    for (const sx of [-1, 1]) mauer(liste, g, 'z', sx * (ti - e), zA + W, zO, chorY, chorDecke, d, [{ von: zT - 0.25, bis: zT + 0.25, unten: 2.6, oben: 3.75, bogen: true }], kalk, false, I);
+    // Gemalter Sockel als Vorhang (Streifen in zwei Rottönen, oben ein dunkler Saum) und ein ockerfarbenes Band
+    const d2 = 0.03, e2 = 0.02;
+    for (const sx of [-1, 1]) {
+      for (let z = -g.iz, n = 0; z < g.iz - 0.01; z += 0.3, n++) teil(liste, g, box(d2, 1.42, Math.min(0.3, g.iz - z), sx * (g.ix - e2), 0.75, z + Math.min(0.3, g.iz - z) / 2), n % 2 ? rot : rot2, 1);
+      teil(liste, g, box(d2 + 0.004, 0.1, g.iz * 2, sx * (g.ix - e2), 1.51, 0), 0x5a3a2a, 1);
+      teil(liste, g, box(d2, 0.16, g.iz * 2, sx * (g.ix - e2), 3.02, 0), ocker, 1);
+    }
+    for (const [z, dz] of [[Tl / 2 - W - e2, -1], [zO + W + e2, 1]]) {
+      const loch = z > 0 ? TB / 2 + 0.02 : 1.42;
+      for (const sx of [-1, 1]) {
+        const a = loch, l = g.ix - a;
+        teil(liste, g, box(l, 1.42, d2, sx * (a + l / 2), 0.75, z), rot, 1);
+        teil(liste, g, box(l, 0.1, d2 + 0.004, sx * (a + l / 2), 1.51, z), 0x5a3a2a, 1);
+        teil(liste, g, box(l, 0.16, d2, sx * (a + l / 2), 3.02, z), ocker, 1);
+      }
+    }
+    // Weihekreuze unter den Fenstern
+    for (const sx of [-1, 1]) for (const z of fenster) {
+      const x = sx * (g.ix - 0.036), dreh = sx < 0 ? P / 2 : -P / 2;
+      teil(liste, g, new THREE.RingGeometry(0.13, 0.17, 16).rotateY(dreh).translate(x, 2.35, z), 0x9a3a2a, 1);
+      teil(liste, g, box(0.012, 0.24, 0.05, x, 2.35, z), 0x9a3a2a, 1);
+      teil(liste, g, box(0.012, 0.05, 0.24, x, 2.35, z), 0x9a3a2a, 1);
+    }
+    // Steinerne Wandbank an den Längswänden, darauf Plätze zum Sitzen
+    const bankA = -g.iz + 0.2, bankB = g.iz - 1.8;
+    for (const sx of [-1, 1]) {
+      const x = sx * (g.ix - 0.22);
+      teil(liste, g, box(0.44, 0.45, bankB - bankA, x, 0.225, (bankA + bankB) / 2), 'stein', 1.1, platte);
+      koerper(g, x, (bankA + bankB) / 2, 0.22, (bankB - bankA) / 2, -0.3, 0.45);
+      [-3.0, -0.2, 2.6].forEach((z, i) => sitz(g, `kirche-bank-${sx < 0 ? 'n' : 's'}${i}`, x, z, 0, 0.45, sx < 0 ? P / 2 : -P / 2, null, x, z, 0.22));
+    }
+    // Taufstein am Eingang (Nordseite): Fuß und runde Kufe aus Sandstein, darin Wasser
+    const tx = -1.9, tz = Tl / 2 - W - 1.45;
+    teil(liste, g, walze(0.24, 0.3, 0.42, tx, 0.21, tz, 10), sand, 0.95, { eigen: [1.2, 0.4] });
+    teil(liste, g, walze(0.52, 0.42, 0.52, tx, 0.68, tz, 14), sand, 1, { eigen: [2, 0.5] });
+    teil(liste, g, walze(0.44, 0.44, 0.01, tx, 0.9, tz, 14), FARBE.wasser, 1);
+    teil(liste, g, new THREE.TorusGeometry(0.5, 0.03, 4, 16).rotateX(P / 2).translate(tx, 0.82, tz), 0xa89878, 1);
+    koerper(g, tx, tz, 0.52, 0.52, -0.3, 0.95);
+    // Triumphbalken im Bogen, darauf das Triumphkreuz mit geschnitztem, bemaltem Körper
+    const zb = zO + W / 2;
+    teil(liste, g, box(2.8, 0.18, 0.22, 0, 2.7, zb), 'balken', 0.7, { quer: true });
+    teil(liste, g, box(0.11, 1.38, 0.09, 0, 3.48, zb), 'balken', 0.62);
+    teil(liste, g, box(1.0, 0.1, 0.09, 0, 3.78, zb), 'balken', 0.62, { quer: true });
+    const leib = 0xd2b896;
+    teil(liste, g, box(0.15, 0.5, 0.07, 0, 3.38, zb + 0.07), leib, 1);
+    teil(liste, g, new THREE.SphereGeometry(0.075, 8, 6).translate(0, 3.72, zb + 0.08), leib, 1);
+    for (const sx of [-1, 1]) teil(liste, g, box(0.4, 0.06, 0.06, 0, 0, 0).rotateZ(sx * 0.12).translate(sx * 0.27, 3.72, zb + 0.07), leib, 1);
+    teil(liste, g, box(0.13, 0.42, 0.06, 0, 2.98, zb + 0.07), leib, 0.97);
+    teil(liste, g, box(0.17, 0.16, 0.075, 0, 3.12, zb + 0.075), 0xe8e0cc, 1);
+    // Blockaltar im Chor: Stein, Deckplatte (Mensa), Tuch, Vorderbehang, Kreuz und zwei Leuchter
+    const az = zA + W + 0.78, ay = chorY;
+    teil(liste, g, box(1.4, 0.92, 0.82, 0, ay + 0.46, az), 'stein', 1.12, platte);
+    teil(liste, g, box(1.6, 0.1, 0.98, 0, ay + 0.97, az), sand, 1);
+    teil(liste, g, box(1.62, 0.02, 1.0, 0, ay + 1.03, az), 0xeee8d8, 1);
+    teil(liste, g, box(1.3, 0.72, 0.02, 0, ay + 0.6, az + 0.5), 0x8a2a24, 1);
+    teil(liste, g, box(1.3, 0.06, 0.025, 0, ay + 0.96, az + 0.5), ocker, 1);
+    koerper(g, 0, az, 0.8, 0.5, ay - 0.3, ay + 1.05);
+    teil(liste, g, box(0.04, 0.46, 0.04, 0, ay + 1.27, az - 0.25), 0xb08a3a, 1);
+    teil(liste, g, box(0.24, 0.04, 0.04, 0, ay + 1.38, az - 0.25), 0xb08a3a, 1);
+    teil(liste, g, box(0.14, 0.03, 0.1, 0, ay + 1.05, az - 0.25), 0xb08a3a, 1);
+    const flammen = [];
+    for (const sx of [-1, 1]) {
+      teil(liste, g, walze(0.06, 0.08, 0.03, sx * 0.58, ay + 1.055, az - 0.1, 8), 0xb08a3a, 1);
+      teil(liste, g, walze(0.012, 0.018, 0.26, sx * 0.58, ay + 1.2, az - 0.1, 6), 0xb08a3a, 1);
+      teil(liste, g, walze(0.022, 0.022, 0.22, sx * 0.58, ay + 1.44, az - 0.1, 6), 0xf0ead8, 1);
+      const p = welt(g, sx * 0.58, az - 0.1), fl = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.06, 6).translate(0, 0.03, 0), new THREE.MeshBasicMaterial({ color: 0xffd27a }));
+      fl.position.set(p.x, g.y0 + ay + 1.555, p.z); beweglich.add(fl); flammen.push(fl);
+    }
+    g.kerzen = flammen;
+    // Apsis innen: Kalkputz, die Halbkuppel blau ausgemalt mit ockerfarbenem Band (betreten lässt sie sich nicht: die
+    // Ostwand des Turms sperrt den Bogen)
+    const ri = AR - 0.62;
+    teil(liste, g, innenSeite(new THREE.CylinderGeometry(ri, ri, 3.0 - chorY, 14, 1, true, P / 2, P)).translate(0, chorY + (3.0 - chorY) / 2, zA), kalk, 1, { eigen: [2.6, 1.2] });
+    teil(liste, g, innenSeite(new THREE.CylinderGeometry(ri - 0.01, ri - 0.01, 0.16, 14, 1, true, P / 2, P)).translate(0, 2.92, zA), ocker, 1);
+    teil(liste, g, innenSeite(new THREE.SphereGeometry(ri, 14, 6, P, P, 0, P / 2)).translate(0, 3.0, zA), 0x2e3f6a, 1);
+    teil(liste, g, new THREE.CircleGeometry(ri, 14, 0, P).rotateX(-P / 2).translate(0, chorY + 0.001, zA), 'stein', 1.1, platte);
+    // Glockenseil: hängt im Chor aus der Decke (Etappe M6; die Erweiterung „gelaeut“ zeichnet es)
+    const so = welt(g, -1.25, zO - 0.65), st = welt(g, -0.6, zO - 0.65);
+    g.seil = { x: so.x, z: so.z, oben: g.y0 + chorDecke - 0.05, boden: g.y0 + chorY, stand: { x: st.x, z: st.z }, gier: Math.atan2(so.x - st.x, so.z - st.z) };
+
+    const netzI = new THREE.Mesh(mergeGeometries(liste), matInnen);
+    netzI.receiveShadow = true; netzI.name = 'dorf-innen';
+    beweglich.add(netzI);
+    gruppe.add(beweglich);
+    for (const q of liste) q.dispose();
+    // Dach des Saals (First längs), Tür
+    dach(g, 'stein');
+    teil(aussen, g, box(0.12, 0.9, 0.14, 0, g.first + 0.45, west - 0.05), sand, 0.95);
+    teil(aussen, g, box(0.5, 0.12, 0.14, 0, g.first + 0.62, west - 0.05), sand, 0.95);
+    tuer(g);
+    return g;
   }
 
   // Schmiede: Rückwand und Seitenwände, offene Vorderseite, Esse mit Blasebalg, Amboss, Trog
@@ -485,6 +714,20 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     });
     teil(aussen, g, box(0.78, 0.02, 0.28, 1.8, 0.385, -1.4), FARBE.wasser, 1, eg);
     teil(aussen, g, new THREE.ConeGeometry(0.34, 0.26, 7).translate(S.esse.x - 0.45, 0.13, S.esse.z + 0.95), 0x1a1614, 1, eg);
+    // (Etappe M6: Schleifstein mit Kurbel über einem Wassertrog, Bank, Eisenstangen und Hufeisen an der Wand. Die
+    // Schmiede ist überdacht und zählt als drinnen; sie bleibt offen, Ziele darin sind von draußen anwählbar.)
+    const sx = 1.65, sz = 0.95;
+    for (const s of [-1, 1]) teil(aussen, g, box(0.07, 0.66, 0.07, sx, 0.33, sz + s * 0.13), 'balken', 0.8, eg);
+    teil(aussen, g, box(0.56, 0.14, 0.24, sx, 0.07, sz), 'balken', 0.75, { ...eg, quer: true });
+    teil(aussen, g, box(0.48, 0.01, 0.18, sx, 0.145, sz), FARBE.wasser, 1, eg);
+    teil(aussen, g, walze(0.3, 0.3, 0.09, 0, 0, 0, 14).rotateX(P / 2).translate(sx, 0.64, sz), 0xa8987c, 1, eg);
+    teil(aussen, g, walze(0.022, 0.022, 0.42, 0, 0, 0, 6).rotateX(P / 2).translate(sx, 0.64, sz + 0.02), FARBE.eisen, 1, eg);
+    teil(aussen, g, box(0.03, 0.2, 0.03, sx, 0.55, sz + 0.24), FARBE.eisen, 1, eg);
+    teil(aussen, g, walze(0.018, 0.018, 0.14, 0, 0, 0, 6).rotateX(P / 2).translate(sx, 0.46, sz + 0.3), 'balken', 1.05, eg);
+    koerper(g, sx, sz, 0.32, 0.2, -0.3, 0.95);
+    moebel(aussen, g, { art: 'bank', id: 'schmiede-bank', x: -1.55, z: 1.3, dreh: P, l: 1.2 }, 0, gruppe);
+    for (let i = 0; i < 4; i++) teil(aussen, g, box(0.025, 1.3, 0.025, 0, 0, 0).rotateZ(-0.14).translate(-g.b / 2 + g.w + 0.12, 0.64, -0.55 + i * 0.07), FARBE.eisen, 0.9 + 0.1 * (i % 2), eg);
+    for (let i = 0; i < 3; i++) teil(aussen, g, new THREE.TorusGeometry(0.06, 0.012, 4, 8, P * 1.4).rotateZ(-P * 0.2).rotateY(P / 2).translate(-g.b / 2 + g.w + 0.02, 1.5, -0.1 + i * 0.17), FARBE.eisen, 1, eg);
     dach(g, 'bohlen');
     rauchloch(g, S.esse.x);
     const p = welt(g, S.esse.x, S.esse.z), flamme = new THREE.Group();
@@ -663,6 +906,19 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
 
   const gebaeude = D.gebaeude.map(baue);
   D.aussen.forEach(baueAussen);
+  // Türen und Läden je Gebäude (für die Sichtbarkeit der Innenräume)
+  for (const q of objekte.values()) if (q.g && (q.art === 'tuer' || q.art === 'laden')) (q.g.oeffnungen = q.g.oeffnungen || []).push(q);
+  // gemeinsame Netze der Läden und der üblichen Türen (je ein Zeichenaufruf)
+  function gemeinsam(form, lagen, name) {
+    const n = new THREE.InstancedMesh(form, matAussen, Math.max(1, lagen.length));
+    n.count = lagen.length; n.name = name; n.castShadow = true;
+    lagen.forEach((l, i) => { l.updateMatrix(); n.setMatrixAt(i, l.matrix); });
+    n.instanceMatrix.needsUpdate = true; n.computeBoundingSphere();
+    gruppe.add(n);
+    return n;
+  }
+  ladenNetz = gemeinsam(ladenForm(), ladenLagen, 'dorf-laeden');
+  if (tuerForm) tuerNetz = gemeinsam(tuerForm, tuerLagen, 'dorf-tueren');
   const netz = new THREE.Mesh(mergeGeometries(aussen), matAussen);
   netz.name = 'dorf-aussen';
   netz.castShadow = true; netz.receiveShadow = true;
@@ -734,8 +990,13 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
 
   // --- Türen, Läden, Truhen: öffnen und schließen ---
   function stelle(o) {
-    if (o.art === 'tuer') { o.gruppe.rotation.y = o.g.dreh + o.wert * T.winkel; o.sperre.aus = Math.abs(o.wert) > 0.25; }
-    else if (o.art === 'laden') o.gruppe.rotation.y = o.basis - o.wert * K.ladenWinkel;
+    if (o.art === 'tuer') {
+      o.gruppe.rotation.y = o.g.dreh + o.wert * T.winkel; if (o.gruppe2) o.gruppe2.rotation.y = o.g.dreh - o.wert * T.winkel; o.sperre.aus = Math.abs(o.wert) > 0.25;
+      if (o.nr >= 0 && tuerNetz) { o.gruppe.updateMatrix(); tuerNetz.setMatrixAt(o.nr, o.gruppe.matrix); tuerNetz.instanceMatrix.needsUpdate = true; }
+    } else if (o.art === 'laden') {
+      o.gruppe.rotation.y = o.basis - o.wert * K.ladenWinkel;
+      if (ladenNetz) { o.gruppe.updateMatrix(); ladenNetz.setMatrixAt(o.nr, o.gruppe.matrix); ladenNetz.instanceMatrix.needsUpdate = true; }
+    }
     else { o.gruppe.rotation.x = -o.wert * K.truheWinkel; for (const s of o.inhalt) if (s.da) { s.ziel.aktiv = o.wert > 0.6; s.netz.visible = o.wert > 0.15; } }
   }
   function setzeOffen(id, soll, sofort = false) {
@@ -748,12 +1009,20 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   }
 
   // In welchem begehbaren Gebäude liegt der Punkt? (null: im Freien)
+  // (Etappe M6: g.raeume: weitere Räume in Gebäudekoordinaten [x0, x1, z0, z1], etwa Chor und Apsis der Kirche;
+  // die offene Schmiede zählt als überdacht, g.offen: Ziele darin bleiben von draußen anwählbar)
+  // Weitere Innenräume melden Erweiterungen mit registriereInnen an (etwa das Gasthaus): eine Prüfung (x, z) → Haus
+  // (ein festes Objekt mit id) oder null. Sie wird vor den Häusern des Weilers gefragt. (Einbau des Gasthauses, G3)
+  const weitereInnen = [];
+  function registriereInnen(pruefung) { if (typeof pruefung === 'function' && !weitereInnen.includes(pruefung)) weitereInnen.push(pruefung); }
   function innen(x, z) {
+    for (const p of weitereInnen) { const h = p(x, z); if (h) return h; }
     if ((x - M.x) ** 2 + (z - M.z) ** 2 > (D.radius + 6) ** 2) return null;
     for (const g of gebaeude) {
       if (!g.begehbar) continue;
       const l = lokal(g, x, z);
       if (Math.abs(l.x) < g.ix + 0.04 && Math.abs(l.z) < g.iz + 0.04) return g;
+      if (g.raeume) for (const r of g.raeume) if (l.x > r[0] && l.x < r[1] && l.z > r[2] && l.z < r[3]) return g;
     }
     return null;
   }
@@ -855,7 +1124,12 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       return;
     }
     warNah = true; rauch.visible = true;
-    for (const g of gebaeude) if (g.innenGruppe) g.innenGruppe.visible = hyp(o.figur.x - g.wx, o.figur.z - g.wz) < K.innenSicht;
+    // (Etappe M6: Von draußen ist ein Innenraum nur zu sehen, wenn Tür oder ein Laden offen ist oder die Figur dicht am
+    // Haus steht, wo die Kamera durch die Wand blicken kann; das spart Zeichenaufrufe bei zehn begehbaren Gebäuden)
+    for (const g of gebaeude) if (g.innenGruppe) {
+      const d = hyp(o.figur.x - g.wx, o.figur.z - g.wz);
+      g.innenGruppe.visible = d < K.innenSicht && (d < K.innenNah + Math.max(g.b, g.t) / 2 || (g.oeffnungen || []).some((q) => Math.abs(q.wert) > 0.02));
+    }
     // Flammen flackern; die nächsten Feuer erhalten ein Licht
     for (const f of feuer) {
       const t = zeit * K.feuer.flackerTempo + f.versatz;
@@ -903,7 +1177,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   const ankunft = { x: M.x + D.ankunft.x, z: M.z + D.ankunft.z, gier: D.ankunft.gier };
   return {
     gruppe, daten: D, gebaeude, ziele, feuer, rauchloecher, materialien: { aussen: matAussen, innen: matInnen }, netz, schein: scheinNetz, objekte, sachen, sitze, brunnen, ankunft, welt, lokal,
-    innen, trogWasser, trogNah, feuerBei, aktualisiere, setzeOffen, setzeEimer, setzeEimerFrei, kurbelGriff, nimmSache, legeSache, lies, wende,
+    innen, registriereInnen, trogWasser, trogNah, feuerBei, aktualisiere, setzeOffen, setzeEimer, setzeEimerFrei, kurbelGriff, nimmSache, legeSache, lies, wende,
     setzeQualitaet(name) { stufe = K.stufen[name] || K.stufen.mittel; },
     get stufe() { return stufe; },
   };

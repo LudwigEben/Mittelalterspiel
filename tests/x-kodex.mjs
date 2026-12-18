@@ -74,7 +74,9 @@ try {
       kaputt: window.T.e.pruefeAusloeser(),
     };
   });
-  pruefe('Der Kodex hat 40 bis 60 Einträge mit eindeutiger Kennung, in jeder der acht Rubriken mindestens drei', daten.zahl >= 40 && daten.zahl <= 60 && daten.eindeutig && daten.jeRubrik.every((n) => n >= 3), `${daten.zahl} Einträge, je Rubrik ${daten.jeRubrik.join('/')}`);
+  // (Etappe M6: Obergrenze 60 → 90; neu sind die Einträge zu Hausrat, Scheune und Stall und die neun des Gasthauses,
+  // weitere folgen mit Geld, Ruf und Alltag)
+  pruefe('Der Kodex hat 40 bis 90 Einträge mit eindeutiger Kennung, in jeder der acht Rubriken mindestens drei', daten.zahl >= 40 && daten.zahl <= 90 && daten.eindeutig && daten.jeRubrik.every((n) => n >= 3), `${daten.zahl} Einträge, je Rubrik ${daten.jeRubrik.join('/')}`);
   pruefe('Jeder Eintrag hat einen zulässigen Quellenstatus, eine Rubrik, einen Titel und einen Auslöser', !daten.ohneStatus.length && !daten.ohneRubrik.length && !daten.ohneAusloeser.length && !daten.ohneTitel.length, `gesichert/umstritten/Rekonstruktion/erfunden/ungeprüft: ${daten.status.join('/')} ${[...daten.ohneStatus, ...daten.ohneRubrik, ...daten.ohneAusloeser, ...daten.ohneTitel].join(',')}`);
   pruefe('Jeder Eintrag ist kurz (höchstens 60 Wörter samt Abweichung) und kommt ohne Zitate, Titel und Seitenzahlen aus', !daten.zuLang.length && !daten.zitate.length, [...daten.zuLang, ...daten.zitate].join(','));
   pruefe('Der Weiler und seine Bewohner sind als erfunden vermerkt', daten.erfunden);
@@ -98,7 +100,7 @@ try {
     aus.kapelle = window.T.frei('kapelle');
     return aus;
   });
-  pruefe('Nähe: Wer den Weiler erreicht, schaltet den Eintrag frei (als neu markiert, als Ereignis gemeldet); die Kapelle erst an der Kapelle', nah.weiler && nah.neu && nah.gemeldet && !nah.kapelleVor && nah.kapelle);
+  pruefe('Nähe: Wer den Weiler erreicht, schaltet den Eintrag frei (als neu markiert, als Ereignis gemeldet); der Eintrag der Kirche erst an der Kirche', nah.weiler && nah.neu && nah.gemeldet && !nah.kapelleVor && nah.kapelle);
   // Die Meldung erscheint im Spielbild (gezeichnet wird im Testbrowser nur wenige Male je Sekunde)
   await seite.waitForFunction(() => window.T.meldungen().length > 0, null, { timeout: 30000 }).catch(() => {});
   const meld = await z(seite, () => window.T.meldungen());
@@ -177,7 +179,7 @@ try {
     s.setzeFigur(M.x + 0.5, M.z - 9, 0); s.simuliere(0.5);
     return aus;
   });
-  pruefe('Glocke: Die volle Stunde 18 in Hörweite der Kapelle schaltet frei, eine andere Stunde und der Zeitraffer nicht', !mehr.glockeVor && mehr.glocke);
+  pruefe('Glocke: Die volle Stunde 18 in Hörweite der Kirche schaltet frei, eine andere Stunde und der Zeitraffer nicht', !mehr.glockeVor && mehr.glocke);
   pruefe('Ausrüstung: Wer den Waffenrock mit Kreuz anlegt, bekommt den Eintrag dazu (Status „umstritten“)', !mehr.rockVor && !!mehr.traegt && mehr.rock, `trägt: ${mehr.traegt}`);
   pruefe('Ereignisse der Tätigkeiten (E9): Ein entzündetes Lagerfeuer bringt „Feuer schlagen“ (Nachlegen nicht), ein Fang „Angeln“, eine begonnene Partie „Mühle“', !mehr.feuerVor && !mehr.feuerFalsch && mehr.feuer && !mehr.e9Vor && !mehr.muehleFalsch && mehr.e9);
   pruefe('Tiere und Wald: Rotwild in Sichtweite und eine Stelle tief im Wald schalten ihre Einträge frei', !mehr.wildVor && mehr.wild && !mehr.waldVor && mehr.wald, `Wald bei ${mehr.waldOrt}; ${mehr.hirsch}`);
@@ -260,7 +262,7 @@ try {
   });
   await seite.screenshot({ path: `${AUFNAHMEN}/x7-02-kodex-tablet.png` });
   pruefe('Seite „Kodex“ im Menü: acht Rubriken mit Zählern, Gesamtzahl „n von m“', blatt.seite === 'kodex' && blatt.rubriken.length === 8 && blatt.zahlen.every((t) => /^\d+ von \d+$/.test(t)) && blatt.summe.startsWith(`${blatt.frei} von ${blatt.alle}`), `${blatt.summe}; ${blatt.zahlen.join(', ')}`);
-  pruefe('Freigeschaltete Einträge sind mit Quellenstatus lesbar; die Seite öffnet in der Rubrik des jüngsten neuen Eintrags, neue sind markiert', blatt.karten >= 3 && blatt.status.length === blatt.karten && blatt.status.every((t) => /gesichert|umstritten|Rekonstruktion|erfunden|ungeprüft/.test(t)) && blatt.rubrik === 'orte' && blatt.titel.includes('Der Weiler') && blatt.titel.includes('Die Kapelle') && blatt.neu >= 3 && blatt.marken === blatt.neu && blatt.punktBauen && !blatt.punktOrte, blatt.titel.join(', '));
+  pruefe('Freigeschaltete Einträge sind mit Quellenstatus lesbar; die Seite öffnet in der Rubrik des jüngsten neuen Eintrags, neue sind markiert', blatt.karten >= 3 && blatt.status.length === blatt.karten && blatt.status.every((t) => /gesichert|umstritten|Rekonstruktion|erfunden|ungeprüft/.test(t)) && blatt.rubrik === 'orte' && blatt.titel.includes('Der Weiler') && blatt.titel.includes('Die Kirche') && blatt.neu >= 3 && blatt.marken === blatt.neu && blatt.punktBauen && !blatt.punktOrte, blatt.titel.join(', '));
   pruefe('Tablet: breite Tafel, Schrift mindestens 16 Bildpunkte, Rubrikknöpfe mindestens 44 hoch', blatt.breite >= 700 && blatt.schrift >= 16 && blatt.hoehe >= 44, `Tafel ${Math.round(blatt.breite)}, Schrift ${blatt.schrift}, Knopf ${Math.round(blatt.hoehe)}`);
 
   // Rubrik wechseln: verborgene Einträge nur als Zahl; nach dem Ansehen ist nichts mehr als neu markiert
