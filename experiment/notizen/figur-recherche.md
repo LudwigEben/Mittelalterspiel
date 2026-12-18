@@ -97,3 +97,49 @@ Daumen mit zwei Gliedern, um etwa 40° zur Handfläche gedreht.
 | Lage und Größe des Kreuzes auf dem Mantel | nichts gefunden | Spielzugeständnis: klein, linke Brust nahe der Schulter |
 | Ärmelloser Waffenrock über der Rüstung, um Farben oder Wappen zu zeigen | `https://www.worldhistory.org/Medieval_Knight/` | ungeprüft; Datierung ins späte 12. Jh. nicht bestätigt; Kreuz darauf „umstritten“ (Kodex) |
 | Reitsitz mit langen Bügeln | siehe Abschnitt 1 | ungeprüft |
+
+## 7. Kopf der Spielfigur und Bewegung der Dorfbewohner (Mega-Auftrag R4)
+
+Stand 18.12.2026. Fundstellen wie oben nur als Suchauszug gelesen („Trefferauszug“).
+
+### 7.1 Kopf: Soll und Ist
+
+| Lage | Soll | Fundstelle | Ist vor R4 (e79e0ee) | Ist nach R4 |
+| --- | --- | --- | --- | --- |
+| Laufen (4,8 m/s) | Nicken 1–2°, Hub etwa 1 cm, zweimal je Doppelschritt | Vorgabe des Auftrags; Takt 1,4–2,5 Hz und Nicken als Ausgleich zum Hub des Kopfes (Hirasaki u. a. 1999, Exp Brain Res 127, 117–130, `https://link.springer.com/doi/10.1007/s002210050781`, Trefferauszug) | 0,00°, 0,00 cm | 1,74°, 1,01 cm |
+| Sprint (7,7 m/s) | kräftiger als beim Laufen | Vorgabe; Höchstausschlag in allen untersuchten Gangarten unter 20° (Pozzo, Berthoz, Lefort 1990, `https://link.springer.com/doi/10.1007/BF00247595`, Trefferauszug) | 0,00°, 0,00 cm | 3,44°, 2,00 cm |
+| Kurve 90° | Kopf zuerst in die neue Richtung, der Körper folgt; Kopf 0,2–0,6 s vor dem Rumpf, Versatz zur Gehrichtung 20–40° bzw. bis 25° | Springer 2008 (`https://link.springer.com/article/10.1007/s00221-008-1525-3`, nach Grasso u. a. 1996/1998), Imai u. a. 2001 (Trefferauszüge) | Kopf hinter dem Körper (45° nach 0,100 s, Körper 0,083 s), Vorlauf 0,6° | Kopf vor dem Körper (45° nach 0,050 s, Körper 0,083 s), Vorlauf 22,5° |
+| Sattel, Galopp | gedämpft mit dem Gang, nie weiter als der Kopf des Pferdes | Vorgabe | 0,00° | 2,26° (Grenze: halbes Nicken des Pferdekopfs, 5,7°) |
+| Sattel, ohne Galopp | wie oben | Vorgabe | 0,00° | 0,36° |
+
+Messung: `tests/kopfbewegung.mjs` (ebener Weg, Spannweite halbiert; Kurve: Stick nach 1 s Laufen zur Seite). Die
+Figur wendet im Spiel viel schneller als ein Mensch (90° in etwa 0,15 s); der zeitliche Vorlauf des Kopfes ist deshalb
+kürzer als in der Literatur, der Winkel liegt im Soll. Umsetzung: `src/figur/gang.js` (Takt, Nicken, Hub; gemeinsam mit
+den Dorfbewohnern), `src/figur/beine.js` (Vorausdrehen nach Drehrate und Wunschrichtung; im Sattel gedämpfte Feder
+vom Auf und Ab des Sattels, weich begrenzt), Werte in `CONFIG.figurdetail.bewegung.kopf`.
+
+### 7.2 Arbeitsgänge der Dorfbewohner
+
+| Arbeit | Darstellung im Spiel | Fundstelle (Trefferauszug) | Stand |
+| --- | --- | --- | --- |
+| Hacken | Breithacke mit beiden Händen; ausholen über die Schulter, Schlag vor die Füße, zum Körper ziehen | Monatsbilder („Labours of the Months“, in Kalendern des 13. Jh. verbreitet: `https://www.medievalists.net/2022/07/medieval-calendars-labours-months/`) | Bildtradition belegt, Bewegungsfolge ungeprüft |
+| Jäten | nicht eigens dargestellt (der Garten nutzt die Hacke) | – | ungeprüft |
+| Dreschen | Flegel aus Stiel und Klöppel, mit Leder verbunden; Schwung über den Kopf auf die Tenne | Museum of English Rural Life (`https://www.reading.ac.uk/adlib/Details/collect/316`), Wikipedia „Flail (tool)“ (Bild französischer Bauern um 1270) | Gerät belegt, Bewegung ungeprüft |
+| Holz hacken | Beil mit beiden Händen über den Kopf, Schlag auf den Hackklotz | – | ungeprüft (Fachwissen) |
+| Wasser tragen | Eimer seitlich in einer Hand, Arm gestreckt und abgespreizt; der Rumpf neigt zur Gegenseite | Ergonomie einseitiger Lasten (u. a. `https://pmc.ncbi.nlm.nih.gov/articles/PMC4512759`; seitliche Beugung und Ausgleich auf der Gegenseite) | Biomechanik belegt (heutige Studien); historische Trageweise ungeprüft |
+| Schmieden | Hammer rechts, Zange links, Schlag auf den Amboss | Crossley (Hg.), Medieval Industry, 1981 (`https://www.medievalists.net/2011/06/the-medieval-blacksmith-and-his-products/`: Der Schmied hält das Eisen mit der Zange und schmiedet mit Hämmern) | im Grundsatz belegt; Darstellung des 12. Jh. ungeprüft; kein Zuschläger |
+
+### 7.3 Bewohner: Ist und Umsetzung
+
+Ist vor R4 (Bilder `experiment/notizen/mega-bilder/r4-bewohner-vorher.jpg`): Arme als starre Stäbe ohne Ellbogen
+(Schwung ±23°), Beine mit Hüfte und Knie nach einer Sinuskurve, kein Nicken des Kopfes, keine Rumpfneigung im Gang;
+bei der Arbeit kippte der ganze Körper samt Beinen (kein Hüftgelenk), Werkzeuge als Verlängerung des Arms, die zweite
+Hand ohne Griff; Eimer ohne Ausgleich.
+
+Nach R4 (`r4-bewohner-nachher.jpg`, Messung `tests/x-rueckmeldung.mjs`, R4): Hüftgelenk und Ellbogen wie bei den
+Leuten im Gasthaus (`src/figur/gelenke.js`), alle Körperteile als ein Netz mit Knochen (ein Zeichenaufruf statt neun);
+Gang mit den Funktionen der Spielfigur (`src/figur/gang.js`: Becken und Schultern gegenläufig, Armschwung, Nicken)
+und Beinwinkeln nach Abschnitt 1. Gemessen (Knecht): Arm ±19,8°, Ellbogen 8,5°, Hüfte 37,8°, Knie bis 62,3°, Kopf
+±1,4°. Je Person (`src/daten/bewegungen.js`): Die Alte geht mit Hüfte 16,6°, Arm ±8,8° und 9,5° Rumpfneigung, die Magd
+mit 23,4°, ±16,8° und 0,9°. Eimer links: Rumpf 5,4° zur Gegenseite, Arm 11,5° abgespreizt und gestreckt. Arbeiten nach
+Schlüsselhaltungen mit weichen Übergängen; die zweite Hand greift den Stiel (höchstens 7 mm daneben).

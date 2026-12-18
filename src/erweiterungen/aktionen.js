@@ -6,6 +6,7 @@
 // eine Umarmung nehmen nur Vertraute an, und manche haben dann etwas für den Knappen übrig.
 import { HANDSCHLAG, UMARMEN } from '../daten/aktionen.js';
 import { LEUTE } from '../daten/auftraege.js';
+import * as THREE from 'three';
 import { hyp3 } from '../kern/mathe.js';
 
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -35,10 +36,13 @@ export default {
     const fremdeGesten = new Set();
 
     // --- Arm einer Gegenfigur auf einen Punkt der Welt richten (Anteil k); liefert die Lage der Hand ---
+    const SCHULTER = new THREE.Vector3();
     function zielArm(m, arm, px, py, pz, k, aus) {
       const w = m.wurzel, s = w.scale.x, g = w.rotation.y, cg = Math.cos(g), sg = Math.sin(g);
-      const lx = arm.position.x * s, ly = (arm.position.y + m.koerper.position.y) * s, lz = arm.position.z * s;
-      const sx = w.position.x + lx * cg + lz * sg, sy = w.position.y + ly, sz = w.position.z - lx * sg + lz * cg;
+      // (Mega-Auftrag 5.2: Die Arme hängen am Oberkörper mit Hüftgelenk; die Schulter wird in der Welt bestimmt)
+      arm.parent.updateWorldMatrix(true, false);
+      SCHULTER.copy(arm.position); arm.parent.localToWorld(SCHULTER);
+      const sx = SCHULTER.x, sy = SCHULTER.y, sz = SCHULTER.z;
       const dx = px - sx, dy = py - sy, dz = pz - sz;
       const tx = dx * cg - dz * sg, tz = dx * sg + dz * cg, l = hyp3(tx, dy, tz) || 1;
       const nx = tx / l, ny = dy / l, nz = tz / l;

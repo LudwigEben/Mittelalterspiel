@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { klemme, mische, glattstufe, winkelDiff } from '../kern/rauschen.js';
+import { kopfImGang, rumpfImGang, armImGang } from './gang.js';
 import { hyp, hyp3 } from '../kern/mathe.js';
 
 const UNTEN = new THREE.Vector3(0, -1, 0);
@@ -45,6 +46,10 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
   // Etappe F5: Drehung von Becken und Schultergürtel, Antritt (Beschleunigung) für die Neigung im Sprint
   let beckenGier = 0, schulterGier = 0, tempoAlt = 0, antritt = 0;
   const FB = CONFIG.figurdetail.bewegung;
+  // Mega-Auftrag 5.1: Kopf dreht in Kurven voraus; im Sattel federt er mit dem Auf und Ab des Sattels
+  let kopfVoraus = 0, reitY = null, reitVy = 0, reitNick = 0, reitNickV = 0;
+  const RG = { becken: 0, schultern: 0 }, KG = { nick: 0, hub: 0 };
+  const kopfY0 = () => (figur.kopf.userData.y0 !== undefined ? figur.kopf.userData.y0 : figur.kopf.position.y);
   let z = null, lx = 1, lz = 0, schrittlaenge = 0.6, hockeNach = 0, sprintAnteil = 0;
   const H = new THREE.Vector3(), K = new THREE.Vector3(), A = new THREE.Vector3(), T = new THREE.Vector3();
   const n = new THREE.Vector3(), beuge = new THREE.Vector3(), r = new THREE.Vector3();
@@ -514,20 +519,30 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
     const rollen = sw * S.schwimmRollen * Math.cos(2 * Math.PI * (schwimmPhase - 0.8));
     // Becken und Schultergürtel drehen im Gang gegeneinander (Etappe F5): Das Becken folgt dem vorschwingenden Bein,
     // die Schultern drehen gegenläufig mit den Armen; der Kopf hält den Blick geradeaus
-    const gang = bewegt && !imWasser ? klemme(armSchwung / 0.26, 0, 1) * (1 - hockeNach) * (1 - sw) : 0, sP = Math.sin(2 * Math.PI * phase);
-    const ampB = mische(FB.becken[0], FB.becken[1], laufAnteil) + FB.becken[2] * sprintAnteil, ampS = mische(FB.schultern[0], FB.schultern[1], laufAnteil) + FB.schultern[2] * sprintAnteil;
-    beckenGier += (-ampB * sP * gang - beckenGier) * (1 - Math.exp(-dt * 16));
-    schulterGier += (ampS * sP * gang - schulterGier) * (1 - Math.exp(-dt * 16));
+    // (Mega-Auftrag 5.2: die Rechnung steht in src/figur/gang.js und gilt auch für die Dorfbewohner)
+    const gang = bewegt && !imWasser ? klemme(armSchwung / 0.26, 0, 1) * (1 - hockeNach) * (1 - sw) : 0;
+    rumpfImGang(phase, gang, laufAnteil, sprintAnteil, RG);
+    beckenGier += (RG.becken - beckenGier) * (1 - Math.exp(-dt * 16));
+    schulterGier += (RG.schultern - schulterGier) * (1 - Math.exp(-dt * 16));
     figur.rumpf.rotation.y = nach + rollen + beckenGier;
     if (figur.schultergurt) { figur.schultergurt.rotation.y = schulterGier - beckenGier; figur.stoff.setzeDrehung(schulterGier - beckenGier); }
-    // Kopf bleibt aufgerichtet (beim Ducken und Schwimmen nach vorn blicken)
-    figur.kopf.rotation.set(-figur.rumpf.rotation.x * (imWasser ? 0.85 : 0.6), -rollen * 0.8 - schulterGier * 0.85, 0);
+    // Kopf bleibt aufgerichtet (beim Ducken und Schwimmen nach vorn blicken). Mega-Auftrag 5.1: Er nickt und wippt im
+    // Takt der Schritte (kurz nach dem Aufsetzen nach vorn und unten, im Sprint kräftiger) und dreht in Kurven voraus,
+    // der Rumpf folgt (die Verzögerung des Rumpfs, nach, gleicht der Kopf aus)
+    const KP = FB.kopf;
+    kopfImGang(phase, gang, laufAnteil, sprintAnteil, KP, KG);
+    let voraus = imWasser ? 0 : klemme(drehrate * KP.vorausZeit, -KP.vorausMax, KP.vorausMax);
+    if (!imWasser && z.wunschGier !== null && z.wunschGier !== undefined) voraus = klemme(voraus + winkelDiff(z.gier, z.wunschGier) * KP.vorausAnteil, -KP.vorausMax, KP.vorausMax);
+    kopfVoraus += (voraus - kopfVoraus) * (1 - Math.exp(-dt * KP.vorausRate));
+    figur.kopf.rotation.set(-figur.rumpf.rotation.x * (imWasser ? 0.85 : 0.6) + KG.nick, -rollen * 0.8 - schulterGier * 0.85 - nach * (1 - sw) + kopfVoraus, 0);
+    figur.kopf.position.y = kopfY0() - KG.hub;
+    reitY = null;
     const schwungZiel = bewegt ? G.arm : z.amBoden || imWasser ? 0 : 0.3;
     armSchwung += (schwungZiel - armSchwung) * (1 - Math.exp(-dt * 8));
     sprintAnteil += ((bewegt ? klemme((z.tempo - B.laufen) / (B.sprint - B.laufen), 0, 1) : 0) - sprintAnteil) * (1 - Math.exp(-dt * 8));
     for (const a of figur.arme) {
       // (in der Hocke vor dem Sprung holen beide Arme nach hinten aus und schwingen beim Absprung nach vorn)
-      const gehX = a.seite * Math.sin(2 * Math.PI * phase) * armSchwung * (1 - hockeNach) - z.duck * 0.25 + hocke * 0.9 - (hockeNach - hocke) * 0.9;
+      const gehX = armImGang(phase, a.seite, armSchwung) * (1 - hockeNach) - z.duck * 0.25 + hocke * 0.9 - (hockeNach - hocke) * 0.9;
       // (Etappe F5: im Lauf stärker angewinkelt; im Sprint bleibt die Beugung wie bisher)
       const gehE = -(0.18 + laufAnteil * mische(FB.ellbogenLauf, 1, sprintAnteil) * Math.min(1, armSchwung * 2) + S.sprintEllbogen * sprintAnteil) - z.duck * 0.5;
       // Kraul: Zug unter Wasser (Arm von vorn nach unten und hinten), Rückführung über Wasser
@@ -564,7 +579,24 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
     figur.rumpf.rotation.x += (s.neigung - figur.rumpf.rotation.x) * (1 - Math.exp(-dt * 10));
     figur.rumpf.rotation.y = 0;
     if (figur.schultergurt) { figur.schultergurt.rotation.y = 0; figur.stoff.setzeDrehung(0); } beckenGier = 0; schulterGier = 0;
-    figur.kopf.rotation.set(-figur.rumpf.rotation.x * 0.7, 0, 0);
+    // (Mega-Auftrag 5.1: Der Kopf federt gedämpft mit dem Auf und Ab des Sattels, nie stärker als der Pferdekopf nickt)
+    const KR = FB.kopf.reiten, kmax = s.kopfMax !== undefined ? s.kopfMax : 0.03;
+    if (reitY === null || !(dt > 0) || dt > 0.2) { reitY = s.y; reitVy = 0; }
+    else {
+      const vy = (s.y - reitY) / dt, ay = klemme((vy - reitVy) / dt, -80, 80);
+      reitY = s.y; reitVy = vy;
+      for (let i = 0, n = Math.max(1, Math.ceil(dt / 0.01)); i < n; i++) {
+        const h = dt / n, w = KR.feder;
+        reitNickV += (-w * w * reitNick - 2 * KR.daempfung * w * reitNickV + KR.anregung * ay) * h;
+        reitNick += reitNickV * h;
+      }
+    }
+    // (weich begrenzt: nie weiter als kmax; die Feder selbst wird erst beim Doppelten gekappt)
+    if (Math.abs(reitNick) > 2 * kmax) { reitNick = Math.sign(reitNick) * 2 * kmax; reitNickV *= 0.3; }
+    const nick = kmax > 1e-5 ? kmax * Math.tanh(reitNick / kmax) : 0;
+    figur.kopf.rotation.set(-figur.rumpf.rotation.x * 0.7 + nick, 0, 0);
+    figur.kopf.position.y = kopfY0() - (kmax > 1e-5 ? (nick / kmax) * KR.hub : 0);
+    kopfVoraus = 0;
     armSchwung = 0;
     figur.wurzel.updateMatrixWorld(true);
     figur.arme.forEach((a, i) => {
@@ -629,7 +661,7 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
     figur.wurzel.position.copy(k.pos); figur.wurzel.quaternion.copy(k.quat);
     figur.rumpf.position.set(0, 0, 0); figur.rumpf.rotation.set(k.rumpf, 0, 0);
     if (figur.schultergurt) { figur.schultergurt.rotation.y = 0; figur.stoff.setzeDrehung(0); } beckenGier = 0; schulterGier = 0;
-    figur.kopf.rotation.set(k.kopf, 0, 0);
+    figur.kopf.rotation.set(k.kopf, 0, 0); figur.kopf.position.y = kopfY0(); kopfVoraus = 0; reitY = null;
     figur.arme.forEach((a, i) => {
       const w = k.arme[i];
       a.schulter.rotation.set(w.x, 0, a.seite * w.z); a.ellbogen.rotation.x = w.e;

@@ -360,6 +360,8 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
     } else if (z.erschoepft && z.ausdauer >= A.sprintAb) z.erschoepft = false;
 
     // Blickrichtung der Figur: Ego mit der Kamera, sonst in die gewünschte Richtung
+    // (Mega-Auftrag 5.1: Die Wunschrichtung gilt auch dem Kopf, der in Kurven vorausdreht)
+    z.wunschGier = !ego && staerke > 0.05 ? Math.atan2(wx, wz) : null;
     if (ego) z.gier = kameraGier;
     else if (staerke > 0.05) {
       // Bei einer Kehrtwende aus der Bewegung bremst die Figur erst ab und dreht sich dann

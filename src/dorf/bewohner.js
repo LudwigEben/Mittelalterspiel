@@ -5,27 +5,11 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { rohr, fuege, faerbe, kachel, forme, kugel, walze, stoffMaterial } from '../figur/gestalt.js';
 import { hyp } from '../kern/mathe.js';
+import { oberkoerper, baueArm, verschmelze, ARM_L1 } from '../figur/gelenke.js';
+import { erzeugeBewegung } from './bewegung.js';
 
 const HAUT = 0xd8a888, WEISS = 0xffffff, LEINEN = 0xd9d2c0, STROH = 0xc9ad68;
 const winkelDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
-
-// Armhaltung bei der Arbeit (Etappe M8; Winkel um die Schulter, negativ = nach vorn und oben). art: 'hacke' (Feld und
-// Garten), 'beil' (Holz hacken), 'dreschen' (Flegel), 'weben', 'ruehren' (Herd, Mörser); i: 0 rechter, 1 linker Arm
-function armBeiArbeit(art, i, t) {
-  if (art === 'hacke') return -1.15 + 0.55 * Math.sin(t * 2.4);
-  if (art === 'dreschen') return -1.7 + 1.05 * Math.sin(t * 3.1);
-  if (art === 'beil') { if (i) return -0.9; const u = (t / 1.3) % 1; return u < 0.62 ? -0.9 - 1.6 * Math.sin((u / 0.62) * Math.PI * 0.5) : -2.5 + 1.9 * ((u - 0.62) / 0.38) ** 2; }
-  if (art === 'weben') return -1.2 + 0.2 * Math.sin(t * 2.2 + i * Math.PI);
-  if (art === 'ruehren') return i ? -0.65 : -1.05 + 0.14 * Math.sin(t * 4.2);
-  return 0.04 * Math.sin(t + i);
-}
-function rumpfBeiArbeit(art, t) {
-  if (art === 'hacke') return 0.3 + 0.08 * Math.sin(t * 2.4 - 0.6);
-  if (art === 'dreschen') return 0.18;
-  if (art === 'beil') return 0.14;
-  if (art === 'weben' || art === 'ruehren') return 0.1;
-  return 0;
-}
 
 export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) {
   const B = CONFIG.bewohner, M = D.mitte;
@@ -167,8 +151,16 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
   }
 
   const ort = (p) => ({ x: M.x + p[0], z: M.z + p[1] });
+  const bewegung = erzeugeBewegung();
   const liste = D.bewohner.map((d, nr) => {
     const m = baue(d), r = d.routine;
+    // (Mega-Auftrag 5.2: Hüftgelenk und Ellbogen wie die Leute im Gasthaus, src/figur/gelenke.js; danach alle Teile des
+    // Körpers als ein Netz mit Knochen, damit die Gelenke keine weiteren Zeichenaufrufe kosten)
+    m.ober = oberkoerper(m);
+    m.armGelenke = m.arme.map((a, i) => baueArm(a, i === 0 ? -1 : 1, d, material, 'bewohner'));
+    m.ellbogen = m.armGelenke.map((a) => a.ellbogen);
+    m.kopf.userData.y0 = m.kopf.position.y;
+    verschmelze(m, material, 'bewohner');
     const b = {
       id: d.id, rolle: d.rolle, daten: d, modell: m, nr, pos: new THREE.Vector3(), gier: 0, zielGier: 0, tempo: 0, phase: nr * 1.7,
       art: r.art, zustand: 'ruhe', uhr: 1 + nr, weg: null, wegNr: 0, wegRichtung: 1, heim: null, ausweich: 0,
@@ -182,11 +174,17 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
     b.pos.set(b.heim.x, 0, b.heim.z); b.gier = b.zielGier = b.heim.gier;
     b.pos.y = r.art === 'sitzt' ? b.sitzY - 0.92 * m.wurzel.scale.y - 0.02 + 0.1 : gelaende.hoehe(b.pos.x, b.pos.z);
     if (r.art === 'schmied') {
+      // (beim Schlag liegen Unterarm und Stiel fast in einer Linie; der Kopf steht quer dazu)
       const hammer = new THREE.Mesh(fuege([farbig(glatt(new THREE.BoxGeometry(0.035, 0.3, 0.035).translate(0, -0.66, 0)), 0x5a432e), farbig(glatt(new THREE.BoxGeometry(0.07, 0.08, 0.16).translate(0, -0.8, 0)), 0x36363a)]), material);
-      m.arme[0].add(hammer);
+      // (am Unterarm; der Versatz ARM_L1 hält die Form an der bisherigen Stelle der Hand)
+      m.ellbogen[0].add(hammer); hammer.position.y = ARM_L1;
       hammer.name = 'hammer'; b.werkzeug = hammer;     // (Etappe M1: bei Gesten weggelegt)
+      // Zange in der linken Hand (Mega-Auftrag 5.2: der Schmied hält das Werkstück mit der Zange, schlägt rechts)
+      const zange = new THREE.Mesh(fuege([-1, 1].map((s) => farbig(glatt(new THREE.BoxGeometry(0.014, 0.3, 0.016).rotateX(-0.2).translate(s * 0.011, -0.66, 0.03)), 0x303034))), material);
+      m.ellbogen[1].add(zange); zange.name = 'zange'; b.zange = zange;
     } else if (r.art === 'wasser') {
-      m.arme[1].add(b.eimer = new THREE.Mesh(fuege([farbig(glatt(new THREE.CylinderGeometry(0.13, 0.1, 0.22, 9, 1, true).translate(0, -0.72, 0)), 0x7a5a3a), farbig(glatt(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 9).translate(0, -0.82, 0)), 0x5a4230), farbig(glatt(new THREE.TorusGeometry(0.12, 0.008, 4, 10, Math.PI).translate(0, -0.61, 0)), 0x5a4230)]), material));
+      m.ellbogen[1].add(b.eimer = new THREE.Mesh(fuege([farbig(glatt(new THREE.CylinderGeometry(0.13, 0.1, 0.22, 9, 1, true).translate(0, -0.72, 0)), 0x7a5a3a), farbig(glatt(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 9).translate(0, -0.82, 0)), 0x5a4230), farbig(glatt(new THREE.TorusGeometry(0.12, 0.008, 4, 10, Math.PI).translate(0, -0.61, 0)), 0x5a4230)]), material));
+      b.eimer.position.y = ARM_L1;
     }
     b.ziel = { art: 'bewohner', id: d.id, x: b.pos.x, y: b.pos.y, z: b.pos.z, r: B.ansprechWeite, bewohner: b, aktiv: true };
     gruppe.add(m.wurzel);
@@ -280,43 +278,31 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
       b.gier += winkelDiff(b.gier, b.zielGier) * (1 - Math.exp(-dt * 6));
       const geht = b.tempo > 0.1;
       const vorher = Math.floor(b.phase / Math.PI);
-      b.phase += dt * (geht ? 6.2 : 1.1);
+      // (Mega-Auftrag 5.2: Schrittfolge je Person; Ältere gehen langsamer)
+      b.phase += dt * (geht ? 6.2 * bewegung.gangart(b).takt : 1.1);
       // (Etappe M3: je Schritt ein Tritt, für die Fußspuren im Schnee, Matsch und Sand)
       if (geht && Math.floor(b.phase / Math.PI) !== vorher) {
         const seite = Math.floor(b.phase / Math.PI) % 2 ? 1 : -1, c = Math.cos(b.gier), sn = Math.sin(b.gier), q = 0.1 * m.wurzel.scale.x;
         ereignis('tritt', { x: b.pos.x + c * seite * q, y: b.pos.y, z: b.pos.z - sn * seite * q, gier: b.gier, seite, groesse: m.wurzel.scale.x });
       }
-      const s = Math.sin(b.phase), pose = gefuehrt ? b.pose : null;
+      const pose = gefuehrt ? b.pose : null;
       const sitzt = gefuehrt ? pose === 'sitzt' || pose === 'isst' : b.art === 'sitzt', liegt = gefuehrt && pose === 'liegt';
       if (gefuehrt) b.arbeitT = (b.arbeitT || 0) + dt;
-      stelleBeine(m, b.phase, geht, sitzt);
       const zeigt = sprech.bewohner === b ? 1 : 0;
       if (schlagen) { b.schlag += dt / B.hammerSek; if (b.schlag >= 1) { b.schlag -= 1; ereignis('hammer', b.amboss); } }
-      m.arme.forEach((a, i) => {
-        const v = i ? 1 : -1;
-        let ziel = sitzt ? -0.75 : geht ? v * s * 0.4 : 0.04 * Math.sin(b.phase * 0.9 + i);
-        if (!gefuehrt && b.art === 'wasser' && i === 1) ziel = b.zustand === 'ruhe' && b.schoepft ? -1.0 + 0.3 * Math.sin(b.phase * 4) : 0.05;
-        // (Etappe M8: Arbeit, Essen, Liegen)
-        if (liegt) ziel = 0.05;
-        else if (pose === 'arbeitet' && !geht && b.haelt <= 0) ziel = armBeiArbeit(b.arbeit, i, b.arbeitT);
-        else if (pose === 'isst' && i === 0 && b.haelt <= 0) ziel = (b.arbeitT % 4.5) < 0.9 ? -2.1 : -0.75;
-        if (zeigt && i === 1 && !liegt) ziel = -0.6 + 0.15 * Math.sin(b.phase * 3);
-        if (schlagen) {
-          // Hammerschlag: ausholen, zuschlagen (Geräusch beim Auftreffen)
-          const u = b.schlag % 1;
-          if (i === 0) ziel = u < 0.62 ? -0.9 - 1.5 * Math.sin((u / 0.62) * Math.PI * 0.5) : -2.4 + 1.6 * ((u - 0.62) / 0.38) ** 2 * 1.0;
-          else ziel = -0.85;
-          a.rotation.x = ziel;
-        } else a.rotation.x += (ziel - a.rotation.x) * (1 - Math.exp(-dt * 9));
-      });
+      b.kopfGier += ((nah && !liegt ? Math.max(-1.1, Math.min(1.1, winkelDiff(b.gier, Math.atan2(fx, fz)))) : 0) - b.kopfGier) * (1 - Math.exp(-dt * 5));
+      // (Mega-Auftrag 5.2: Haltung und Bewegung aus src/dorf/bewegung.js: Gehen und Tragen mit dem Gang der Spielfigur,
+      // Arbeiten nach Schlüsselhaltungen, Sitzen, Essen, Stehen, Sprechen; weich überblendet)
+      let art = null;
+      if (schlagen) art = 'schmied';
+      else if (pose === 'arbeitet' && !geht && b.haelt <= 0) art = b.arbeit;
+      else if (!gefuehrt && b.art === 'wasser' && b.zustand === 'ruhe' && b.haelt <= 0) art = b.schoepft ? 'schoepfen' : 'giessen';
+      stelle(b);
+      if (b.zange) b.zange.visible = !b.werkzeug || b.werkzeug.visible;
+      bewegung.stelle(b, m, dt, { geht, phase: b.phase, sitzt, liegt, isst: pose === 'isst', art, artT: schlagen ? b.schlag : b.arbeitT, zeigt, traegt: !!(b.eimer && b.eimer.visible), geste: !!b.geste, kopfGier: b.kopfGier });
       // Experiment (Etappe M1): Eine Geste (Hand schütteln, umarmen …) stellt Arme und Haltung, solange sie läuft;
       // gibt sie false zurück, ist sie vorbei
       if (b.geste) { let weiter = false; try { weiter = b.geste(b, m, dt) !== false; } catch (e) { console.error('Geste:', e); } if (!weiter) b.geste = null; }
-      b.kopfGier += ((nah && !liegt ? Math.max(-1.1, Math.min(1.1, winkelDiff(b.gier, Math.atan2(fx, fz)))) : 0) - b.kopfGier) * (1 - Math.exp(-dt * 5));
-      m.kopf.rotation.y = b.kopfGier;
-      m.koerper.position.y = geht ? Math.abs(s) * 0.025 : 0;
-      m.koerper.rotation.x = schlagen ? 0.18 : sitzt ? 0.06 : pose === 'arbeitet' && !geht && b.haelt <= 0 ? rumpfBeiArbeit(b.arbeit, b.arbeitT) : 0;
-      stelle(b);
     }
   }
   // Schiebt die Figur sanft aus den Bewohnern heraus

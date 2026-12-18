@@ -363,8 +363,12 @@ try {
     const rind = liste.find((t) => t.art === 'rind' && t.an && !t.versteckt);
     if (rind) {
       s.setzeFigur(rind.pos.x - 2, rind.pos.z, Math.PI / 2); s.kam.zustand.gier = Math.PI / 2;
-      let naechst = 9; for (let t = 0; t < 2; t += 1 / 30) { s.simuliere(1 / 30, { y: 1, schleichen: true }); naechst = Math.min(naechst, Math.hypot(s.f.pos.x - rind.pos.x, s.f.pos.z - rind.pos.z)); }
-      aus.rind = naechst; aus.rindR = rind.A.radius + s.CONFIG.figur.radius;
+      // (Mega-Auftrag 4.3: Das Rind stößt mit einer Reihe von Kreisen längs des Rumpfs statt mit einem Kreis um die Mitte;
+      // gemessen wird deshalb der Abstand zum nächsten dieser Kreise, die Grenze ist dessen Radius plus der Figur)
+      const kreise = () => rind.A.kreise || [[0, rind.A.radius]];
+      const abstand = () => { const sx = Math.sin(rind.gier), sz = Math.cos(rind.gier); let m = 9; for (const [ab] of kreise()) m = Math.min(m, Math.hypot(s.f.pos.x - (rind.pos.x + sx * ab), s.f.pos.z - (rind.pos.z + sz * ab))); return m; };
+      let naechst = 9; for (let t = 0; t < 2; t += 1 / 30) { s.simuliere(1 / 30, { y: 1, schleichen: true }); naechst = Math.min(naechst, abstand()); }
+      aus.rind = naechst; aus.rindR = kreise()[0][1] + s.CONFIG.figur.radius;
     }
     // Weidetiere über mehrere Stunden (mit Stallgang am Abend und morgens): nie außerhalb des Zauns, außer auf dem Heimweg
     s.setzeFigur(-55, 80, 0); s.simuliere(0.5, {});

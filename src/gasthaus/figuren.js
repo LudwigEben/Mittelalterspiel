@@ -4,44 +4,19 @@
 // können. Die Arme folgen Zielpunkten der Hände mit derselben Rechnung wie die Spielfigur (src/figur/beine.js,
 // greife). Etappe G1: Ruhehaltung; die Abläufe folgen in G2.
 import * as THREE from 'three';
-import { rohr, fuege, faerbe, kugel, stoffMaterial } from '../figur/gestalt.js';
+import { fuege, faerbe, stoffMaterial } from '../figur/gestalt.js';
 import { mitInnenlicht } from './licht.js';
 import * as F from './formen.js';
+import { baueArm as baueArmGemeinsam, greifeArm, oberkoerper } from '../figur/gelenke.js';
 
-const WEISS = 0xffffff, HAUT = 0xd8a888;
-const L1 = 0.25, L2 = 0.285;              // Oberarm, Unterarm bis zur Handmitte (Maße der Bewohnerfigur)
-const dunkler = (hex, f) => new THREE.Color(hex).multiplyScalar(f).getHex();
+const WEISS = 0xffffff;
 const glatt = (geo) => { const uv = geo.attributes.uv; if (uv) for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.27, 0.27); return geo; };
-const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // Gemeinsames Material der Leute (Stoffstruktur wie bei den Bewohnern, Licht wie im Innenraum)
 let material = null;
 export function leuteMaterial() {
   if (!material) material = mitInnenlicht(stoffMaterial(WEISS, 'wolle', { side: THREE.DoubleSide }), 'gasthaus-leute');
   return material;
-}
-
-// Arm mit Ellbogen: ersetzt das Netz des Bewohnerarms (Schultergruppe bleibt)
-function baueArm(a, seite, d, mat) {
-  for (const k of [...a.children]) { a.remove(k); if (k.geometry) k.geometry.dispose(); }
-  const hautF = d.haut || HAUT, aermel = dunkler(d.kleid, 0.9), unten = d.aermel === 'kurz' ? hautF : aermel;
-  const ober = rohr([{ y: 0.026, rx: 0.018 }, { y: 0.012, rx: 0.04 }, { y: -0.03, rx: 0.056 }, { y: -0.2, rx: 0.05 }, { y: -0.262, rx: 0.046 }].map((r) => ({ ...r, farbe: aermel })), 8, { basis: WEISS, deckelA: true });
-  const mo = new THREE.Mesh(fuege([ober]), mat);
-  mo.name = 'gasthaus-leute';
-  a.add(mo);
-  const ellbogen = new THREE.Group();
-  ellbogen.position.y = -L1;
-  a.add(ellbogen);
-  const unter = rohr([{ y: 0.012, rx: 0.046, farbe: unten }, { y: -0.03, rx: 0.046, farbe: unten }, { y: -0.2, rx: 0.039, farbe: unten }, { y: -0.222, rx: 0.028, f: 0.7, farbe: unten }], 8, { basis: WEISS });
-  const gelenk = faerbe(glatt(kugel(0.047, 1, 1, 1, 8, 6)), d.aermel === 'kurz' ? hautF : aermel, WEISS);
-  const hand = faerbe(glatt(kugel(0.045, 0.62, 1.3, 0.9, 8, 6).translate(0, -0.285, 0.004)), hautF, WEISS);
-  const mu = new THREE.Mesh(fuege([unter, gelenk, hand]), mat);
-  mu.name = 'gasthaus-leute';
-  ellbogen.add(mu);
-  const griff = new THREE.Group();
-  griff.position.set(0, -L2, 0.0);
-  ellbogen.add(griff);
-  return { schulter: a, ellbogen, griff, seite, netze: [mo, mu] };
 }
 
 // Gegenstand in der Hand (Lage in einem Rahmen mit y nach oben und z nach vorn, Ursprung in der Handmitte)
@@ -67,47 +42,18 @@ export function erzeugeLeute(K, haus, daten) {
   for (const d of daten) {
     const m = K.bewohner.baueFigur(d);
     m.wurzel.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = false; o.name = 'gasthaus-leute'; } });
-    // Oberkörper mit Gelenk in der Hüfte: Rumpf, Kopf und Arme hängen daran
-    const koerper = m.koerper, ober = new THREE.Group();
-    ober.position.y = 0.92;
-    const rumpf = koerper.children.find((c) => c.isMesh);
-    for (const t of [rumpf, m.kopf, ...m.arme]) { koerper.remove(t); t.position.y -= 0.92; ober.add(t); }
-    koerper.add(ober);
-    const arme = m.arme.map((a, i) => baueArm(a, i === 0 ? -1 : 1, d, mat));
+    // Oberkörper mit Gelenk in der Hüfte: Rumpf, Kopf und Arme hängen daran (src/figur/gelenke.js, Mega-Auftrag 5.2:
+    // gemeinsam mit den Dorfbewohnern)
+    const ober = oberkoerper(m);
+    const arme = m.arme.map((a, i) => baueArmGemeinsam(a, i === 0 ? -1 : 1, d, mat, 'gasthaus-leute'));
     // (gehaltene Dinge: dinge.js; links ist der Arm mit seite +1, also arme[1])
     const p = { id: d.id, daten: d, modell: m, ober, arme, halten: [null, null], gier: 0 };
     gruppe.add(m.wurzel);
     liste.push(p);
   }
 
-  // --- Arm zu einem Punkt (Welt) führen; Rechnung wie greife() in src/figur/beine.js ---
-  const T3 = new THREE.Vector3(), S3 = new THREE.Vector3(), U3 = new THREE.Vector3(), W3 = new THREE.Vector3(), E3 = new THREE.Vector3();
-  const X3 = new THREE.Vector3(), Y3 = new THREE.Vector3(), Z3 = new THREE.Vector3(), F3 = new THREE.Vector3();
-  const basis = new THREE.Matrix4(), qb = new THREE.Quaternion();
-  function greife(p, arm, welt, gewicht = 1) {
-    T3.copy(welt); p.ober.worldToLocal(T3);
-    S3.copy(arm.schulter.position);
-    U3.subVectors(T3, S3);
-    let d = U3.length();
-    if (d < 1e-4) return;
-    U3.multiplyScalar(1 / d);
-    d = klemme(d, Math.abs(L1 - L2) + 0.02, (L1 + L2) * 0.995);
-    const anteil = (L1 * L1 - L2 * L2 + d * d) / (2 * d), hoch = Math.sqrt(Math.max(0, L1 * L1 - anteil * anteil));
-    W3.set(arm.seite * 0.5, -1, -0.6); W3.addScaledVector(U3, -W3.dot(U3));
-    if (W3.lengthSq() < 1e-6) W3.set(arm.seite, 0, 0);
-    W3.normalize();
-    E3.copy(S3).addScaledVector(U3, anteil).addScaledVector(W3, hoch);
-    Y3.subVectors(S3, E3).normalize();
-    F3.copy(S3).addScaledVector(U3, d).sub(E3).normalize();
-    X3.crossVectors(Y3, F3);
-    if (X3.lengthSq() < 1e-8) X3.set(1, 0, 0);
-    X3.normalize();
-    Z3.crossVectors(X3, Y3).normalize();
-    qb.setFromRotationMatrix(basis.makeBasis(X3, Y3, Z3));
-    arm.schulter.quaternion.slerp(qb, gewicht);
-    arm.ellbogen.rotation.set(Math.atan2(-F3.dot(Z3), -F3.dot(Y3)) * gewicht, 0, 0);
-    p.modell.wurzel.updateMatrixWorld(true);
-  }
+  // --- Arm zu einem Punkt (Welt) führen; Rechnung wie greife() in src/figur/beine.js (src/figur/gelenke.js) ---
+  function greife(p, arm, welt, gewicht = 1) { greifeArm(p.ober, arm, welt, gewicht, p.modell.wurzel); }
 
   // --- Ruhehaltung (G1): Lage, Sitzen oder Stehen, Neigung, Hände; Gegenstände bleiben aufrecht ---
   const ziel = new THREE.Vector3(), qw = new THREE.Quaternion(), qa = new THREE.Quaternion(), achse = new THREE.Vector3(0, 1, 0);

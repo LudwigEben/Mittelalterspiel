@@ -173,6 +173,9 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     sitz.spreiz = 1.9; sitz.arm = 1;
     sitz.handGewicht[0] = 0; sitz.handGewicht[1] = 0;
     sitz.wippen = klemme(pferd.animation.wippen * 2.2, -0.2, 0.2);
+    // (Mega-Auftrag 5.1: Der Kopf des Reiters nickt höchstens halb so weit wie der Kopf des Pferdes in dieser Gangart)
+    const KO = P.kopf, schritt = klemme(pz.tempo / 1.2, 0, 1) * Math.max(0, 1 - trab - galopp);
+    sitz.kopfMax = CONFIG.figurdetail.bewegung.kopf.reiten.anteilPferd * (KO.nickenSchritt * schritt + KO.nickenTrab * trab + KO.nickenGalopp * galopp);
     for (let i = 0; i < 2; i++) { sitz.fuss[i].x = buegel[i].x; sitz.fuss[i].y = buegel[i].y + MF.knoechel; sitz.fuss[i].z = buegel[i].z; sitz.fuss[i].neigung = -0.12; sitz.fuss[i].knieHoch = 0; }
   }
 

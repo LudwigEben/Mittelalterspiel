@@ -429,6 +429,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   // Kopf mit Gesicht (Etappe F2: Augen mit Lidern, Brauen, Nase, Lippen, Ohren als feine Gitter, siehe gesicht.js)
   const kopf = new THREE.Group();
   kopf.position.y = oberHoehe + 0.135 * H;
+  kopf.userData.y0 = kopf.position.y;      // (Mega-Auftrag 5.1: Grundlage für das Wippen des Kopfes)
   schultergurt.add(kopf);
   const [kb, kh, kt] = gesicht.kopf;
   const haube = hat('kettenhaube'), helm = hat('helm');

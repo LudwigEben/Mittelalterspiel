@@ -2,13 +2,15 @@
 // Teilschritt: R1 Steuerung und Kamera (Standards, Übernahme älterer Einstellungen, rückwärts, drehen, Rückschwenk
 // nach Bewegung am Stück, Wisch bricht ab, Zoom, Kamerakollision, Dämpfung); R2 Abstand der Stoffschichten je Lage und
 // Grafikstufe (tests/schichten.mjs), Schultern, Waffenrock mit Schlitzen, Mantel beim Reiten, Löffel; R3 Kopffreiheit in
-// allen begehbaren Gebäuden (tests/kopffreiheit.mjs), Kollision mit Pferd, Tieren und Personen.
+// allen begehbaren Gebäuden (tests/kopffreiheit.mjs), Kollision mit Pferd, Tieren und Personen; R4 Kopf der Spielfigur
+// (tests/kopfbewegung.mjs) und Bewegung der Dorfbewohner (Gehen, Tragen, Arbeiten, Übergänge, Zeichenaufrufe).
 // Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4186 node tests/x-rueckmeldung.mjs
 // (nur einzelne Teilschritte: TEIL=R3 oder TEIL=R2,R3)
 import { starteServer, oeffne } from './hilfe.mjs';
 import { messeSchichtenImBrowser } from './schichten.mjs';
 import { EINTRAEGE } from '../src/daten/kodex.js';
 import { messeKopffreiheitImBrowser } from './kopffreiheit.mjs';
+import { messeKopfImBrowser } from './kopfbewegung.mjs';
 
 const ergebnisse = [];
 function pruefe(name, ok, info = '') {
@@ -445,6 +447,150 @@ try {
   pruefe('Personen: Mittelpunktabstand zur Figur mindestens 0,6 m beim Zugehen; danach wird „Ansprechen“ angeboten; Umarmen auf 0,6 m', !personen.fehlt && personen.laeufe === 3 && personen.min >= 0.6 - 0.01 && personen.min < 0.75 && personen.ansprechen === personen.laeufe && personen.umarmen >= 0.6, JSON.stringify(personen));
   pruefe('Keine Konsolenfehler (R3)', r3.fehler.length === 0, r3.fehler.slice(0, 3).join(' | '));
   await r3.browser.close();
+  }
+  // ----- R4 Kopf der Figur und Bewohnerbewegung -----
+  if (teil('R4')) {
+  console.log('\n— R4 Kopf der Figur und Bewohnerbewegung —');
+  const r4 = await oeffne({ breite: 900, hoehe: 640 });
+  const s4 = r4.seite;
+  await s4.click('#s-neu'); await s4.click('#b-start');
+  await s4.waitForFunction(() => window.__spiel.spiel.laeuft, null, { timeout: 60000 });
+  await s4.evaluate(() => { const s = window.__spiel; s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false; s.wetter.halteFest('sonne'); s.qualitaet.setzeModus('mittel'); });
+  // 5.1 Kopf der Spielfigur
+  const kopf = await s4.evaluate(`(${messeKopfImBrowser.toString()})()`);
+  const kfg = await z(s4, () => { const C = window.__spiel.CONFIG; return { anteil: C.figurdetail.bewegung.kopf.reiten.anteilPferd, galopp: C.pferd.kopf.nickenGalopp, schritt: C.pferd.kopf.nickenSchritt, trab: C.pferd.kopf.nickenTrab }; });
+  console.log(`    Kopf: Laufen ${grad(kopf.laufen.nicken)}° / ${(kopf.laufen.hub * 100).toFixed(2)} cm, Sprint ${grad(kopf.sprint.nicken)}° / ${(kopf.sprint.hub * 100).toFixed(2)} cm, Kurve Vorlauf ${grad(kopf.kurve.vorlauf)}° (Kopf auf 45° nach ${f2(kopf.kurve.tKopf)} s, Körper nach ${f2(kopf.kurve.tKoerper)} s), Sattel ohne Galopp ${grad(kopf.trab.nicken)}°, Galopp ${grad(kopf.galopp.nicken)}°`);
+  pruefe('Kopf beim Laufen: Nicken 1 bis 2 Grad, Wippen etwa 1 cm', kopf.laufen.nicken >= 0.0175 && kopf.laufen.nicken <= 0.035 && kopf.laufen.hub >= 0.008 && kopf.laufen.hub <= 0.012, `${grad(kopf.laufen.nicken)}°, ${(kopf.laufen.hub * 100).toFixed(2)} cm`);
+  pruefe('Kopf im Sprint kräftiger (mindestens das 1,5-Fache, höchstens 4 Grad)', kopf.sprint.nicken >= 1.5 * kopf.laufen.nicken && kopf.sprint.nicken <= 0.07 && kopf.sprint.hub > kopf.laufen.hub, `${grad(kopf.sprint.nicken)}°, ${(kopf.sprint.hub * 100).toFixed(2)} cm`);
+  pruefe('Kurve: Der Kopf ist vor dem Körper in der neuen Richtung (10 bis 26 Grad voraus)', kopf.kurve.tKopf !== null && kopf.kurve.tKoerper !== null && kopf.kurve.tKopf < kopf.kurve.tKoerper && kopf.kurve.vorlauf >= 0.17 && kopf.kurve.vorlauf <= 0.455, `Vorlauf ${grad(kopf.kurve.vorlauf)}°, Kopf ${f2(kopf.kurve.tKopf)} s, Körper ${f2(kopf.kurve.tKoerper)} s`);
+  pruefe('Im Sattel schwingt der Kopf gedämpft mit, nie weiter als das halbe Nicken des Pferdekopfs', kopf.galopp.nicken > 0.009 && kopf.galopp.nicken <= kfg.anteil * kfg.galopp + 1e-3 && kopf.trab.nicken <= kfg.anteil * Math.max(kfg.schritt, kfg.trab) + 1e-3, `Galopp ${grad(kopf.galopp.nicken)}° (Grenze ${grad(kfg.anteil * kfg.galopp)}°), ohne Galopp ${grad(kopf.trab.nicken)}°`);
+  // 5.2 Bewohner (die Figur steht dafür in der Dorfmitte: Nur Bewohner in Sichtweite werden bewegt)
+  await z(s4, () => { const s = window.__spiel, M = s.DORF.mitte; s.setzeFigur(M.x + 1, M.z - 2, 0); s.kam.zustand.gier = 0; for (let t = 0; t < 1; t += 0.1) s.simuliere(0.1); });
+  // Aufbau: Hüftgelenk, Ellbogen, alle Körperteile als ein Netz mit Knochen
+  const bau = await z(s4, () => window.__spiel.bewohner.liste.map((b) => {
+    let netze = 0, haut = 0, knochen = 0, gelenke = false;
+    const m = b.modell;
+    m.wurzel.traverse((o) => { if (o.isMesh && o.visible) { netze++; if (o.isSkinnedMesh) { haut++; knochen = o.skeleton.bones.length; gelenke = m.ellbogen.every((e) => o.skeleton.bones.includes(e)) && o.skeleton.bones.includes(m.ober); } } });
+    return { id: b.id, netze, haut, knochen, gelenke };
+  }));
+  pruefe('Bewohner: Hüftgelenk und Ellbogen als Knochen, alle Körperteile als ein Netz (höchstens 3 sichtbare Netze samt Werkzeug und Zange)', bau.every((b) => b.haut === 1 && b.gelenke && b.knochen >= 10 && b.netze <= 3), bau.map((b) => `${b.id} ${b.netze} Netze/${b.knochen} Knochen`).join(', '));
+  // Gehen je Person: Armschwung, Ellbogen, Hüfte, Knie, Rumpf, Kopf
+  const gang = await z(s4, () => {
+    const s = window.__spiel, aus = {};
+    for (const id of ['knecht', 'magd', 'alte']) {
+      const b = s.bewohner.liste.find((q) => q.id === id), m = b.modell;
+      const ziel = { x: b.pos.x + Math.sin(b.gier) * 14, z: b.pos.z + Math.cos(b.gier) * 14 };
+      b.lenkung = () => ziel;
+      for (let t = 0; t < 0.8; t += 1 / 60) s.simuliere(1 / 60);
+      const w = { arm: [9, -9], ell: 0, n: 0, huefte: [9, -9], knie: 0, ober: 0, kopf: [9, -9] };
+      for (let t = 0; t < 1.6; t += 1 / 60) {
+        s.simuliere(1 / 60);
+        const a = m.arme[0].rotation.x; w.arm[0] = Math.min(w.arm[0], a); w.arm[1] = Math.max(w.arm[1], a);
+        w.ell += -m.ellbogen[0].rotation.x; w.n++;
+        const h = -m.beine[0].ober.rotation.x; w.huefte[0] = Math.min(w.huefte[0], h); w.huefte[1] = Math.max(w.huefte[1], h);
+        w.knie = Math.max(w.knie, m.beine[0].unter.rotation.x); w.ober += m.ober.rotation.x;
+        const k = m.kopf.rotation.x + m.ober.rotation.x * 0.6; w.kopf[0] = Math.min(w.kopf[0], k); w.kopf[1] = Math.max(w.kopf[1], k);
+      }
+      b.lenkung = null;
+      aus[id] = { arm: (w.arm[1] - w.arm[0]) / 2, ell: w.ell / w.n, huefte: w.huefte[1] - w.huefte[0], knie: w.knie, ober: w.ober / w.n, kopf: (w.kopf[1] - w.kopf[0]) / 2, tempo: b.tempo };
+    }
+    return aus;
+  });
+  const gz = (g) => `Arm ±${grad(g.arm)}°, Ellbogen ${grad(g.ell)}°, Hüfte ${grad(g.huefte)}°, Knie bis ${grad(g.knie)}°, Rumpf ${grad(g.ober)}°, Kopf ±${grad(g.kopf)}°`;
+  console.log('    Gehen: ' + Object.entries(gang).map(([id, g]) => `${id}: ${gz(g)}`).join(' | '));
+  pruefe('Bewohner gehen mit dem Gang der Spielfigur: Armschwung 8 bis 26 Grad, gebeugter Ellbogen, Hüfte und Knie im Takt, Rumpf leicht vor, Kopf nickt', ['knecht', 'magd'].every((id) => { const g = gang[id]; return g.arm >= 0.14 && g.arm <= 0.45 && g.ell >= 0.08 && g.huefte >= 0.3 && g.knie >= 0.5 && g.ober > 0.01 && g.kopf >= 0.008 && g.kopf <= 0.04; }), `knecht: ${gz(gang.knecht)}`);
+  pruefe('Unterschiede je Person: Die Alte geht mit kürzeren Schritten, weniger Armschwung und vorgeneigt', gang.alte.huefte < gang.magd.huefte && gang.alte.arm < gang.magd.arm && gang.alte.ober > gang.magd.ober + 0.05, `Alte ${gz(gang.alte)} | Magd ${gz(gang.magd)}`);
+  // Tragen: Eimer links, Rumpf neigt zur anderen Seite, Arm gestreckt und abgespreizt
+  const trag = await z(s4, () => {
+    const s = window.__spiel, b = s.bewohner.liste.find((q) => q.id === 'baeuerin1'), m = b.modell;
+    b.eimer.visible = true;
+    const ziel = { x: b.pos.x + Math.sin(b.gier) * 14, z: b.pos.z + Math.cos(b.gier) * 14 };
+    b.lenkung = () => ziel;
+    for (let t = 0; t < 1; t += 1 / 60) s.simuliere(1 / 60);
+    let seite = 0, spreiz = 0, ell = 0, n = 0;
+    for (let t = 0; t < 1.2; t += 1 / 60) { s.simuliere(1 / 60); seite += m.ober.rotation.z; spreiz += m.arme[1].rotation.z; ell += -m.ellbogen[1].rotation.x; n++; }
+    b.lenkung = null;
+    return { seite: seite / n, spreiz: spreiz / n, ell: ell / n };
+  });
+  pruefe('Wasser tragen: Eimer links mit gestrecktem, abgespreiztem Arm, der Rumpf neigt zum Ausgleich zur anderen Seite', trag.seite >= 0.05 && trag.spreiz >= 0.15 && trag.ell < 0.15, `Rumpf ${grad(trag.seite)}° zur Seite, Arm ${grad(trag.spreiz)}° abgespreizt, Ellbogen ${grad(trag.ell)}°`);
+  // Arbeiten: sichtbare Bewegung statt Stehen und Zucken; zweite Hand am Stiel
+  const arbeit = await z(s4, () => {
+    const s = window.__spiel, b = s.bewohner.liste.find((q) => q.id === 'bauer2'), m = b.modell, aus = {};
+    for (const art of ['hacke', 'beil', 'dreschen', 'weben', 'ruehren']) {
+      b.fuehrung = (bb) => { bb.pose = 'arbeitet'; bb.arbeit = art; bb.tempo = 0; return true; };
+      for (let t = 0; t < 1.2; t += 1 / 60) s.simuliere(1 / 60);
+      const w = { arm: [9, -9], ober: [9, -9], griff: 0 };
+      for (let t = 0; t < 2.5; t += 1 / 60) {
+        s.simuliere(1 / 60);
+        const a = m.arme[0].rotation.x, o = m.ober.rotation.x;
+        w.arm[0] = Math.min(w.arm[0], a); w.arm[1] = Math.max(w.arm[1], a); w.ober[0] = Math.min(w.ober[0], o); w.ober[1] = Math.max(w.ober[1], o);
+        if (b.bw && b.bw.griffAbstand !== null && b.bw.griffAbstand !== undefined) w.griff = Math.max(w.griff, b.bw.griffAbstand);
+      }
+      aus[art] = { arm: w.arm[1] - w.arm[0], ober: w.ober[1] - w.ober[0], griff: w.griff };
+    }
+    b.fuehrung = undefined; b.pose = null; b.arbeit = null;
+    for (let t = 0; t < 1; t += 1 / 60) s.simuliere(1 / 60);
+    return aus;
+  });
+  console.log('    Arbeiten: ' + Object.entries(arbeit).map(([art, w]) => `${art} Schulter ${grad(w.arm)}°, Rumpf ${grad(w.ober)}°${w.griff ? `, zweite Hand ${(w.griff * 1000).toFixed(1)} mm` : ''}`).join(' | '));
+  pruefe('Arbeiten mit Schwung: Hacke, Beil und Flegel über mindestens 70 Grad der Schulter und 15 Grad des Rumpfs', ['hacke', 'beil', 'dreschen'].every((a) => arbeit[a].arm >= 1.2 && arbeit[a].ober >= 0.26), ['hacke', 'beil', 'dreschen'].map((a) => `${a} ${grad(arbeit[a].arm)}°/${grad(arbeit[a].ober)}°`).join(', '));
+  pruefe('Weben und Rühren mit sichtbarer Bewegung (Schulter mindestens 10 Grad)', arbeit.weben.arm >= 0.17 && arbeit.ruehren.arm >= 0.17, `Weben ${grad(arbeit.weben.arm)}°, Rühren ${grad(arbeit.ruehren.arm)}°`);
+  pruefe('Zweite Hand am Stiel von Hacke, Beil und Flegel (höchstens 2 cm daneben)', ['hacke', 'beil', 'dreschen'].every((a) => arbeit[a].griff > 0 && arbeit[a].griff <= 0.02), ['hacke', 'beil', 'dreschen'].map((a) => `${a} ${(arbeit[a].griff * 1000).toFixed(1)} mm`).join(', '));
+  // Schmied: Der Schlag klingt, wenn der Hammer auf dem Amboss ist
+  const schmied = await z(s4, () => {
+    const s = window.__spiel, b = s.bewohner.liste.find((q) => q.id === 'schmied'), m = b.modell, aus = [];
+    let alt = b.schlag;
+    for (let t = 0; t < 6; t += 1 / 60) { s.simuliere(1 / 60); if (b.schlag < alt) aus.push(m.arme[0].rotation.x); alt = b.schlag; }
+    return aus;
+  });
+  pruefe('Schmied: Beim Klang des Hammers ist der Arm in der Schlaghaltung (höchstens 9 Grad daneben)', schmied.length >= 3 && schmied.every((a) => Math.abs(a - -0.95) <= 0.16), `${schmied.length} Schläge, Schulter ${schmied.map((a) => grad(a)).join(', ')}°`);
+  // Übergänge: Gehen → Arbeit → Stehen ohne Sprung in den Gelenken
+  const ueber = await z(s4, () => {
+    const s = window.__spiel, b = s.bewohner.liste.find((q) => q.id === 'knecht'), m = b.modell;
+    // (Gelenke mit einer Achse als Winkel; Ellbogen und Hände als Wege im Raum der Figur, denn die Drehung eines fast
+    // gestreckten Arms um die eigene Achse sieht man nicht; Grenze 0,2 rad bzw. 0,12 m je Bild)
+    const V = s.f.pos.constructor, p = new V();
+    const werte = () => {
+      const w = [m.ellbogen[0].rotation.x, m.ellbogen[1].rotation.x, m.ober.rotation.x, m.ober.rotation.y, m.ober.rotation.z, m.beine[0].ober.rotation.x, m.beine[1].ober.rotation.x, m.beine[0].unter.rotation.x, m.beine[1].unter.rotation.x, m.kopf.rotation.x, m.kopf.rotation.y, m.koerper.position.y * 5];
+      m.wurzel.updateMatrixWorld(true);
+      for (const g of [m.armGelenke[0].ellbogen, m.armGelenke[1].ellbogen, m.armGelenke[0].griff, m.armGelenke[1].griff]) { g.getWorldPosition(p); m.wurzel.worldToLocal(p); w.push(p.x / 0.6, p.y / 0.6, p.z / 0.6); }
+      return w;
+    };
+    const namen = ['Ellbogen rechts', 'Ellbogen links', 'Rumpf vor', 'Rumpf Drehung', 'Rumpf Seite', 'Hüfte rechts', 'Hüfte links', 'Knie rechts', 'Knie links', 'Kopf Nicken', 'Kopf Drehung', 'Hub', ...['Ellbogen r', 'Ellbogen l', 'Hand r', 'Hand l'].flatMap((n) => [`${n} x`, `${n} y`, `${n} z`])];
+    let alt = werte(), groesst = 0, wo = '';
+    const schritt = (sek, name) => {
+      for (let t = 0; t < sek; t += 1 / 60) {
+        s.simuliere(1 / 60);
+        const w = werte();
+        for (let i = 0; i < w.length; i++) { const d = Math.abs(w[i] - alt[i]); if (d > groesst) { groesst = d; wo = `${name}, ${namen[i]} bei ${t.toFixed(3)} s (u ${b.bw ? b.bw.u.toFixed(2) : '-'}, Arbeit ${b.bw ? b.bw.w.arbeit.toFixed(2) : '-'})`; } }
+        alt = w;
+      }
+    };
+    const ziel = { x: b.pos.x + Math.sin(b.gier) * 14, z: b.pos.z + Math.cos(b.gier) * 14 };
+    // (geprüft werden die ersten 0,6 s nach jedem Wechsel; dazwischen läuft die Arbeit mit ihrem eigenen Schwung)
+    b.lenkung = () => ziel; schritt(1.2, 'gehen');
+    b.lenkung = null; b.fuehrung = (bb) => { bb.pose = 'arbeitet'; bb.arbeit = 'hacke'; bb.tempo = 0; return true; }; schritt(0.6, 'zur Arbeit');
+    const imWechsel = { groesst, wo }; groesst = 0; schritt(1.4, 'Arbeit'); const arbeit = groesst; groesst = imWechsel.groesst;
+    b.fuehrung = (bb) => { bb.pose = null; bb.arbeit = null; bb.tempo = 0; return true; }; schritt(0.6, 'zum Stehen');
+    b.fuehrung = undefined;
+    return { groesst: Math.max(groesst, imWechsel.groesst), wo: groesst > imWechsel.groesst ? wo : imWechsel.wo, arbeit };
+  });
+  pruefe('Übergänge Gehen → Arbeit → Stehen weich (in den ersten 0,6 s nach dem Wechsel kein Gelenk mehr als 0,2 rad, keine Hand und kein Ellbogen mehr als 0,12 m je Bild bei 60 Bildern je Sekunde)', ueber.groesst <= 0.2, `größter Schritt ${f2(ueber.groesst)} (rad bzw. Weg/0,6 m; ${ueber.wo}); im Schwung der Arbeit selbst bis ${f2(ueber.arbeit)}`);
+  // Sitzen am Feuer und Sprechen
+  const ruhe = await z(s4, () => {
+    const s = window.__spiel, aus = {}, b = s.bewohner.liste.find((q) => q.id === 'bauer1'), m = b.modell;
+    for (let t = 0; t < 0.5; t += 1 / 60) s.simuliere(1 / 60);
+    aus.huefte = -m.beine[0].ober.rotation.x; aus.knie = m.beine[0].unter.rotation.x; aus.hand = m.arme[0].rotation.x;
+    const a = s.bewohner.liste.find((q) => q.id === 'alte');
+    s.bewohner.sprich(a);
+    let arm = 0;
+    for (let t = 0; t < 1.2; t += 1 / 60) { s.simuliere(1 / 60); arm = Math.min(arm, a.modell.arme[1].rotation.x); }
+    aus.sprechen = arm;
+    return aus;
+  });
+  pruefe('Sitzen am Feuer (Hüfte und Knie gebeugt, Hände auf den Oberschenkeln); beim Sprechen erklärt eine Hand', Math.abs(ruhe.huefte - 1.5) < 0.1 && Math.abs(ruhe.knie - 1.45) < 0.1 && ruhe.hand < -0.3 && ruhe.sprechen < -0.3, JSON.stringify(Object.fromEntries(Object.entries(ruhe).map(([k, v]) => [k, +v.toFixed(2)]))));
+  pruefe('Keine Konsolenfehler (R4)', r4.fehler.length === 0, r4.fehler.slice(0, 3).join(' | '));
+  await r4.browser.close();
   }
 } catch (f) {
   abbruch = f;

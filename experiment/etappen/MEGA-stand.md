@@ -80,11 +80,32 @@ fortgeschrieben, damit der Lauf nach einem Sitzungsende ohne Verlust weitergehen
   Ergebnis `tests/x-rueckmeldung.mjs` (R3): 18 von 18 (Pferd 0,760 m bei Summe 0,760 m in 5 Anläufen; Rind 0,56,
   Schaf 0,45, Schwein 0,45, Hund 0,46 m Abstand zur Rumpflinie je 3 Anläufe; Personen 0,600 m, „Ansprechen“ danach in
   3 von 3 Anläufen). Bilder: `experiment/notizen/mega-bilder/r3-innen.jpg`, `r3-personen.jpg` (größte Figur 1,95 m).
-  Angepasste ältere Prüfungen: `tests/stufe4a.mjs` Leiter, Höhe des Obergeschosses aus den Daten statt fest 2,4 m.
+  Angepasste ältere Prüfungen: `tests/stufe4a.mjs` Leiter, Höhe des Obergeschosses aus den Daten statt fest 2,4 m;
+  `tests/x-fehler.mjs` „Wer gegen ein Rind läuft, bleibt davor“: Abstand zum nächsten Kreis längs des Rumpfs statt
+  zur Mitte (4.3; vorher ein Kreis von 0,6 m um die Mitte, jetzt 0,36 m-Kreise längs des Körpers).
+
+- R4 Kopf der Figur und Bewohnerbewegung: 5.1 Kopf (Soll und Ist in `experiment/notizen/figur-recherche.md`,
+  Abschnitt 7): Nicken und Wippen im Schritttakt (Laufen 1,74° und 1,01 cm, Sprint 3,44° und 2,00 cm; vorher 0),
+  Vorausdrehen in Kurven (Kopf 22,5° vor dem Körper und früher in der neuen Richtung; vorher hinter dem Rumpf), im
+  Sattel gedämpfte Feder vom Auf und Ab des Sattels (Galopp 2,26°, weich begrenzt auf das halbe Nicken des Pferdekopfs).
+  5.2 Bewohner: Ist-Bilder `experiment/notizen/mega-bilder/r4-bewohner-vorher.jpg`, Recherche der Arbeitsgänge mit
+  Quellenstatus (Abschnitt 7.2 der Notiz). Gehen und Tragen mit dem Gang der Spielfigur (`src/figur/gang.js`, auch
+  von `beine.js` genutzt): Beinwinkel nach der Recherche, Armschwung, Becken und Schultern gegenläufig, Nicken; je
+  Person Gangart aus Alter, Statur und Kleid (`src/daten/bewegungen.js`); Eimer links mit Ausgleich des Rumpfs.
+  Arbeiten (Hacke, Beil, Flegel, Webstuhl, Rühren, Schmieden, Schöpfen, Ausgießen) nach Schlüsselhaltungen als Daten,
+  weich überblendet; die zweite Hand greift den Stiel. Dazu Hüftgelenk und Ellbogen wie bei den Leuten im Gasthaus
+  (`src/figur/gelenke.js`, vom Gasthaus mitgenutzt) und alle Körperteile eines Bewohners als ein Netz mit Knochen:
+  Zeichenaufrufe der acht Bewohner 64 → 8 (dazu Werkzeug), Dreiecke 16 716 → 18 252. Zahl und Sichtweite unverändert.
+  Ergebnis `tests/x-rueckmeldung.mjs` (R4): 15 von 15 (Gang Knecht: Arm ±19,8°, Ellbogen 8,5°, Hüfte 37,8°, Knie bis
+  62,3°, Kopf ±1,4°; Alte kürzer, weniger Schwung, 9,5° vorgeneigt; Eimer: Rumpf 5,4° zur Gegenseite; Hacke, Beil,
+  Flegel: Schulter 103–119°, Rumpf 22–29°, zweite Hand höchstens 7 mm daneben; Schmied beim Klang in der
+  Schlaghaltung; Übergänge höchstens 0,15 rad bzw. 9 cm je Bild). Bilder: `r4-bewohner-vorher.jpg`,
+  `r4-bewohner-nachher.jpg`. Kodex: neuer Eintrag „Arbeit auf Feld und Tenne“ (ungeprüft, bei der Scheune).
+  Ältere Tests nach R4: x-figur-f (die zwei aus R2 bekannten), x-bedienung, x-alltag, x-auftraege, x-figuren,
+  x-taetigkeiten, x-kodex, stufe1b, stufe4a, x-fehler grün.
 
 ## Offen (Reihenfolge nach 0.4)
 
-R4 Kopf und Bewohnerbewegung ·
 R5 Brunnen und Ablegen · R6 Pferd führen, lenken, rückwärts · R7 Gelände, Wasser, Wege, Linie · R8 Bewohner aus dem
 Figurbau · N1 Herbstlaub · N2 Regen, Pfützen, Matsch, Ton · N3 Dorfkirche und Pfarrer · N4 Getreide mit Schneise ·
 N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
@@ -130,6 +151,13 @@ N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stad
   Die Leute im Gasthaus und die Flüssigkeit in Bechern zählen nicht als Decke.
 - R3 Flache Decken bleiben (sie halten die Kamera im Raum); statt offener Dachräume genügen 10 cm mehr Wandhöhe.
 - R3 Tiere: Sie bleiben beim Anstoßen weich (treten weiter wie bisher zur Seite); der Test hält sie dafür kurz an.
+- R4 „Nie über den Kopf des Pferdes hinaus“ (5.1) gelesen als: Der Kopf des Reiters nickt nie weiter als der Kopf des
+  Pferdes; gewählt: höchstens die Hälfte (Galopp 5,7°, Schritt 2,4°, Trab 1,3°), weich begrenzt.
+- R4 Bewohner mit Gelenken bleiben bis R8 die einfachen Figuren; Gang und Haltungen sind so geschrieben, dass R8 sie für
+  den Figurbau übernehmen kann (Gelenkwerte statt Netzteile). Das Netz mit Knochen hält die Zeichenaufrufe trotz der
+  neuen Gelenke unter dem bisherigen Rahmen. Kinder, Räuber und Hirte bleiben ohne Änderung (eigene Abläufe).
+- R4 Werkzeug mit zwei Händen: Es hängt am rechten Unterarm, der dafür zur Körpermitte geführt und nach innen gedreht
+  wird; die linke Hand greift per Armrechnung an den Stiel (stetige Ellbogenebene, beim Lösen des Griffs gebremst).
 
 ## Offene Fragen
 

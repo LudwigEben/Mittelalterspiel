@@ -139,6 +139,13 @@ export const EINTRAEGE = [
 
   // ------------------------------------------------------------------ Alltag
   {
+    // (Mega-Auftrag 5.2: Bewegungen der Dorfbewohner)
+    id: 'feldarbeit', titel: 'Arbeit auf Feld und Tenne', rubrik: 'alltag', status: 'ungeprueft',
+    text: 'Gehackt wird mit der Breithacke, gedroschen auf der Tenne mit dem Flegel aus Stiel und Klöppel. Holz spaltet man mit beiden Händen am Beil, Wasser trägt man im Eimer an der Seite. Der Schmied hält das Eisen mit der Zange und schlägt mit dem Hammer.',
+    abweichung: 'Die Geräte sind belegt, etwa auf Monatsbildern; die Bewegungen im Spiel sind nachgestellt.',
+    ausloeser: { art: 'nahe', geb: 'scheune', r: 9 },
+  },
+  {
     id: 'knappe', titel: 'Der Knappe', rubrik: 'alltag', status: 'ungeprueft',
     text: 'Sie sind Knappe: Sohn aus ritterbürtigem Haus oder aus einer Familie von Dienstleuten, im Dienst eines Herrn. Dort lernt man reiten, die Waffen führen, das Pferd versorgen und sich zu benehmen. Die Figur selbst ist erfunden.',
     abweichung: 'Dass ein Knappe im Weiler gegen Pfennige Holz und Wasser trägt, dient dem Spiel; für seinen Stand wäre das ungewöhnlich.',
