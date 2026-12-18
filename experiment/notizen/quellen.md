@@ -78,6 +78,21 @@ Erzeugung kostet Guthaben, und die echten Aufnahmen oben decken den Bedarf.
   Sitzung nicht nutzbar (nur das eigene Repository), andere Notenarchive sind nicht erreichbar.
 - Schriften: `@fontsource/vollkorn` und `@fontsource/uncial-antiqua` (SIL OFL 1.1, Lizenztext im Paket).
 
+## Etappe F: Figur (Bewegung, Stoff, Gesicht, Hand, Kleidung)
+
+Nur Suchauszüge, keine Seite geöffnet (außerhalb der Netzfreigabe); Einzelheiten und Verwendung in
+`experiment/notizen/figur-recherche.md`.
+- Gangbild: `https://medicine.missouri.edu/sites/default/files/pm-r/Normal_Gait.pdf`, `https://pmc.ncbi.nlm.nih.gov/articles/PMC555760/table/T3`,
+  `https://pubmed.ncbi.nlm.nih.gov/11840116/`, `https://www.physio-pedia.com/Running_Biomechanics`.
+- Sprint: Wikipedia „Biomechanics of sprint running“, `https://eprints.leedsbeckett.ac.uk/id/eprint/7810/1/KinematicFactorsAssociatedWithStartPerformanceInWorldClassMaleAM-WALKER.pdf`.
+- Atmen und Blinzeln: `https://www.meddean.luc.edu/lumen/MedEd/medicine/pulmonar/apd/pp.htm`, `https://my.clevelandclinic.org/health/body/blinking`.
+- Stoff: `https://www.academia.edu/114764739/Position_based_dynamics`, Arm-Blog „Clothing simulation to mobile“.
+- Gesicht: `https://head-face-med.biomedcentral.com/articles/10.1186/s13005-015-0064-y`, `https://lifedrawing.academy/life-drawing-academy-news/51-portrait-drawing-rules`.
+- Hand: `https://synapse.koreamed.org/articles/1516087497`, `https://apps.dtic.mil/sti/pdfs/ADA244533.pdf`.
+- Deutscher Orden und Waffenrock: `https://www.tu-chemnitz.de/monsax/klosterleben/kl_orden/or_deutsch.html`,
+  `https://www.worldhistory.org/trans/de/1-17154/deutschritter/`, `https://www.worldhistory.org/Medieval_Knight/`.
+- Reitsitz: `https://kpu.pressbooks.pub/ancientandmedievalworld/chapter/the-pictorial-evidence/`.
+
 ## Noch nicht erkundet
 
 Weltliche Musik der Zeit als Notenfolgen (Palästinalied u. a.), gemeinfreier

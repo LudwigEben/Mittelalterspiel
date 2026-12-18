@@ -26,6 +26,8 @@ const BILDER = {
   'ritter-vorn': { kleid: 'ritter', a: 2.7, h: 0.95, w: 0.3 },
   'ritter-hinten': { kleid: 'ritter', a: 2.7, h: 0.95, w: 2.7 },
   'ritter-kopf': { kleid: 'ritter', a: 0.8, h: 1.62, w: 0.5 },
+  // (Etappe F: Ergänzungen für die Vergleichsbilder)
+  'ritter-seite': { kleid: 'ritter', a: 2.7, h: 0.95, w: 1.57 },
   lauf: { kleid: 'reise', a: 3.0, h: 0.95, w: 1.2, sim: [1.2, { y: 1 }] },
   sprint: { kleid: 'knappe', a: 3.0, h: 0.95, w: 1.9, sim: [1.6, { y: 1, sprint: true }] },
   schleichen: { kleid: 'reise', a: 2.8, h: 0.8, w: 1.0, sim: [1.2, { y: 1, schleichen: true }] },
@@ -37,6 +39,7 @@ const BILDER = {
   sattel: { kleid: 'ritter', was: 'pferd', reitet: true, a: 4.8, h: 1.5, w: 1.25 },
   schritt: { kleid: 'knappe', was: 'pferd', reitet: true, a: 4.8, h: 1.4, w: 1.4, sim: [2.0, { y: 0.4 }] },
   galopp: { kleid: 'reise', was: 'pferd', reitet: true, a: 5.2, h: 1.4, w: 1.9, sim: [3.2, { y: 1, sprint: true }] },
+  'galopp-hinten': { kleid: 'reise', was: 'pferd', reitet: true, a: 5.2, h: 1.5, w: 3.0, sim: [3.2, { y: 1, sprint: true }] },
   schmied: { was: 'bewohner:schmied', a: 2.8, h: 1.0, w: 0.5 },
   baeuerin: { was: 'bewohner:baeuerin2', a: 2.8, h: 1.0, w: 0.4 },
   alte: { was: 'bewohner:alte', a: 2.6, h: 1.0, w: -0.5 },

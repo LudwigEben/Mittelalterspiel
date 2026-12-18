@@ -41,6 +41,7 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | M8 | Alltag, Minispiele, Überraschungen | Tagesabläufe, Hirte, Kinder, Glocke, Bogenschießen, Einfälle (kein Würfelspiel) | fertig (0.12.0) |
 | M9 | Dichter Wald | Dickicht, Axt, Verstecke des Wilds, Rehe | fertig (0.13.0) |
 | M10 | Abschluss | Testlauf, Nachweise, Kodex, Unterlagen, Schlussbericht | fertig (0.14.0) |
+| F | Figur: Gestalt, Kleidung, Bewegung | Körperbau, Gesicht und Haare, Hände mit Fingern, Standardausstattung (Kreuzritter), Körper- und Stoffbewegung (Auftrag F) | offen |
 
 ## Stand nach dem Weiterbau (Etappen M0 bis M10)
 
