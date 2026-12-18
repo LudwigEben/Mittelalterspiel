@@ -732,7 +732,7 @@ export default {
         const traegt = hat('wassereimer') > 0 || hat('eimer') > 0, hand = K.figur && K.figur.hand;
         if (hand && eimer.parent !== hand && traegt) hand.add(eimer);
         if (eimer.visible !== traegt) eimer.visible = traegt;
-        if (traegt) { wasser.visible = hat('wassereimer') > 0; K.figur.greifeMit('rechts', 'faust'); }
+        if (traegt) { wasser.visible = hat('wassereimer') > 0; K.figur.greifeMit('rechts', 'faust', { d: 0.016 }); }   // (Etappe F3: Bügel des Eimers)
       },
       neu() { z = frisch(); schliesse(); tritte = []; hudAlt = null; faerbeBaeume(); },
       // (v 2 seit Etappe M7: Ruf auf der Skala −10 … +10)

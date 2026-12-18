@@ -869,8 +869,9 @@ async function baue() {
     wald.aktualisiere(kam.kamera.position, stufe.sichtweite);
     // Rock und Mantel folgen den Beinen; Handformen des Greifsystems (Etappe M3: beim Reiten halten beide Hände die Zügel)
     figur.stoff.aktualisiere(echtDt);
-    if (rz.zustand === 'reitet') { figur.greifeMit('rechts', 'faust'); figur.greifeMit('links', 'faust'); }
-    figur.wendeGriffAn(aktiv);   // (in der Pause bleiben die Handformen, wie sie sind)
+    // (Etappe F3: Zügelgriff, die Faust mit dem Daumen oben; die Zügel enden wie bisher am Haltepunkt)
+    if (rz.zustand === 'reitet') { figur.greifeMit('rechts', 'zuegel'); figur.greifeMit('links', 'zuegel'); }
+    figur.wendeGriffAn(aktiv, dt);   // (in der Pause bleiben die Handformen, wie sie sind)
     renderer.render(szene, kam.kamera);
     if (!startZeit.erstesBild) { startZeit.erstesBild = performance.now() / 1000; zeitmarke('erstes Bild'); }
     if (ersterBildRuf) { const r = ersterBildRuf; ersterBildRuf = null; r(); }

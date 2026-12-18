@@ -36,9 +36,9 @@ const BAU = {
     stab([0, 0.045, 0], [0.056, 0.058, 0], 0.0085, TON_DUNKEL, 5), stab([0, -0.045, 0], [0.05, -0.062, 0], 0.0085, TON_DUNKEL, 5),
   ],
   // Becher (ohne Henkel): in der hohlen Hand, die ihn seitlich umschließt
-  becher: () => [farbig(new THREE.LatheGeometry([[0, -0.045], [0.032, -0.045], [0.04, 0.045], [0.036, 0.045]].map(([x, y]) => new THREE.Vector2(x, y)), 9).translate(0.0, 0.004, 0), HOLZ_HELL)],
+  becher: () => [farbig(new THREE.LatheGeometry([[0, -0.045], [0.032, -0.045], [0.04, 0.045], [0.036, 0.045]].map(([x, y]) => new THREE.Vector2(x, y)), 9).translate(0.012, 0.004, 0), HOLZ_HELL)],
   brot: () => [farbig(new THREE.SphereGeometry(0.075, 9, 6).scale(0.95, 0.7, 1.2).translate(0.02, 0.0, 0), 0xb27a3c)],
-  apfel: () => [farbig(new THREE.SphereGeometry(0.038, 8, 6), 0xb03a2a), stab([0, 0.034, 0], [0.004, 0.054, 0], 0.004, 0x4a3a20, 4)],
+  apfel: () => [farbig(new THREE.SphereGeometry(0.038, 8, 6).translate(0.012, 0, 0), 0xb03a2a), stab([0.012, 0.034, 0], [0.016, 0.054, 0], 0.004, 0x4a3a20, 4)],
   // Holzscheit: in der hohlen Hand, waagrecht in Gehrichtung (Haltung 'haengen')
   holzscheit: () => [farbig(walze(0.042, 0.046, 0.42, 7).rotateX(Math.PI / 2).translate(0.012, 0, 0.05), HOLZ), farbig(new THREE.CircleGeometry(0.04, 7).translate(0.012, 0, 0.261), HOLZ_HELL)],
   // Messer: Griff in der Faust, Klinge nach oben
@@ -56,12 +56,16 @@ const BAU = {
 };
 
 // Haltung und Handform je Gegenstand (Greifsystem, Etappe M3)
+// mass (Etappe F3): Griff als Zylinder längs der Griffachse, d = Durchmesser, x = Versatz seiner Achse vom Haltepunkt zur
+// Körpermitte (m); daraus ergibt sich die Beugung der Finger (src/figur/hand.js)
 export const HALTEN = {
-  krug: { haltung: 'vorn', griff: 'faust' }, becher: { haltung: 'vorn', griff: 'hohl' }, brot: { haltung: 'vorn', griff: 'hohl' }, apfel: { haltung: 'vorn', griff: 'hohl' },
-  holzscheit: { haltung: 'haengen', griff: 'hohl' }, messer: { haltung: 'vorn', griff: 'faust' },
-  seil: { haltung: 'haengen', griff: 'faust' }, beutel: { haltung: 'haengen', griff: 'faust' }, fundbeutel: { haltung: 'haengen', griff: 'faust' },
-  fisch: { haltung: 'haengen', griff: 'faust' }, bratfisch: { haltung: 'haengen', griff: 'faust' },
-  angel: { haltung: 'lang', griff: 'faust' }, axt: { haltung: 'haengen', griff: 'faust' },
+  krug: { haltung: 'vorn', griff: 'faust', mass: { d: 0.017 } }, becher: { haltung: 'vorn', griff: 'hohl', mass: { d: 0.074, x: 0.012 } },
+  brot: { haltung: 'vorn', griff: 'hohl', mass: { d: 0.105, x: 0.02 } }, apfel: { haltung: 'vorn', griff: 'hohl', mass: { d: 0.076, x: 0.012 } },
+  holzscheit: { haltung: 'haengen', griff: 'hohl', mass: { d: 0.088, x: 0.012 } }, messer: { haltung: 'vorn', griff: 'faust', mass: { d: 0.024 } },
+  seil: { haltung: 'haengen', griff: 'faust', mass: { d: 0.034 } }, beutel: { haltung: 'haengen', griff: 'faust', mass: { d: 0.016 } },
+  fundbeutel: { haltung: 'haengen', griff: 'faust', mass: { d: 0.016 } },
+  fisch: { haltung: 'haengen', griff: 'faust', mass: { d: 0.02 } }, bratfisch: { haltung: 'haengen', griff: 'faust', mass: { d: 0.02 } },
+  angel: { haltung: 'lang', griff: 'faust', mass: { d: 0.024 } }, axt: { haltung: 'haengen', griff: 'faust', mass: { d: 0.032 } },
 };
 // Armhaltungen (rad): Schulter nach vorn, Ellbogen, Abspreizen; eigene Werte für die Ego-Sicht
 export const HALTUNGEN = {

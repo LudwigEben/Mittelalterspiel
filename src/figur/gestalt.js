@@ -142,12 +142,15 @@ const MUSTER = {
   // Stroh: Flechtwerk in waagrechten Bahnen
   stroh: (x, y, z) => 205 + 40 * Math.abs(Math.sin((y + (Math.floor(x / 4) % 2) * 4) * Math.PI / 8)) + (z() - 0.5) * 16,
 };
+// Haut in Netzen mit Stoffmaterial (Hände am Unterarm, Etappe F3): Ihre Ecken zeigen auf den weißen Punkt links oben
+// jeder Kachel (Mitte des Bildpunkts; die Kachel wird beim Hochladen gespiegelt), so färbt die Stoffstruktur sie nicht
+export const HAUT_UV = [0.5 / 64, 1 - 0.5 / 64];
 function stoffKachel(art) {
   if (kacheln.has(art)) return kacheln.get(art);
   const N = 64, c = document.createElement('canvas'); c.width = c.height = N;
   const k = c.getContext('2d'), bild = k.createImageData(N, N), z = zufall(art.length * 7919 + 13), sp = Array.from({ length: N }, () => z());
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const w = Math.max(0, Math.min(255, MUSTER[art](x, y, z, sp))), i = (y * N + x) * 4;
+    const w = x === 0 && y === 0 ? 255 : Math.max(0, Math.min(255, MUSTER[art](x, y, z, sp))), i = (y * N + x) * 4;
     bild.data[i] = bild.data[i + 1] = bild.data[i + 2] = w; bild.data[i + 3] = 255;
   }
   k.putImageData(bild, 0, 0);

@@ -17,6 +17,9 @@ export default {
     bueschelGlieder: { hoch: 4, mittel: 4, niedrig: 3, einfach: 2 },
     // Regler des Baukastens (−1 … +1): Änderung bei vollem Ausschlag (Anteil des Grundwerts)
     regler: { augenAbstand: 0.12, augenGroesse: 0.15, nasenLaenge: 0.2, nasenBreite: 0.2, mundBreite: 0.18, kinnBreite: 0.25 },
+    // Hände (Etappe F3): Ecken je Ring eines Fingerglieds (auf „einfach“ weniger Glieder je Ring und Ringe), Dauer
+    // eines Haltungswechsels (s)
+    hand: { segmente: { hoch: 6, mittel: 5, niedrig: 5, einfach: 4 }, wechselSek: 0.15 },
     // Blinzeln (Teilschritt F5 nutzt es): Dauer eines Lidschlags (s)
     lidschlagSek: 0.13,
   },

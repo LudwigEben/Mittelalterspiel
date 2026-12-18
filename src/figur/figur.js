@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { HAUTTOENE, HAARFARBEN, GESICHTER, AUSSEHEN_STANDARD } from '../daten/aussehen.js';
 import { KLEIDUNG, AUSSTATTUNG_KNAPPE } from '../daten/gegenstaende.js';
-import { rohr, fuege, faerbe, kachel, forme, kugel, quader, walze, stoffMaterial, vergissMaterial } from './gestalt.js';
+import { rohr, fuege, faerbe, kachel, forme, kugel, quader, walze, stoffMaterial, vergissMaterial, verhaeltnis, HAUT_UV } from './gestalt.js';
+import { erzeugeHand } from './hand.js';
 import { erzeugeStoff } from './stoff.js';
 import { baueKopf, baueHaar } from './gesicht.js';
 
@@ -83,6 +84,8 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   };
   // Leerer, benannter Knoten für ein Teil, das in einem größeren Netz aufgegangen ist (figur.teile() nennt es weiter)
   const marke = (eltern, ...namen) => { for (const n of namen) { const o = new THREE.Object3D(); o.name = n; eltern.add(o); } };
+  // Haut in einem Netz mit Stoffmaterial: alle Ecken auf den weißen Punkt der Kachel (keine Stoffstruktur auf der Haut)
+  const hautUV = (geo) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, HAUT_UV[0], HAUT_UV[1]); return geo; };
 
   // wurzel: steht auf Fußhöhe, dreht sich mit der Blickrichtung (vorn = +Z)
   const wurzel = new THREE.Group();
@@ -263,43 +266,21 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
       { y: -0.024 * H, rx: 0.0235 * H * ad }, { y: -0.05 * H, rx: 0.023 * H * ad },
       { y: -0.118 * H, rx: 0.0182 * H * ad }, { y: -0.1185 * H, rx: 0.0182 * H * ad, f: 0.76 }, { y: -0.136 * H, rx: 0.0176 * H * ad, f: 0.76 }, { y: -0.134 * H, rx: 0.012 * H, f: 0.45 },
     ], 10, { deckelA: true, basis: RUMPF }), (v) => woelbe(v, -0.013 * H, 0.0085 * H, Math.PI, 0.95, GELENK.ellbogen * H * ad)),
-    // Handgelenk (die Hand selbst ist ein eigenes Netz je Handform, Etappe M3) mit dem Knochenvorsprung auf der Seite des
-    // kleinen Fingers (hinten)
-    faerbe(walze(0.0125 * H, 0.0135 * H, 0.03 * H, 8).scale(0.85, 1, 1).translate(0, -0.142 * H, 0), HAUT, RUMPF),
-    faerbe(kugel(1, GELENK.handgelenk * H, GELENK.handgelenk * H, GELENK.handgelenk * H * 0.8, 6, 5).translate(0, -0.141 * H, -0.0105 * H), HAUT, RUMPF),
+    // Handgelenk mit dem Knochenvorsprung auf der Seite des kleinen Fingers (hinten); Haut ohne Stoffstruktur (HAUT_UV)
+    hautUV(faerbe(walze(0.0125 * H, 0.0135 * H, 0.03 * H, 8).scale(0.85, 1, 1).translate(0, -0.142 * H, 0), HAUT, RUMPF)),
+    hautUV(faerbe(kugel(1, GELENK.handgelenk * H, GELENK.handgelenk * H, GELENK.handgelenk * H * 0.8, 6, 5).translate(0, -0.141 * H, -0.0105 * H), HAUT, RUMPF)),
   ]);
   geometrien.push(oberarm, unterarmBasis);
-  // Handformen (Etappe M3, Greifsystem): offen; Faust (Finger um einen Griff gelegt); hohl (um einen Becher, einen
-  // Apfel, ein Brot). Die Handfläche zeigt zur Körpermitte (medial), der Daumen nach vorn (+z). Griffachse ist z:
-  // Ein Stiel läuft vom Daumen zum kleinen Finger durch die Faust. GRIFF_MITTE: Mitte der Faust (Haltepunkt).
-  // Jede Form ist mit dem Unterarm in einem Netz zusammengefasst (je Seite drei Geometrien); beim Wechsel der Form
-  // tauscht der Unterarm seine Geometrie. So kostet die Hand keinen eigenen Zeichenaufruf.
+  // Hände (Etappe F3, siehe hand.js): Handfläche, Daumen und vier Finger mit Gliedern; je Seite Teil des Unterarmnetzes.
+  // Die Handfläche zeigt zur Körpermitte (medial), der Daumen nach vorn (+z). Griffachse ist z: Ein Stiel läuft vom
+  // Daumen zum kleinen Finger durch die Faust. GRIFF_MITTE: Mitte der Faust (Haltepunkt, unverändert seit Etappe M3).
   const GRIFF_MITTE = { y: -0.171 * H, x: 0.0125 * H };
-  function handGeo(form, medial) {
-    const m = medial, teile = [];
-    if (form === 'offen') {
-      teile.push(
-        kugel(0.022 * H, 0.5, 1, 0.82, 8, 6).translate(0, -0.166 * H, 0),
-        kugel(0.021 * H, 0.42, 1, 0.74, 8, 6).rotateX(-0.22).translate(0, -0.192 * H, 0.004 * H),
-        kugel(0.0085 * H, 0.85, 1.9, 0.85, 6, 5).rotateX(-0.55).translate(0, -0.166 * H, 0.019 * H),
-      );
-    } else {
-      // Handfläche seitlich des Griffs, Finger als Ringe um die Griffachse (nebeneinander längs z), Daumen darüber
-      const hohl = form === 'hohl', r = (hohl ? 0.024 : 0.0118) * H, dicke = (hohl ? 0.0068 : 0.0074) * H, bogen = hohl ? Math.PI * 1.05 : Math.PI * 1.55;
-      const mx = m * (hohl ? 0.026 : GRIFF_MITTE.x / H) * H, my = GRIFF_MITTE.y + (hohl ? -0.004 * H : 0);
-      teile.push(kugel(0.021 * H, 0.42, 1.0, 0.95, 8, 6).translate(-m * 0.002 * H, -0.164 * H, 0));
-      const finger = [[0.0165, 1.0], [0.0055, 1.04], [-0.0055, 1.0], [-0.0162, 0.9]];
-      for (const [z, g] of finger) {
-        // Ring um die z-Achse: beginnt an der Handfläche (lateral) unten und endet medial oben
-        const ring = new THREE.TorusGeometry(r * g, dicke * g, 5, 9, bogen);
-        ring.rotateZ(m > 0 ? -Math.PI / 2 - (bogen - Math.PI) * 0.2 : Math.PI / 2 + (bogen - Math.PI) * 0.2 + Math.PI - bogen);
-        teile.push(ring.translate(mx, my, z * H));
-      }
-      // Daumen: liegt vorn quer über dem Zeigefinger
-      teile.push(kugel(0.0085 * H, 1.9, 0.85, 0.85, 6, 5).rotateZ(m * 0.5).translate(mx * 0.55, my + 0.006 * H, 0.026 * H));
-    }
-    return fuege(teile.map((g) => faerbe(g, HAUT, RUMPF)));
-  }
+  const HAUT_HAND = verhaeltnis(HAUT, RUMPF), NAGEL = verhaeltnis(new THREE.Color(HAUT).lerp(new THREE.Color(0xf2d8cc), 0.45).getHex(), RUMPF);
+  const baueUnterarm = (seite, s) => {
+    const hand = erzeugeHand({ H, m: -seite, stufe: s, haut: HAUT_HAND, nagel: NAGEL, griff: { x: GRIFF_MITTE.x, y: GRIFF_MITTE.y } });
+    const geo = fuege([unterarmBasis.clone(), hand.geo]);
+    return { hand, geo, versatz: geo.attributes.position.count - hand.anzahl };
+  };
   for (const seite of [1, -1]) {
     const schulter = new THREE.Group();
     schulter.position.set(seite * sR, oberHoehe + 0.005 * H, 0);
@@ -308,12 +289,12 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     const ellbogen = new THREE.Group();
     ellbogen.position.y = -0.17 * H;
     schulter.add(ellbogen);
-    // Unterarm mit Hand je Form dieser Seite (medial: zur Körpermitte, für die rechte Hand +x)
-    const formen = {};
-    for (const form of ['offen', 'faust', 'hohl']) { const g = fuege([unterarmBasis.clone(), handGeo(form, -seite)]); geometrien.push(g); formen[form] = g; }
-    const u = new THREE.Mesh(formen.offen, rumpfMat); u.castShadow = true; u.name = 'unterarm'; ellbogen.add(u);
+    // Unterarm mit Hand (medial: zur Körpermitte, für die rechte Hand +x)
+    const ua = baueUnterarm(seite, stufe);
+    geometrien.push(ua.geo);
+    const u = new THREE.Mesh(ua.geo, rumpfMat); u.castShadow = true; u.name = 'unterarm'; ellbogen.add(u);
     schulter.rotation.z = seite * 0.09;
-    arme.push({ seite, schulter, ellbogen, unterarm: u, formen, form: 'offen', wunsch: null });
+    arme.push({ seite, schulter, ellbogen, unterarm: u, hand: ua.hand, versatz: ua.versatz, form: 'offen', mass: null, wunsch: null, wunschMass: null });
   }
 
   // Beine: in Weltkoordinaten, werden von der Beinanimation ausgerichtet. Ober- und Unterschenkel sind um ihre Achse
@@ -420,13 +401,23 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   handLinks.position.set(-links.seite * GRIFF_MITTE.x, GRIFF_MITTE.y, 0);
   links.ellbogen.add(handLinks);
   // Greifsystem: Wer etwas hält, wünscht je Bild eine Handform (greifeMit); wendeGriffAn setzt sie vor dem Zeichnen
-  // (ohne Wunsch: offene Hand). seite: 'rechts' | 'links'; form: 'offen' | 'faust' | 'hohl'
-  function greifeMit(seite, form) { const a = seite === 'links' ? links : rechts; a.wunsch = form; }
-  function wendeGriffAn(anwenden = true) {
+  // (ohne Wunsch: offene Hand). seite: 'rechts' | 'links'; form: 'offen' | 'faust' | 'hohl' | 'zuegel' (Etappe F3);
+  // mass (wahlweise): Griff { d: Durchmesser, x: Versatz der Griffachse zur Körpermitte } in Metern (HALTEN)
+  const MASS_STANDARD = { faust: { d: 0.03 }, hohl: { d: 0.075, x: 0.012 }, zuegel: { d: 0.02 } };
+  function greifeMit(seite, form, mass = null) { const a = seite === 'links' ? links : rechts; a.wunsch = form; a.wunschMass = mass; }
+  // dt: Zeit seit dem letzten Bild (der Wechsel der Haltung dauert etwa 0,15 s)
+  function wendeGriffAn(anwenden = true, dt = 1 / 60) {
     for (const a of arme) {
-      const form = a.wunsch || 'offen'; a.wunsch = null;
-      if (!anwenden || form === a.form) continue;
-      a.unterarm.geometry = a.formen[form]; a.form = form;
+      const form = a.wunsch || 'offen', mass = form === 'offen' ? null : a.wunschMass || MASS_STANDARD[form] || MASS_STANDARD.faust;
+      a.wunsch = null; a.wunschMass = null;
+      if (!anwenden) continue;
+      if (form !== a.form || (mass && (!a.mass || mass.d !== a.mass.d || (mass.x || 0) !== (a.mass.x || 0)))) { a.form = form; a.mass = mass; a.hand.setze(form, mass); }
+      if (a.hand.schritt(dt)) {
+        const g = a.unterarm.geometry, p = g.attributes.position, nn = g.attributes.normal;
+        a.hand.schreibe(p.array, nn.array, a.versatz);
+        p.clearUpdateRanges(); p.addUpdateRange(a.versatz * 3, a.hand.anzahl * 3); p.needsUpdate = true;
+        nn.clearUpdateRanges(); nn.addUpdateRange(a.versatz * 3, a.hand.anzahl * 3); nn.needsUpdate = true;
+      }
     }
   }
 
@@ -461,6 +452,12 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     const altK = kopfNetz.geometry;
     kd = kopfDaten(s); kopfNetz.geometry = kd.geo; ersetze(altK, kd.geo);
     if (haarNetz) { const altH = haarNetz.geometry; hd = haarDaten(s); haarNetz.geometry = hd.geo; ersetze(altH, hd.geo); }
+    // Hände mit der Zahl der Ecken je Glied dieser Stufe (die gehaltene Form bleibt)
+    for (const a of arme) {
+      const ua = baueUnterarm(a.seite, s), alt = a.unterarm.geometry;
+      a.unterarm.geometry = ua.geo; ersetze(alt, ua.geo); a.hand = ua.hand; a.versatz = ua.versatz;
+      if (a.form !== 'offen') { a.hand.setze(a.form, a.mass); a.hand.schritt(1); a.hand.schreibe(ua.geo.attributes.position.array, ua.geo.attributes.normal.array, ua.versatz); }
+    }
     return true;
   }
   // Feinregler des Gesichts ändern (Vorschau im Baukasten): nur Kopf und Haar werden neu gebaut

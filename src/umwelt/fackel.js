@@ -33,6 +33,8 @@ export function erzeugeFackel(figur) {
   licht.position.y = 0.23 * H + K.hoeheUeberHand;
   gruppe.add(licht);
 
+  // Durchmesser des Stiels an der Hand (Etappe F3: die Finger schließen sich um ihn)
+  const GRIFF = { d: 2 * (0.016 - 0.004 * (0.07 / 0.3)) * H };
   const zustand = { an: false };
   let zeit = 0, staerke = 0;
 
@@ -54,7 +56,7 @@ export function erzeugeFackel(figur) {
     arm.ellbogen.rotation.x += (h.ellbogen - arm.ellbogen.rotation.x) * staerke;
     gruppe.rotation.x = -(arm.schulter.rotation.x + arm.ellbogen.rotation.x) - figur.rumpf.rotation.x - 0.15;
     gruppe.rotation.z = -arm.schulter.rotation.z;
-    if (staerke > 0.4) figur.greifeMit(figur.armLinks ? 'links' : 'rechts', 'faust');   // (Etappe M3: Faust um den Stiel)
+    if (staerke > 0.4) figur.greifeMit(figur.armLinks ? 'links' : 'rechts', 'faust', GRIFF);   // (Etappe M3: Faust um den Stiel; F3: sein Durchmesser)
     const f = 1 + K.flackern * (0.55 * Math.sin(zeit * K.flackerTempo) + 0.3 * Math.sin(zeit * K.flackerTempo * 2.31 + 1.3) + 0.15 * Math.sin(zeit * K.flackerTempo * 5.17 + 0.4));
     licht.intensity = K.staerke * staerke * f;
     flamme.scale.set(1 + (f - 1) * 0.8, 0.85 + (f - 1) * 2.2 + 0.15 * Math.sin(zeit * 17), 1 + (f - 1) * 0.8);

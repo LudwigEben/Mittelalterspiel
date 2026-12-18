@@ -1,6 +1,7 @@
 // Browsertest der Etappe F (Figur: Gestalt, Kleidung, Bewegung). Prüfungen mit Zahlen je Teilschritt:
 // F1 Körperbau (Schulterbreite, Gliederstärken, Gelenkformen); F2 Gesicht und Haare (Gesichtsteile, Varianten,
-// Feinregler im Baukasten und im Spielstand samt Code der Version 5, Büschel je Stufe, Lidschluss).
+// Feinregler im Baukasten und im Spielstand samt Code der Version 5, Büschel je Stufe, Lidschluss); F3 Hände (Glieder,
+// Kuppen am Griff höchstens 3 mm, weicher Wechsel in etwa 0,15 s, kein eigener Zeichenaufruf, Glieder je Stufe).
 // Aufruf: npm run build && TEST_PORT=4186 node tests/x-figur-f.mjs
 import { starteServer, oeffne, AUFNAHMEN } from './hilfe.mjs';
 import fs from 'node:fs';
@@ -117,6 +118,43 @@ try {
   const code5 = alsCode(alt);
   const geladen5 = await z(seite, (code) => { const s = window.__spiel, st = s.speicher.importiere(code); s.wendeStandAn(st); return { v: st.v, mig: Object.fromEntries(Object.keys(st.figur).map((k) => [k, st.figur[k]])), m: { ...s.merkmale }, teile: s.figur.teile() }; }, code5);
   pruefe('Ein Code der Version 5 (ohne Regler) lädt: Regler 0, übriges Aussehen bleibt', geladen5.v === 5 && REGLER.every((k) => geladen5.mig[k] === 0 && geladen5.m[k] === 0) && geladen5.m.gesicht === 'markant' && geladen5.m.haarfarbe === 'grau' && geladen5.teile.includes('nase'));
+
+  // ----- F3 Hände -----
+  console.log('\n— F3 Hände —');
+  const haende = await z(seite, () => {
+    const s = window.__spiel, f = s.figur, aus = {};
+    s.qualitaet.setzeModus('hoch');
+    aus.glieder = [f.armRechts.hand.glieder, f.armLinks.hand.glieder];
+    // (gehaltene Dinge und die Fackel hängen an eigenen Gruppen der Hand; gezählt werden die Netze des Arms selbst)
+    aus.unterarmNetze = f.arme.map((a) => a.ellbogen.children.filter((o) => o.isMesh).length);
+    const faelle = { faust: [0.016, 0.017, 0.024, 0.032, 0.054], hohl: [[0.074, 0.012], [0.076, 0.012], [0.105, 0.02], [0.088, 0.012]], zuegel: [0.02] };
+    aus.kuppen = {};
+    for (const [form, liste] of Object.entries(faelle)) for (const e of liste) {
+      const mass = Array.isArray(e) ? { d: e[0], x: e[1] } : { d: e };
+      for (const sd of ['rechts', 'links']) {
+        f.greifeMit(sd, form, mass); f.wendeGriffAn(true, 1);
+        aus.kuppen[`${sd} ${form} ${mass.d * 1000} mm`] = (sd === 'links' ? f.armLinks : f.armRechts).hand.kuppen();
+      }
+    }
+    // Wechsel offen → Faust: nach 0,075 s unterwegs, nach 0,16 s am Ziel (weich, ohne Sprung)
+    f.greifeMit('rechts', 'offen'); f.wendeGriffAn(true, 1);
+    const lage = () => Array.from(f.armRechts.unterarm.geometry.attributes.position.array.slice(f.armRechts.versatz * 3));
+    const schritt = (dt) => { f.greifeMit('rechts', 'faust', { d: 0.03 }); f.wendeGriffAn(true, dt); return lage(); };
+    const a0 = lage(), am = schritt(0.075), a1 = schritt(0.085), a2 = schritt(0.1);
+    const d = (x, y) => Math.max(...x.map((v, i) => Math.abs(v - y[i])));
+    aus.wechsel = { start: d(am, a0), rest: d(am, a1), danach: d(a1, a2) };
+    // Ecken einer Hand je Stufe
+    aus.ecken = {};
+    for (const st of ['hoch', 'mittel', 'niedrig', 'einfach']) { s.qualitaet.setzeModus(st); aus.ecken[st] = s.figur.armRechts.hand.anzahl; }
+    s.qualitaet.setzeModus('hoch');
+    return aus;
+  });
+  pruefe('Jede Hand: Handfläche, Daumen mit zwei und vier Finger mit je drei Gliedern', haende.glieder.every((g) => g.finger === 12 && g.daumen === 2));
+  pruefe('Die Hand bleibt im Netz des Unterarms (kein eigener Zeichenaufruf)', haende.unterarmNetze.every((k) => k === 1));
+  const kw = Object.values(haende.kuppen).flat();
+  pruefe('Faust, hohle Hand und Zügelgriff: jede Kuppe liegt höchstens 3 mm an der Oberfläche des Griffs, ohne einzudringen', kw.length >= 8 * 2 * 4 && kw.every((x) => x > -0.003 && x < 0.003), `${(Math.min(...kw) * 1000).toFixed(1)} bis ${(Math.max(...kw) * 1000).toFixed(1)} mm über ${kw.length} Kuppen`);
+  pruefe('Der Wechsel der Haltung dauert etwa 0,15 s und läuft weich', haende.wechsel.start > 0.002 && haende.wechsel.rest > 0.002 && haende.wechsel.danach < 1e-6, `nach 0,075 s ${(haende.wechsel.start * 1000).toFixed(1)} mm bewegt, ${(haende.wechsel.rest * 1000).toFixed(1)} mm offen`);
+  pruefe('Glieder auf niedrigeren Stufen schlichter', haende.ecken.hoch > haende.ecken.mittel && haende.ecken.mittel >= haende.ecken.niedrig && haende.ecken.niedrig > haende.ecken.einfach, JSON.stringify(haende.ecken));
 
   pruefe('Keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();

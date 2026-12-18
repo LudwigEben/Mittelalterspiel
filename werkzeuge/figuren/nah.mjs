@@ -17,6 +17,8 @@ const KLEIDER = {
   // (Etappe F: helle Kleidung, damit Gelenkformen im Bild erkennbar sind)
   hell: { kleidung: { kotte: 'natur', beinlinge: 'natur', mantel: null, kapuze: null, ueberrock: null, waffenrock: null }, an: [] },
   // (Etappe F2: Helm ohne Kettenhaube, damit das Haar darunter zu sehen ist)
+  // (Etappe F3: Kettenhemd ohne Helm, für die Ego-Sicht der Arme)
+  'ritter-ego': { kleidung: { kotte: 'waidblau', beinlinge: 'braun', mantel: null, kapuze: null, ueberrock: null, waffenrock: 'weiss' }, an: ['kettenhemd', 'uebungsschwert'] },
   helm: { kleidung: { kotte: 'krapprot', beinlinge: 'braun', mantel: null, kapuze: null, ueberrock: null, waffenrock: null }, an: ['helm'] },
 };
 // was: 'figur' | 'pferd' | 'bewohner:<id>'; kamera: Abstand, Höhe des Blickpunkts, Winkel um das Ziel (0 = von vorn)
@@ -46,6 +48,13 @@ const BILDER = {
   'haar-pony': { kleid: 'knappe', a: 0.55, h: 1.65, dh: 0.05, w: 0.4, merkmale: { haarlaenge: 'mittel', haarstil: 'pony', bart: 'schnurrbart', gesicht: 'rund', haarfarbe: 'blond' } },
   'gesicht-markant': { kleid: 'knappe', a: 0.45, h: 1.665, dh: 0.02, w: 0.35, merkmale: { gesicht: 'markant', bart: 'kinnbart', haarfarbe: 'schwarz', haut: 'oliv' } },
   'gesicht-schmal': { kleid: 'knappe', a: 0.45, h: 1.665, dh: 0.02, w: 0.35, merkmale: { gesicht: 'schmal', haarfarbe: 'rotblond', haut: 'hell' } },
+  // (Etappe F3: Hände; hand = [Gegenstand in der rechten Hand oder null, Fackel an], ego = Ego-Sicht)
+  'hand-offen': { kleid: 'knappe', a: 0.42, h: 0.82, dh: 0.05, w: 0.9, ziel: 'handRechts' },
+  'hand-krug': { kleid: 'knappe', a: 0.5, h: 1.05, dh: 0.05, w: 1.0, hand: ['krug'], ziel: 'handRechts' },
+  'hand-becher': { kleid: 'knappe', a: 0.5, h: 1.05, dh: 0.05, w: 0.8, hand: ['becher'], ziel: 'handRechts' },
+  'hand-fackel': { kleid: 'knappe', a: 0.55, h: 1.3, dh: 0.05, w: -1.0, hand: [null, true], ziel: 'handLinks' },
+  'hand-zuegel': { kleid: 'knappe', was: 'pferd', reitet: true, a: 0.7, h: 1.85, dh: 0.15, w: 1.3, ziel: 'handRechts' },
+  'ego-hand': { kleid: 'ritter-ego', ego: true, hand: ['krug', true], sim: [0.6, {}], neigung: -0.55 },
   'gesicht-zu': { kleid: 'knappe', a: 0.42, h: 1.665, dh: 0.02, w: 0.2, lid: 1 },
   'helm-haar': { kleid: 'helm', a: 0.7, h: 1.62, dh: 0.08, w: 2.4, merkmale: { haarlaenge: 'mittel' } },
   lauf: { kleid: 'reise', a: 3.0, h: 0.95, w: 1.2, sim: [1.2, { y: 1 }] },
@@ -100,6 +109,12 @@ try {
         for (const [id, wert] of Object.entries(K.kleidung)) s.aendereInventar({ art: 'kleidung', id, wert });
         for (const id of K.an) s.aendereInventar({ art: 'teil', id, wert: true });
       }
+      // Gegenstand in der Hand, Fackel
+      if (B.hand !== undefined || window.__nahHand) {
+        const t = s.erweiterungen.tasche; window.__nahHand = !!B.hand;
+        if (B.hand && B.hand[0]) { s.inventar.nimm(B.hand[0]); t.nimmInHand(B.hand[0]); } else t.leereHand();
+        if (s.fackel.zustand.an !== !!(B.hand && B.hand[1])) s.aktion('fackel');
+      }
       const was = B.was || 'figur';
       let ziel, gier, probe = null;
       if (was === 'pferd') {
@@ -116,6 +131,7 @@ try {
         if (s.reiten.zustand.zustand !== 'frei') s.setzePferd(8, 14, 0.6, false);
         s.setzePferd(40, 40, 0, false); s.setzeFigur(3, 10, 2.4);
         if ((s.kam.zustand.modus === 'ego') !== !!B.ego) s.aktion('perspektive');
+        if (B.neigung !== undefined) s.kam.zustand.neigung = B.neigung;
         if (B.sim) s.simuliere(B.sim[0], B.sim[1]); else s.simuliere(0.5);
         ziel = s.f.pos; gier = s.f.gier;
       }
@@ -123,6 +139,8 @@ try {
       const zahl = was === 'pferd' ? zaehle(s.pferd.modell.wurzel, s.pferd.modell.beinGruppe) + (B.reitet ? ' | Figur ' + zaehle(s.figur.wurzel, s.figur.beinGruppe) : '') : was === 'figur' ? zaehle(s.figur.wurzel, s.figur.beinGruppe) : zaehle((s.erweiterungen.figuren.kinder.find((x) => x.id === was.slice(9)) || s.bewohner.liste.find((x) => x.id === was.slice(9))).modell.wurzel);
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       if (B.lid !== undefined && s.figur.lider) s.figur.lider.setze(B.lid);
+      // Blickziel an einer Hand (Weltlage des Haltepunkts)
+      if (B.ziel) { s.simuliere(0.3, B.sim ? B.sim[1] : {}); const h = B.ziel === 'handLinks' ? s.figur.handLinks : s.figur.hand; h.updateWorldMatrix(true, false); const p = h.getWorldPosition(new s.figur.wurzel.position.constructor()); ziel = { x: p.x, y: p.y - B.h, z: p.z }; }
       if (probe) { s.bewohner.stelleBeine(probe.modell, 0, false, true); probe.modell.wurzel.position.y -= 0.42; }
       let bild;
       if (B.ego) { s.renderer.render(s.szene, s.kam.kamera); bild = s.renderer.domElement.toDataURL('image/jpeg', 0.9); }

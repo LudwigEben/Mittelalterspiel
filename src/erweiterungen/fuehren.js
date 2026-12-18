@@ -113,7 +113,7 @@ export default {
           else if (hyp(f.pos.x - pz.pos.x, f.pos.z - pz.pos.z) > C.maxAbstand) beende('weit');
         }
         halten = klemme(halten + (zustand.fuehrt ? dt : -dt) * 4, 0, 1);
-        if (halten > 0.5) K.figur.greifeMit('rechts', 'faust');
+        if (halten > 0.5) K.figur.greifeMit('rechts', 'faust', { d: 0.018 });   // (Etappe F3: Zügel in der Faust)
         K.reiten.setzeZuegelHand(halten > 0 ? zuegelHand : null);
         // Arm: Die rechte Hand hält die Zügel, zum Pferd hin gestreckt (nicht während eines anderen Ablaufs)
         if (halten > 0 && frei() && !(I.aktiv && I.zustand.pose)) {
