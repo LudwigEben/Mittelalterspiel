@@ -46,16 +46,16 @@ export const AUFTRAEGE = [
     frage: 'Kann ich helfen?',
     angebot: 'Die Esse frisst Holz, und ich komme nicht vom Amboss weg. Bringt mir drei Scheite.',
     lohnText: 'Vier Pfennige. Und im Dorf spricht sich herum, wer anpackt.',
-    annahme: 'Gut. Bruchholz liegt am Waldrand hinter den Äckern, im Südwesten. Berthold am Feuer hat auch einen Vorrat.',
+    annahme: 'Gut. Bruchholz liegt am Waldrand hinter den Äckern, im Südwesten. Berthold hat auch einen Vorrat.',
     lohn: { pf: 4, ruf: 0.75 },
     schritte: [
-      { art: 'besitz', sache: 'holzscheit', zahl: 3, ziel: 'Drei Holzscheite besorgen: Bruchholz am Waldrand südwestlich des Dorfs, lose Scheite im Dorf oder Berthold am Feuer fragen.',
-        weg: 'Bruchholz liegt am Waldrand westlich der Äcker, im Südwesten. Berthold sitzt am Feuer im Norden des Dorfplatzes.', ort: 'holz' },
+      { art: 'besitz', sache: 'holzscheit', zahl: 3, ziel: 'Drei Holzscheite besorgen: Bruchholz am Waldrand südwestlich des Dorfs, lose Scheite im Dorf oder Berthold fragen (tagsüber auf der Flur, abends daheim oder am Feuer).',
+        weg: 'Bruchholz liegt am Waldrand westlich der Äcker, im Südwesten. Berthold ist tagsüber auf der Flur südlich des Dorfs.', ort: 'holz' },
       { art: 'rede', bei: 'schmied', zaehlt: true, sage: 'Hier ist das Holz.', nimmt: { holzscheit: 3 }, fehlt: 'Das sind noch keine drei Scheite.',
         antwort: 'Trocken und gut gespalten. Das reicht für heute. Hier ist Euer Lohn.',
         ziel: 'Die Scheite zu Wernher in die Schmiede bringen.', weg: 'Die Schmiede steht im Südwesten des Dorfs. Man hört den Hammer.', ort: 'schmied' },
     ],
-    hilfen: [{ bei: 'bauer1', schritt: 0, sage: 'Wernher braucht Holz für die Esse.', antwort: 'Dann nehmt drei Scheite von dem Stoß hier am Feuer. Er soll mir dafür die Sichel richten.', gibt: { holzscheit: 3 } }],
+    hilfen: [{ bei: 'bauer1', schritt: 0, sage: 'Wernher braucht Holz für die Esse.', antwort: 'Dann nehmt drei Scheite von meinem Stoß. Er soll mir dafür die Sichel richten.', gibt: { holzscheit: 3 } }],
   },
   {
     id: 'wasser', titel: 'Wasser für den Kessel', geber: 'baeuerin1',
@@ -102,7 +102,7 @@ export const AUFTRAEGE = [
         weg: 'Die Furt liegt im Osten. Vom Übungsplatz nördlich des Dorfs führt der breite Weg dorthin.', ort: 'hirte' },
       { art: 'rede', bei: 'bauer1', sage: 'Ulrich kommt am Samstag mit der Herde. Es fehlt kein Tier.',
         antwort: 'Kein einziges! Das hört man gern. Hier, für den Weg.',
-        ziel: 'Ulrichs Antwort zu Berthold am Feuer auf dem Dorfplatz bringen.', weg: 'Berthold sitzt am Feuer im Norden des Dorfplatzes.', ort: 'bauer1' },
+        ziel: 'Ulrichs Antwort zu Berthold bringen (tagsüber auf der Flur, abends daheim oder am Feuer).', weg: 'Berthold ist tagsüber auf der Flur südlich des Dorfs, abends daheim oder am Feuer.', ort: 'bauer1' },
     ],
   },
   {
@@ -130,7 +130,7 @@ export const AUFTRAEGE = [
       { art: 'ereignis', warte: 'pferdTrinkt', ziel: 'Zur Tränke bei der Schmiede oder an ein flaches Ufer reiten, absteigen und das Pferd saufen lassen.',
         weg: 'Die Tränke steht am Anbindebalken, nördlich der Schmiede. Flaches Wasser gibt es auch an der Furt.', ort: 'trog' },
       { art: 'rede', bei: 'knecht', sage: 'Das Pferd hat gesoffen.', antwort: 'So ist es recht. Hier, der ist für Euch oder für das Tier.',
-        ziel: 'Dietrich Bescheid sagen. Er ist auf den Wegen im Dorf unterwegs.', weg: 'Dietrich läuft zwischen Stall und Kirche hin und her.', ort: 'knecht' },
+        ziel: 'Dietrich Bescheid sagen. Er ist auf den Wegen im Dorf unterwegs oder bei der Arbeit.', weg: 'Dietrich läuft oft zwischen Stall und Kirche hin und her.', ort: 'knecht' },
     ],
   },
   {
@@ -144,7 +144,7 @@ export const AUFTRAEGE = [
       { art: 'ereignis', warte: 'feuerGehuetet', ziel: 'Nachts (ab 20 Uhr) mit einem Holzscheit zum Feuer auf dem Dorfplatz kommen und es bis zum Morgen hüten.',
         weg: 'Das Feuer brennt im Norden des Dorfplatzes, zwischen den Baumstämmen.', ort: 'feuer1' },
       { art: 'rede', bei: 'knecht', sage: 'Das Feuer hat die ganze Nacht gebrannt.', antwort: 'Und das Kalb steht schon. Eine gute Nacht für uns beide. Hier.',
-        ziel: 'Dietrich Bescheid sagen. Er ist auf den Wegen im Dorf unterwegs.', weg: 'Dietrich läuft zwischen Stall und Kirche hin und her.', ort: 'knecht' },
+        ziel: 'Dietrich Bescheid sagen. Er ist auf den Wegen im Dorf unterwegs oder bei der Arbeit.', weg: 'Dietrich läuft oft zwischen Stall und Kirche hin und her.', ort: 'knecht' },
     ],
   },
   // ----- Aufträge der Räuber (Etappe M7): nur für Figuren mit schlechtem Ruf im Dorf; sie senken ihn weiter -----

@@ -43,8 +43,13 @@ export default {
     function sprichKind(k) {
       const D = KINDER[k.id], reitet = K.reiten.zustand.zustand === 'reitet';
       let text;
+      // (Etappe M8: mehr Abwechslung: Sätze zur Jahreszeit und zu dem, was die Figur bei sich hat)
+      const jz = K.jahr.werte.jahreszeit, sachen = K.inventar.zustand.sachen, lage = (l) => l[(lageNr >> 1) % l.length];
       if (reitet && (lageNr++ % 2 === 0)) text = KINDERLAGE.reitet[(lageNr >> 1) % KINDERLAGE.reitet.length];
       else if (k.nr === faenger && kinder.some((o) => o !== k && o.sichtbar) && k.satz % 3 === 0) { text = KINDERLAGE.faenger[k.satz % 2]; k.satz++; }
+      else if (KINDERLAGE.fackel && K.fackel.zustand.an && lageNr++ % 3 === 0) text = lage(KINDERLAGE.fackel);
+      else if (KINDERLAGE.fisch && (sachen.fisch || sachen.bratfisch) && lageNr++ % 3 === 0) text = lage(KINDERLAGE.fisch);
+      else if (KINDERLAGE[jz] && (k.satz + k.nr) % 3 === 0) { text = KINDERLAGE[jz][(k.satz++ >> 0) % KINDERLAGE[jz].length]; }
       else text = D ? D.saetze[k.satz++ % D.saetze.length] : '…';
       K.bewohner.sage(k, text);
       k.haelt = Math.max(k.haelt, C.zuhoerenSek);
@@ -105,11 +110,16 @@ export default {
         K.bewohner.setzeSchatten(k.modell, (f.x - k.x) ** 2 + (f.z - k.z) ** 2 < B.schattenWeite ** 2);
         k.tempo = 0; k.pause -= dt; k.haelt = Math.max(0, k.haelt - dt); k.angesprochen = Math.max(0, k.angesprochen - dt);
         const jagt = k.nr === faenger, opfer = kinder[0].nr === faenger ? kinder[1] : kinder[0];
-        if (k.haelt > 0) {
+        // (Etappe M8: Ein Spiel mit der Figur lenkt das Kind; lenkung(k, dt) liefert { x, z, tempo } oder { blick } oder null)
+        const L = k.lenkung ? k.lenkung(k, dt) : null;
+        if (L) {
+          if (L.x !== undefined && laufe(k, L, L.tempo || C.tempo, dt)) k.tempo = 0;
+          if (L.blick !== undefined && k.tempo < 0.1) k.gier += winkelDiff(k.gier, L.blick) * (1 - Math.exp(-dt * 6));
+        } else if (k.haelt > 0) {
           // angesprochen (oder bei einer Geste): stehen bleiben und zur Figur schauen
           k.gier += winkelDiff(k.gier, Math.atan2(f.x - k.x, f.z - k.z)) * (1 - Math.exp(-dt * 6));
         } else if (k.pause <= 0) {
-          if (jagt && opfer.sichtbar) {
+          if (jagt && opfer.sichtbar && !opfer.lenkung) {
             // Fangen: Wer gefangen ist, wird zum Fänger und wartet einen Augenblick
             if (laufe(k, opfer, C.tempoFaenger, dt) || hyp(opfer.x - k.x, opfer.z - k.z) < C.fangAbstand) { faenger = opfer.nr; opfer.pause = 1.6; opfer.ziel = null; k.ziel = neuerPunkt(k, opfer); k.pause = 0.3; }
           } else {

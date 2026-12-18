@@ -112,3 +112,17 @@ Die vollständige Abweichungstabelle steht in `gasthaus/BERICHT-G1.md` und `gast
 | raeuber | Lager, Räuber, Namen, Wegzoll als Spielregel | – | erfunden |
 | wache | Nasalhelm, Speer, Mandelschild um 1200 | Vorgabe der `CLAUDE.md` (Nasalhelm bis etwa 1250 gebräuchlich) | angenommen |
 | wache | Wachposten und Wächter | – | erfunden |
+
+## Etappe M8: Alltag, Storch, Bogenschießen, Kinderspiele
+
+| Eintrag | Angabe | Fundstelle | Stand |
+| --- | --- | --- | --- |
+| tagesablauf | Arbeit von Sonnenaufgang bis Sonnenuntergang, außer an Sonn- und Feiertagen | Universität Graz, Handzettel „Kultur“ (Trefferauszug): `https://static.uni-graz.at/fileadmin/projekte/science-ink/scienceInkFolge4HandzettelKultur.pdf` (abgerufen 18.12.2026) | Trefferauszug, allgemein |
+| tagesablauf | Pläne, Essenszeiten, Uhrzeiten der Bewohner; Feuer im Freien nur abends und im Winter | – | erfunden bzw. Spielregel (Abweichung im Kodex) |
+| storch | Nest auf Dächern und Türmen, Rückkehr im März/April, Wegzug im August | NABU, Porträt Weißstorch: `https://www.nabu.de/tiere-und-pflanzen/voegel/portraets/weissstorch/`; Land Hessen, Natureg-Steckbrief Weißstorch (natureg.hessen.de) (abgerufen 18.12.2026) | gesichert |
+| bogenschiessen | Zweites Laterankonzil 1139, Kanon 29: Verbot, Armbrust- und Bogenschützen gegen Christen einzusetzen | `https://dewiki.de/Lexikon/Zweites_Laterankonzil`; Fordham Medieval Sourcebook, Lateran II: `https://sourcebooks.web.fordham.edu/halsall/basis/lateran2.asp` (abgerufen 18.12.2026) | gesichert; Deutung von „ballista“ umstritten |
+| bogenschiessen | Schießstände mit Erdwällen („butts“) vor allem im späteren Mittelalter in England | `https://en.wikipedia.org/wiki/Archery_butt` (abgerufen 18.12.2026) | Trefferauszug; für das Reich um 1200 nichts gefunden |
+| bogenschiessen | Scheiben mit Ringen, Leihgebühr, Preise | – | Spielregel |
+| kinderspiele | Spielzeug aus Holz, Ton, Leder und Knochen; Kreisel, Puppe, Steckenpferd | Trefferauszüge: `https://ausgraeberei.de/wordpress/wp-content/uploads/2017/07/zillo_mittelalterspielzeug.pdf`, `https://www.hausarbeiten.de/document/53995` (abgerufen 18.12.2026) | Trefferauszüge |
+| kinderspiele | Verstecken, Fangen, Wettlauf im Hochmittelalter | – | kein Beleg gefunden (so im Kodex) |
+| (ohne Eintrag) | Weidegatter, Dorfkatze, Hebelblasebalg in der Schmiede | nicht nachgeschlagen | allgemein angenommen |

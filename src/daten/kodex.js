@@ -423,6 +423,31 @@ export const EINTRAEGE = [
     abweichung: 'Posten und Wächter sind erfunden; verhaften dürfen sie im Spiel bisher nicht.',
     ausloeser: { art: 'ereignis', name: 'wache', wenn: { art: 'gesehen' } },
   },
+  {
+    // (Etappe M8)
+    id: 'tagesablauf', titel: 'Ein Tag im Weiler', rubrik: 'alltag', status: 'rekonstruktion',
+    text: 'Der Tag richtet sich nach der Sonne: Gearbeitet wird von Sonnenaufgang bis Sonnenuntergang, außer an Sonn- und Feiertagen, auf Flur und Garten, in Haus und Werkstatt, im Winter auf der Tenne. Mit der Dunkelheit geht man zu Bett.',
+    abweichung: 'Pläne und Uhrzeiten der Bewohner sind erfunden; die Feuer im Freien brennen als Spielregel nur abends und im Winter.',
+    ausloeser: { art: 'ereignis', name: 'alltag', wenn: { art: 'da', was: 'tisch' } },
+  },
+  {
+    id: 'storch', titel: 'Der Weißstorch', rubrik: 'natur', status: 'gesichert',
+    text: 'Der Weißstorch baut sein Nest gern auf Dächern und Türmen und nimmt es jedes Jahr wieder. Im März kommt er aus dem Süden zurück, zieht im Sommer die Jungen auf und fliegt im August wieder fort.',
+    abweichung: 'Im Spiel brütet ein Paar auf dem First der Scheune; die Zugzeiten folgen den Jahreszeiten des Spiels.',
+    ausloeser: { art: 'nahe', geb: 'scheune', r: 40, nurTag: true },
+  },
+  {
+    id: 'bogenschiessen', titel: 'Bogenschießen', rubrik: 'alltag', status: 'rekonstruktion',
+    text: 'Bogen und Armbrust dienen um 1200 zur Jagd und im Krieg; das Zweite Laterankonzil verbot 1139, sie gegen Christen einzusetzen. Wie auf dem Land geübt wurde, ist kaum überliefert. Am Stand lässt sich für einen Pfennig ein Bogen leihen.',
+    abweichung: 'Ringscheiben und Lohn sind Spielregeln; Schießstände mit Erdwällen kennt man vor allem aus dem späteren England.',
+    ausloeser: { art: 'ereignis', name: 'bogen', wenn: { art: 'start' } },
+  },
+  {
+    id: 'kinderspiele', titel: 'Kinderspiele', rubrik: 'alltag', status: 'rekonstruktion',
+    text: 'Aus mittelalterlichen Siedlungen kennt man Spielzeug aus Holz, Ton und Knochen, etwa Kreisel und Puppen. Laufspiele wie Fangen, Verstecken und Wettlauf sind kaum überliefert, liegen aber nahe. Im Weiler helfen Kinder früh mit: Tiere hüten, Wasser tragen, Holz sammeln.',
+    abweichung: 'Hanno, Jutta und Kuno, ihre Spiele und der Dank der Eltern sind erfunden.',
+    ausloeser: { art: 'ereignis', name: 'kinderspiel', wenn: { art: 'start' } },
+  },
   // Gasthaus (Nebenzweig gasthaus, eingebaut in Etappe M6): neun Einträge, Daten in src/daten/gasthaus-kodex.js
   ...GASTHAUS_KODEX,
 ];

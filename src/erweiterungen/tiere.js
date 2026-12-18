@@ -59,19 +59,53 @@ export default {
         }
       }
       seite(W.x0, W.z0, W.x1, W.z0); seite(W.x1, W.z0, W.x1, W.z1); seite(W.x0, W.z1, W.x0, W.z0);
-      // Südseite mit Gatter: Felder bis an die Torpfosten, das Gatter steht offen nach außen
+      // Südseite mit Gatter: Felder bis an die Torpfosten. (Etappe M8: Das Gatter dreht sich an seinem Pfosten und ist
+      // zu, außer wenn Konrad die Tiere führt oder die Figur es öffnet; offen steht es schräg nach außen.)
       const g0 = W.gatter.x - W.gatter.breite / 2, g1 = W.gatter.x + W.gatter.breite / 2;
       seite(W.x0, W.z1, g0, W.z1); seite(g1, W.z1, W.x1, W.z1);
-      const yg = G.hoehe(g0, W.z1), wg = 1.15, ex = g0 - Math.cos(wg) * W.gatter.breite * 0.95, ez = W.z1 + Math.sin(wg) * W.gatter.breite * 0.95, ye = G.hoehe(ex, ez);
-      for (const h of [0.3, 0.55, 0.8]) stange([g0, yg + h, W.z1], [ex, ye + h, ez], 0.03, hell);
-      for (const u of [0.08, 0.5, 0.97]) { const x = g0 + (ex - g0) * u, z = W.z1 + (ez - W.z1) * u, y = yg + (ye - yg) * u; stange([x, y + 0.18, z], [x, y + 0.92, z], 0.028, holz); }
-      const netz = new THREE.Mesh(mergeGeometries(teile), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+      const netz = new THREE.Mesh(mergeGeometries(teile), material);
       for (const t of teile) t.dispose();
       netz.name = 'weidezaun'; netz.castShadow = true; netz.receiveShadow = true;
       wurzel.add(netz);
+      // Gatterflügel (im eigenen Raum: am Pfosten bei x = 0, zu entlang +x)
+      teile.length = 0;
+      const yg = G.hoehe(g0, W.z1), L = W.gatter.breite * 0.95;
+      for (const h of [0.3, 0.55, 0.8]) stange([0, h, 0], [L, h + (G.hoehe(g1, W.z1) - yg) * 0.5, 0], 0.03, hell);
+      for (const u of [0.08, 0.5, 0.97]) stange([u * L, 0.18, 0], [u * L, 0.92, 0], 0.028, holz);
+      stange([0.08 * L, 0.32, 0], [0.97 * L, 0.78, 0], 0.024, holz);
+      const fluegel = new THREE.Mesh(mergeGeometries(teile), material);
+      for (const t of teile) t.dispose();
+      fluegel.name = 'weidegatter'; fluegel.castShadow = true;
+      const dreh = new THREE.Group(); dreh.position.set(g0, yg, W.z1); dreh.add(fluegel); wurzel.add(dreh);
+      const sperre = K.physik.quader({ x: W.gatter.x, z: W.z1, y0: yg - 0.4, y1: yg + W.zaunHoehe, hx: W.gatter.breite / 2, hz: 0.07, dreh: 0, cannonKoerper: false });
+      const offenWinkel = 1.15 - Math.PI;     // (nach außen, schräg)
+      gatter = {
+        wert: 0, soll: 0, dreh, sperre, mitte: { x: W.gatter.x, z: W.z1 }, breite: W.gatter.breite, y: yg,
+        setze(soll) { if (this.soll !== soll) { this.soll = soll; K.ereignisse.melde('gatter', { auf: soll > 0 }); } },
+        schritt(dt) {
+          if (this.wert === this.soll) return;
+          const r = dt / 0.9, d = this.soll - this.wert;
+          this.wert = Math.abs(d) <= r ? this.soll : this.wert + Math.sign(d) * r;
+          dreh.rotation.y = offenWinkel * this.wert; sperre.aus = this.wert > 0.25;
+        },
+      };
       return netz;
     }
+    let gatter = null;
     const zaun = baueWeide();
+    // Gatter: Die Figur kann es öffnen und schließen
+    K.interaktion.fuegeZielHinzu({ art: 'gatter', id: 'weide-gatter', x: gatter.mitte.x, y: gatter.y, z: gatter.mitte.z + 0.9, r: 1.9 });
+    K.interaktion.registriere('gatter', {
+      symbol: 'tuer', naehe: 0.8,
+      text: () => (gatter.soll > 0 ? 'Gatter schließen' : 'Gatter öffnen'),
+      ablauf(c) {
+        const S = c.pose, r = c.rechts(), k = Math.sin(Math.PI * Math.min(1, c.t / 0.8));
+        S.hand[r].set(gatter.mitte.x - gatter.breite * 0.3, gatter.y + 0.85, gatter.mitte.z + 0.15); S.handGewicht[r] = k;
+        if (c.t >= 0.35 && !c.daten.getan) { c.daten.getan = true; gatter.setze(gatter.soll > 0 ? 0 : 1); }
+        return c.t >= 0.8;
+      },
+    });
 
     // --- Tiere anlegen: je Gruppe so viele, wie die höchste Stufe zeigt; die Stufe schaltet sie zu und ab ---
     const tiere = [], herden = new Map();
@@ -366,8 +400,8 @@ export default {
 
     wendeStufeAn(stufe);
     return {
-      tiere, herden, gezeigt, verhalten: V, voegel, zaun, STALL, zuwendung,
-      schritt(dt, lage) { V.schritt(dt, lage); if (!lage.raffer) voegel.schritt(dt, V.L); versetzeLaute(dt); versetzeZiele(); if (!lage.raffer) pruefeTuer(dt); },
+      tiere, herden, gezeigt, verhalten: V, voegel, zaun, gatter, STALL, zuwendung,
+      schritt(dt, lage) { gatter.schritt(dt); V.schritt(dt, lage); if (!lage.raffer) voegel.schritt(dt, V.L); versetzeLaute(dt); versetzeZiele(); if (!lage.raffer) pruefeTuer(dt); },
       bild,
       qualitaet(q, name) { wendeStufeAn(name); },
       neu() { V.neu(); voegel.neu(); testRuhig(); },

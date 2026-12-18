@@ -506,7 +506,8 @@ export default {
       vt.wahlUhr -= dt;
       if (vt.wahlUhr <= 0) {
         vt.wahlUhr = 3;
-        const kandidaten = K.bewohner.liste.filter((b) => b.sichtbar && b.art !== 'sitzt' && b.art !== 'schmied' && hyp(b.pos.x - p.x, b.pos.z - p.z) < C.vertreiben.weite)
+        // (Etappe M8: nicht, wer sitzt, liegt oder im Haus ist)
+        const kandidaten = K.bewohner.liste.filter((b) => b.sichtbar && b.art !== 'sitzt' && b.art !== 'schmied' && !b.sitzend && !b.liegt && !K.dorf.innen(b.pos.x, b.pos.z) && hyp(b.pos.x - p.x, b.pos.z - p.z) < C.vertreiben.weite)
           .sort((x, y) => hyp(x.pos.x - p.x, x.pos.z - p.z) - hyp(y.pos.x - p.x, y.pos.z - p.z)).slice(0, C.vertreiben.zahl);
         for (const b of vt.leute) if (!kandidaten.includes(b)) b.lenkung = null;
         vt.leute = kandidaten;

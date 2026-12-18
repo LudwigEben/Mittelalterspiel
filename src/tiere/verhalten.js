@@ -15,6 +15,9 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
   let rufReicht = () => false;
   // (Etappe M7: Werden die Hofhunde auf die Figur gehetzt? Bei schlechtem Ruf im Dorf; liefert die Erweiterung „tiere“)
   let hetze = () => false;
+  // (Etappe M8: Dürfen Herden mit Weg (Schafe, Rinder) jetzt zwischen Stall und Weide wechseln? Ein Bewohner führt sie;
+  // liefert die Erweiterung „alltag“. Ohne Führung wechseln sie wie bisher von selbst.)
+  let fuehrung = () => true;
   const zaehler = { laute: 0, bellen: 0, flucht: 0, letzterLaut: null };
 
   function bestimmeLage(lage = {}) {
@@ -145,9 +148,9 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     t.pos.x = p[0]; t.pos.z = p[1]; t.gier = p[2]; t.pos.y = (g ? g.y0 + 0.08 : G.hoehe(p[0], p[1])) + (p[3] || 0); t.liegt = 1; t.kopfSoll = 0.15;
   }
   function stallgang(t, dt) {
-    const soll = stallzeit(t);
-    if (soll && t.zustand !== 'heim' && t.zustand !== 'stall') { t.zustand = 'heim'; t.wegNr = 0; t.uhr = t.nr * 2.2 + zw(0, 2); t.kopfSoll = 0; }
-    else if (!soll && t.zustand === 'stall') { t.zustand = 'raus'; t.uhr = t.nr * 2.6 + zw(0, 2); t.wegNr = t.gr.weg.length - 1; }
+    const soll = stallzeit(t), darf = !t.gr.weg || !t.gr.weg.length || fuehrung(t, soll);
+    if (soll && t.zustand !== 'heim' && t.zustand !== 'stall' && darf) { t.zustand = 'heim'; t.wegNr = 0; t.uhr = t.nr * 2.2 + zw(0, 2); t.kopfSoll = 0; }
+    else if (!soll && t.zustand === 'stall' && darf) { t.zustand = 'raus'; t.uhr = t.nr * 2.6 + zw(0, 2); t.wegNr = t.gr.weg.length - 1; }
     // (nach Streicheln oder Füttern legt es sich wieder hin)
     if (t.zustand === 'stall') { if (t.daten.imStall && !(t.daten.halt > 0)) t.liegt = Math.min(1, t.liegt + dt * 0.5); return true; }
     if (t.zustand === 'heim') {
@@ -552,5 +555,5 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
   }
   function neu() { L.tag = K.tageslauf.sonne.y > 0; for (const t of tiere) if (t.an) setze(t); }
 
-  return { L, zaehler, schritt, setze, neu, frei, imAreal, stallzeit, laut, bestimmeLage, tuerGesperrt, setzeRuf(fn) { rufReicht = fn; }, setzeHetze(fn) { hetze = fn; } };
+  return { L, zaehler, schritt, setze, neu, frei, imAreal, stallzeit, laut, bestimmeLage, tuerGesperrt, setzeRuf(fn) { rufReicht = fn; }, setzeHetze(fn) { hetze = fn; }, setzeFuehrung(fn) { fuehrung = fn; } };
 }

@@ -38,7 +38,7 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | M5 | Tätigkeiten mit Sinn | Lagerfeuer, Trinken, Pferd trinkt, Brunnen, Hunde | fertig (0.9.0) |
 | M6 | Häuser, Dorf und Gasthof | alle Gebäude begehbar, Gasthof, Dorfkirche, Äcker | fertig (0.10.0) |
 | M7 | Geld und Ruf | Münzen, Preise, Ruf −10 bis +10, Räubersiedlungen, Wachposten | fertig (0.11.0) |
-| M8 | Alltag, Minispiele, Überraschungen | Tagesabläufe, Hirte, Kinder, Glocke, Bogenschießen, Würfel, Einfälle | offen |
+| M8 | Alltag, Minispiele, Überraschungen | Tagesabläufe, Hirte, Kinder, Glocke, Bogenschießen, Einfälle (kein Würfelspiel) | fertig (0.12.0) |
 | M9 | Dichter Wald | Dickicht, Axt, Verstecke des Wilds | offen |
 | M10 | Abschluss | Testlauf, Nachweise, Kodex, Unterlagen, Schlussbericht | offen |
 

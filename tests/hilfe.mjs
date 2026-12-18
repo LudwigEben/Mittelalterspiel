@@ -28,7 +28,9 @@ export async function starteServer() {
 // Wetter und Jahreszeit auf Boden und Figur ab; die Stufe 2 prüft sie in einer eigenen Testdatei.
 // hunde: false (Grundwert) lässt die Wachhunde der Häuser (Etappe M5) beruhigt beginnen, damit Tests, die Häuser
 // betreten, nicht an ihnen hängen bleiben; die Tests der Hunde selbst setzen hunde: true.
-export async function oeffne({ touch = false, breite = 1180, hoehe = 820, umwelt = false, hunde = false } = {}) {
+// alltag: false (Grundwert) schaltet den Tagesplan der Bewohner (Etappe M8) ab: Sie bleiben bei ihren festen Abläufen
+// aus Stufe 4a, die Dorffeuer brennen immer, die Herde geht allein; der Test des Alltags setzt alltag: true.
+export async function oeffne({ touch = false, breite = 1180, hoehe = 820, umwelt = false, hunde = false, alltag = false } = {}) {
   const browser = await chromium.launch();
   const kontext = await browser.newContext({
     viewport: { width: breite, height: hoehe }, hasTouch: touch, isMobile: touch,
@@ -36,6 +38,7 @@ export async function oeffne({ touch = false, breite = 1180, hoehe = 820, umwelt
   });
   const seite = await kontext.newPage();
   if (!hunde) await seite.addInitScript(() => { window.__testHundeRuhig = true; });
+  if (!alltag) await seite.addInitScript(() => { window.__testAlltagAus = true; });
   const fehler = [];
   seite.on('console', (m) => { if (m.type() === 'error') fehler.push(`Konsole: ${m.text()}`); });
   seite.on('pageerror', (f) => fehler.push(`Seitenfehler: ${f.message}`));

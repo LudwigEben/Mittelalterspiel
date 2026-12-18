@@ -185,6 +185,20 @@ Zugriff über `K.erweiterungen.tiere` (`tiere`, `verhalten`, `voegel`, `zuwendun
   Hunde hetzen: `V.setzeHetze(fn)` in src/tiere/verhalten.js. Ein eigenes Feuer leuchtet über die Feuerliste des Dorfs
   (`K.dorf.feuer`, Eintrag mit `fremd: true`, nur in der Nähe der Kamera eintragen). Lichtung mit festgetretenem Boden:
   `WELT.ebenen` mit `hof` (eigener, unregelmäßiger Radius).
+- **Tagesablauf (Etappe M8)**: `K.erweiterungen.alltag` mit `leute` (je Bewohner `P`: `plan`, `art`, `modus`
+  'neu' | 'geht' | 'da' | 'eigen', `platz`), `nach[id]`, `woIst(id)` (Satz für Hinweise), `weg(von, nach)` (Wegpunkte
+  über das Netz aus Straßen und Türankern), `planArt(P)`, `feuerSoll()`, `brennt`, `frei(a, b)`. Pläne, Wohnungen,
+  Plätze in den Häusern und Ortsangaben in `src/daten/alltag.js` (Zusatz `{ winter, nurWenn: 'feuer', sonst }`).
+  Bewohner führen: `b.fuehrung = (b, dt, f, gehe) => true` übernimmt die Bewegung ganz (src/dorf/bewohner.js);
+  Haltungen `b.pose` 'sitzt' | 'isst' | 'liegt' | 'arbeitet' (mit `b.arbeit` 'hacke' | 'beil' | 'dreschen' | …),
+  `b.bodenY` (Fußhöhe im Haus), `b.schlaeft` (dann antwortet `bewohner.sprich` mit `b.schlafSaetze`).
+  `bewohner.boden(x, z)` liefert die Bodenhöhe auch in Häusern. Herde führen: `T.verhalten.setzeFuehrung(fn)`
+  (src/tiere/verhalten.js; `fn(tier, stallSoll)` erlaubt den Gang in den Stall bzw. hinaus), Gatter der Weide:
+  `K.erweiterungen.tiere.gatter` (`setze(0|1)`, `wert`, `mitte`). Kinder lenken: `k.lenkung = (k, dt) =>
+  { x, z, tempo } | { blick } | null` (src/erweiterungen/figuren.js). Ereignisse: 'alltag' (art 'da', 'herde',
+  'herdeFertig', 'andacht'), 'glocke' (art 'gelaeutet'), 'kinderspiel', 'bogen', 'ueberraschung'.
+  Testschalter: `globalThis.__testAlltagAus` (Option `alltag` von `oeffne` in tests/hilfe.mjs, Standard aus) schaltet
+  den Plan ab; dann gelten die festen Plätze von Stufe 4a und die Feuer brennen immer.
 
 ## Konfiguration und Daten
 

@@ -1146,7 +1146,8 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     rauchstellen.forEach((f, fi) => {
       const hoch = Math.min(K.rauchHoehe, f.deckeY - f.y);
       for (let i = 0; i < RJ; i++) {
-        const t = (zeit * K.rauchTempo + i / stufe.rauch + f.versatz * 0.37) % 1, an = i < stufe.rauch;
+        // (Etappe M8: Ein gelöschtes Feuer, aus = true, raucht nicht; die Dorffeuer brennen nur nachts und im Winter)
+        const t = (zeit * K.rauchTempo + i / stufe.rauch + f.versatz * 0.37) % 1, an = i < stufe.rauch && !f.aus;
         const zug = f.innen ? 0 : t * t * K.rauchWind, s = an ? (0.5 + 1.7 * t) * Math.min(1, t * 8) * Math.min(1, (1 - t) * 4) * (f.innen ? 0.6 : 1) : 0;
         ps.set(f.x + wx * zug + Math.sin(t * 7 + i * 2.1) * 0.12, f.y + 0.4 + t * hoch, f.z + wz * zug + Math.cos(t * 6 + i * 1.7) * 0.12);
         rauch.setMatrixAt(fi * RJ + i, mat.compose(ps, qI, sk.setScalar(Math.max(0.0001, s))));

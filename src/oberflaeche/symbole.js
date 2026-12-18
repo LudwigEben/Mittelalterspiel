@@ -47,6 +47,8 @@ export const SYMBOLE = {
   holz: "<rect x='2.400' y='12.800' width='19.200' height='4.200' rx='2.100' transform='rotate(-8 12 14.900)'/><rect x='3.600' y='6.200' width='16.800' height='4.200' rx='2.100' transform='rotate(6 12 8.300)'/>",
   // Axt: Stiel und Blatt
   axt: `<g ${strich(2.6)}><path d='M6 21.500L16.400 4.600'/></g><path d='M13.600 2.600c2.800-.6 6 .6 7.600 3.200-1.400 2.700-4 4-6.800 3.700z'/>`,
+  // Bogen mit Sehne und Pfeil (Etappe M8: Bogenschießstand)
+  bogen: `<g ${strich(2.3)}><path d='M7 2.600c7.400 3.600 7.400 15.200 0 18.800'/></g><g ${strich(1.2)}><path d='M7 2.600v18.800'/></g><g ${strich(1.8)}><path d='M3 12h15.500'/></g><path d='M21.600 12l-4.200-2.600v5.200z'/>`,
   // Angel: Rute, Schnur, Schwimmer
   angel: `<g ${STRICH}><path d='M2.600 21.400L19.400 3.200'/></g><g fill='none' stroke='black' stroke-width='1.400' stroke-linecap='round'><path d='M19.400 3.200c1.400 4.400 1.300 8.800.6 12.600'/></g><ellipse cx='19.900' cy='18' rx='1.600' ry='2.300'/>`,
   // Glocke

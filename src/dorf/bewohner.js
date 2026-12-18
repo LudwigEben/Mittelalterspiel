@@ -9,6 +9,24 @@ import { hyp } from '../kern/mathe.js';
 const HAUT = 0xd8a888, WEISS = 0xffffff, LEINEN = 0xd9d2c0, STROH = 0xc9ad68;
 const winkelDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
+// Armhaltung bei der Arbeit (Etappe M8; Winkel um die Schulter, negativ = nach vorn und oben). art: 'hacke' (Feld und
+// Garten), 'beil' (Holz hacken), 'dreschen' (Flegel), 'weben', 'ruehren' (Herd, Mörser); i: 0 rechter, 1 linker Arm
+function armBeiArbeit(art, i, t) {
+  if (art === 'hacke') return -1.15 + 0.55 * Math.sin(t * 2.4);
+  if (art === 'dreschen') return -1.7 + 1.05 * Math.sin(t * 3.1);
+  if (art === 'beil') { if (i) return -0.9; const u = (t / 1.3) % 1; return u < 0.62 ? -0.9 - 1.6 * Math.sin((u / 0.62) * Math.PI * 0.5) : -2.5 + 1.9 * ((u - 0.62) / 0.38) ** 2; }
+  if (art === 'weben') return -1.2 + 0.2 * Math.sin(t * 2.2 + i * Math.PI);
+  if (art === 'ruehren') return i ? -0.65 : -1.05 + 0.14 * Math.sin(t * 4.2);
+  return 0.04 * Math.sin(t + i);
+}
+function rumpfBeiArbeit(art, t) {
+  if (art === 'hacke') return 0.3 + 0.08 * Math.sin(t * 2.4 - 0.6);
+  if (art === 'dreschen') return 0.18;
+  if (art === 'beil') return 0.14;
+  if (art === 'weben' || art === 'ruehren') return 0.1;
+  return 0;
+}
+
 export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) {
   const B = CONFIG.bewohner, M = D.mitte;
   const gruppe = new THREE.Group();
@@ -129,6 +147,7 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
       rock = { oben, unten };
     }
     wurzel.scale.setScalar(d.massstab || (d.frau ? 0.95 : 1.02));
+    wurzel.rotation.order = 'YXZ';     // (Etappe M8: erst Blickrichtung, dann zum Liegen nach hinten kippen)
     // schritt: Frauen gehen im langen Rock mit kürzeren Schritten
     return { wurzel, koerper, kopf, arme, beine, rock, schritt: d.frau ? 0.55 : 1, wirft: true };
   }
@@ -176,11 +195,15 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
   const ziele = liste.map((b) => b.ziel);
   let anzahl = liste.length, sicht = 90;
   const sprech = { bewohner: null, text: '', rest: 0 };
+  // Boden unter einem Punkt: in einem begehbaren Haus dessen Fußboden, sonst das Gelände (Etappe M8: Bewohner gehen
+  // in ihre Häuser)
+  const boden = (x, z) => { const h = dorf.innen ? dorf.innen(x, z) : null; return h && h.y0 !== undefined && h.boden !== undefined ? h.y0 + h.boden : gelaende.hoehe(x, z); };
 
   function stelle(b) {
     const m = b.modell;
-    m.wurzel.position.copy(b.pos); m.wurzel.rotation.y = b.gier;
-    b.ziel.x = b.pos.x; b.ziel.z = b.pos.z; b.ziel.y = b.art === 'sitzt' ? gelaende.hoehe(b.pos.x, b.pos.z) : b.pos.y;
+    m.wurzel.position.copy(b.pos); m.wurzel.rotation.y = b.gier; m.wurzel.rotation.x = b.liegt ? -Math.PI / 2 : 0;
+    // (Etappe M8: bodenY = Fußboden unter einem Sitzenden oder Liegenden, gesetzt vom Tagesablauf)
+    b.ziel.x = b.pos.x; b.ziel.z = b.pos.z; b.ziel.y = b.bodenY !== undefined ? b.bodenY : b.art === 'sitzt' ? gelaende.hoehe(b.pos.x, b.pos.z) : b.pos.y;
   }
   // Schritt in Richtung eines Punkts; true: angekommen
   function gehe(b, p, dt, f) {
@@ -195,7 +218,7 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
     if (!physik.blockiert(nx, nz, b.pos.y, B.radius)) { b.pos.x = nx; b.pos.z = nz; }
     else if (!physik.blockiert(nx, b.pos.z, b.pos.y, B.radius)) b.pos.x += Math.sign(vx || 1) * schritt;
     else if (!physik.blockiert(b.pos.x, nz, b.pos.y, B.radius)) b.pos.z += Math.sign(vz || 1) * schritt;
-    b.pos.y = gelaende.hoehe(b.pos.x, b.pos.z);
+    b.pos.y = boden(b.pos.x, b.pos.z);
     b.zielGier = Math.atan2(vx, vz); b.tempo = B.tempo;
     return false;
   }
@@ -223,8 +246,12 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
       let schlagen = false;
       // (Etappe M7: Eine Erweiterung kann einen Bewohner zu einem Punkt lenken, etwa um sich der Figur in den Weg zu
       // stellen; lenkung(b) liefert den Punkt oder null. Dort angekommen, wendet er sich der Figur zu.)
-      const lenk = b.lenkung && b.art !== 'sitzt' && b.art !== 'schmied' ? b.lenkung(b) : null;
-      if (lenk) { if (gehe(b, lenk, dt, f) || hyp(lenk.x - b.pos.x, lenk.z - b.pos.z) < 0.5) { b.tempo = 0; b.zielGier = Math.atan2(fx, fz); } }
+      const lenk = b.lenkung && (b.fuehrung ? !b.liegt && !b.sitzend : b.art !== 'sitzt' && b.art !== 'schmied') ? b.lenkung(b) : null;
+      // (Etappe M8: Der Tagesablauf führt den Bewohner; fuehrung(b, dt, f, gehe) liefert true, solange er führt, sonst
+      // gilt der eigene Ablauf unten. Er setzt b.pose: 'sitzt', 'isst', 'liegt', 'arbeitet' oder null.)
+      const gefuehrt = !lenk && b.fuehrung ? b.fuehrung(b, dt, f, gehe) === true : false;
+      if (lenk) { b.pose = null; if (gehe(b, lenk, dt, f) || hyp(lenk.x - b.pos.x, lenk.z - b.pos.z) < 0.5) { b.tempo = 0; b.zielGier = Math.atan2(fx, fz); } }
+      else if (gefuehrt) { /* Tagesablauf */ }
       else if (b.haelt > 0) { if (b.art !== 'sitzt') b.zielGier = Math.atan2(fx, fz); }
       else if (b.art === 'schmied') { b.zielGier = b.heim.gier; schlagen = true; }
       else if (b.art === 'steht' || b.art === 'sitzt') {
@@ -259,15 +286,21 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
         const seite = Math.floor(b.phase / Math.PI) % 2 ? 1 : -1, c = Math.cos(b.gier), sn = Math.sin(b.gier), q = 0.1 * m.wurzel.scale.x;
         ereignis('tritt', { x: b.pos.x + c * seite * q, y: b.pos.y, z: b.pos.z - sn * seite * q, gier: b.gier, seite, groesse: m.wurzel.scale.x });
       }
-      const s = Math.sin(b.phase), sitzt = b.art === 'sitzt';
+      const s = Math.sin(b.phase), pose = gefuehrt ? b.pose : null;
+      const sitzt = gefuehrt ? pose === 'sitzt' || pose === 'isst' : b.art === 'sitzt', liegt = gefuehrt && pose === 'liegt';
+      if (gefuehrt) b.arbeitT = (b.arbeitT || 0) + dt;
       stelleBeine(m, b.phase, geht, sitzt);
       const zeigt = sprech.bewohner === b ? 1 : 0;
       if (schlagen) { b.schlag += dt / B.hammerSek; if (b.schlag >= 1) { b.schlag -= 1; ereignis('hammer', b.amboss); } }
       m.arme.forEach((a, i) => {
         const v = i ? 1 : -1;
         let ziel = sitzt ? -0.75 : geht ? v * s * 0.4 : 0.04 * Math.sin(b.phase * 0.9 + i);
-        if (b.art === 'wasser' && i === 1) ziel = b.zustand === 'ruhe' && b.schoepft ? -1.0 + 0.3 * Math.sin(b.phase * 4) : 0.05;
-        if (zeigt && i === 1) ziel = -0.6 + 0.15 * Math.sin(b.phase * 3);
+        if (!gefuehrt && b.art === 'wasser' && i === 1) ziel = b.zustand === 'ruhe' && b.schoepft ? -1.0 + 0.3 * Math.sin(b.phase * 4) : 0.05;
+        // (Etappe M8: Arbeit, Essen, Liegen)
+        if (liegt) ziel = 0.05;
+        else if (pose === 'arbeitet' && !geht && b.haelt <= 0) ziel = armBeiArbeit(b.arbeit, i, b.arbeitT);
+        else if (pose === 'isst' && i === 0 && b.haelt <= 0) ziel = (b.arbeitT % 4.5) < 0.9 ? -2.1 : -0.75;
+        if (zeigt && i === 1 && !liegt) ziel = -0.6 + 0.15 * Math.sin(b.phase * 3);
         if (schlagen) {
           // Hammerschlag: ausholen, zuschlagen (Geräusch beim Auftreffen)
           const u = b.schlag % 1;
@@ -279,17 +312,17 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
       // Experiment (Etappe M1): Eine Geste (Hand schütteln, umarmen …) stellt Arme und Haltung, solange sie läuft;
       // gibt sie false zurück, ist sie vorbei
       if (b.geste) { let weiter = false; try { weiter = b.geste(b, m, dt) !== false; } catch (e) { console.error('Geste:', e); } if (!weiter) b.geste = null; }
-      b.kopfGier += ((nah ? Math.max(-1.1, Math.min(1.1, winkelDiff(b.gier, Math.atan2(fx, fz)))) : 0) - b.kopfGier) * (1 - Math.exp(-dt * 5));
+      b.kopfGier += ((nah && !liegt ? Math.max(-1.1, Math.min(1.1, winkelDiff(b.gier, Math.atan2(fx, fz)))) : 0) - b.kopfGier) * (1 - Math.exp(-dt * 5));
       m.kopf.rotation.y = b.kopfGier;
       m.koerper.position.y = geht ? Math.abs(s) * 0.025 : 0;
-      m.koerper.rotation.x = schlagen ? 0.18 : sitzt ? 0.06 : 0;
+      m.koerper.rotation.x = schlagen ? 0.18 : sitzt ? 0.06 : pose === 'arbeitet' && !geht && b.haelt <= 0 ? rumpfBeiArbeit(b.arbeit, b.arbeitT) : 0;
       stelle(b);
     }
   }
   // Schiebt die Figur sanft aus den Bewohnern heraus
   function stosse(p, y) {
     for (const b of liste) {
-      if (!b.sichtbar || Math.abs(b.ziel.y - y) > 1.2) continue;
+      if (!b.sichtbar || b.liegt || Math.abs(b.ziel.y - y) > 1.2) continue;
       const dx = p.x - b.pos.x, dz = p.z - b.pos.z, d = hyp(dx, dz), r = B.radius + CONFIG.figur.radius - 0.08;
       if (d >= r || d < 1e-4) continue;
       const nx = p.x + (dx / d) * (r - d), nz = p.z + (dz / d) * (r - d);
@@ -299,12 +332,13 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
   // Ansprechen: Der Bewohner wendet sich der Figur zu und sagt einen kurzen Satz
   function halte(b) { b.haelt = Math.max(b.haelt, B.sprechSek); }
   function sage(b, text) { sprech.bewohner = b; sprech.text = text; sprech.rest = B.sprechSek; b.haelt = B.sprechSek; b.angesprochen = B.sprechSek + 2; }
-  function sprich(b) { const s = D.saetze[b.rolle]; sage(b, s[b.satz++ % s.length]); return sprech.text; }
+  // (Etappe M8: Wer schläft, sagt einen der Schlafsätze, die der Tagesablauf mitgibt)
+  function sprich(b) { const s = b.schlaeft && b.schlafSaetze ? b.schlafSaetze : D.saetze[b.rolle]; sage(b, s[b.satz++ % s.length]); return sprech.text; }
   function danke(b) { const s = D.saetze.dank; sage(b, s[b.satz++ % s.length]); return sprech.text; }
 
   for (const b of liste) stelle(b);
   return {
-    gruppe, liste, ziele, sprech, aktualisiere, stosse, halte, sprich, danke,
+    gruppe, liste, ziele, sprech, aktualisiere, stosse, halte, sprich, danke, boden,
     // Experiment (Etappe E8): eigener Satz in der Sprechblase; Platzhalterfigur für weitere Leute (Hirte an der Furt)
     sage, baueFigur: baue,
     // Experiment (Etappe E10): Beine und Rock einer Figur stellen (für weitere Leute, etwa die Kinder)

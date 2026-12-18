@@ -329,3 +329,14 @@ Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichti
   Geschenke für die Räuberseite. Ein Wachposten an der Ostfurt mit zwei Wächtern: misstrauisch bei 0, abweisend bei
   „verrufen“, verbündet ab +8. Kein Kampf, keine Verhaftung. Abweichungen von der `CLAUDE.md`: keine. Keine fremden
   Dateien. Einzelheiten: `experiment/etappen/M7-geld-und-ruf.md`.
+- **Alltag, Minispiele und Überraschungen (M8, Version 0.12.0):** Jeder der acht Bewohner hat einen eigenen Tagesplan
+  (Herd, Feld oder Garten, Backofen, Webstuhl, Schmiede, im Winter Holz und Dreschen, Essen am Tisch, abends am Feuer,
+  nachts im Bett); die bisherigen Wege bleiben Teil der Pläne. Ein Wegenetz führt durch alle Haustüren, die Bewohner
+  öffnen und schließen sie. Wer jemanden sucht, erfährt von den Nachbarn, wo er ist; Schlafende sind am Morgen wieder
+  da. Die Dorffeuer brennen nur abends, nachts und im Winter. Konrad führt Schafe und Rinder durch ein neues Gatter
+  morgens auf die Weide und abends in den Stall. Nach dem Läuten kommen die Leute zur Andacht in die Kirche. Drei
+  Kinderspiele (Wettlauf, Verstecken mit Geheimnis, Apfel) mit Dank der Eltern. Minispiel Bogenschießen am Übungsplatz
+  (1 Pfennig, Preise bis 5 Pfennige und Ruf). Überraschungen: Storchenpaar auf der Scheune, Dorfkatze, Blasebalg in der
+  Schmiede, Pfennig unter dem Stein. Kein Würfelspiel. Abweichungen von der `CLAUDE.md`: keine (Berthold sitzt nicht
+  mehr den ganzen Tag am Feuer, wie im Auftrag verlangt; Mühle mit ihm nur noch abends). Keine fremden Dateien.
+  Einzelheiten: `experiment/etappen/M8-alltag-minispiele.md`.

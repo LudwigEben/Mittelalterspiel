@@ -201,7 +201,9 @@ export default {
       const hw = hinweiseVon(wer);
       if (hw && o.length < 4) o.push({ text: TEXTE.neuigkeitFrage, tu: () => { sage(g.b, hw[(grussNr++) % hw.length]); zurueck(); } });
       const v = verfolgter(), vs = v && schrittVon(v);
-      if (vs && vs.weg && vs.bei !== wer && o.length < 3) o.push({ text: TEXTE.wegFrage, tu: () => { sage(g.b, vs.weg); zurueck(); } });
+      // (Etappe M8: Wer gesucht wird, ist nicht immer am selben Ort; die Nachbarn sagen, wo die Person gerade ist)
+      const al = K.erweiterungen.alltag, wo = vs && vs.bei && al ? al.woIst(vs.bei) : null;
+      if (vs && (vs.weg || wo) && vs.bei !== wer && o.length < 3) o.push({ text: TEXTE.wegFrage, tu: () => { sage(g.b, wo || vs.weg); zurueck(); } });
       o.push({ text: TEXTE.abschied, tu: schliesse });
       return o;
     }
@@ -294,7 +296,8 @@ export default {
       zeige(o);
     }
     // (Kinder führen keine Gespräche über Aufträge, Etappe M3)
-    K.ereignisse.an('gesprochen', (d) => { if (!d.kind) anstehend = d.bewohner; });
+    // (Etappe M8: Wer schläft, redet nicht über Aufträge; die Erweiterung „alltag“ gibt eine kurze Antwort)
+    K.ereignisse.an('gesprochen', (d) => { if (!d.kind && !(d.bewohner && d.bewohner.schlaeft)) anstehend = d.bewohner; });
     addEventListener('keydown', (e) => {
       if (e.repeat || (e.target instanceof HTMLElement && e.target.closest('textarea, input, select'))) return;
       const n = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
