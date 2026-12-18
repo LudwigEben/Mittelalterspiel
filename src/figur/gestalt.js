@@ -102,6 +102,58 @@ export function rohr(ringe, n = 12, { deckelA = false, deckelE = false, faltenZa
   return geo;
 }
 
+// Aufnäher auf einer Röhre (Etappe F4): Rechtecke in Bogenlänge und Höhe ({ a0: Winkel der Mitte, s0, s1: Bogenlänge
+// links/rechts der Mitte, y0, y1 }) als dünne Flächen, die genau den Facetten der mit rohr(ringe, n, opts) gebauten
+// Röhre folgen und um abstand davor liegen. So hängt ein Kreuz am Stoff, statt starr davor zu schweben.
+export function aufnaeher(ringe, n, opts, rechtecke, abstand, teilung = 0.03) {
+  const { faltenZahl = 8, bogen = null } = opts || {}, a0 = bogen ? bogen[0] : -Math.PI, a1 = bogen ? bogen[1] : Math.PI;
+  const ecke = (i, j) => {
+    const r = ringe[i], rz = r.rz ?? r.rx, a = a0 + (j / n) * (a1 - a0), fa = 1 + (r.falten || 0) * Math.sin(a * faltenZahl + (r.phase || 0));
+    return new THREE.Vector3((r.x || 0) + Math.sin(a) * r.rx * fa, r.y, (r.z || 0) + Math.cos(a) * rz * fa);
+  };
+  // Punkt der Facette bei Winkel a und Höhe y (die Ringe steigen im Bereich des Aufnähers an)
+  const facette = (a, y) => {
+    let i = 0;
+    while (i < ringe.length - 2 && !(y >= Math.min(ringe[i].y, ringe[i + 1].y) && y <= Math.max(ringe[i].y, ringe[i + 1].y))) i++;
+    const v = THREE.MathUtils.clamp((y - ringe[i].y) / (ringe[i + 1].y - ringe[i].y || 1), 0, 1);
+    let w = (((a - a0) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const ja = THREE.MathUtils.clamp(w / ((a1 - a0) / n), 0, n - 1e-6), j = Math.floor(ja), u = ja - j;
+    const A = ecke(i, j), B = ecke(i, j + 1), C = ecke(i + 1, j), D = ecke(i + 1, j + 1);
+    let P, e1, e2;
+    if (u + v <= 1) { P = A.clone().addScaledVector(B.clone().sub(A), u).addScaledVector(C.clone().sub(A), v); e1 = B.clone().sub(A); e2 = C.clone().sub(A); }
+    else { P = D.clone().addScaledVector(C.clone().sub(D), 1 - u).addScaledVector(B.clone().sub(D), 1 - v); e1 = D.clone().sub(C); e2 = D.clone().sub(B); }
+    const nrm = new THREE.Vector3().crossVectors(e1, e2).normalize();
+    // (nach außen: weg von der Mitte der Röhre)
+    if (nrm.x * (P.x - (ringe[i].x || 0)) + nrm.z * (P.z - (ringe[i].z || 0)) < 0) nrm.negate();
+    return P.addScaledVector(nrm, abstand);
+  };
+  const teile = [];
+  for (const q of rechtecke) {
+    const nS = Math.max(1, Math.ceil((q.s1 - q.s0) / teilung)), nY = Math.max(1, Math.ceil((q.y1 - q.y0) / teilung));
+    const pos = [], idx = [];
+    for (let iy = 0; iy <= nY; iy++) for (let is = 0; is <= nS; is++) {
+      const y = q.y1 + ((q.y0 - q.y1) * iy) / nY, sBog = q.s0 + ((q.s1 - q.s0) * is) / nS;
+      // Winkel aus der Bogenlänge auf dem Ring in dieser Höhe (Mittel aus den Halbachsen)
+      let k = 0; while (k < ringe.length - 2 && !(y >= Math.min(ringe[k].y, ringe[k + 1].y) && y <= Math.max(ringe[k].y, ringe[k + 1].y))) k++;
+      const t = THREE.MathUtils.clamp((y - ringe[k].y) / (ringe[k + 1].y - ringe[k].y || 1), 0, 1);
+      const p = facette(q.a0 + sBog / Math.max(0.01, bogenMass(ringe[k], ringe[k + 1], t, q.a0)), y);
+      pos.push(p.x, p.y, p.z);
+    }
+    for (let iy = 0; iy < nY; iy++) for (let is = 0; is < nS; is++) { const a = iy * (nS + 1) + is, b = a + 1, c = a + nS + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    teile.push(g);
+  }
+  return teile;
+}
+// Bogenlänge je Winkel auf dem Ring zwischen r0 und r1 an der Stelle t, in Richtung a (Ellipse: vorn zählt rx)
+function bogenMass(r0, r1, t, a) {
+  const rx = r0.rx + (r1.rx - r0.rx) * t, rz = (r0.rz ?? r0.rx) + ((r1.rz ?? r1.rx) - (r0.rz ?? r0.rx)) * t;
+  return hyp(rx * Math.cos(a), rz * Math.sin(a));
+}
+
 // Fasst Geometrien zu einem Netz zusammen (fehlende Eckfarben werden weiß, fehlende Indizes ergänzt)
 export function fuege(teile) {
   const liste = teile.filter(Boolean).map((g) => {
@@ -131,8 +183,9 @@ const MUSTER = {
   leinen: (x, y, z) => 234 + 13 * Math.sign(Math.sin((x + 0.5) * Math.PI / 2) * Math.sin((y + 0.5) * Math.PI / 2)) + (z() - 0.5) * 16,
   // Leder: glatt mit schwacher Narbung
   leder: (x, y, z) => 240 + 7 * Math.sin(x * 0.7 + Math.sin(y * 0.5) * 2) + (z() - 0.5) * 14,
-  // Kettengeflecht: Reihen kleiner Ringe, jede zweite Reihe versetzt
-  kette: (x, y) => { const reihe = Math.floor(y / 4), u = ((x + (reihe % 2) * 4) % 8) - 3.5, v = (y % 4) - 1.5, d = hyp(u * 0.62, v * 1.25); return d > 1.35 && d < 2.6 ? 255 : 132; },
+  // Kettengeflecht (Etappe F4): Ringe im 4-in-1-Geflecht als Höhenfeld (helle Drahtringe, dunkle Lücken), dazu eine
+  // Normalenkarte (kettenNormale). Eine Kachel trägt 8 × 16 Ringe; bei 7 cm Kachellänge misst ein Ring etwa 1 cm.
+  kette: (x, y) => 92 + 150 * kettenHoehe(x, y) + 26 * kettenLicht(x, y),
   // Steppung des Gambesons: senkrechte Wülste
   steppung: (x, y, z) => 186 + 62 * Math.sin(Math.PI * ((x % 16) + 0.5) / 16) ** 0.6 + (z() - 0.5) * 12,
   // Haar: Strähnen (senkrechte Streifen)
@@ -145,6 +198,41 @@ const MUSTER = {
 // Haut in Netzen mit Stoffmaterial (Hände am Unterarm, Etappe F3): Ihre Ecken zeigen auf den weißen Punkt links oben
 // jeder Kachel (Mitte des Bildpunkts; die Kachel wird beim Hochladen gespiegelt), so färbt die Stoffstruktur sie nicht
 export const HAUT_UV = [0.5 / 64, 1 - 0.5 / 64];
+// Höhe des Ringgeflechts (0 … 1) an einem Bildpunkt der 64er-Kachel: Reihen im Abstand von 4 Punkten, jede zweite um
+// einen halben Ring versetzt; die Ringe sind leicht gekippt (flacher als breit) und überlappen, die untere Reihe liegt oben
+function kettenHoehe(x, y) {
+  let h = 0;
+  for (let r = -2; r <= 17; r++) {
+    const cy = r * 4 + 2;
+    if (Math.abs(y - cy) > 6) continue;
+    for (let c = -1; c <= 8; c++) {
+      const cx = c * 8 + (((r % 2) + 2) % 2) * 4 + 4, d = hyp(x - cx, (y - cy) * 1.45);
+      const t = 1 - ((d - 3.1) / 1.05) ** 2;
+      if (t > 0) h = Math.max(h, t * (0.9 + 0.1 * (((r % 16) + 16) % 16) / 16));
+    }
+  }
+  return h;
+}
+// Licht von links oben auf das Geflecht (Glanzandeutung ohne Glanzmaterial)
+function kettenLicht(x, y) { return (kettenHoehe(x - 0.7, y - 0.7) - kettenHoehe(x + 0.7, y + 0.7)) * 1.6; }
+// Normalenkarte des Geflechts (der Punkt links oben bleibt flach: Dort liegt HAUT_UV)
+const normalen = new Map();
+function kettenNormale() {
+  if (normalen.has('kette')) return normalen.get('kette');
+  const N = 64, c = document.createElement('canvas'); c.width = c.height = N;
+  const k = c.getContext('2d'), bild = k.createImageData(N, N), H = (x, y) => kettenHoehe(((x % N) + N) % N, ((y % N) + N) % N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let nx = -(H(x + 1, y) - H(x - 1, y)) * 1.4, ny = (H(x, y + 1) - H(x, y - 1)) * 1.4, nz = 1;
+    if (x === 0 && y === 0) { nx = 0; ny = 0; }
+    const l = hyp3(nx, ny, nz), i = (y * N + x) * 4;
+    bild.data[i] = Math.round((nx / l * 0.5 + 0.5) * 255); bild.data[i + 1] = Math.round((ny / l * 0.5 + 0.5) * 255); bild.data[i + 2] = Math.round((nz / l * 0.5 + 0.5) * 255); bild.data[i + 3] = 255;
+  }
+  k.putImageData(bild, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 2;
+  normalen.set('kette', t);
+  return t;
+}
 function stoffKachel(art) {
   if (kacheln.has(art)) return kacheln.get(art);
   const N = 64, c = document.createElement('canvas'); c.width = c.height = N;
@@ -165,14 +253,15 @@ export function stoffMaterial(hex, art = null, extra = {}) {
   const m = new THREE.MeshLambertMaterial({ color: hex, vertexColors: true, ...extra });
   m.userData.stoff = art && MUSTER[art] ? art : null;
   if (m.userData.stoff) { m.map = stoffAn ? stoffKachel(m.userData.stoff) : null; lebend.add(m); }
+  if (art === 'kette') { m.normalMap = stoffAn ? kettenNormale() : null; m.normalScale.set(0.9, 0.9); }
   return m;
 }
 export function vergissMaterial(m) { lebend.delete(m); }
 export function setzeStoff(an) {
   if (an === stoffAn) return;
   stoffAn = an;
-  for (const m of lebend) { m.map = an ? stoffKachel(m.userData.stoff) : null; m.needsUpdate = true; }
+  for (const m of lebend) { m.map = an ? stoffKachel(m.userData.stoff) : null; if (m.userData.stoff === 'kette') m.normalMap = an ? kettenNormale() : null; m.needsUpdate = true; }
   // Abgeschaltet belegen die Kacheln keinen Grafikspeicher (beim Einschalten werden sie neu übertragen)
-  if (!an) for (const t of kacheln.values()) t.dispose();
+  if (!an) { for (const t of kacheln.values()) t.dispose(); for (const t of normalen.values()) t.dispose(); }
 }
 export const stoffZustand = () => ({ an: stoffAn, materialien: lebend.size, kacheln: kacheln.size });

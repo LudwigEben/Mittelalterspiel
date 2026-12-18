@@ -55,7 +55,7 @@ export function erzeugeHand({ H, m, stufe, haut, nagel, griff }) {
     { y: 0.003, rx: 0.0064, rz: 0.0125, x: -0.0003 }, { y: -0.012, rx: 0.0072, rz: 0.0172, x: 0.0002, z: 0.0012 },
     { y: -0.028, rx: 0.0074, rz: 0.0215, x: 0.0004, z: 0.0004 }, { y: -0.04, rx: 0.0069, rz: 0.0226 },
     { y: -0.0465, rx: 0.0062, rz: 0.0222 }, { y: -0.0505, rx: 0.004, rz: 0.019 },
-  ].map((r) => ({ y: r.y * H, rx: r.rx * H, rz: r.rz * H, x: (r.x || 0) * H, z: (r.z || 0) * H })), fein ? 12 : 8, { deckelE: true });
+  ].map((r) => ({ y: r.y * H, rx: r.rx * H, rz: r.rz * H, x: (r.x || 0) * H, z: (r.z || 0) * H })), fein ? 12 : 6, { deckelE: true });
   // Knöchel: Wölbungen auf dem Handrücken über den Grundgelenken
   forme(handflaeche, (v) => { if (v.x >= 0) return; for (const f of FINGER) v.x -= 0.0021 * H * Math.exp(-(((v.y / H + f.lp - 0.002) / 0.0045) ** 2) - (((v.z / H - f.z) / 0.005) ** 2)); });
   teile.push({ geo: handflaeche, art: 'flaeche' });
@@ -63,7 +63,7 @@ export function erzeugeHand({ H, m, stufe, haut, nagel, griff }) {
   const glied = (L, t, nagelAn) => {
     // (die Enden reichen in das Nachbarglied hinein, die Gelenke bleiben voll; das Endglied läuft in die Kuppe aus)
     const ende = nagelAn ? [[L, 0.86 * t], [L + 0.45 * t, 0.42 * t]] : [[L, 0.93 * t], [L + 0.5 * t, 0.62 * t]];
-    const rs = fein ? [[-0.32 * t, 0.84 * t], [0.12 * L, t], [0.6 * L, 0.94 * t], ...ende] : [[-0.3 * t, 0.86 * t], [0.15 * L, t], ...ende];
+    const rs = fein ? [[-0.32 * t, 0.84 * t], [0.12 * L, t], [0.6 * L, 0.94 * t], ...ende] : [[-0.3 * t, 0.9 * t], ...ende];   // (einfach: zwei Ringe weniger)
     const g = rohr(rs.map(([y, r]) => ({ y, rx: r })), n, { deckelA: true, deckelE: true });
     if (nagelAn) g.userData.nagel = { L, t };
     return g;

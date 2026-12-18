@@ -1,11 +1,12 @@
 // Inventar: was die Figur trägt (Kleidung, Rüstung, Waffen), Gesamtgewicht, Wärme- und Regenschutz,
 // Schutzwert. In Stufe 3 lässt sich die Ausrüstung über ein Menü frei wählen (zum Testen); im Spiel
 // folgt die Wahl am Ende des Prologs (Stufe 7).
-import { KLEIDUNG, RUESTUNG, WAFFEN, SACHEN, AUSSTATTUNG_KNAPPE } from '../daten/gegenstaende.js';
+import { KLEIDUNG, RUESTUNG, WAFFEN, SACHEN, AUSSTATTUNG_KNAPPE, AUSSTATTUNG_STANDARD } from '../daten/gegenstaende.js';
 
 export function erzeugeInventar() {
   // sachen: mitgeführte Gegenstände (Art -> Anzahl); ihr Gewicht ist vorerst ohne Wirkung
-  const z = { kleidung: { ...AUSSTATTUNG_KNAPPE.kleidung }, ausruestung: [...AUSSTATTUNG_KNAPPE.ausruestung], sachen: {} };
+  // (Etappe F4: vor dem ersten Spiel die Standardausstattung)
+  const z = { kleidung: { ...AUSSTATTUNG_STANDARD.kleidung }, ausruestung: [...AUSSTATTUNG_STANDARD.ausruestung], sachen: {} };
   const teil = (id) => RUESTUNG[id] || WAFFEN[id] || null;
 
   // Liste aller getragenen Stücke: { id, art: 'kleidung' | 'ruestung' | 'waffe', name, kg, farbe }
@@ -49,12 +50,13 @@ export function erzeugeInventar() {
   function gib(art) { if (!z.sachen[art]) return false; if (--z.sachen[art] <= 0) delete z.sachen[art]; return true; }
 
   function lies() { return { kleidung: { ...z.kleidung }, ausruestung: [...z.ausruestung], sachen: { ...z.sachen } }; }
-  // (fehlende oder unbekannte Angaben erhalten die Ausstattung des Knappen)
-  function wende(d = {}) {
-    z.kleidung = { ...AUSSTATTUNG_KNAPPE.kleidung }; z.ausruestung = [];
+  // grund: Ausstattung für fehlende oder unbekannte Angaben (Etappe F4: beim Laden die des Knappen, Bestandsschutz für
+  // alte Stände; bei einem neuen Spiel die Standardausstattung)
+  function wende(d = {}, grund = AUSSTATTUNG_KNAPPE) {
+    z.kleidung = { ...grund.kleidung }; z.ausruestung = [];
     const k = d && d.kleidung ? d.kleidung : {};
     for (const id of Object.keys(KLEIDUNG)) if (id in k) setzeKleidung(id, k[id]);
-    const a = d && Array.isArray(d.ausruestung) ? d.ausruestung : AUSSTATTUNG_KNAPPE.ausruestung;
+    const a = d && Array.isArray(d.ausruestung) ? d.ausruestung : grund.ausruestung;
     for (const id of a) lege(String(id), true);
     z.sachen = {};
     for (const [art, n] of Object.entries(d && d.sachen && typeof d.sachen === 'object' ? d.sachen : {})) if (SACHEN[art] && n > 0) z.sachen[art] = Math.min(99, Math.floor(Number(n)) || 0);

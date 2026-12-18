@@ -1,7 +1,9 @@
 // Browsertest der Etappe F (Figur: Gestalt, Kleidung, Bewegung). Prüfungen mit Zahlen je Teilschritt:
 // F1 Körperbau (Schulterbreite, Gliederstärken, Gelenkformen); F2 Gesicht und Haare (Gesichtsteile, Varianten,
 // Feinregler im Baukasten und im Spielstand samt Code der Version 5, Büschel je Stufe, Lidschluss); F3 Hände (Glieder,
-// Kuppen am Griff höchstens 3 mm, weicher Wechsel in etwa 0,15 s, kein eigener Zeichenaufruf, Glieder je Stufe).
+// Kuppen am Griff höchstens 3 mm, weicher Wechsel in etwa 0,15 s, kein eigener Zeichenaufruf, Glieder je Stufe); F4
+// Standardausstattung (neues Spiel, Baukasten, Laden alter Stände, Kreuze schwarz auf Weiß, Kapuze des Kettenhemds,
+// Schwimmstrecke mit Kettenhemd).
 // Aufruf: npm run build && TEST_PORT=4186 node tests/x-figur-f.mjs
 import { starteServer, oeffne, AUFNAHMEN } from './hilfe.mjs';
 import fs from 'node:fs';
@@ -155,6 +157,70 @@ try {
   pruefe('Faust, hohle Hand und Zügelgriff: jede Kuppe liegt höchstens 3 mm an der Oberfläche des Griffs, ohne einzudringen', kw.length >= 8 * 2 * 4 && kw.every((x) => x > -0.003 && x < 0.003), `${(Math.min(...kw) * 1000).toFixed(1)} bis ${(Math.max(...kw) * 1000).toFixed(1)} mm über ${kw.length} Kuppen`);
   pruefe('Der Wechsel der Haltung dauert etwa 0,15 s und läuft weich', haende.wechsel.start > 0.002 && haende.wechsel.rest > 0.002 && haende.wechsel.danach < 1e-6, `nach 0,075 s ${(haende.wechsel.start * 1000).toFixed(1)} mm bewegt, ${(haende.wechsel.rest * 1000).toFixed(1)} mm offen`);
   pruefe('Glieder auf niedrigeren Stufen schlichter', haende.ecken.hoch > haende.ecken.mittel && haende.ecken.mittel >= haende.ecken.niedrig && haende.ecken.niedrig > haende.ecken.einfach, JSON.stringify(haende.ecken));
+
+  // ----- F4 Standardausstattung -----
+  console.log('\n— F4 Standardausstattung —');
+  const aus4 = await z(seite, () => {
+    const s = window.__spiel, aus = {};
+    // (die übrigen Tests beginnen mit der Ausstattung des Knappen; hier gilt die des Spiels)
+    window.__testAusstattung = null;
+    s.neuesSpiel(); aus.neu = s.inventar.lies(); aus.teile = s.figur.teile();
+    // Baukasten: Vorschau in Standardausstattung; nur die ausdrückliche Wahl überschreibt
+    s.baukasten.oeffne(); aus.vorschau = { kleidung: { ...s.baukasten.zustand.kleidung }, ausruestung: [...s.baukasten.zustand.ausruestung], teile: s.baukasten.zustand.figur.teile() };
+    s.baukasten.schliesse();
+    s.neuesSpiel({ merkmale: {}, kleidung: { ...s.baukasten.zustand.kleidung, kotte: 'gruen', mantel: 'krapprot' } }); aus.mitWahl = s.inventar.lies();
+    // Laden: gespeicherte Ausstattung; ein alter Stand ohne Angaben erhält die des Knappen
+    s.neuesSpiel(); s.aendereInventar({ art: 'kleidung', id: 'mantel', wert: 'gruen' }); s.aendereInventar({ art: 'teil', id: 'kettenhemd', wert: false });
+    const code = s.speicher.exportiere(s.standDaten()); s.neuesSpiel(); s.wendeStandAn(s.speicher.importiere(code)); aus.geladen = s.inventar.lies();
+    const alt = { ...s.standDaten(), inventar: undefined }; s.wendeStandAn(alt); aus.altOhne = s.inventar.lies();
+    // Inventar: andere Kleidung bleibt wählbar
+    s.neuesSpiel(); s.aendereInventar({ art: 'kleidung', id: 'mantel', wert: 'waidblau' }); aus.mantelBlau = { mantel: s.inventar.zustand.kleidung.mantel, teile: s.figur.teile() };
+    s.neuesSpiel();
+    // Kreuze: schwarz auf Weiß, Lage
+    // (das Kreuz gehört zum Netz des Gewands: Ecken mit schwarzer Eckfarbe; Farbe = Materialfarbe × Eckfarbe)
+    const H = s.figur.masse.groesse; let rockNetz = null, mantelNetz = null; s.figur.wurzel.traverse((o) => { if (o.name === 'waffenrock') rockNetz = o; if (o.name === 'mantel') mantelNetz = o; });
+    const schwarz = (o) => { const c = o.geometry.attributes.color, p = o.geometry.attributes.position, m = o.material.color, b = { x0: 9, x1: -9, y0: 9, y1: -9, z0: 9, z1: -9, n: 0 }; let hex = null;
+      for (let i = 0; i < c.count; i++) { const r = c.getX(i) * m.r, g = c.getY(i) * m.g, bl = c.getZ(i) * m.b; if (r + g + bl > 0.05) continue; b.n++; hex = new m.constructor(r, g, bl).getHex(); const x = p.getX(i) / H, y = p.getY(i) / H, z = p.getZ(i) / H; b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); b.z0 = Math.min(b.z0, z); b.z1 = Math.max(b.z1, z); }
+      return { hex, b }; };
+    const kr = rockNetz && schwarz(rockNetz), mkr = mantelNetz && schwarz(mantelNetz);
+    aus.kreuz = kr && kr.b.n > 0 && { farbe: kr.hex, eigen: s.figur.teile().filter((t) => t === 'kreuz').length, netzKreuz: !!rockNetz.children.length, box: kr.b };
+    aus.mantelKreuz = mkr && mkr.b.n > 0 && { farbe: mkr.hex, box: mkr.b, eltern: 'mantel' };
+    aus.marken = s.figur.teile().filter((t) => t.includes('kreuz'));
+    let rock = null, mantel = null; s.figur.wurzel.traverse((o) => { if (o.name === 'waffenrock') rock = o.material.color.getHex(); if (o.name === 'mantel') mantel = o.material.color.getHex(); });
+    aus.farben = { rock, mantel };
+    // Kapuze des Kettenhemds: mit Kettenhaube keine zweite
+    aus.kapuze = s.figur.teile().includes('kettenhemd-kapuze');
+    s.aendereInventar({ art: 'teil', id: 'kettenhaube', wert: true }); aus.mitHaube = { kapuze: s.figur.teile().includes('kettenhemd-kapuze'), kragen: s.figur.teile().includes('kettenhaube-kragen') };
+    s.aendereInventar({ art: 'teil', id: 'kettenhaube', wert: false });
+    return aus;
+  });
+  const STD = { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: 'weiss', kapuze: null, mantel: 'weiss' };
+  const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  pruefe('Neues Spiel: Standardausstattung (Kotte, Beinlinge, Schuhe, Gürtel, Kettenhemd, weißer Waffenrock, weißer Mantel, Übungsschwert, Becher)', gleich(aus4.neu.kleidung, STD) && gleich(aus4.neu.ausruestung, ['kettenhemd', 'uebungsschwert']) && aus4.neu.sachen.becher === 1, JSON.stringify(aus4.neu.ausruestung));
+  pruefe('Baukasten: Vorschau in Standardausstattung; nur die ausdrückliche Wahl überschreibt sie', gleich(aus4.vorschau.kleidung, STD) && gleich(aus4.vorschau.ausruestung, ['kettenhemd', 'uebungsschwert']) && aus4.vorschau.teile.includes('mantel') && aus4.mitWahl.kleidung.kotte === 'gruen' && aus4.mitWahl.kleidung.mantel === 'krapprot' && aus4.mitWahl.kleidung.waffenrock === 'weiss' && aus4.mitWahl.ausruestung.includes('kettenhemd'));
+  pruefe('Laden und Code: gespeicherte Ausstattung bleibt; alte Stände ohne Angabe erhalten die des Knappen', aus4.geladen.kleidung.mantel === 'gruen' && !aus4.geladen.ausruestung.includes('kettenhemd') && aus4.altOhne.kleidung.mantel === null && aus4.altOhne.kleidung.waffenrock === null && gleich(aus4.altOhne.ausruestung, ['uebungsschwert']));
+  pruefe('Im Inventar bleibt andere Kleidung wählbar; auf blauem Mantel kein Kreuz', aus4.mantelBlau.mantel === 'waidblau' && aus4.mantelBlau.teile.includes('mantel') && !aus4.mantelBlau.teile.includes('mantel-kreuz'));
+  const kb = aus4.kreuz && aus4.kreuz.box, mb = aus4.mantelKreuz && aus4.mantelKreuz.box, cm = (a, b) => ((b - a) * 178).toFixed(1);
+  pruefe('Kreuz schwarz auf weißem Waffenrock, vorn und hinten, etwa 27 × 18 cm, im Netz des Stoffs (kein eigener Zeichenaufruf)', aus4.kreuz && aus4.kreuz.farbe === 0x16130f && aus4.farben.rock === 0xe9e6dc && kb.z0 < -0.04 && kb.z1 > 0.04 && Math.abs((kb.x1 - kb.x0) * 1.78 - 0.18) < 0.03 && Math.abs((kb.y1 - kb.y0) * 1.78 - 0.27) < 0.03, kb && ('Breite ' + cm(kb.x0, kb.x1) + ' cm, Höhe ' + cm(kb.y0, kb.y1) + ' cm'));
+  pruefe('Kleines Kreuz auf dem weißen Mantel: linke Brust nahe der Schulter, etwa 6–8 × 5 cm', aus4.mantelKreuz && aus4.mantelKreuz.farbe === 0x16130f && aus4.farben.mantel === 0xe9e6dc && aus4.marken.includes('mantel-kreuz') && mb.x0 > 0 && mb.z1 > 0 && (mb.y1 - mb.y0) * 178 > 5.5 && (mb.y1 - mb.y0) * 178 < 8.5 && (mb.x1 - mb.x0) * 178 > 3.5 && (mb.x1 - mb.x0) * 178 < 6.5, mb && (cm(mb.y0, mb.y1) + ' × ' + cm(mb.x0, mb.x1) + ' cm'));
+  pruefe('Kettenhemd mit zurückgeschlagener Kapuze; mit Kettenhaube keine zweite', aus4.kapuze && !aus4.mitHaube.kapuze && aus4.mitHaube.kragen);
+  // Schwimmstrecke mit der Standardausstattung (Teich) und Bach
+  const schwimm = await z(seite, () => {
+    const s = window.__spiel, f = s.f, aus = {};
+    s.neuesSpiel(); s.wirkung.setzeAn(false);
+    const lauf = (x, zz, gier, sek) => {
+      s.setzeFigur(x, zz, gier); f.ausdauer = f.ausdauerMax; let p0 = null, strecke = 0, gerettet = false, zeit = 0;
+      s.simuliere(sek, { y: 1 }, (ff) => { if (ff.schwimmt && !gerettet) { if (!p0) p0 = ff.pos.clone(); strecke = Math.max(strecke, Math.sqrt((ff.pos.x - p0.x) ** 2 + (ff.pos.z - p0.z) ** 2)); zeit += 1 / 60; } if (ff.gerettet) gerettet = true; });
+      return { strecke, gerettet, zeit, kg: f.lastKg, ende: { x: f.pos.x, z: f.pos.z } };
+    };
+    aus.teich = lauf(-165, 98, Math.PI / 2, 45);
+    // Bach quer überschwimmen (von Westen nach Osten)
+    aus.bach = lauf(112, -90, Math.PI / 2, 12);
+    let n = 0; for (let x = 108; x <= 130; x += 0.25) if (s.gelaende.wassertiefe(x, -90) >= s.CONFIG.wasser.schwimmTiefe) n++;
+    aus.bachBreite = n * 0.25;
+    return aus;
+  });
+  pruefe('Messung: Schwimmstrecke mit Standardausstattung (wird im Bericht genannt)', schwimm.teich.zeit > 0, 'Teich: ' + schwimm.teich.strecke.toFixed(1) + ' m in ' + schwimm.teich.zeit.toFixed(1) + ' s, ' + (schwimm.teich.gerettet ? 'zurückgesetzt' : 'nicht zurückgesetzt') + ', ' + schwimm.teich.kg.toFixed(1) + ' kg; Bach: Schwimmtiefe auf ' + schwimm.bachBreite.toFixed(1) + ' m Breite, ' + (schwimm.bach.gerettet ? 'zurückgesetzt' : 'überquert') + ' (Ende x ' + schwimm.bach.ende.x.toFixed(1) + ')');
 
   pruefe('Keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();

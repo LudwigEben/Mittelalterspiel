@@ -30,7 +30,10 @@ export async function starteServer() {
 // betreten, nicht an ihnen hängen bleiben; die Tests der Hunde selbst setzen hunde: true.
 // alltag: false (Grundwert) schaltet den Tagesplan der Bewohner (Etappe M8) ab: Sie bleiben bei ihren festen Abläufen
 // aus Stufe 4a, die Dorffeuer brennen immer, die Herde geht allein; der Test des Alltags setzt alltag: true.
-export async function oeffne({ touch = false, breite = 1180, hoehe = 820, umwelt = false, hunde = false, alltag = false } = {}) {
+// ausstattung: 'knappe' (Grundwert) lässt neue Spiele in den Tests wie bis Etappe M10 mit der Ausstattung des Knappen
+// beginnen (die Tests prüfen damit Schwimmen, Reiten, Kleidung usw. wie bisher); 'standard' zeigt die Standardausstattung
+// der Etappe F4, wie sie im Spiel gilt (tests/x-figur-f.mjs).
+export async function oeffne({ touch = false, breite = 1180, hoehe = 820, umwelt = false, hunde = false, alltag = false, ausstattung = 'knappe' } = {}) {
   const browser = await chromium.launch();
   const kontext = await browser.newContext({
     viewport: { width: breite, height: hoehe }, hasTouch: touch, isMobile: touch,
@@ -39,6 +42,7 @@ export async function oeffne({ touch = false, breite = 1180, hoehe = 820, umwelt
   const seite = await kontext.newPage();
   if (!hunde) await seite.addInitScript(() => { window.__testHundeRuhig = true; });
   if (!alltag) await seite.addInitScript(() => { window.__testAlltagAus = true; });
+  if (ausstattung === 'knappe') await seite.addInitScript(() => { window.__testAusstattung = 'knappe'; });
   const fehler = [];
   seite.on('console', (m) => { if (m.type() === 'error') fehler.push(`Konsole: ${m.text()}`); });
   seite.on('pageerror', (f) => fehler.push(`Seitenfehler: ${f.message}`));

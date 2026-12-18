@@ -4,7 +4,7 @@ import { CONFIG, VERSION } from './config.js';
 import { WELT } from './daten/welt.js';
 import { HINWEISE, MELDUNGEN } from './daten/hinweise.js';
 import { DORF } from './daten/dorf.js';
-import { SACHEN } from './daten/gegenstaende.js';
+import { SACHEN, AUSSTATTUNG_KNAPPE, AUSSTATTUNG_STANDARD } from './daten/gegenstaende.js';
 import { erzeugeDorf } from './dorf/dorf.js';
 import { erzeugeInteraktion } from './dorf/interaktion.js';
 import { erzeugeBewohner } from './dorf/bewohner.js';
@@ -508,7 +508,10 @@ async function baue() {
     kam.zustand.modus = 'schulter';
     kam.zustand.gier = WELT.start.blick; kam.zustand.neigung = -0.1;
     if (rz.zustand !== 'frei') { reiten.setze(false); ui.setzeReiten(false); }
-    merkmale = pruefeMerkmale(d && d.merkmale ? d.merkmale : {}); inventar.wende(d && d.kleidung ? { kleidung: d.kleidung } : {});
+    // (Etappe F4: Ein neues Spiel beginnt mit der Standardausstattung; der Baukasten überschreibt nur seine Wahl. In den
+    // älteren Browsertests gilt weiter die Ausstattung des Knappen, siehe tests/hilfe.mjs)
+    const grund = window.__testAusstattung === 'knappe' ? AUSSTATTUNG_KNAPPE : AUSSTATTUNG_STANDARD;
+    merkmale = pruefeMerkmale(d && d.merkmale ? d.merkmale : {}); inventar.wende(d && d.kleidung ? { kleidung: d.kleidung } : {}, grund);
     baueFigur();
     setzeFigur(WELT.start.x, WELT.start.z, WELT.start.blick);
     f.ausdauerMax = CONFIG.ausdauer.max; f.ausdauer = f.ausdauerMax; f.erschoepft = false;

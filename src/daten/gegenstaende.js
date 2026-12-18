@@ -38,7 +38,8 @@ export const KLEIDUNG = {
     farben: { weiss: { name: 'weiß mit schwarzem Kreuz', farbe: 0xe9e6dc } }, statt: 'ueberrock',
     hinweis: 'weißer, gegürteter Waffenrock mit schwarzem Kreuz nach der Tracht des Deutschen Ordens (Ritterorden seit 1198, weißer Mantel mit schwarzem Kreuz); als Waffenrock erst für das 13. Jahrhundert genannt (eine Angabe: ab 1244). Im Spiel ohne Rücksicht auf das Spieljahr wählbar.' },
   kapuze:    { name: 'Kapuze mit Schulterkragen', stoff: 'Wolle', kg: 0.4, waerme: 2, regen: 0.3, pflicht: false, farben: STOFFFARBEN, standard: null, status: 'ungeprüft' },
-  mantel:    { name: 'Mantel',      stoff: 'Wolle',  kg: 1.6, waerme: 5,   regen: 0.35, pflicht: false, farben: STOFFFARBEN, standard: null,       status: 'ungeprüft',
+  // (Etappe F4: Weiß nur für den Mantel, nicht in der gemeinsamen Tabelle; auf weißem Mantel ein kleines schwarzes Kreuz)
+  mantel:    { name: 'Mantel',      stoff: 'Wolle',  kg: 1.6, waerme: 5,   regen: 0.35, pflicht: false, farben: { ...STOFFFARBEN, weiss: { name: 'weiß mit kleinem schwarzem Kreuz', farbe: 0xe9e6dc } }, standard: null, status: 'ungeprüft',
     hinweis: 'halbkreisförmiger Umhang, an der Schulter geschlossen' },
 };
 
@@ -100,5 +101,13 @@ export const SACHEN_SYMBOL = {
 export const AUSSTATTUNG_KNAPPE = {
   kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: null, kapuze: null, mantel: null },
   ausruestung: ['uebungsschwert'],
+  sachen: { becher: 1 },
+};
+// Standardausstattung eines neuen Spiels (Etappe F4, Aussehen eines Kreuzritters): Kotte unter dem Kettenhemd, weißer
+// Waffenrock mit schwarzem Kreuz, weißer Mantel mit kleinem schwarzem Kreuz, Übungsschwert. Ein neues Spiel (auch über
+// den Figurenbaukasten) beginnt damit; geladene Stände behalten ihre Ausstattung (fehlt sie: die des Knappen).
+export const AUSSTATTUNG_STANDARD = {
+  kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: 'weiss', kapuze: null, mantel: 'weiss' },
+  ausruestung: ['kettenhemd', 'uebungsschwert'],
   sachen: { becher: 1 },
 };

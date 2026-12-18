@@ -5,7 +5,7 @@ import { starteServer, oeffne } from '../../tests/hilfe.mjs';
 
 const [stufe = 'hoch', wahl = 'standard'] = process.argv.slice(2);
 const KLEIDER = {
-  standard: { kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: 'weiss', kapuze: null, mantel: 'waidblau' }, an: ['kettenhemd', 'uebungsschwert'] },
+  standard: { kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: 'weiss', kapuze: null, mantel: 'weiss' }, an: ['kettenhemd', 'uebungsschwert'] },
   knappe: { kleidung: { kotte: 'krapprot', beinlinge: 'braun', mantel: null, kapuze: null, ueberrock: null, waffenrock: null }, an: ['uebungsschwert'] },
   ritter: { kleidung: { waffenrock: 'weiss', mantel: null, kapuze: null, ueberrock: null }, an: ['gambeson', 'kettenhemd', 'kettenhaube', 'helm', 'schwert', 'schild'] },
 };

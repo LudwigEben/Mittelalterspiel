@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { erzeugeFigur } from '../figur/figur.js';
 import { HAUTTOENE, HAARFARBEN, GESICHTER, HAARLAENGEN, HAARSTILE, BAERTE, AUSSEHEN_STANDARD, GESICHTSREGLER } from '../daten/aussehen.js';
-import { KLEIDUNG, AUSSTATTUNG_KNAPPE } from '../daten/gegenstaende.js';
+import { KLEIDUNG, AUSSTATTUNG_KNAPPE, AUSSTATTUNG_STANDARD } from '../daten/gegenstaende.js';
 import { tippe } from './tippen.js';
 
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -37,7 +37,9 @@ export function erzeugeBaukasten(wurzel, fertig, zurueck) {
   wurzel.appendChild(el);
   const $ = (s) => el.querySelector(s);
   const leinwand = $('#b-leinwand');
-  const z = { offen: false, merkmale: { ...AUSSEHEN_STANDARD }, kleidung: { ...AUSSTATTUNG_KNAPPE.kleidung }, ausruestung: [...AUSSTATTUNG_KNAPPE.ausruestung], drehung: 0.5, figur: null, bilder: 0, nah: 0, nahZiel: 0 };
+  // (Etappe F4: Vorschau und neues Spiel mit der Standardausstattung; in den älteren Browsertests die des Knappen)
+  const grund = () => (window.__testAusstattung === 'knappe' ? AUSSTATTUNG_KNAPPE : AUSSTATTUNG_STANDARD);
+  const z = { offen: false, merkmale: { ...AUSSEHEN_STANDARD }, kleidung: { ...grund().kleidung }, ausruestung: [...grund().ausruestung], drehung: 0.5, figur: null, bilder: 0, nah: 0, nahZiel: 0 };
   let renderer = null, szene = null, kamera = null, halter = null;
 
   function richteEin() {
@@ -138,7 +140,8 @@ export function erzeugeBaukasten(wurzel, fertig, zurueck) {
   // start (optional): { merkmale, kleidung } als Vorgabe
   function oeffne(start = null) {
     z.merkmale = { ...AUSSEHEN_STANDARD, ...(start && start.merkmale ? start.merkmale : {}) };
-    z.kleidung = { ...AUSSTATTUNG_KNAPPE.kleidung, ...(start && start.kleidung ? start.kleidung : {}) };
+    z.kleidung = { ...grund().kleidung, ...(start && start.kleidung ? start.kleidung : {}) };
+    z.ausruestung = [...grund().ausruestung];
     z.offen = true; z.nah = 0; z.nahZiel = 0; el.classList.remove('versteckt');
     richteEin(); fuelle(); baue();
     requestAnimationFrame(() => zeichne());

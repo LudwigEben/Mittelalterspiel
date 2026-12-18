@@ -234,17 +234,18 @@ export const EINTRAEGE = [
   {
     id: 'waffenrock', titel: 'Waffenrock mit Kreuz', rubrik: 'kleidung', status: 'umstritten',
     text: 'Weiß mit schwarzem Kreuz: die Farben des Deutschen Ordens, der seit 1198 ein Ritterorden ist und zum weißen Mantel das schwarze Kreuz trägt.',
-    abweichung: 'Als Waffenrock wird das Kreuz erst für das 13. Jahrhundert genannt, nach einer Angabe ab 1244. Hier geht der Spielspaß vor der Datierung.',
+    abweichung: 'Spielzugeständnis: Als Waffenrock wird das Kreuz erst für das 13. Jahrhundert genannt, nach einer Angabe ab 1244. Hier geht der Spielspaß vor der Datierung; ein neues Spiel beginnt in dieser Tracht.',
     ausloeser: { art: 'traegt', was: 'waffenrock' },
   },
   {
     id: 'mantel', titel: 'Mantel und Kapuze', rubrik: 'kleidung', status: 'ungeprueft',
-    text: 'Ein halbrunder Umhang aus dicker Wolle, an der Schulter geschlossen, und eine Kapuze mit Kragen, der die Schultern deckt. Wolle wärmt auch dann noch, wenn sie feucht ist. Bei Regen und Wind kühlt die Figur damit deutlich langsamer aus.',
+    text: 'Ein halbrunder Umhang aus dicker Wolle, an der rechten Schulter von einer Fibel gehalten, und eine Kapuze mit Kragen. Wolle wärmt auch feucht. Der weiße Mantel trägt ein kleines schwarzes Kreuz auf der linken Brust.',
+    abweichung: 'Spielzugeständnis: Lage und Größe des kleinen Kreuzes sind eine Entscheidung des Spiels, nicht belegt.',
     ausloeser: [{ art: 'traegt', was: 'mantel' }, { art: 'traegt', was: 'kapuze' }],
   },
   {
     id: 'kettenhemd', titel: 'Kettenhemd und Gambeson', rubrik: 'kleidung', status: 'ungeprueft',
-    text: 'Tausende ineinandergehängte Eisenringe, knielang, mit langen Ärmeln; darunter oder allein ein gestepptes Polstergewand, das Schläge dämpft. An Land trägt sich das Gewicht, im Wasser zieht es nach unten.',
+    text: 'Tausende Eisenringe, jeder durch vier Nachbarn geführt, knielang, mit langen Ärmeln und angearbeiteter Kapuze, die man zurückschlägt. Darunter oder allein ein gestepptes Polstergewand, das Schläge dämpft. Im Wasser zieht das Gewicht nach unten.',
     abweichung: 'Das Gewicht wirkt hier nur beim Schwimmen, nicht beim Laufen oder Reiten.',
     ausloeser: [{ art: 'traegt', was: 'kettenhemd' }, { art: 'traegt', was: 'gambeson' }, { art: 'traegt', was: 'kettenhaube' }],
   },

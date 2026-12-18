@@ -17,6 +17,10 @@ const KLEIDER = {
   // (Etappe F: helle Kleidung, damit Gelenkformen im Bild erkennbar sind)
   hell: { kleidung: { kotte: 'natur', beinlinge: 'natur', mantel: null, kapuze: null, ueberrock: null, waffenrock: null }, an: [] },
   // (Etappe F2: Helm ohne Kettenhaube, damit das Haar darunter zu sehen ist)
+  // (Etappe F4: Standardausstattung; mit zusätzlichen Waffen für die Prüfung, dass nichts in Rock und Mantel steckt)
+  standard: { kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: 'weiss', kapuze: null, mantel: 'weiss' }, an: ['kettenhemd', 'uebungsschwert'] },
+  'standard-waffen': { kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: 'weiss', kapuze: null, mantel: 'weiss' }, an: ['kettenhemd', 'schwert', 'dolch', 'axt'] },
+  'standard-ruecken': { kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: 'weiss', kapuze: null, mantel: 'weiss' }, an: ['kettenhemd', 'kolben', 'bogen', 'schild', 'speer'] },
   // (Etappe F3: Kettenhemd ohne Helm, für die Ego-Sicht der Arme)
   'ritter-ego': { kleidung: { kotte: 'waidblau', beinlinge: 'braun', mantel: null, kapuze: null, ueberrock: null, waffenrock: 'weiss' }, an: ['kettenhemd', 'uebungsschwert'] },
   helm: { kleidung: { kotte: 'krapprot', beinlinge: 'braun', mantel: null, kapuze: null, ueberrock: null, waffenrock: null }, an: ['helm'] },
@@ -55,6 +59,21 @@ const BILDER = {
   'hand-fackel': { kleid: 'knappe', a: 0.55, h: 1.3, dh: 0.05, w: -1.0, hand: [null, true], ziel: 'handLinks' },
   'hand-zuegel': { kleid: 'knappe', was: 'pferd', reitet: true, a: 0.7, h: 1.85, dh: 0.15, w: 1.3, ziel: 'handRechts' },
   'ego-hand': { kleid: 'ritter-ego', ego: true, hand: ['krug', true], sim: [0.6, {}], neigung: -0.55 },
+  // (Etappe F4: Standardausstattung)
+  'std-vorn': { kleid: 'standard', a: 2.7, h: 0.95, w: 0.25 },
+  'std-seite': { kleid: 'standard', a: 2.7, h: 0.95, w: 1.57 },
+  'std-hinten': { kleid: 'standard', a: 2.7, h: 0.95, w: 2.8 },
+  'std-kopf': { kleid: 'standard', a: 0.8, h: 1.55, dh: 0.08, w: 0.5 },
+  'std-kreuz': { kleid: 'standard', a: 0.9, h: 1.3, dh: 0.05, w: 0.15 },
+  'std-kette': { kleid: 'standard', a: 0.55, h: 1.25, dh: 0.05, w: 1.3 },
+  'std-nacken': { kleid: 'standard', a: 0.8, h: 1.45, dh: 0.15, w: 2.6 },
+  'waffen-vorn': { kleid: 'standard-waffen', a: 2.4, h: 0.95, w: 0.6 },
+  'waffen-seite': { kleid: 'standard-waffen', a: 2.4, h: 0.95, w: -1.4 },
+  'waffen-links': { kleid: 'standard-waffen', a: 2.2, h: 0.85, w: 1.45 },
+  'waffen-links-hinten': { kleid: 'standard-waffen', a: 2.2, h: 0.85, w: 2.3 },
+  'waffen-rechts-hinten': { kleid: 'standard-waffen', a: 2.2, h: 0.85, w: -2.3 },
+  'waffen-hinten': { kleid: 'standard-ruecken', a: 2.6, h: 1.0, w: 2.9 },
+  'waffen-schraeg': { kleid: 'standard-ruecken', a: 2.6, h: 1.0, w: 1.9 },
   'gesicht-zu': { kleid: 'knappe', a: 0.42, h: 1.665, dh: 0.02, w: 0.2, lid: 1 },
   'helm-haar': { kleid: 'helm', a: 0.7, h: 1.62, dh: 0.08, w: 2.4, merkmale: { haarlaenge: 'mittel' } },
   lauf: { kleid: 'reise', a: 3.0, h: 0.95, w: 1.2, sim: [1.2, { y: 1 }] },
