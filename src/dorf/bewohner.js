@@ -221,7 +221,11 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
       const fx = f.x - b.pos.x, fz = f.z - b.pos.z, fd = hyp(fx, fz), nah = fd < B.blickAb && Math.abs(f.y - b.ziel.y) < 1.5;
       b.tempo = 0;
       let schlagen = false;
-      if (b.haelt > 0) { if (b.art !== 'sitzt') b.zielGier = Math.atan2(fx, fz); }
+      // (Etappe M7: Eine Erweiterung kann einen Bewohner zu einem Punkt lenken, etwa um sich der Figur in den Weg zu
+      // stellen; lenkung(b) liefert den Punkt oder null. Dort angekommen, wendet er sich der Figur zu.)
+      const lenk = b.lenkung && b.art !== 'sitzt' && b.art !== 'schmied' ? b.lenkung(b) : null;
+      if (lenk) { if (gehe(b, lenk, dt, f) || hyp(lenk.x - b.pos.x, lenk.z - b.pos.z) < 0.5) { b.tempo = 0; b.zielGier = Math.atan2(fx, fz); } }
+      else if (b.haelt > 0) { if (b.art !== 'sitzt') b.zielGier = Math.atan2(fx, fz); }
       else if (b.art === 'schmied') { b.zielGier = b.heim.gier; schlagen = true; }
       else if (b.art === 'steht' || b.art === 'sitzt') {
         // Tritt zur Seite, wenn die Figur zu nahe kommt; kehrt danach an seinen Platz zurück

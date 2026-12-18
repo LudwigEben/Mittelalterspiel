@@ -13,6 +13,8 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
   const L = { tag: true, regen: 0, fx: 0, fz: 0, scheu: 1, reitet: false, daemmerung: 0, drinnen: false, zeit: 0, erlaubt: false };
   // (Etappe M5: Reicht der Ruf im Dorf, dass die Wachhunde die Figur zur Tür lassen? Liefert die Erweiterung „tiere“)
   let rufReicht = () => false;
+  // (Etappe M7: Werden die Hofhunde auf die Figur gehetzt? Bei schlechtem Ruf im Dorf; liefert die Erweiterung „tiere“)
+  let hetze = () => false;
   const zaehler = { laute: 0, bellen: 0, flucht: 0, letzterLaut: null };
 
   function bestimmeLage(lage = {}) {
@@ -25,6 +27,7 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     L.fx = p.x; L.fz = p.z;
     L.drinnen = !L.reitet && !!K.dorf.innen(L.fx, L.fz);
     L.erlaubt = rufReicht();
+    L.hetze = hetze();
     L.scheu = L.reitet ? S.reiten : f.schleicht ? S.schleichen : f.sprintet ? S.sprint : f.tempo < 0.3 ? S.stehen : S.laufen;
   }
   // Soll das Tier jetzt im Stall sein?
@@ -235,7 +238,8 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
       t.liegt = Math.min(1, t.liegt + dt * 1.6);
       t.kopfSoll = d < H.bellAb ? -0.1 : 0.45;
       if (d > H.bellAb + 8) D.gebellt = false;
-      if (!L.drinnen && d < H.bellAb && !L.tag && !D.bekannt && !D.gebellt) { t.zustand = 'bellt'; t.uhr = H.bellDauer; D.gebellt = true; D.bell = 0.4; }
+      if (!L.drinnen && L.hetze && d < H.hetzAb && !D.pause) { t.zustand = 'hetzt'; t.uhr = H.hetzSek; D.bell = 0.3; }
+      else if (!L.drinnen && d < H.bellAb && !L.tag && !D.bekannt && !D.gebellt) { t.zustand = 'bellt'; t.uhr = H.bellDauer; D.gebellt = true; D.bell = 0.4; }
       else if (!L.drinnen && L.tag && d < H.kommtAb && d > H.bleibtBei && !D.pause) { t.zustand = 'kommt'; t.uhr = 20; }
       else if (D.bekannt && d < 6) wedelt = 0.6;
     } else if (t.zustand === 'bellt') {
@@ -246,6 +250,16 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
       t.kopfSoll = D.bell < 0.16 ? -0.35 : 0;
       if (D.bell <= 0) { D.bell = zw(H.bellSek[0], H.bellSek[1]); zaehler.bellen++; laut(t, 'hund', H.bellPegel, H.bellWeite, 3); }
       if (t.uhr <= 0 || d > H.bellAb + 10 || L.drinnen || D.bekannt) t.zustand = 'liegt';
+    } else if (t.zustand === 'hetzt') {
+      // (Etappe M7: Bei schlechtem Ruf wird der Hund auf die Figur gehetzt: Er rennt hin, bellt sie an und folgt ihr
+      // ein Stück, bleibt aber auf Abstand. Er beißt nicht.)
+      t.liegt = Math.max(0, t.liegt - dt * 3);
+      if (d > H.hetzAbstand) { const r = laufe(t, dt, L.fx, L.fz, t.A.tempo[1]); if (r === 'blockiert' && t.fest > 1.5) { t.zustand = 'zurueck'; t.fest = 0; D.pause = 20; } }
+      else { bremse(t, dt); wendeZu(t, dt, L.fx, L.fz, 4); }
+      D.bell -= dt;
+      t.kopfSoll = D.bell < 0.16 ? -0.35 : 0;
+      if (D.bell <= 0) { D.bell = zw(H.bellSek[0], H.bellSek[1]) * 0.7; zaehler.bellen++; laut(t, 'hund', H.bellPegel, H.bellWeite, 3); }
+      if (t.uhr <= 0 || vomHof > H.leine || L.drinnen || !L.hetze || d > H.hetzAb * 1.8) { t.zustand = 'zurueck'; D.pause = H.hetzPause; }
     } else if (t.zustand === 'kommt' || t.zustand === 'bei') {
       t.liegt = Math.max(0, t.liegt - dt * 3);
       t.kopfSoll = -0.2;
@@ -279,6 +293,22 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     D.still = Math.max(0, (D.still || 0) - dt);
     const ruhig = D.bekannt > 0, leise = ruhig || D.still > 0, wach = !L.drinnen && dTuer < H.wacheAb;
     t.festStellen = false;
+    // (Etappe M7: Bei schlechtem Ruf wird er auf die Figur gehetzt: Er rennt ihr nach, bellt sie an und bleibt auf
+    // Abstand, auch wenn er sie kennt. Er beißt nicht. Nach hetzSek oder fern vom Haus kehrt er zurück.)
+    D.hetzPause = Math.max(0, (D.hetzPause || 0) - dt);
+    if (t.zustand !== 'hetzt' && L.hetze && !L.drinnen && dTuer < H.hetzAb && !D.hetzPause) { t.zustand = 'hetzt'; t.uhr = H.hetzSek; D.bell = 0.3; zaehler.gehetzt = (zaehler.gehetzt || 0) + 1; }
+    if (t.zustand === 'hetzt') {
+      const dF = hyp(L.fx - t.pos.x, L.fz - t.pos.z), vomHeim = hyp(t.pos.x - heim[0], t.pos.z - heim[1]);
+      t.uhr -= dt;
+      t.liegt = Math.max(0, t.liegt - dt * 3);
+      if (dF > H.hetzAbstand) { const r = laufe(t, dt, L.fx, L.fz, t.A.tempo[1]); if (r === 'blockiert' && t.fest > 1.5) t.uhr = 0; }
+      else { bremse(t, dt); wendeZu(t, dt, L.fx, L.fz, 4); }
+      if (D.bell <= 0) { D.bell = zw(H.bellSek[0], H.bellSek[1]) * 0.7; zaehler.bellen++; laut(t, 'hund', H.bellPegel, H.bellWeite, 3); }
+      t.kopfSoll = D.bell < 0.16 ? -0.35 : 0;
+      t.schwanzSoll = 0;
+      if (t.uhr <= 0 || vomHeim > H.leine || L.drinnen || !L.hetze || dTuer > H.hetzAb * 1.8) { t.zustand = 'zurueck'; t.fest = 0; D.hetzPause = H.hetzPause; }
+      return;
+    }
     let wedelt = 0;
     if (!wach || (ruhig && L.erlaubt)) {
       // an den Liegeplatz seitlich der Tür; der Bekannte wird mit Schwanzwedeln begrüßt
@@ -522,5 +552,5 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
   }
   function neu() { L.tag = K.tageslauf.sonne.y > 0; for (const t of tiere) if (t.an) setze(t); }
 
-  return { L, zaehler, schritt, setze, neu, frei, imAreal, stallzeit, laut, bestimmeLage, tuerGesperrt, setzeRuf(fn) { rufReicht = fn; } };
+  return { L, zaehler, schritt, setze, neu, frei, imAreal, stallzeit, laut, bestimmeLage, tuerGesperrt, setzeRuf(fn) { rufReicht = fn; }, setzeHetze(fn) { hetze = fn; } };
 }

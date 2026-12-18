@@ -17,7 +17,13 @@
 #ziel.neu { animation: ziel-neu 1.4s ease-out; }
 @keyframes ziel-neu { 0% { background: rgba(201, 151, 63, 0.75); } 100% { background: rgba(28, 23, 18, 0.58); } }
 
-.journal .summe { margin: 4px 0 10px; }
+.journal .summe { margin: 4px 0 4px; }
+/* Ruf-Leiste (Etappe M7): links die Räuberseite, rechts die Seite des Gesetzes; die Marke zeigt den Ruf */
+.journal .rufleiste { position: relative; display: flex; justify-content: space-between; align-items: flex-end; height: 34px; margin: 2px 0 4px; font-size: 13px; color: var(--blass); }
+.journal .rufleiste::before { content: ''; position: absolute; left: 0; right: 0; top: 4px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #6b2a20, #a08458 50%, #3c5a7a); opacity: 0.85; }
+.journal .rufleiste::after { content: ''; position: absolute; left: 50%; top: 1px; width: 2px; height: 14px; margin-left: -1px; background: rgba(0, 0, 0, 0.35); }
+.journal .rufleiste i { position: absolute; top: 0; z-index: 1; width: 6px; height: 16px; margin-left: -3px; border-radius: 2px; background: #2b2118; box-shadow: 0 0 0 2px rgba(255, 250, 232, 0.9); }
+.journal .rufleiste + .klein { margin-top: 0; }
 .journal .auftrag { margin: 8px 0; padding: 10px 12px; border-radius: 3px; border: 1px solid var(--rand); border-left: 3px solid var(--rand); background: rgba(255, 250, 232, 0.4); }
 .journal .auftrag.verfolgt { border-left-color: var(--rubrik); }
 .journal .auftrag > b { font-size: 18px; font-weight: 600; }

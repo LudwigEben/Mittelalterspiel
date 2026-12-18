@@ -946,6 +946,9 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     eimer: () => faerbe(walze(0.15, 0.12, 0.26, 0, 0.13, 0, 9), 0x7a5a3a),
     wassereimer: () => mergeGeometries([faerbe(walze(0.15, 0.12, 0.26, 0, 0.13, 0, 9), 0x7a5a3a), faerbe(walze(0.135, 0.135, 0.02, 0, 0.255, 0, 9), 0x5d7f8c)]),
     fundbeutel: () => mergeGeometries([faerbe(new THREE.SphereGeometry(0.09, 7, 5).scale(1, 0.85, 1).translate(0, 0.075, 0), 0x8a3f2c), faerbe(new THREE.ConeGeometry(0.045, 0.07, 6).translate(0, 0.17, 0), 0x5a432e)]),
+    // Etappe M7: Axt (liegend) und Silberring
+    axt: () => mergeGeometries([faerbe(new THREE.CylinderGeometry(0.016, 0.018, 0.68, 6).rotateZ(P / 2).translate(0, 0.02, 0), 0x6b4f34), faerbe(box(0.12, 0.03, 0.15, 0.3, 0.02, 0.04), FARBE.eisen)]),
+    silberring: () => faerbe(new THREE.TorusGeometry(0.012, 0.003, 5, 12).rotateX(P / 2).translate(0, 0.004, 0), 0xc8ccd2),
   };
   const sachFormen = {}, sachen = [], sachGruppe = new THREE.Group();
   gruppe.add(sachGruppe);

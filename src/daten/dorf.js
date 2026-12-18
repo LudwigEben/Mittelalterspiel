@@ -240,6 +240,8 @@ export const DORF = {
     // Experiment (Etappe E9): Angeln liegen an der Bank am Dorfplatz und am Ende des Teichwegs
     { id: 's-angel1', art: 'angel', x: 8.4, z: 13.5 },
     { id: 's-angel2', art: 'angel', wx: -96.5, wz: 75 },
+    // Etappe M7: ein Silberring im Räuberlager im Westwald (wertvoll; der Schmied nimmt Silber)
+    { id: 's-ring1', art: 'silberring', wx: -243.4, wz: -26.4 },
   ],
 
   // Dorfbewohner. Tracht (Etappe E10): kopf 'bundhaube' | 'strohhut' | 'kapuze' (Männer), Frauen tragen das Kopftuch

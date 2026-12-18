@@ -27,7 +27,11 @@ export const WELT = {
   ],
 
   // Eingeebnete Flächen
-  ebenen: [{ id: 'uebungsplatz', x: 0, z: 0, radius: 27, rand: 16 }, { id: 'dorf', x: DORF.mitte.x, z: DORF.mitte.z, radius: DORF.radius, rand: DORF.rand }],
+  ebenen: [{ id: 'uebungsplatz', x: 0, z: 0, radius: 27, rand: 16 }, { id: 'dorf', x: DORF.mitte.x, z: DORF.mitte.z, radius: DORF.radius, rand: DORF.rand },
+    // (Etappe M7: Lichtungen der Räuberlager und der Platz des Wachpostens, siehe daten/raeuber.js)
+    // (hof: Radius des festgetretenen Bodens, unregelmäßig; die eingeebnete Fläche ist größer)
+    { id: 'lager-westwald', x: -240, z: -25, radius: 12, rand: 9, hof: 7.5 }, { id: 'lager-suedfurt', x: 84, z: 262, radius: 12, rand: 9, hof: 7.5 },
+    { id: 'wachposten', x: 104, z: 6, radius: 6, rand: 6, hof: 4 }],
 
   // Flächen mit eigener Untergrundart (Widerstandswerte: CONFIG.untergrund)
   // (die Flur des Dorfs zählt als weiche Erde: keine Grashalme, Spuren wie am Ufer; ihr Aussehen: Erweiterung dorfflur)

@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import './auftraege.css';
 import { SACHEN } from '../daten/gegenstaende.js';
-import { LEUTE, AUFTRAEGE, HANDEL, RUF_STUFEN, TEXTE } from '../daten/auftraege.js';
+import { LEUTE, AUFTRAEGE, HANDEL, TEXTE } from '../daten/auftraege.js';
 import { hyp, hyp3 } from '../kern/mathe.js';
 
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -22,7 +22,7 @@ export default {
   erzeuge(K) {
     const C = K.CONFIG.auftraege, M = K.DORF.mitte, inv = K.inventar, f = K.f, gel = K.gelaende;
     const liste = AUFTRAEGE.filter((a) => a.aktiv !== false), nach = Object.fromEntries(liste.map((a) => [a.id, a]));
-    const frisch = () => ({ pf: C.startPfennige, ruf: 0, auftraege: {}, verfolgt: null, satt: 0, gaben: { tag: -1, zahl: 0 }, geholt: {}, hilfen: {}, enden: {}, unbemerkt: 0 });
+    const frisch = () => ({ pf: C.startPfennige, ruf: C.ruf.start || 0, auftraege: {}, verfolgt: null, satt: 0, gaben: { tag: -1, zahl: 0 }, geholt: {}, hilfen: {}, enden: {}, abgelehnt: {}, unbemerkt: 0 });
     let z = frisch();
     const spaeter = [];          // Aufgaben für den nächsten Schritt (nach den eingebauten Reaktionen des Kerns)
     let hudAlt = null, uhr = 0, letzteAusdauer = f.ausdauer, trinkt = 0, zeugeNr = 0, grussNr = 0;
@@ -37,17 +37,22 @@ export default {
     const pfText = (n) => `${n} ${Math.abs(n) === 1 ? 'Pfennig' : 'Pfennige'}`;
     const melde = (text, art = '', dauer = 5000) => K.ui.meldung(text, art, dauer);
 
-    // ------------------------------------------------------------------ Ruf
-    const stufeNr = () => { let n = 0; RUF_STUFEN.forEach((s, i) => { if (z.ruf >= s.ab) n = i; }); return n; };
-    const rufStufe = () => RUF_STUFEN[stufeNr()];
-    const stufeAb = (id) => stufeNr() >= RUF_STUFEN.findIndex((s) => s.id === id);
+    // ------------------------------------------------------------------ Ruf (Etappe M7: Skala −10 … +10, Stufen und
+    // Schwellen in CONFIG.auftraege.ruf; stufeAb/stufeBis vergleichen mit der Kennung einer Stufe)
+    const STUFEN = C.ruf.stufen;
+    const stufeNr = () => { let n = 0; STUFEN.forEach((s, i) => { if (z.ruf >= s.ab) n = i; }); return n; };
+    const nrVon = (id) => STUFEN.findIndex((s) => s.id === id);
+    const rufStufe = () => STUFEN[stufeNr()];
+    const stufeAb = (id) => stufeNr() >= nrVon(id);
+    const stufeBis = (id) => stufeNr() <= nrVon(id);
+    const rufZahl = () => { const r = Math.round(z.ruf * 4) / 4; return `${r > 0 ? '+' : r < 0 ? '−' : ''}${String(Math.abs(r)).replace('.', ',')}`; };
     function aendereRuf(d) {
       if (!d) return;
       const vorher = stufeNr();
       z.ruf = klemme(z.ruf + d, C.ruf.min, C.ruf.max);
       const jetzt = stufeNr();
-      if (jetzt !== vorher) melde(`Im Dorf gelten Sie jetzt als „${RUF_STUFEN[jetzt].name}“.`, jetzt > vorher ? 'gut' : 'schlecht', 6000);
-      K.ereignisse.melde('ruf', { ruf: z.ruf, stufe: RUF_STUFEN[jetzt].id });
+      if (jetzt !== vorher) melde(`Im Dorf gelten Sie jetzt als „${STUFEN[jetzt].name}“.`, jetzt > vorher ? 'gut' : 'schlecht', 6000);
+      K.ereignisse.melde('ruf', { ruf: z.ruf, stufe: STUFEN[jetzt].id });
       hudAlt = null;
     }
     // Freie Sicht zwischen zwei Punkten (Mauern, Stämme und geschlossene Türen verdecken)
@@ -124,6 +129,8 @@ export default {
       if (z.verfolgt === id) { const n = offene()[0]; z.verfolgt = n ? n.id : null; }
       hudAlt = null;
       melde(`Auftrag abgebrochen: ${a.titel}. Er lässt sich später wieder annehmen.`);
+      // (Etappe M7: Wer einem aus dem Dorf zusagt und dann nicht hilft, verliert etwas Ruf)
+      if (a.seite !== 'raeuber') aendereRuf(C.ruf.abbrechen || 0);
       K.speichere('auto');
     }
     // Ereignis der Welt (Eimer gefüllt, Beutel gefunden, Feuer gehütet, Pferd getränkt)
@@ -182,22 +189,40 @@ export default {
       for (const a of offene()) {
         const s = schrittVon(a);
         if (s.art === 'rede' && s.bei === wer) for (const w of s.wahl || [s]) o.push({ text: w.sage, tu: () => rede(a, s, w) });
-        // (weitere Wege: Ein anderer Bewohner hilft, solange das Verlangte noch fehlt)
-        for (const hi of a.hilfen || []) if (hi.bei === wer && !z.hilfen[a.id] && (hi.schritt === zs(a).schritt || fehltNoch(a, s))) o.push({ text: hi.sage, tu: () => hilf(a, hi) });
+        // (weitere Wege: Ein anderer Bewohner hilft, solange das Verlangte noch fehlt; Etappe M7: nur, wer im Dorf
+        // nicht verrufen ist, bekommt Unterstützung)
+        for (const hi of a.hilfen || []) if (hi.bei === wer && !z.hilfen[a.id] && stufeAb(C.ruf.auftraegeAb) && (hi.schritt === zs(a).schritt || fehltNoch(a, s))) o.push({ text: hi.sage, tu: () => hilf(a, hi) });
       }
       const neu = liste.find((a) => a.geber === wer && verfuegbar(a));
       if (neu) o.push({ text: neu.frage, tu: () => biete(neu) });
       if (HANDEL[wer]) o.push({ text: HANDEL[wer].frage, tu: () => handle(wer) });
+      // (Etappe M7: Wer die Figur mag, gibt Hinweise und warnt; die Wache erst, wenn sie ihr vertraut; die Räuber nur
+      // denen, die zu ihnen halten)
+      const hw = hinweiseVon(wer);
+      if (hw && o.length < 4) o.push({ text: TEXTE.neuigkeitFrage, tu: () => { sage(g.b, hw[(grussNr++) % hw.length]); zurueck(); } });
       const v = verfolgter(), vs = v && schrittVon(v);
       if (vs && vs.weg && vs.bei !== wer && o.length < 3) o.push({ text: TEXTE.wegFrage, tu: () => { sage(g.b, vs.weg); zurueck(); } });
       o.push({ text: TEXTE.abschied, tu: schliesse });
       return o;
     }
+    // Seite einer Person (Etappe M7): Räuber mögen die Verrufenen, das Dorf und die Wache die Rechtschaffenen
+    const seiteVon = (wer) => (LEUTE[wer] && LEUTE[wer].seite) || 'dorf';
+    const RA = () => K.CONFIG.raeuber || {};
+    function hinweiseVon(wer) {
+      const seite = seiteVon(wer);
+      if (seite === 'raeuber') return stufeBis(RA().hinweiseBis || 'verrufen') ? TEXTE.raeuberHinweise : null;
+      if (seite === 'wache') return stufeAb(RA().wacheHinweiseAb || 'hochgeachtet') ? TEXTE.wacheHinweise : null;
+      return stufeAb(C.ruf.hinweiseAb) ? TEXTE.hinweise : null;
+    }
     function biete(a) {
-      if (!stufeAb('fremd')) { sage(g.b, TEXTE.misstrauen); schliesse(); return; }
+      if (a.seite === 'raeuber' ? !stufeBis(RA().auftraegeBis || 'zwielichtig') : !stufeAb(C.ruf.auftraegeAb)) { sage(g.b, a.seite === 'raeuber' ? TEXTE.raeuberMisstrauen : TEXTE.misstrauen); schliesse(); return; }
       sage(g.b, a.angebot);
       const ja = { text: TEXTE.annehmen, tu: () => { const b = g.b; nimmAn(a); sage(b, a.annahme); zurueck(); } };
-      const nein = { text: TEXTE.ablehnen, tu: () => { sage(g.b, TEXTE.schade); schliesse(); } };
+      // (Etappe M7: Wer einem aus dem Dorf die Hilfe abschlägt, verliert etwas Ruf, einmal je Auftrag)
+      const nein = { text: TEXTE.ablehnen, tu: () => {
+        sage(g.b, TEXTE.schade); schliesse();
+        if (a.seite !== 'raeuber' && !z.abgelehnt[a.id]) { z.abgelehnt[a.id] = true; aendereRuf(C.ruf.ablehnen || 0); }
+      } };
       zeige([ja, { text: TEXTE.lohnFrage, tu: () => { sage(g.b, a.lohnText); zeige([ja, nein]); } }, nein]);
     }
     function rede(a, s, w) {
@@ -215,11 +240,14 @@ export default {
       sage(g.b, hi.antwort);
       zurueck();
     }
-    // Handel: Preise aus den Daten; wer geachtet ist, zahlt für Teureres einen Pfennig weniger
-    const preis = (p) => (p > 1 && stufeAb(C.ruf.rabattAb) ? p - 1 : p);
+    // Handel: Preise aus den Daten (src/daten/preise.js); im Dorf zahlt, wer geachtet ist, für Teureres einen Pfennig
+    // weniger, wer zwielichtig ist, einen mehr (Etappe M7); bei den Räubern gelten ihre Preise
+    let handelSeite = 'dorf';
+    const preis = (p) => (handelSeite === 'raeuber' ? p : p > 1 && stufeAb(C.ruf.rabattAb) ? p - 1 : stufeBis(C.ruf.aufschlagBis) ? p + 1 : p);
     function handle(wer) {
       const H = HANDEL[wer];
-      if (!stufeAb('fremd')) { sage(g.b, TEXTE.keinHandel); schliesse(); return; }
+      handelSeite = H.seite || 'dorf';
+      if (handelSeite === 'raeuber' ? !stufeBis(RA().handelBis || 'zwielichtig') : !stufeAb(C.ruf.handelAb)) { sage(g.b, handelSeite === 'raeuber' ? TEXTE.raeuberKeinHandel : TEXTE.keinHandel); schliesse(); return; }
       sage(g.b, H.gruss);
       zeigeHandel(wer);
     }
@@ -238,10 +266,27 @@ export default {
       zeige(o, true);
     }
     // Nach dem „Ansprechen“: Gruß je nach Ruf, dann das Auswahlfeld (falls es etwas zu bereden gibt)
+    // (Etappe M7: je nach Seite der Person und Ruf der Figur; Räuber und Wache grüßen immer selbst)
+    const aus = (liste) => liste[grussNr++ % liste.length];
+    function gruss(b) {
+      const seite = seiteVon(b.id);
+      if (seite === 'raeuber') {
+        const G = TEXTE.raeuberGruss;
+        return stufeBis(RA().geschenkBis || 'verhasst') ? aus(G.bruder) : stufeBis(RA().auftraegeBis || 'zwielichtig') ? aus(G.freund) : stufeAb(RA().verjagenAb || 'geachtet') ? aus(G.feind) : aus(G.neutral);
+      }
+      if (seite === 'wache') {
+        const G = TEXTE.wacheGruss;
+        return stufeBis(RA().wacheAusweisenBis || 'verrufen') ? aus(G.feind) : stufeBis(RA().wacheGewarntBis || 'zwielichtig') ? aus(G.gewarnt)
+          : stufeAb(RA().wacheHinweiseAb || 'hochgeachtet') ? aus(G.verbuendet) : stufeAb(RA().wacheVertrautAb || 'vertraut') ? aus(G.vertraut) : aus(G.misstrauisch);
+      }
+      if (stufeBis('verhasst')) return aus(TEXTE.verhasst);
+      if (stufeBis('zwielichtig')) return stufeBis('verrufen') || grussNr % 2 === 0 ? aus(TEXTE.knapp) : null;
+      if (stufeAb('bekannt') && grussNr++ % 2 === 0) return TEXTE.freundlich[(grussNr >> 1) % TEXTE.freundlich.length];
+      return null;
+    }
     function beginne(b) {
-      const st = rufStufe().id;
-      if (st === 'verrufen') sage(b, TEXTE.knapp[grussNr++ % TEXTE.knapp.length]);
-      else if (st !== 'fremd' && grussNr++ % 2 === 0) sage(b, TEXTE.freundlich[(grussNr >> 1) % TEXTE.freundlich.length]);
+      const satz = gruss(b);
+      if (satz) sage(b, satz);
       schliesse();
       const o = hauptOptionen(b.id);
       if (o.length < 2) return;
@@ -553,6 +598,11 @@ export default {
       if (!kennung) return null;
       const b = kennung === 'hirte' ? hirte : K.bewohner.liste.find((q) => q.id === kennung);
       if (b) return b.pos;
+      // (Etappe M7: Räuber in ihren Lagern, Häuser des Dorfs)
+      const ra = K.erweiterungen.raeuber, r = ra && ra.lager.flatMap((L) => L.leute).find((q) => q.id === kennung);
+      if (r) return r.heim;
+      const geb = K.dorf.gebaeude.find((q) => q.id === kennung);
+      if (geb) return { x: geb.wx, z: geb.wz };
       if (kennung === 'brunnen') return rel(3.5, 3);
       if (kennung === 'feuer1') return feuerOrt;
       if (kennung === 'trog') return rel(-12, 12.5);
@@ -589,13 +639,25 @@ export default {
       if (!K.ui.menueOffen) K.aktion('menue');
       if (K.ui.menueOffen) K.ui.zeigeMenue('journal');
     }
+    // Was der Ruf gerade bewirkt (ein Satz für das Journal, Etappe M7)
+    function rufErklaerung() {
+      if (stufeBis('verhasst')) return TEXTE.rufWirkung.verhasst;
+      if (stufeBis('verrufen')) return TEXTE.rufWirkung.verrufen;
+      if (stufeBis('zwielichtig')) return TEXTE.rufWirkung.zwielichtig;
+      if (stufeBis('fremd')) return TEXTE.rufWirkung.fremd;
+      if (stufeBis('bekannt')) return TEXTE.rufWirkung.bekannt;
+      if (stufeBis('geachtet')) return TEXTE.rufWirkung.geachtet;
+      return stufeBis('vertraut') ? TEXTE.rufWirkung.vertraut : TEXTE.rufWirkung.hochgeachtet;
+    }
     K.ui.registriereSeite('journal', {
       titel: 'Journal', hauptmenue: 'Journal (Aufträge, Ruf, Pfennige)',
       baue() {
         const off = offene(), fertig = liste.filter((a) => stand(a) === 'fertig'), v = verfolgter();
         const geber = (a) => `für ${LEUTE[a.geber].name} (${LEUTE[a.geber].rolle})`;
         return `<div class="journal"><h2>Journal</h2>
-          <p class="summe" id="j-summe">Ruf im Dorf: <b>${rufStufe().name}</b> · <b>${pfText(z.pf)}</b>${z.satt > 0 ? ` · gestärkt (noch ${Math.ceil(z.satt / 60)} min)` : ''}</p>
+          <p class="summe" id="j-summe">Ruf im Dorf: <b>${rufStufe().name}</b> (${rufZahl()}) · <b>${pfText(z.pf)}</b>${z.satt > 0 ? ` · gestärkt (noch ${Math.ceil(z.satt / 60)} min)` : ''}</p>
+          <div class="rufleiste" id="j-rufleiste" title="Ruf von −10 bis +10"><span class="minus">Räuberseite</span><i style="left:${((z.ruf - C.ruf.min) / (C.ruf.max - C.ruf.min) * 100).toFixed(1)}%"></i><span class="plus">Seite des Gesetzes</span></div>
+          <p class="klein">${esc(rufErklaerung())}</p>
           <h3>Offene Aufträge</h3>
           ${off.length ? off.map((a) => `<div class="auftrag${v === a ? ' verfolgt' : ''}" data-auftrag="${a.id}"><b>${esc(a.titel)}</b> <small>${esc(geber(a))}</small>
             <p>${esc(zielText(a))}</p>
@@ -609,8 +671,15 @@ export default {
     });
 
     faerbeBaeume();
+    // Gespräch von außen (Etappe M7: Wegzoll der Räuber, Wache): Satz der Person, dann eigene Antworten
+    // (optionen: [{ text, tu }]; nach der Wahl endet das Gespräch, außer tu gibt true zurück)
+    function frage(b, satz, optionen) {
+      schliesse(); sage(b, satz);
+      g.b = b; g.wer = b.id;
+      zeige(optionen.map((o) => ({ text: o.text, tu: () => { if (!o.tu()) schliesse(); } })));
+    }
     return {
-      get zustand() { return z; }, gespraech: g, feld, waehle, rufStufe, zeugeVon, aendereRuf, ereignis, hirte, fund, stellen, baeume, liste, mulden, fruechte,
+      get zustand() { return z; }, gespraech: g, feld, waehle, rufStufe, stufeAb, stufeBis, rufZahl, zeugeVon, aendereRuf, ereignis, hirte, fund, stellen, baeume, liste, mulden, fruechte, frage, sage, schliesse,
       // Hirte (und weitere Leute) ansprechen, auch vom Pferd aus (Etappe M3)
       sprichLeute(b) { sage(b, TEXTE[b.rolle][b.satz++ % TEXTE[b.rolle].length]); anstehend = b; },
       schritt(dt, lage) {
@@ -663,11 +732,15 @@ export default {
         if (traegt) { wasser.visible = hat('wassereimer') > 0; K.figur.greifeMit('rechts', 'faust'); }
       },
       neu() { z = frisch(); schliesse(); tritte = []; hudAlt = null; faerbeBaeume(); },
-      lies: () => ({ v: 1, pf: z.pf, ruf: z.ruf, auftraege: z.auftraege, verfolgt: z.verfolgt, satt: Math.round(z.satt), gaben: z.gaben, geholt: z.geholt, hilfen: z.hilfen, enden: z.enden }),
+      // (v 2 seit Etappe M7: Ruf auf der Skala −10 … +10)
+      lies: () => ({ v: 2, pf: z.pf, ruf: z.ruf, auftraege: z.auftraege, verfolgt: z.verfolgt, satt: Math.round(z.satt), gaben: z.gaben, geholt: z.geholt, hilfen: z.hilfen, enden: z.enden, abgelehnt: z.abgelehnt }),
       wende(d) {
         z = frisch(); schliesse(); tritte = []; hudAlt = null;
-        if (d && d.v === 1) {
-          z.pf = klemme(Math.floor(Number(d.pf)) || 0, 0, 99999); z.ruf = klemme(Number(d.ruf) || 0, C.ruf.min, C.ruf.max);
+        if (d && (d.v === 1 || d.v === 2)) {
+          // (Spielstand-Umrechnung, Etappe M7: Bis Version 0.10 lief der Ruf von −20 bis +40; negative Werte werden
+          // halbiert, positive geviertelt, damit die Stufen ungefähr erhalten bleiben)
+          const r = Number(d.ruf) || 0;
+          z.pf = klemme(Math.floor(Number(d.pf)) || 0, 0, 99999); z.ruf = klemme(d.v === 1 ? (r < 0 ? r / 2 : r / 4) : r, C.ruf.min, C.ruf.max);
           for (const [id, q] of Object.entries(d.auftraege || {})) {
             const a = nach[id];
             if (!a || !q || (q.stand !== 'offen' && q.stand !== 'fertig')) continue;
@@ -679,6 +752,7 @@ export default {
           for (const [id, tag] of Object.entries(d.geholt || {})) if (Number.isFinite(tag)) z.geholt[id] = tag;
           for (const id of Object.keys(d.hilfen || {})) if (nach[id]) z.hilfen[id] = true;
           for (const [id, t] of Object.entries(d.enden || {})) if (nach[id]) z.enden[id] = String(t).slice(0, 60);
+          for (const id of Object.keys(d.abgelehnt || {})) if (nach[id]) z.abgelehnt[id] = true;
         }
         faerbeBaeume();
       },

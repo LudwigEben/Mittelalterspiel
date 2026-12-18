@@ -323,7 +323,8 @@ try {
       el.value = '0'; el.dispatchEvent(new Event('change', { bubbles: true }));
       return { tief, hoch, gespeichert: 'tzRuf' in s.einstellungen, min: el.min, max: el.max };
     });
-    pruefe('Ruf-Testwerkzeug: Der Ruf lässt sich auf jeden Wert setzen (alle Stufen)', ruf.tief.stufe === 'verrufen' && ruf.tief.ruf === Number(ruf.min) && ruf.hoch.stufe === 'geachtet' && ruf.hoch.ruf === Number(ruf.max) && !ruf.gespeichert, `${ruf.min} („${ruf.tief.text}“) bis ${ruf.max}`);
+    // (Etappe M7: Skala −10 … +10; die äußersten Stufen heißen jetzt „verhasst“ und „hochgeachtet“)
+    pruefe('Ruf-Testwerkzeug: Der Ruf lässt sich auf jeden Wert setzen (alle Stufen)', ruf.tief.stufe === 'verhasst' && ruf.tief.ruf === Number(ruf.min) && ruf.hoch.stufe === 'hochgeachtet' && ruf.hoch.ruf === Number(ruf.max) && !ruf.gespeichert, `${ruf.min} („${ruf.tief.text}“) bis ${ruf.max}`);
     await seite.screenshot({ path: `${AUFNAHMEN}/m1-03-zeitwetter.png` });
     // Kodex: Erklärung beim ersten Öffnen, danach nicht mehr
     await seite.click('button[data-a="weiter"]');

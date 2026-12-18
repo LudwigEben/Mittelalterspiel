@@ -301,7 +301,9 @@ export function erzeugeGelaende(W) {
       c.lerp(FARBEN.fels, glattstufe(0.6, 0.95, hyp(g.x, g.z)));
       let aHof = 0, aSand = 0, aMatsch = 0;
       for (const e of ebenen) {
-        const a = 1 - glattstufe(e.radius - 3, e.radius + 4, hyp(x - e.x, z - e.z));
+        // (Etappe M7: hof = eigener, unregelmäßiger Radius des festgetretenen Bodens, etwa in einem Lager)
+        const rh = e.hof === undefined ? e.radius : e.hof * (0.8 + 0.4 * (R.fbm(x / 5 + e.x, z / 5 - e.z, 2) * 0.5 + 0.5));
+        const a = 1 - glattstufe(rh - 3, rh + 4, hyp(x - e.x, z - e.z));
         c.lerp(FARBEN.hof, a); aHof = Math.max(aHof, a);
       }
       const aWeg = 1 - glattstufe(-0.4, 1.6, wegAbstand(x, z));

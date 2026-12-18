@@ -175,6 +175,16 @@ Zugriff über `K.erweiterungen.tiere` (`tiere`, `verhalten`, `voegel`, `zuwendun
   `src/config/gasthaus.js`, `src/daten/gasthaus*.js` (unverändert übernommen, Anleitung `gasthaus/EINBAU.md` auf dem
   Nebenzweig). Feiern: Erweiterung `gasthausfeier` (nur über die Schnittstelle des Gasthauses). Flur: Zaun und Tore in
   `FLUR.zaun`, Ernte `FLUR.ernte` (Zeit im Jahreslauf).
+- Etappe M7: Ruf auf der Skala −10 … +10; Abfragen immer über `K.erweiterungen.auftraege.stufeAb(id)` bzw.
+  `stufeBis(id)` mit der Kennung einer Stufe (`CONFIG.auftraege.ruf.stufen`), nie über Zahlen. Die Seite einer
+  Person steht in `LEUTE[id].seite` ('dorf' (Vorgabe), 'raeuber', 'wache'). Gespräch von außen:
+  `auftraege.frage(b, satz, [{ text, tu }])` (Antwort endet das Gespräch, außer tu gibt true zurück),
+  `auftraege.sage(b, text)`, `auftraege.schliesse()`. Weitere Leute: Ziel der Art 'leute' mit `bewohner: b`
+  (b braucht id, rolle (Satzliste `TEXTE[rolle]`), pos, modell, haelt, angesprochen, satz; wahlweise blasenHoehe).
+  Bewohner lenken: `b.lenkung = (b) => ({ x, z }) | null` (src/dorf/bewohner.js; nicht für Sitzende und den Schmied).
+  Hunde hetzen: `V.setzeHetze(fn)` in src/tiere/verhalten.js. Ein eigenes Feuer leuchtet über die Feuerliste des Dorfs
+  (`K.dorf.feuer`, Eintrag mit `fremd: true`, nur in der Nähe der Kamera eintragen). Lichtung mit festgetretenem Boden:
+  `WELT.ebenen` mit `hof` (eigener, unregelmäßiger Radius).
 
 ## Konfiguration und Daten
 

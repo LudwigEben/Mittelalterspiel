@@ -194,9 +194,10 @@ export const EINTRAEGE = [
     ausloeser: { art: 'nahe', ding: 'bienen', r: 5 },
   },
   {
-    id: 'pfennig', titel: 'Der Pfennig', rubrik: 'alltag', status: 'ungeprueft',
-    text: 'Die Münze der Zeit ist der Pfennig aus Silber, dünn und leicht. Viele Münzherren prägen ihren eigenen, und er gilt vor allem dort, wo er geschlagen wurde. Auf dem Land wird daneben getauscht und in Naturalien gezahlt.',
-    abweichung: 'Preise und Löhne im Weiler sind Spielwerte.',
+    // (Etappe M7: Währung geprüft, Fundstellen in experiment/notizen/kodex-quellen.md)
+    id: 'pfennig', titel: 'Der Pfennig', rubrik: 'alltag', status: 'gesichert',
+    text: 'Um 1200 ist der Pfennig (lateinisch Denar) die einzige Münze, die im Reich geprägt wird: Silber, dünn, oft einseitig geschlagen (Brakteat). Jeder Münzherr prägt seinen eigenen, und er gilt vor allem in dessen Gebiet. Ein Pfennig ist viel Geld; Kleines zahlt man in Naturalien.',
+    abweichung: 'Im Spiel kosten Brot und Bier ein oder zwei Pfennige, damit es etwas zu kaufen gibt.',
     ausloeser: [{ art: 'ereignis', name: 'handel' }, { art: 'ereignis', name: 'auftrag', wenn: { art: 'erledigt' } }],
   },
   {
@@ -406,8 +407,21 @@ export const EINTRAEGE = [
   },
   {
     id: 'ruf', titel: 'Ruf im Dorf', rubrik: 'regeln', status: 'erfunden',
-    text: 'Im Weiler kennt jeder jeden. Wer hilft oder etwas schenkt, gilt bald etwas; wer vor Zeugen aus fremden Häusern nimmt, über den wird geredet. Vom Ruf hängt ab, wie man gegrüßt wird und wer Arbeit, Handel oder ein Bett anbietet.',
+    text: 'Im Weiler kennt jeder jeden. Wer hilft oder etwas schenkt, gilt bald etwas; wer vor Zeugen stiehlt oder Hilfe ausschlägt, über den wird geredet. Der Ruf reicht von −10 bis +10. Davon hängen Arbeit, Handel, offene Türen und die Hunde im Dorf ab, aber auch, wie Räuber und Wache der Figur begegnen.',
     ausloeser: { art: 'ereignis', name: 'ruf' },
+  },
+  {
+    // (Etappe M7)
+    id: 'raeuber', titel: 'Räuber und Wegzoll', rubrik: 'alltag', status: 'erfunden',
+    text: 'Im Westwald und an der Südfurt lagern Räuber in Zelten und einer Hütte. Wer im Dorf geachtet ist, dem laufen sie nach und verlangen Wegzoll; wer zu ihnen hält, findet Arbeit, einen Hehler und Gaben. Straßenraub war eine echte Gefahr: Friedrich Barbarossa verkündete 1152 einen Landfrieden für das Reich.',
+    abweichung: 'Lager, Leute und Namen sind erfunden.',
+    ausloeser: { art: 'ereignis', name: 'raeuber', wenn: { art: 'lager' } },
+  },
+  {
+    id: 'wache', titel: 'Die Wache an der Ostfurt', rubrik: 'orte', status: 'erfunden',
+    text: 'Zwei Wächter halten den Weg an der Ostfurt im Auge, mit Nasalhelm, Speer und Mandelschild, wie um 1200 üblich. Fremde sprechen sie an, Verrufene weisen sie zurück; wer einen guten Namen hat, dem sagen sie, was sie wissen.',
+    abweichung: 'Posten und Wächter sind erfunden; verhaften dürfen sie im Spiel bisher nicht.',
+    ausloeser: { art: 'ereignis', name: 'wache', wenn: { art: 'gesehen' } },
   },
   // Gasthaus (Nebenzweig gasthaus, eingebaut in Etappe M6): neun Einträge, Daten in src/daten/gasthaus-kodex.js
   ...GASTHAUS_KODEX,

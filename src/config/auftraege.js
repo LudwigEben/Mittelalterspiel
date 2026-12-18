@@ -8,14 +8,36 @@ export default {
       zeichenSek: 0.055,     // s je Zeichen: so lange bleibt ein Satz in der Sprechblase (mindestens sprechSek der Bewohner)
       hoechstSek: 11,
     },
+    // Ruf im Dorf (Etappe M7: Skala −10 bis +10, Start 0; vorher −20 bis +40). Stufen mit Untergrenze (ab); Namen und
+    // Schwellen der Reaktionen (Kennung einer Stufe: ab bzw. bis zu dieser Stufe). Ältere Spielstände rechnet die
+    // Erweiterung „auftraege“ beim Laden um (negativ halbiert, positiv geviertelt).
     ruf: {
-      min: -20, max: 40,
-      gabe: 1,               // Ruf für einen gereichten Gegenstand
+      min: -10, max: 10, start: 0,
+      stufen: [
+        { id: 'verhasst', name: 'verhasst', ab: -10 },
+        { id: 'verrufen', name: 'verrufen', ab: -7.5 },
+        { id: 'zwielichtig', name: 'zwielichtig', ab: -3.5 },
+        { id: 'fremd', name: 'unbekannt', ab: -0.5 },
+        { id: 'bekannt', name: 'bekannt', ab: 0.5 },
+        { id: 'geachtet', name: 'geachtet', ab: 3.5 },
+        { id: 'vertraut', name: 'vertraut', ab: 6.5 },
+        { id: 'hochgeachtet', name: 'hochgeachtet', ab: 7.5 },
+      ],
+      gabe: 0.25,            // Ruf für einen gereichten Gegenstand
       gabenJeTag: 4,         // höchstens so viele Gaben zählen je Spieltag
-      diebstahl: -3,         // fremde Dinge aus Häusern und Truhen, wenn es jemand sieht
+      diebstahl: -1,         // fremde Dinge aus Häusern und Truhen, wenn es jemand sieht
+      ablehnen: -0.25,       // einem aus dem Dorf die Hilfe abschlagen (einmal je Auftrag)
+      abbrechen: -0.5,       // einen angenommenen Auftrag aus dem Dorf abbrechen
       zeugenWeite: 16,       // m, so weit sieht ein Bewohner (freie Sicht vorausgesetzt)
       bettAb: 'bekannt',     // ab dieser Stufe darf man im Bett des Holzhauses schlafen
       rabattAb: 'geachtet',  // ab dieser Stufe kostet alles über einem Pfennig einen Pfennig weniger
+      aufschlagBis: 'zwielichtig',   // bis zu dieser Stufe kostet alles einen Pfennig mehr
+      handelAb: 'zwielichtig',       // darunter handelt im Dorf niemand mit der Figur
+      auftraegeAb: 'fremd',          // darunter vergibt im Dorf niemand Aufträge
+      hinweiseAb: 'geachtet',        // ab hier geben die Leute Hinweise und warnen
+      tuerenZuBis: 'verrufen',       // bis hier sind die Wohnhäuser verriegelt, die Hunde lassen die Figur nicht vorbei
+      hundeHetzenBis: 'verhasst',    // bis hier werden die Hunde auf die Figur gehetzt (sie bellen und folgen, beißen nicht)
+      vertreibenBis: 'verhasst',     // bis hier treten die Leute der Figur entgegen und weisen sie aus dem Dorf
     },
     // Essen: schnellere Erholung der Ausdauer für einige Minuten (Echtzeit), kein Hungerzwang
     satt: { sekunden: { brot: 300, apfel: 120, bratfisch: 420 }, faktor: 1.6, hoechstSek: 600 },

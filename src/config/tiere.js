@@ -45,6 +45,9 @@ export default {
       vorTuer: 1.2, liegeSeite: 1.7, wacheAb: 14, stellAbstand: 1.5, tuerNah: 2.4, knurrSek: 2.6, stillSek: 12, handDauer: 2.6,
       kommtAb: 13, bleibtBei: 1.3, folgtSek: 22, leine: 46,   // m, m, s, m (weiter folgt er vom Hof nicht)
       bellAb: 24, bellSek: [1.1, 2.4], bellDauer: 11, bellPegel: 0.6, bellWeite: 150,
+      // gehetzt (Etappe M7, bei schlechtem Ruf): ab hetzAb m rennt er hin, bleibt hetzAbstand m vor der Figur, höchstens
+      // hetzSek s lang, danach hetzPause s Ruhe
+      hetzAb: 30, hetzAbstand: 2.2, hetzSek: 25, hetzPause: 20,
       wedeln: 9, wedelWeite: 0.55,     // rad/s, rad
     },
     // Vögel am Himmel

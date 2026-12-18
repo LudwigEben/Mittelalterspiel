@@ -74,7 +74,7 @@ try {
   console.log('\n— Gespräch und erster Auftrag —');
   const start = await z(seite, () => {
     const s = window.__spiel, T = window.T, e = T.e, aus = {};
-    aus.pf0 = e.zustand.pf; aus.ruf0 = e.zustand.ruf; aus.stufe0 = e.rufStufe().id; aus.zahl = e.liste.length;
+    aus.pf0 = e.zustand.pf; aus.ruf0 = e.zustand.ruf; aus.stufe0 = e.rufStufe().id; aus.zahl = e.liste.filter((a) => a.seite !== 'raeuber').length;
     aus.schritte = e.liste.every((a) => a.schritte.length >= 2 && a.schritte.length <= 4);
     aus.optionen = T.sprich('schmied');
     aus.gruss = s.dorf.daten.saetze.schmied.includes(T.blase());
@@ -90,7 +90,7 @@ try {
       ueberBlase: r.bottom <= b.top + 2 || r.left >= b.right - 2 || r.right <= b.left + 2, kopf: f.querySelector('.kopf').textContent };
   });
   await seite.screenshot({ path: `${AUFNAHMEN}/x8-01-gespraech.png` });
-  pruefe('Es gibt 6 bis 8 Aufträge mit zwei bis vier Schritten; Beginn mit wenigen Pfennigen und als „fremd“', start.zahl >= 6 && start.zahl <= 8 && start.schritte && start.pf0 === 2 && start.ruf0 === 0 && start.stufe0 === 'fremd', `${start.zahl} Aufträge, ${start.pf0} Pfennige`);
+  pruefe('Es gibt 6 bis 8 Aufträge im Dorf mit zwei bis vier Schritten; Beginn mit wenigen Pfennigen und als „unbekannt“ (Ruf 0)', start.zahl >= 6 && start.zahl <= 8 && start.schritte && start.pf0 === 2 && start.ruf0 === 0 && start.stufe0 === 'fremd', `${start.zahl} Aufträge, ${start.pf0} Pfennige`);
   pruefe('Nach dem „Ansprechen“ sagt der Bewohner seinen Satz, darüber erscheint ein Auswahlfeld mit zwei bis vier Antworten', start.optionen && start.optionen.length >= 2 && start.optionen.length <= 4 && start.gruss && start.offen && feld.sichtbar && feld.knoepfe === start.optionen.length && /Wernher/.test(feld.kopf), (start.optionen || []).join(' | '));
   pruefe('Auswahlfelder sind groß genug (mindestens 44 Bildpunkte hoch), liegen im Bild, verdecken weder Sprechblase noch Stick und Knöpfe', feld.hoehe >= 44 && feld.breite >= 180 && feld.imBild && feld.frei && feld.ueberBlase, `${Math.round(feld.breite)} × ${Math.round(feld.hoehe)}; Feld ${feld.r}, Blase ${feld.b}, im Bild ${feld.imBild}, frei ${feld.frei}`);
 
@@ -140,7 +140,7 @@ try {
   await warte(400);
   await seite.screenshot({ path: `${AUFNAHMEN}/x8-03-lohn.png` });
   pruefe('Mehrere Wege: Berthold gibt auf Nachfrage drei Scheite (einmal)', lohn.konrad && lohn.konrad.includes('Wernher braucht Holz für die Esse.') && lohn.holz === 5 && lohn.einmal && lohn.schritt === 1, `„${lohn.hilfe}“`);
-  pruefe('Abgabe im Gespräch: Der Schmied nimmt drei Scheite, zahlt vier Pfennige, der Ruf steigt; der Auftrag ist erledigt', lohn.beimSchmied.includes('Hier ist das Holz.') && lohn.pf === 4 && lohn.ruf === 3 && lohn.rest === 2 && lohn.stand === 'fertig' && !lohn.danach.includes('Kann ich helfen?'), `+${lohn.pf} Pfennige, Ruf +${lohn.ruf}, „${lohn.antwort}“`);
+  pruefe('Abgabe im Gespräch: Der Schmied nimmt drei Scheite, zahlt vier Pfennige, der Ruf steigt; der Auftrag ist erledigt', lohn.beimSchmied.includes('Hier ist das Holz.') && lohn.pf === 4 && lohn.ruf === 0.75 && lohn.rest === 2 && lohn.stand === 'fertig' && !lohn.danach.includes('Kann ich helfen?'), `+${lohn.pf} Pfennige, Ruf +${lohn.ruf}, „${lohn.antwort}“`);
 
   // ----- Journal -----
   console.log('\n— Journal —');
@@ -152,7 +152,7 @@ try {
     return { summe: j.querySelector('#j-summe').textContent, offen: [...j.querySelectorAll('.auftrag b')].map((b) => b.textContent), ziel: j.querySelector('.auftrag p').textContent, fertig: [...j.querySelectorAll('li')].map((b) => b.textContent), knoepfe: [...j.querySelectorAll('.auftrag button')].map((b) => b.textContent) };
   });
   await seite.screenshot({ path: `${AUFNAHMEN}/x8-04-journal.png` });
-  pruefe('Journal (Taste J, Menüseite): Ruf und Pfennige, offene Aufträge mit dem nächsten Schritt, erledigte Aufträge', /fremd/.test(journal.summe) && /6 Pfennige/.test(journal.summe) && journal.offen.join() === 'Nachricht für den Hirten' && /Furt/.test(journal.ziel) && journal.fertig.length === 1 && /Holz für die Esse/.test(journal.fertig[0]), `${journal.summe} | ${journal.ziel}`);
+  pruefe('Journal (Taste J, Menüseite): Ruf und Pfennige, offene Aufträge mit dem nächsten Schritt, erledigte Aufträge', /bekannt \(\+0,75\)/.test(journal.summe) && /6 Pfennige/.test(journal.summe) && journal.offen.join() === 'Nachricht für den Hirten' && /Furt/.test(journal.ziel) && journal.fertig.length === 1 && /Holz für die Esse/.test(journal.fertig[0]), `${journal.summe} | ${journal.ziel}`);
   await seite.click('.journal button[data-a="auftragAbbrechen"]');
   await warte(200);
   const abbrechen = await z(seite, () => ({ stand: window.T.e.zustand.auftraege.bote, leer: !!document.querySelector('.journal .klein'), verfolgt: window.T.e.zustand.verfolgt }));
@@ -185,7 +185,7 @@ try {
   });
   pruefe('Wasser für den Kessel: Gertrud gibt einen Eimer mit; am Brunnen wird er beim Schöpfen voll', wasser.frage.includes('Kann ich helfen?') && wasser.eimer === 1 && wasser.brunnen && wasser.voll === 1 && wasser.leer === 0 && wasser.schritt === 1, wasser.text);
   pruefe('Der volle Eimer verträgt kein Rennen (verschüttet, zurück zum Brunnen); im Gehen bleibt er voll; die Figur trägt ihn sichtbar in der Hand', wasser.verschuettet === '0,1,0' && wasser.gehen === 1 && eimerBild, wasser.verschuettet);
-  pruefe('Abgabe bei Gertrud: zwei Pfennige, ein Brot, Ruf; der Eimer ist wieder fort', wasser2.optionen.includes('Hier ist das Wasser.') && wasser2.lohn === '2,3,1,0,fertig', wasser2.lohn);
+  pruefe('Abgabe bei Gertrud: zwei Pfennige, ein Brot, Ruf; der Eimer ist wieder fort', wasser2.optionen.includes('Hier ist das Wasser.') && wasser2.lohn === '2,0.75,1,0,fertig', wasser2.lohn);
 
   const beutel = await z(seite, () => {
     const s = window.__spiel, T = window.T, e = T.e, zz = e.zustand, F = s.CONFIG.auftraege.faehrte, aus = {};
@@ -213,7 +213,7 @@ try {
   });
   pruefe('Der verlorene Beutel: Mechthild beschreibt die Stelle; andere Bewohner weisen auf Nachfrage den Weg', beutel.frage.includes('Fehlt Euch etwas?') && /Tritte/.test(beutel.annahme) && beutel.weg.includes('Ich suche den Weg.') && /Norden/.test(beutel.wegText), `„${beutel.wegText}“`);
   pruefe('Fährte: Tritte führen vom Weg durch die feuchte Senke bis zum Beutel (im Schlamm mit stehendem Wasser, auf jeder Stufe sichtbar)', beutel.tritte >= 20 && beutel.weit > 12 && beutel.erster < 1.5 && beutel.letzter < 1.5 && beutel.mulden && beutel.senke === 'matsch' && !beutel2.mulden, `${beutel.tritte} Tritte über ${beutel.weit.toFixed(0)} m, Fundort auf „${beutel.senke}“`);
-  pruefe('Beutel aufheben und zurückgeben: zwei Wege im Gespräch (ehrlich: Ruf; behalten: mehr Pfennige); der Ruf erreicht „bekannt“', beutel2.kandidat && beutel2.text === 'Beutel aufheben' && beutel2.beutel === 1 && beutel2.schritt === 1 && beutel2.weg !== 'fundbeutel' && beutel2.wahl.includes('Hier ist Euer Beutel.') && beutel2.wahl.includes('Ich habe nichts gefunden.') && beutel2.lohn === '2,5,0,fertig,Beutel zurückgegeben' && beutel2.stufe === 'bekannt', beutel2.lohn);
+  pruefe('Beutel aufheben und zurückgeben: zwei Wege im Gespräch (ehrlich: Ruf; behalten: mehr Pfennige); der Ruf erreicht „bekannt“', beutel2.kandidat && beutel2.text === 'Beutel aufheben' && beutel2.beutel === 1 && beutel2.schritt === 1 && beutel2.weg !== 'fundbeutel' && beutel2.wahl.includes('Hier ist Euer Beutel.') && beutel2.wahl.includes('Ich habe nichts gefunden.') && beutel2.lohn === '2,1,0,fertig,Beutel zurückgegeben' && beutel2.stufe === 'bekannt', beutel2.lohn);
 
   const bote = await z(seite, () => {
     const s = window.__spiel, T = window.T, e = T.e, zz = e.zustand, aus = {};
@@ -226,7 +226,8 @@ try {
   await warte(700);
   await seite.screenshot({ path: `${AUFNAHMEN}/x8-07-hirte.png` });
   const bote2 = await z(seite, () => { const T = window.T, zz = T.e.zustand; T.sprich('bauer1'); const pf = zz.pf; T.waehle(/Ulrich kommt/); return [zz.pf - pf, zz.auftraege.bote.stand].join(); });
-  pruefe('Nachricht für den Hirten: Der abgebrochene Auftrag lässt sich wieder annehmen; der Hirte steht an der Furt, lässt sich ansprechen und antwortet', bote.vorher && bote.vorher.length === 0 && /Herde|Bach|Fuß/.test(bote.satz) && bote.wieder && bote.trocken && bote.beimHirten.length === 2 && /kein Tier/.test(bote.antwort) && bote.schritt === 1 && bote2 === '3,fertig', `Hirte bei ${bote.ort}; „${bote.antwort}“`);
+  // (Etappe M7: Auf der neuen Skala ist die Figur hier schon „bekannt“; dann grüßt auch der Hirte freundlich)
+  pruefe('Nachricht für den Hirten: Der abgebrochene Auftrag lässt sich wieder annehmen; der Hirte steht an der Furt, lässt sich ansprechen und antwortet', bote.vorher && bote.vorher.length === 0 && /Herde|Bach|Fuß|Augenblick|wie gerufen|Schön, Euch/.test(bote.satz) && bote.wieder && bote.trocken && bote.beimHirten.length === 2 && /kein Tier/.test(bote.antwort) && bote.schritt === 1 && bote2 === '3,fertig', `Hirte bei ${bote.ort}; „${bote.antwort}“`);
 
   const pferd = await z(seite, () => {
     const s = window.__spiel, T = window.T, zz = T.e.zustand, C = s.CONFIG.auftraege, M = s.DORF.mitte, aus = {};
@@ -290,7 +291,8 @@ try {
   await seite.screenshot({ path: `${AUFNAHMEN}/x8-10-apfelbaum.png` });
   await z(seite, () => window.__spiel.qualitaet.setzeModus('einfach'));
   const aepfel2 = await z(seite, () => { const T = window.T, zz = T.e.zustand; T.sprich('baeuerin1'); const pf = zz.pf; T.waehle('Hier sind vier Äpfel.'); return { lohn: [zz.pf - pf, T.hat('apfel'), zz.auftraege.aepfel.stand].join(), ruf: zz.ruf, stufe: T.e.rufStufe().id, fertig: Object.values(zz.auftraege).filter((a) => a.stand === 'fertig').length }; });
-  pruefe('Äpfel auflesen gibt es nur im Herbst: Dann liegen Äpfel unter den beiden Bäumen', aepfel.jz0 !== 'herbst' && aepfel.fruehling.length === 0 && aepfel.fallobst0 === 0 && aepfel.jz === 'herbst' && aepfel.fallobst === 6 && aepfel.fruechte && aepfel.herbst.includes('Kann ich helfen?'), `${aepfel.jz0}: ${aepfel.fallobst0}, ${aepfel.jz}: ${aepfel.fallobst} Stellen`);
+  // (Etappe M7: Ab „geachtet“ steht zusätzlich „Gibt es etwas Neues?“ zur Wahl; geprüft wird, dass kein Auftrag kommt)
+  pruefe('Äpfel auflesen gibt es nur im Herbst: Dann liegen Äpfel unter den beiden Bäumen', aepfel.jz0 !== 'herbst' && !aepfel.fruehling.includes('Kann ich helfen?') && aepfel.fallobst0 === 0 && aepfel.jz === 'herbst' && aepfel.fallobst === 6 && aepfel.fruechte && aepfel.herbst.includes('Kann ich helfen?'), `${aepfel.jz0}: ${aepfel.fallobst0}, ${aepfel.jz}: ${aepfel.fallobst} Stellen`);
   pruefe('Vier Äpfel auflesen und bei Gertrud abgeben: zwei Pfennige, ein Apfel bleibt', aepfel.gesammelt === 'true,true,true,true' && aepfel.aepfel === 4 && aepfel.schritt === 1 && aepfel2.lohn === '2,1,fertig', aepfel2.lohn);
   pruefe('Alle sieben Aufträge sind erledigt; der Ruf steht bei „geachtet“', aepfel2.fertig === 7 && aepfel2.stufe === 'geachtet', `Ruf ${aepfel2.ruf}`);
 
@@ -324,14 +326,14 @@ try {
   });
   await warte(600);
   await seite.screenshot({ path: `${AUFNAHMEN}/x8-11-zeugin.png` });
-  pruefe('Gaben heben den Ruf: je gereichtem Gegenstand ein Punkt, höchstens vier am Tag', ruf.fremd === 'fremd' && /reichen$/.test(ruf.reichText) && ruf.gaben.join() === '1,2,3,4,4,4', `${ruf.reichText}: ${ruf.gaben.join(' ')}`);
+  pruefe('Gaben heben den Ruf: je gereichtem Gegenstand ein Viertelpunkt, höchstens vier am Tag', ruf.fremd === 'fremd' && /reichen$/.test(ruf.reichText) && ruf.gaben.join() === '0.25,0.5,0.75,1,1,1', `${ruf.reichText}: ${ruf.gaben.join(' ')}`);
   pruefe('Fremdes aus einem Haus nehmen, ohne dass es jemand sieht (Wände verdecken die Sicht): Der Ruf bleibt', ruf.nahe >= 1 && ruf.zeugeOhne === null && ruf.ohne === '1,0,1', `${ruf.nahe} Bewohner in der Nähe, keiner sieht es`);
-  pruefe('Vor einer Zeugin: Der Ruf sinkt, sie sagt einen Satz dazu', ruf.zeuge === 'alte' && ruf.mit === '2,-3' && ruf.satzPasst, `„${ruf.satz}“`);
+  pruefe('Vor einer Zeugin: Der Ruf sinkt, sie sagt einen Satz dazu', ruf.zeuge === 'alte' && ruf.mit === '2,-1' && ruf.satzPasst, `„${ruf.satz}“`);
 
   const folgen = await z(seite, () => {
     const s = window.__spiel, T = window.T, e = T.e, zz = e.zustand, aus = {};
     // verrufen: knappe Antworten, kein Auftrag, kein Handel
-    T.setzeRuf(-9); aus.verrufen = e.rufStufe().id; delete zz.auftraege.holz;
+    T.setzeRuf(-5); aus.verrufen = e.rufStufe().id; delete zz.auftraege.holz;
     aus.opt = T.sprich('schmied'); aus.gruss = T.blase();
     T.waehle('Kann ich helfen?'); aus.keinAuftrag = T.blase(); aus.zu = !e.gespraech.b;
     T.sprich('schmied'); T.waehle('Ich möchte handeln.'); aus.keinHandel = T.blase();
@@ -339,14 +341,14 @@ try {
     const g = s.dorf.gebaeude.find((q) => q.id === 'leiterhaus'), bett = s.dorf.ziele.find((t) => t.art === 'bett' && s.dorf.innen(t.x, t.z) && s.dorf.innen(t.x, t.z).id === 'leiterhaus');
     const zumBett = () => { s.setzeFigur(bett.x + 0.9 * Math.sin(g.dreh), bett.z + 0.9 * Math.cos(g.dreh), g.dreh + Math.PI, bett.y); s.kam.zustand.gier = g.dreh + Math.PI; s.simuliere(0.3); if (T.kandidat() !== bett.id) { s.setzeFigur(bett.x - 0.9 * Math.sin(g.dreh), bett.z - 0.9 * Math.cos(g.dreh), g.dreh, bett.y); s.kam.zustand.gier = g.dreh; s.simuliere(0.3); } return T.text(); };
     T.setzeRuf(0); aus.bettText = zumBett(); s.aktion('aktion'); s.simuliere(1.5); aus.bettFremd = [s.interaktion.aktiv, s.tageslauf.imZeitraffer].join();
-    T.setzeRuf(5); aus.bekannt = e.rufStufe().id; zumBett(); s.aktion('aktion'); s.simuliere(1.5); aus.bettBekannt = s.interaktion.aktiv;
+    T.setzeRuf(2); aus.bekannt = e.rufStufe().id; zumBett(); s.aktion('aktion'); s.simuliere(1.5); aus.bettBekannt = s.interaktion.aktiv;
     for (let n = 0; n < 2000 && s.interaktion.aktiv; n++) s.simuliere(0.25);
     aus.geschlafen = Math.abs((s.tageslauf.zustand.stunden % 24) - 6) < 0.2;
     // freundlicher Gruß ab „bekannt“ (jedes zweite Mal), Rabatt ab „geachtet“
     const gruesse = []; for (let i = 0; i < 2; i++) { T.sprich('alte'); gruesse.push(T.blase()); T.waehle('Lebt wohl.'); }
     aus.freundlich = gruesse.some((t) => ['Schön, Euch zu sehen.', 'Ihr kommt wie gerufen.', 'Für Euch habe ich immer einen Augenblick.'].includes(t));
     T.sprich('schmied'); T.waehle('Ich möchte handeln.'); aus.preis = T.optionen()[0];
-    T.setzeRuf(15); T.sprich('schmied'); T.waehle('Ich möchte handeln.'); aus.rabatt = T.optionen()[0]; T.waehle('Das ist alles.'); T.waehle('Lebt wohl.');
+    T.setzeRuf(5); T.sprich('schmied'); T.waehle('Ich möchte handeln.'); aus.rabatt = T.optionen()[0]; T.waehle('Das ist alles.'); T.waehle('Lebt wohl.');
     zz.auftraege.holz = { stand: 'fertig', schritt: 2, zahl: 0 };
     return aus;
   });
@@ -392,7 +394,7 @@ try {
     zz.satt = 0.5; s.simuliere(1); aus.vorbei = zz.satt;
     return aus;
   });
-  pruefe('Handel beim Schmied: Preise aus den Daten, Stand der Pfennige im Kopf; Seil gekauft, für das Messer reicht es nicht', handel.haupt.includes('Ich möchte handeln.') && /Seil/.test(handel.gruss) && /Seil kaufen \(5 Pfennige\)/.test(handel.opt[0]) && /Messer kaufen \(8 Pfennige\)/.test(handel.opt[1]) && /Holzscheit verkaufen \(1 Pfennig\)/.test(handel.opt[2]) && /Sie haben 6 Pfennige/.test(handel.kopf) && handel.kauf === '1,1' && /^1 Dafür reicht/.test(handel.zuTeuer), handel.opt.join(' | '));
+  pruefe('Handel beim Schmied: Preise aus den Daten (Seil, Messer, Axt), Stand der Pfennige im Kopf; Seil gekauft, für das Messer reicht es nicht', handel.haupt.includes('Ich möchte handeln.') && /Seil/.test(handel.gruss) && /Seil kaufen \(5 Pfennige\)/.test(handel.opt[0]) && /Messer kaufen \(8 Pfennige\)/.test(handel.opt[1]) && /Axt kaufen \(12 Pfennige\)/.test(handel.opt[2]) && /Holzscheit verkaufen \(1 Pfennig\)/.test(handel.opt[3]) && /Sie haben 6 Pfennige/.test(handel.kopf) && handel.kauf === '1,1' && /^1 Dafür reicht/.test(handel.zuTeuer), handel.opt.join(' | '));
   pruefe('Verkauf: Zwei Holzscheite bringen zwei Pfennige; ohne Ware entfällt das Angebot; „Das ist alles.“ führt zurück', handel.verkauf === '3,0' && handel.ohneHolz && handel2.zurueck.includes('Ich möchte handeln.'), handel.verkauf);
   pruefe('Handel bei Mechthild: Brot und Äpfel', /Brot kaufen \(2 Pfennige\)/.test(handel2.opt[0]) && /Apfel kaufen \(1 Pfennig\)/.test(handel2.opt[1]) && handel2.brot === '1,1', handel2.opt.join(' | '));
   pruefe('Essen im Inventar: Knopf nur bei Essbarem; nach dem Brot erholt sich die Ausdauer einige Minuten lang schneller', handel2.knopf && handel2.keinKnopf && essen.brot === 0 && essen.knopfWeg && essen.satt > 200 && essen.mit > handel2.ohne * 1.4 && essen.mit < handel2.ohne * 1.8 && essen.sattDanach < essen.satt && essen.vorbei === 0, `${handel2.ohne.toFixed(1)} → ${essen.mit.toFixed(1)} je Sekunde, ${Math.round(essen.satt)} s`);
@@ -403,7 +405,7 @@ try {
     const s = window.__spiel, T = window.T, e = T.e, aus = {};
     // ein offener Auftrag mit Eimer, damit auch der Zwischenstand gesichert wird
     delete e.zustand.auftraege.wasser; T.sprich('baeuerin1'); T.waehle('Kann ich helfen?'); T.waehle('Das übernehme ich.'); T.zumBrunnen(); T.lauf(20);
-    e.zustand.satt = 123; T.setzeRuf(7);
+    e.zustand.satt = 123; T.setzeRuf(2);
     const vor = JSON.stringify(e.lies()); aus.vor = e.lies();
     const code = s.speicher.exportiere(s.standDaten()); aus.kennung = code.slice(0, 3);
     s.neuesSpiel(); aus.neu = JSON.stringify([e.zustand.pf, e.zustand.ruf, Object.keys(e.zustand.auftraege).length, e.zustand.verfolgt, T.hat('wassereimer')]);

@@ -203,8 +203,9 @@ export default {
         const S = c.pose, m = c.masse(), py = sy + C.sitzHoehe + 0.1, fx = Math.sin(f.gier), fz = Math.cos(f.gier);
         let k = 1;
         if (c.phase === 'beginn') {
-          const g = geld(), r = K.erweiterungen.auftraege && K.erweiterungen.auftraege.rufStufe ? K.erweiterungen.auftraege.rufStufe().id : null;
-          if (r === 'verrufen') { sage(TX.verrufen); return true; }
+          // (Etappe M7: Wer verrufen ist, dem leiht niemand mehr das Spiel; Schwelle wie Handel im Dorf)
+          const g = geld(), A = K.erweiterungen.auftraege;
+          if (A && A.stufeAb && !A.stufeAb(K.CONFIG.auftraege.ruf.handelAb)) { sage(TX.verrufen); return true; }
           c.weiter('runter');
         }
         if (c.phase === 'runter') { k = weich(c.t / C.dauer.setzen); if (c.t >= C.dauer.setzen) { oeffne(); c.weiter('spiel'); } }

@@ -38,7 +38,7 @@ export const SAETZE = {
   ],
   lachen: ['Ha!', 'Hahaha!', 'Ha, ha!'],
   herdgast: ['Ein gutes Feuer.', 'Die Kälte sitzt mir noch in den Knochen.', 'Hier bleibe ich, bis es dunkel ist.'],
-  // Hinweis für eine spätere Etappe (nicht gebaut): Der Wirt bedient Verrufene nicht (Ruf im Dorf, siehe RUF_STUFEN
-  // in src/daten/auftraege.js). Satz für diesen Fall:
+  // Der Wirt bedient Verrufene nicht (seit Etappe M7, Erweiterung „raeuber“; Schwelle CONFIG.auftraege.ruf.handelAb).
+  // Satz für diesen Fall:
   verrufen: 'Euch schenke ich nichts aus. Geht.',
 };

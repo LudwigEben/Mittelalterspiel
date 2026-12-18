@@ -187,7 +187,7 @@ try {
     const h = hunde.find((t) => t.gr.haus === 'wohnhaus1') || hunde[0], tuer = h.gr.tuer, g = s.dorf.gebaeude.find((q) => q.id === h.gr.haus);
     E.verhalten.neu();
     for (const a of ['brot', 'fisch', 'bratfisch']) T.leere(a);
-    A.zustand.ruf = -12;   // „verrufen“
+    A.zustand.ruf = -5;    // „verrufen“ (Etappe M7: Skala −10 … +10; bei „verhasst“ würden die Hunde gehetzt)
     // vor die Tür: Er bellt und stellt sich davor; die Tür wird nicht angeboten
     T.stelle(tuer.x + Math.sin(g.dreh) * 6, tuer.z + Math.cos(g.dreh) * 6, g.dreh + Math.PI);
     s.simuliere(4);

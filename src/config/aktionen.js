@@ -8,7 +8,7 @@ export default {
       hoehe: 0.58,          // Anteil der Körpergröße der Figur: Höhe, in der sich die Hände treffen
       hub: 0.035,           // m, Auf und Ab beim Schütteln
       takt: 14,             // rad/s
-      ruf: 1,               // Ruf beim ersten Händedruck mit jemandem (kennenlernen)
+      ruf: 0.25,            // Ruf beim ersten Händedruck mit jemandem aus dem Dorf (kennenlernen; Skala −10 … +10)
     },
     umarmen: {
       abstand: 0.46,        // m

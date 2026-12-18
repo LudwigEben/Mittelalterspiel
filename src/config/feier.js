@@ -7,6 +7,6 @@ export default {
     murmeln: 1.8,           // so viel lauter ist das Gemurmel
     lachenSek: [3.5, 8],    // s zwischen zwei Lachern
     anstossenSek: [6, 13],  // s zwischen zweimal Anstoßen
-    runde: { preis: 4, ruf: 2 },   // eine Runde für alle Gäste: Pfennige, Ruf im Dorf (einmal je Feier)
+    runde: { preis: 4, ruf: 0.5 },   // eine Runde für alle Gäste: Pfennige, Ruf im Dorf (einmal je Feier; Skala −10 … +10)
   },
 };

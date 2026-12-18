@@ -235,7 +235,7 @@ export default {
 
     // --- Zuwendung: Hund, Schafe und Rinder streicheln, dem Hund Brot und dem Pferd einen Apfel geben ---
     const Z = C.zuwendung, zuwendung = { gestreichelt: 0, gefuettert: 0, letzte: null }, pz = K.pferd.zustand;
-    const HANDHOEHE = { hund: 0.62, schaf: 0.66, rind: 1.12 }, UNRUHIG = ['weicht', 'heim', 'raus', 'bellt', 'stall'];
+    const HANDHOEHE = { hund: 0.62, schaf: 0.66, rind: 1.12 }, UNRUHIG = ['weicht', 'heim', 'raus', 'bellt', 'stall', 'hetzt'];
     const sachen = () => K.inventar.zustand.sachen;
     // (Etappe M5: Hunde fressen Brot und Fisch; Futter geht auch an einen bellenden Hund)
     const hundeFutter = () => ['brot', 'bratfisch', 'fisch'].find((a) => sachen()[a] > 0) || null;
@@ -246,7 +246,8 @@ export default {
         if (ziel.pferd) return K.reiten.zustand.zustand === 'frei' && sachen().apfel && pz.tempo < 0.3 ? 'Apfel geben' : null;
         const t = ziel.tier;
         if (!t.an || t.versteckt || t.tempo > 1.2) return null;
-        if (t.art === 'hund' && hundeFutter() && (t.zustand === 'bellt' || !UNRUHIG.includes(t.zustand))) return `Dem Hund ${FUTTERNAME[hundeFutter()]} geben`;
+        // (Etappe M7: Futter geht auch an einen gehetzten Hund; er lässt dann eine Weile von der Figur ab)
+        if (t.art === 'hund' && hundeFutter() && (t.zustand === 'bellt' || t.zustand === 'hetzt' || !UNRUHIG.includes(t.zustand))) return `Dem Hund ${FUTTERNAME[hundeFutter()]} geben`;
         if (UNRUHIG.includes(t.zustand)) return null;
         // (Etappe M1: Beschriftung mit dem Tier, etwa „Hund streicheln“)
         return `${Z.namen[t.art] || 'Tier'} streicheln`;
@@ -281,14 +282,18 @@ export default {
       },
     });
     // --- Wachhunde (Etappe M5): beruhigen (Hand hinhalten, streicheln, füttern), dann je nach Ruf zur Tür lassen ---
-    // (wer nicht verrufen ist, darf nach dem Beruhigen hinein; Ruf und Geld baut die Etappe M7 aus)
-    const rufReicht = () => { const a = K.erweiterungen.auftraege; return !a || !a.rufStufe || a.rufStufe().id !== 'verrufen'; };
+    // (wer nicht verrufen ist, darf nach dem Beruhigen hinein; Etappe M7: Schwellen in CONFIG.auftraege.ruf, bei
+    // schlechtem Ruf werden die Hofhunde auf die Figur gehetzt)
+    const RUF = K.CONFIG.auftraege.ruf;
+    const rufReicht = () => { const a = K.erweiterungen.auftraege; return !a || !a.stufeBis || !a.stufeBis(RUF.tuerenZuBis); };
     V.setzeRuf(rufReicht);
+    V.setzeHetze(() => { const a = K.erweiterungen.auftraege; return !!a && !!a.stufeBis && a.stufeBis(RUF.hundeHetzenBis) && !globalThis.__testHundeRuhig; });
     if (K.interaktion.setzeTuerSperre) K.interaktion.setzeTuerSperre((g) => V.tuerGesperrt(g));
     let tuerGemeldet = 0;
     function beruhige(t, punkte, gabe) {
       const D = t.daten;
       D.ruhe = (D.ruhe || 0) + punkte; D.still = Math.max(D.still || 0, C.hund.stillSek); D.pause = 0;
+      if (gabe && t.zustand === 'hetzt') { t.zustand = 'zurueck'; D.hetzPause = C.hund.hetzSek * 4; }
       if (gabe) K.ui.meldung(HT.frisst, '', 2500);
       if (D.ruhe >= 2 && !(D.bekannt > 0)) { D.bekannt = Z.bekanntSek; K.ui.meldung(rufReicht() ? HT.laesstVorbei : HT.bleibtVorTuer, rufReicht() ? 'gut' : '', 4500); K.ereignisse.melde('hund', { art: 'beruhigt', tier: t.id, vorbei: rufReicht() }); }
     }

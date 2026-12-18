@@ -318,3 +318,14 @@ Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichti
   Weg von der Dorfstraße; dazu Feiern an jedem zweiten Abend und zum Erntefest mit „Eine Runde ausgeben“ (Pfennige gegen
   Ruf). Läden und Türen teilen sich Netze, Innenräume sind nur bei offener Tür sichtbar. Abweichungen von der
   `CLAUDE.md`: keine. Keine fremden Dateien. Einzelheiten: `experiment/etappen/M6-haeuser-dorf-gasthof.md`.
+- **Geld und Ruf (M7, Version 0.11.0):** Preise stehen in `src/daten/preise.js`; der Schmied verkauft eine Axt, nimmt
+  Silber; ein Silberring im Räuberlager lässt sich verkaufen; die Tasche zeigt einen Geldbeutel mit silbernem Pfennig.
+  Der Ruf läuft von −10 bis +10 (Start 0) mit acht Stufen in der Konfiguration; alte Spielstände werden umgerechnet.
+  Folgen: Hinweise und Rabatt ab „geachtet“; Aufschlag und keine Aufträge bei „zwielichtig“; verriegelte Häuser,
+  Hunde vor den Türen und kein Handel bei „verrufen“; bei „verhasst“ weisen Leute die Figur aus dem Dorf, und die
+  Hunde werden auf sie gehetzt. Zwei Räuberlager
+  (Westwald, Südfurt) mit Zelten, Flechthütte, Lagerfeuer und je drei Räubern (Zulauf bis fünf): Wegzoll für
+  Unbekannte, Verfolgen ab „geachtet“ (zahlen oder weglaufen; wer eingeholt wird, zahlt), Aufträge, Hehler und
+  Geschenke für die Räuberseite. Ein Wachposten an der Ostfurt mit zwei Wächtern: misstrauisch bei 0, abweisend bei
+  „verrufen“, verbündet ab +8. Kein Kampf, keine Verhaftung. Abweichungen von der `CLAUDE.md`: keine. Keine fremden
+  Dateien. Einzelheiten: `experiment/etappen/M7-geld-und-ruf.md`.

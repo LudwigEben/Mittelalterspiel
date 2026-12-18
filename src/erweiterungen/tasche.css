@@ -5,7 +5,12 @@
 .tasche .kopf .summe { margin: 0 auto 0 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tasche .kopf .summe small { color: var(--tinte-matt); font-size: 14px; }
 .tasche .kopf button { min-height: 46px; min-width: 112px; }
-.tasche .muenze { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 38% 35%, #f3e3b0, #c9a54e 55%, #8a6a24); box-shadow: inset 0 0 0 2px rgba(110, 80, 24, 0.55); }
+/* Geldbeutel (Etappe M7): Lederbeutel mit Zugband, davor ein silberner Pfennig (Kreuz mit Kugeln, Perlrand) */
+.tasche .geldbeutel { position: relative; display: inline-block; flex: none; width: 52px; height: 42px; margin-right: 2px; vertical-align: middle; }
+.tasche .geldbeutel .beutel { position: absolute; left: 0; top: 0; width: 34px; height: 40px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 40'%3E%3Cpath d='M11 10C5 15 3 23 4 30c1 6 7 8 13 8s12-2 13-8c1-7-1-15-7-20z' fill='%236b4a2e' stroke='%233e2a18' stroke-width='1.5'/%3E%3Cpath d='M10 10c3-3 11-3 14 0l-2-5c-2-2-8-2-10 0z' fill='%237d5836' stroke='%233e2a18' stroke-width='1.2'/%3E%3Cpath d='M9 11q8 4 16 0' fill='none' stroke='%23c8b27a' stroke-width='1.6'/%3E%3Cpath d='M25 11q4 3 2 7' fill='none' stroke='%23c8b27a' stroke-width='1.3'/%3E%3C/svg%3E") center / contain no-repeat; }
+.tasche .geldbeutel .muenze { position: absolute; right: 0; bottom: 0; display: block; width: 24px; height: 24px; border-radius: 50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.2' fill='none' stroke='%23858991' stroke-width='1.3' stroke-dasharray='1.2 1.1'/%3E%3Ccircle cx='12' cy='12' r='7.4' fill='none' stroke='%239a9ea5' stroke-width='0.7'/%3E%3Cpath d='M12 6.6v10.8M6.6 12h10.8' stroke='%236a6e76' stroke-width='1.1'/%3E%3Cg fill='%236a6e76'%3E%3Ccircle cx='9' cy='9' r='0.95'/%3E%3Ccircle cx='15' cy='9' r='0.95'/%3E%3Ccircle cx='9' cy='15' r='0.95'/%3E%3Ccircle cx='15' cy='15' r='0.95'/%3E%3C/g%3E%3C/svg%3E") center / 100% no-repeat,
+    radial-gradient(circle at 36% 32%, #fbfbf8, #c9ccd0 50%, #8d9198 88%, #6f737a); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
 .tasche .hand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
 .tasche .hand button { min-height: 44px; padding: 6px 14px; }
 .tasche .kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }

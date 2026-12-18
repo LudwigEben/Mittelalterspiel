@@ -21,9 +21,13 @@ export default {
     let nr = 0;
     const aus = (liste) => liste[(nr++) % liste.length];
     const af = () => K.erweiterungen.auftraege || null;
-    // Stufe des Rufs im Dorf (ohne Aufträge: „fremd“)
-    const rufStufe = () => { const a = af(); return a && a.rufStufe ? a.rufStufe().id : 'fremd'; };
-    const vertraut = () => { const st = rufStufe(); return st !== 'verrufen' && st !== 'fremd'; };
+    // Ruf im Dorf (Etappe M7: Skala −10 … +10, Stufen in CONFIG.auftraege.ruf). Wer die Figur ablehnt: im Dorf und bei
+    // der Wache die Verrufenen, bei den Räubern alle, die nicht zu ihnen halten (ab „unbekannt“)
+    const bis = (id) => { const a = af(); return !!a && !!a.stufeBis && a.stufeBis(id); };
+    const ab = (id) => { const a = af(); return !!a && !!a.stufeAb && a.stufeAb(id); };
+    const seite = (b) => (LEUTE[b.id] && LEUTE[b.id].seite) || 'dorf';
+    const lehntAb = (b) => (seite(b) === 'raeuber' ? !bis('zwielichtig') : bis('verrufen'));
+    const vertraut = () => ab('bekannt');
     const sage = (b, text) => { K.bewohner.sage(b, text); };
     const nameVon = (b) => (LEUTE[b.id] ? LEUTE[b.id].name : b.name || 'Ihr Gegenüber');
     const sitzt = (b) => b.art === 'sitzt' || !!b.sitzt;
@@ -64,7 +68,7 @@ export default {
         const b = c.ziel.bewohner, m = b.modell, D = C.handschlag.dauer, r = c.rechts(), S = c.pose, d = c.daten;
         if (c.phase === 'beginn') {
           b.haelt = Math.max(b.haelt || 0, D + 1.5);
-          if (rufStufe() === 'verrufen') { sage(b, aus(HANDSCHLAG.ablehnen)); return true; }
+          if (lehntAb(b)) { sage(b, aus(HANDSCHLAG.ablehnen)); return true; }
           d.k = 0; d.aus = false;
           // Treffpunkt der Hände: Mitte zwischen beiden, etwa in Hüfthöhe der Figur
           starteGeste(b, (bb, mm) => {
@@ -87,7 +91,8 @@ export default {
           sage(b, aus(neu ? H.kennen : H.wieder));
           if (neu) {
             zustand.bekannt[b.id] = true;
-            if (af() && af().aendereRuf && C.handschlag.ruf) af().aendereRuf(C.handschlag.ruf);
+            // (Ruf im Dorf nur durch Leute aus dem Dorf; Räuber und Wache zählen nicht)
+            if (af() && af().aendereRuf && C.handschlag.ruf && seite(b) === 'dorf') af().aendereRuf(C.handschlag.ruf);
             K.ui.meldung(`Sie haben ${nameVon(b)} kennengelernt.`, 'gut', 3500);
           }
           K.ereignisse.melde('geste', { art: 'handschlag', wer: b.id, neu });
@@ -109,7 +114,7 @@ export default {
         if (c.phase === 'beginn') {
           b.haelt = Math.max(b.haelt || 0, D + 1.5);
           const haltung = b.umarmen || UMARMEN.haltung[b.id] || 'nie';
-          if (rufStufe() === 'verrufen' || haltung === 'nie') { sage(b, UMARMEN.nie[b.id] || UMARMEN.nie.standard); K.ereignisse.melde('geste', { art: 'umarmen', wer: b.id, abgelehnt: true }); return true; }
+          if (lehntAb(b) || haltung === 'nie') { sage(b, UMARMEN.nie[b.id] || UMARMEN.nie.standard); K.ereignisse.melde('geste', { art: 'umarmen', wer: b.id, abgelehnt: true }); return true; }
           if (!vertraut() && !zustand.bekannt[b.id]) { sage(b, aus(UMARMEN.fremd)); K.ereignisse.melde('geste', { art: 'umarmen', wer: b.id, abgelehnt: true }); return true; }
           d.k = 0; d.aus = false;
           starteGeste(b, (bb, mm) => {

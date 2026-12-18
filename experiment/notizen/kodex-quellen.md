@@ -99,3 +99,16 @@ Die vollständige Abweichungstabelle steht in `gasthaus/BERICHT-G1.md` und `gast
 | gasthaus (Auftrag 4.8) | Taverne im bayerischen Recht: herrschaftlich verliehenes Gast-, Schank- und Herbergsrecht; „tauernari“ in Regensburg im 12. Jh. | Bayerisches Wörterbuch (Trefferauszug): `https://publikationen.badw.de/de/bwb/a/3.1405.pdf` | Trefferauszug; Wortbeleg, kein Dorfgasthaus |
 | gasthaus (Auftrag 4.8) | in frühen Freisinger und Klosterquellen des Münchner Westens Mühlen, aber keine Tafernen oder Schänken | Mooseder/Laturell, Amperland 22 (1986) (Trefferauszug): `https://www.zeitschrift-amperland.de/wp-content/uploads/2025/08/1986-22_229_Mooseder_Laturell__rechtliche_allgemeine_Entwicklung_Tafernwirtschaften.pdf` | Trefferauszug; regionale Ortsstudie |
 | feier | Zutrinken und gemeinsames Zechen | nicht nachgeschlagen | allgemein angenommen; Anlässe und Regel erfunden |
+
+## Etappe M7: Geld, Räuber, Wache
+
+| Eintrag | Angabe | Fundstelle | Stand |
+| --- | --- | --- | --- |
+| pfennig | um 1200 der Pfennig (Denar) als einzige deutsche Silbermünze | `https://de.wikipedia.org/wiki/Pfennig` (abgerufen 18.12.2026) | gesichert |
+| pfennig | Brakteaten der Stauferzeit (1138–1254), dünn, einseitig, regional begrenzter Umlauf (Hessen, Thüringen) | Deutsche Bundesbank, Geldmuseum, „Brakteaten der Stauferzeit“ (bundesbank.de, abgerufen 18.12.2026) | gesichert |
+| pfennig | Kaufkraft um 1000: zwei Hühner, ein Pfund Wachs oder 30 Pfund Roggenbrot je Pfennig; Pflugschar 4, Jungrind 12, Ochse 60, Pferd 156 Pfennige | Historisches Museum Frankfurt, Sammlungseintrag Denar 983–1002, `https://www.historisches-museum-frankfurt.de/iart/os-download-object/28333` (abgerufen 18.12.2026) | gesichert (für die Zeit um 1000) |
+| pfennig | Preise im Spiel (Brot 1–2, Axt 12 Pfennige) | Spielwerte | Abweichung im Kodex |
+| raeuber | Landfriede Friedrichs I. 1152 für das ganze Reich | `https://en.wikipedia.org/wiki/Landfriede`; Avalon Project, „Peace of the Land Established by Frederick Barbarossa Between 1152 and 1157 A.D.“, `https://avalon.law.yale.edu/medieval/peace.asp` (abgerufen 18.12.2026) | gesichert |
+| raeuber | Lager, Räuber, Namen, Wegzoll als Spielregel | – | erfunden |
+| wache | Nasalhelm, Speer, Mandelschild um 1200 | Vorgabe der `CLAUDE.md` (Nasalhelm bis etwa 1250 gebräuchlich) | angenommen |
+| wache | Wachposten und Wächter | – | erfunden |
