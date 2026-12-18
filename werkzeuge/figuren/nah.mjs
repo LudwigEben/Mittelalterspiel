@@ -11,9 +11,11 @@ fs.mkdirSync(ziel, { recursive: true });
 
 // Kleidungen: Knappe (Grundausstattung), Reisender (Mantel, Kapuze, Überrock), Ritter (Kettenhemd, Waffenrock, Helm)
 const KLEIDER = {
-  knappe: { kleidung: { kotte: 'krapprot', mantel: null, kapuze: null, ueberrock: null, waffenrock: null }, an: ['uebungsschwert'] },
+  knappe: { kleidung: { kotte: 'krapprot', beinlinge: 'braun', mantel: null, kapuze: null, ueberrock: null, waffenrock: null }, an: ['uebungsschwert'] },
   reise: { kleidung: { kotte: 'gruen', mantel: 'waidblau', kapuze: 'braun', ueberrock: 'waugelb', waffenrock: null }, an: ['dolch', 'bogen'] },
   ritter: { kleidung: { waffenrock: 'weiss', mantel: null, kapuze: null, ueberrock: null }, an: ['gambeson', 'kettenhemd', 'kettenhaube', 'helm', 'schwert', 'schild'] },
+  // (Etappe F: helle Kleidung, damit Gelenkformen im Bild erkennbar sind)
+  hell: { kleidung: { kotte: 'natur', beinlinge: 'natur', mantel: null, kapuze: null, ueberrock: null, waffenrock: null }, an: [] },
 };
 // was: 'figur' | 'pferd' | 'bewohner:<id>'; kamera: Abstand, Höhe des Blickpunkts, Winkel um das Ziel (0 = von vorn)
 const BILDER = {
@@ -28,6 +30,10 @@ const BILDER = {
   'ritter-kopf': { kleid: 'ritter', a: 0.8, h: 1.62, w: 0.5 },
   // (Etappe F: Ergänzungen für die Vergleichsbilder)
   'ritter-seite': { kleid: 'ritter', a: 2.7, h: 0.95, w: 1.57 },
+  'knie-nah': { kleid: 'hell', a: 1.0, h: 0.5, w: 1.45 },
+  'knie-lauf': { kleid: 'hell', a: 1.3, h: 0.55, w: 1.5, sim: [0.95, { y: 1 }] },
+  'ellbogen-nah': { kleid: 'hell', a: 1.2, h: 1.15, w: 2.2, sim: [0.9, { y: 1, sprint: true }] },
+  'arm-nah': { kleid: 'hell', a: 0.9, h: 0.95, w: 2.0 },
   lauf: { kleid: 'reise', a: 3.0, h: 0.95, w: 1.2, sim: [1.2, { y: 1 }] },
   sprint: { kleid: 'knappe', a: 3.0, h: 0.95, w: 1.9, sim: [1.6, { y: 1, sprint: true }] },
   schleichen: { kleid: 'reise', a: 2.8, h: 0.8, w: 1.0, sim: [1.2, { y: 1, schleichen: true }] },

@@ -14,6 +14,21 @@ const weich = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 
 // Wert für dünn (0), kräftig (0,5) und korpulent (1)
 const nachStatur = (s, duenn, kraeftig, korpulent) => (s <= 0.5 ? mische(duenn, kraeftig, s * 2) : mische(kraeftig, korpulent, (s - 0.5) * 2));
 const METALL = 0x8b9198, HOLZ = 0x7a5a3a, EISEN = 0x6f757c, GAMBESON = 0xc9b896, BRONZE = 0xa88a52, AUGE = 0x2a221c;
+// Gelenkformen (Etappe F), Halbmesser als Anteil der Körpergröße: Ellbogenspitze (x, y, z), Kniescheibe (x, y, z),
+// Sehnen der Kniekehle (quer, längs), Knochenvorsprung am Handgelenk und an den Knöcheln
+// (Höhe der Wölbung über der Oberfläche; Kniekehle: Höhe der beiden Sehnen, die Mitte liegt etwas tiefer)
+const GELENK = { ellbogen: 0.0058, knie: 0.0068, kniekehle: 0.0032, handgelenk: 0.0046, knoechel: 0.0068 };
+// Wölbt eine Röhre an einer Stelle auf: Höhe y0 (Breite by), Richtung w0 um die Achse (0 = vorn, π = hinten, Breite bw),
+// Stärke d (negativ: Mulde). Verwendet mit forme (die Normalen werden danach neu berechnet).
+function woelbe(v, y0, by, w0, bw, d) {
+  const r = Math.sqrt(v.x * v.x + v.z * v.z);
+  if (r < 1e-7) return;
+  let dw = Math.abs(Math.atan2(v.x, v.z) - w0);
+  if (dw > Math.PI) dw = 2 * Math.PI - dw;
+  if (dw >= bw) return;
+  const k = d * Math.exp(-(((v.y - y0) / by) ** 2)) * (0.5 + 0.5 * Math.cos((Math.PI * dw) / bw));
+  v.x += (v.x / r) * k; v.z += (v.z / r) * k;
+}
 
 export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUNG_KNAPPE.kleidung, ausruestung = []) {
   const m = typeof merkmale === 'number' ? { ...AUSSEHEN_STANDARD, groesse: merkmale } : { ...AUSSEHEN_STANDARD, ...merkmale };
@@ -46,7 +61,8 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     zehe: 0.105 * H,        // Fußspitze vor dem Knöchel
     ferse: 0.035 * H,       // Ferse hinter dem Knöchel
     fussMitte: 0.035 * H,   // Mitte des Fußes vor dem Knöchel
-    schulterBreite: 0.118 * H * breit,
+    // (Etappe F: Schultern 8 % breiter als vorher 0,118 H; mit dem breiteren Brustkorb eine V-Form, Taille wie bisher)
+    schulterBreite: 0.128 * H * breit,
   };
   masse.bein = masse.oberschenkel + masse.unterschenkel;
   masse.huefte = masse.knoechel + masse.bein * 0.985; // Hüfthöhe im Stand
@@ -71,7 +87,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   const oberHoehe = 0.29 * H; // Hüfte bis Schulter
   const sR = masse.schulterBreite * (dick > 1 ? 1.03 : 1);       // Schultergelenk seitlich der Mitte
   const taille = { rx: 0.09 * H * breit * dick * Math.max(1, bauch * 0.92), rz: 0.057 * H * breit * dick * tief * Math.max(1, bauch * 0.9) };
-  const brustR = { rx: 0.105 * H * breit * dick, rz: 0.066 * H * breit * dick * tief };
+  const brustR = { rx: 0.1113 * H * breit * dick, rz: 0.066 * H * breit * dick * tief };   // (Etappe F: 6 % breiter)
   const wanst = Math.max(0, bauch - 1) * 0.03 * H;               // der Bauch wölbt sich nach vorn
 
   // Gewand als Röhre vom Saum bis zum Hals. w: Weite, eng: wie stark es in der Taille anliegt (0 … 1),
@@ -286,17 +302,23 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   // Arme: Schultergelenk, Oberarm, Ellbogen, Unterarm mit Hand (beide Seiten teilen sich die Geometrie)
   const arme = [];
   const ad = glied * dick;
+  // (Etappe F: Oberarm mit Schulter und Bizeps kräftiger, Unterarm schlanker: größter Radius 1,33-mal so groß, vorher 1,22)
+  const ARM = { oben: 0.0315, unten: 0.0236 };
   const oberarm = rohr([
-    { y: 0.014 * H, rx: 0.01 * H * ad }, { y: 0.008 * H, rx: 0.021 * H * ad }, { y: -0.008 * H, rx: 0.0295 * H * ad }, { y: -0.045 * H, rx: 0.029 * H * ad },
-    { y: -0.11 * H, rx: 0.025 * H * ad }, { y: -0.16 * H, rx: 0.0235 * H * ad }, { y: -0.179 * H, rx: 0.019 * H * ad }, { y: -0.187 * H, rx: 0.009 * H * ad },
+    { y: 0.014 * H, rx: 0.01 * H * ad }, { y: 0.008 * H, rx: 0.022 * H * ad }, { y: -0.008 * H, rx: ARM.oben * H * ad }, { y: -0.045 * H, rx: 0.031 * H * ad },
+    { y: -0.11 * H, rx: 0.0262 * H * ad }, { y: -0.16 * H, rx: 0.0236 * H * ad }, { y: -0.179 * H, rx: 0.019 * H * ad }, { y: -0.187 * H, rx: 0.009 * H * ad },
   ], 10, { deckelA: true, deckelE: true, basis: RUMPF });
   const unterarmBasis = fuege([
-    rohr([
-      { y: 0.015 * H, rx: 0.009 * H * ad }, { y: 0.006 * H, rx: 0.02 * H * ad }, { y: -0.012 * H, rx: 0.0242 * H * ad }, { y: -0.05 * H, rx: 0.0235 * H * ad },
-      { y: -0.118 * H, rx: 0.0185 * H * ad }, { y: -0.1185 * H, rx: 0.0185 * H * ad, f: 0.76 }, { y: -0.136 * H, rx: 0.0178 * H * ad, f: 0.76 }, { y: -0.134 * H, rx: 0.012 * H, f: 0.45 },
-    ], 10, { deckelA: true, basis: RUMPF }),
-    // Handgelenk (die Hand selbst ist ein eigenes Netz je Handform, Etappe M3)
+    // (Etappe F: Ellbogenspitze als Wölbung hinten am oberen Ende; beim Beugen bildet sie die Spitze)
+    forme(rohr([
+      { y: 0.015 * H, rx: 0.009 * H * ad }, { y: 0.006 * H, rx: 0.02 * H * ad }, { y: -0.012 * H, rx: ARM.unten * H * ad },
+      { y: -0.024 * H, rx: 0.0235 * H * ad }, { y: -0.05 * H, rx: 0.023 * H * ad },
+      { y: -0.118 * H, rx: 0.0182 * H * ad }, { y: -0.1185 * H, rx: 0.0182 * H * ad, f: 0.76 }, { y: -0.136 * H, rx: 0.0176 * H * ad, f: 0.76 }, { y: -0.134 * H, rx: 0.012 * H, f: 0.45 },
+    ], 10, { deckelA: true, basis: RUMPF }), (v) => woelbe(v, -0.013 * H, 0.0085 * H, Math.PI, 0.95, GELENK.ellbogen * H * ad)),
+    // Handgelenk (die Hand selbst ist ein eigenes Netz je Handform, Etappe M3) mit dem Knochenvorsprung auf der Seite des
+    // kleinen Fingers (hinten)
     faerbe(walze(0.0125 * H, 0.0135 * H, 0.03 * H, 8).scale(0.85, 1, 1).translate(0, -0.142 * H, 0), HAUT, RUMPF),
+    faerbe(kugel(1, GELENK.handgelenk * H, GELENK.handgelenk * H, GELENK.handgelenk * H * 0.8, 6, 5).translate(0, -0.141 * H, -0.0105 * H), HAUT, RUMPF),
   ]);
   geometrien.push(oberarm, unterarmBasis);
   // Handformen (Etappe M3, Greifsystem): offen; Faust (Finger um einen Griff gelegt); hohl (um einen Becher, einen
@@ -352,14 +374,29 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   beinGruppe.name = 'figur-beine';
   const beine = [];
   const g = glied, beinMat = mat(BEINLING, 'wolle');
-  const oberGeo = rohr([
-    { y: 0.03 * H, rx: 0.02 * H * g }, { y: 0.018 * H, rx: 0.038 * H * g }, { y: 0, rx: 0.046 * H * g }, { y: -0.07 * H, rx: 0.044 * H * g },
-    { y: -0.18 * H, rx: 0.035 * H * g }, { y: -0.235 * H, rx: 0.031 * H * g }, { y: -0.257 * H, rx: 0.022 * H * g }, { y: -0.265 * H, rx: 0.01 * H * g },
-  ], 10, { deckelA: true, deckelE: true }).scale(1, 1 / masse.oberschenkel, 1);
-  const unterGeo = rohr([
-    { y: 0.017 * H, rx: 0.011 * H * g }, { y: 0.008 * H, rx: 0.026 * H * g }, { y: -0.006 * H, rx: 0.031 * H * g }, { y: -0.07 * H, rx: 0.0345 * H * g },
-    { y: -0.15 * H, rx: 0.027 * H * g }, { y: -0.225 * H, rx: 0.022 * H * g }, { y: -0.252 * H, rx: 0.021 * H * g },
-  ], 10, { deckelA: true }).scale(1, 1 / masse.unterschenkel, 1);
+  // (Etappe F: Oberschenkel kräftiger, Wade schlanker: größter Radius 1,41-mal so groß, vorher 1,33; dazu die Sehnen der
+  // Kniekehle hinten am Oberschenkel und die Kniescheibe vorn am oberen Ende des Unterschenkels)
+  const BEIN = { oben: 0.048, unten: 0.034 };
+  const oberGeo = fuege([
+    forme(rohr([
+      { y: 0.03 * H, rx: 0.02 * H * g }, { y: 0.018 * H, rx: 0.039 * H * g }, { y: 0, rx: BEIN.oben * H * g }, { y: -0.07 * H, rx: 0.0455 * H * g },
+      { y: -0.18 * H, rx: 0.0355 * H * g }, { y: -0.212 * H, rx: 0.0328 * H * g }, { y: -0.235 * H, rx: 0.031 * H * g }, { y: -0.248 * H, rx: 0.027 * H * g },
+      { y: -0.257 * H, rx: 0.022 * H * g }, { y: -0.265 * H, rx: 0.01 * H * g },
+    ], 12, { deckelA: true, deckelE: true }), (v) => {
+      // Kniekehle: zwei Sehnen links und rechts hinten, dazwischen eine flache Mulde
+      woelbe(v, -0.226 * H, 0.02 * H, Math.PI - 0.62, 0.55, GELENK.kniekehle * H * g);
+      woelbe(v, -0.226 * H, 0.02 * H, -Math.PI + 0.62, 0.55, GELENK.kniekehle * H * g);
+      woelbe(v, -0.232 * H, 0.016 * H, Math.PI, 0.45, -0.0022 * H * g);
+    }),
+  ]).scale(1, 1 / masse.oberschenkel, 1);
+  const unterGeo = fuege([
+    // (Kniescheibe als Wölbung vorn am oberen Ende des Unterschenkels)
+    forme(rohr([
+      { y: 0.017 * H, rx: 0.011 * H * g }, { y: 0.008 * H, rx: 0.026 * H * g }, { y: 0.001 * H, rx: 0.0292 * H * g }, { y: -0.006 * H, rx: 0.031 * H * g },
+      { y: -0.02 * H, rx: 0.0322 * H * g }, { y: -0.07 * H, rx: BEIN.unten * H * g },
+      { y: -0.15 * H, rx: 0.027 * H * g }, { y: -0.225 * H, rx: 0.022 * H * g }, { y: -0.252 * H, rx: 0.021 * H * g },
+    ], 12, { deckelA: true }), (v) => woelbe(v, 0.0, 0.012 * H, 0, 0.95, GELENK.knie * H * g)),
+  ]).scale(1, 1 / masse.unterschenkel, 1);
   // Wendeschuh: flache Sohle, zur Spitze hin schmal und niedrig, weicher Schaft um den Knöchel
   const sohle = -0.039 * H, z0 = -0.037 * H, zl = 0.144 * H;
   const schuhGeo = fuege([
@@ -369,6 +406,8 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
       v.y = Math.max(sohle, sohle + (v.y - sohle) * (1 - 0.55 * s));
     }),
     rohr([{ y: 0.03 * H, rx: 0.0255 * H * g, f: 0.8 }, { y: 0.005 * H, rx: 0.0265 * H, rz: 0.03 * H }, { y: -0.02 * H, rx: 0.027 * H, rz: 0.034 * H, z: 0.004 * H }], 10),
+    // Knöchel (Etappe F): innen etwas höher als außen, zeichnen sich im weichen Leder des Schafts ab
+    ...[[1, 0.007], [-1, 0.002]].map(([s, y]) => kugel(GELENK.knoechel * H, 0.8, 1, 1, 6, 5).translate(s * 0.0245 * H, y * H, -0.002 * H)),
   ]);
   geometrien.push(oberGeo, unterGeo, schuhGeo);
   const schuhMat = mat(farbeVon('schuhe'), 'leder');
@@ -461,6 +500,10 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     stoff.fuegeHinzu(n, { staerke: istMantel ? 0.95 : 0.92, oben: y0 + 0.01 * H, voll: y0 - 0.075 * H, nurHinten: istMantel, breite: 0.5 * masse.hueftBreite });
     if (istMantel) stoff.setzeSchwingen(n, true);
   }
+  // Gelenkformen und Gliederstärken (Etappe F; für Tests und Anzeige): größte Halbmesser in Metern
+  masse.radien = { oberarm: ARM.oben * H * ad, unterarm: ARM.unten * H * ad, oberschenkel: BEIN.oben * H * g, unterschenkel: BEIN.unten * H * g };
+  masse.gelenke = Object.fromEntries(Object.entries(GELENK).map(([k, w]) => [k, w * H]));
+  marke(rumpf, 'ellbogenspitze', 'kniescheibe', 'kniekehle', 'handgelenk-knochen', 'knoechel-knochen');
   function entsorge() { stoff.entsorge(); for (const x of geometrien) x.dispose(); for (const x of materialien) { vergissMaterial(x); x.dispose(); } }
   // Namen der sichtbaren Teile (für Tests und Anzeige)
   function teile() { const n = []; wurzel.traverse((o) => { if (o.name) n.push(o.name); }); return n; }
