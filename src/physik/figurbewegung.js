@@ -24,6 +24,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
     amBoden: true,
     tempo: 0, rx: 0, rz: 1,         // tatsächliches Tempo und Richtung
     ausdauer: A.max, ausdauerMax: A.max,   // die maximale Ausdauer steht im Spielstand (Wachstum durch Training später)
+    erholungPause: 0,                       // s ohne Erholung (Etappe M9: während und kurz nach schwerer Arbeit wie dem Hacken)
     erschoepft: false,
     gang: 'laufen',                 // 'laufen' | 'sprint' | 'schleichen' | 'schwimmen'
     laeuft: false, sprintet: false, schleicht: false, schwimmt: false, sinkt: false,
@@ -346,6 +347,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
       kosten *= lf.ausdauer;
     }
     if (kosten > 0) z.ausdauer -= kosten * dt;
+    else if (z.erholungPause > 0) z.erholungPause = Math.max(0, z.erholungPause - dt);
     else if (z.amBoden) {
       z.ausdauer += (z.tempo < 0.2 ? A.erholungStehen : z.gang === 'schleichen' ? A.erholungGehen : A.erholungLaufen) * UW.erholung * dt;
     }

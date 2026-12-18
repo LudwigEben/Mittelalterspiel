@@ -39,7 +39,7 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | M6 | Häuser, Dorf und Gasthof | alle Gebäude begehbar, Gasthof, Dorfkirche, Äcker | fertig (0.10.0) |
 | M7 | Geld und Ruf | Münzen, Preise, Ruf −10 bis +10, Räubersiedlungen, Wachposten | fertig (0.11.0) |
 | M8 | Alltag, Minispiele, Überraschungen | Tagesabläufe, Hirte, Kinder, Glocke, Bogenschießen, Einfälle (kein Würfelspiel) | fertig (0.12.0) |
-| M9 | Dichter Wald | Dickicht, Axt, Verstecke des Wilds | offen |
+| M9 | Dichter Wald | Dickicht, Axt, Verstecke des Wilds, Rehe | fertig (0.13.0) |
 | M10 | Abschluss | Testlauf, Nachweise, Kodex, Unterlagen, Schlussbericht | offen |
 
 ## Stand vor dem Weiterbau (Etappen G0 bis Z)

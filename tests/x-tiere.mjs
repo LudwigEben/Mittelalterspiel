@@ -139,8 +139,11 @@ try {
     // Sie läuft heran: Flucht im Galopp, weg von der Figur
     T.neu(); s.simuliere(0.5); m = sued().pos; T.start(m.x, m.z + 13); const d0 = Math.min(...rw.map(ab));
     let schnell = 0; for (let i = 0; i < 80; i++) { s.simuliere(0.1); schnell = Math.max(schnell, ...rw.map((t) => t.tempo)); }
-    aus.flieht = rw.filter((t) => t.zustand === 'flieht' || t.zustand === 'fern').length; aus.schnell = schnell; aus.d0 = d0; aus.d1 = Math.min(...rw.filter((t) => t.zustand === 'flieht' || t.zustand === 'fern').map(ab));
-    aus.frei = rw.every((t) => !s.physik.blockiert(t.pos.x, t.pos.z, t.pos.y, 0.05) && G.wassertiefe(t.pos.x, t.pos.z) < 0.6);
+    // (Etappe M9: Das Rotwild flieht ins nahe Dickicht und steht dort in der Deckung; durch das Dickicht kommt es)
+    const geflohen = (t) => t.zustand === 'flieht' || t.zustand === 'fern' || t.zustand === 'deckung';
+    aus.flieht = rw.filter(geflohen).length; aus.schnell = schnell; aus.d0 = d0; aus.d1 = Math.min(...rw.filter(geflohen).map(ab));
+    aus.deckung = rw.filter((t) => t.zustand === 'deckung').length;
+    aus.frei = rw.every((t) => !s.physik.blockiert(t.pos.x, t.pos.z, t.pos.y, 0.05, 'dickicht') && G.wassertiefe(t.pos.x, t.pos.z) < 0.6);
     // Nach einer Weile kehrt es ins Revier zurück (die Figur ist fort)
     T.start(0, 20); for (let i = 0; i < 500 && !rw.every((t) => Math.hypot(t.pos.x - k[0], t.pos.z - k[1]) < k[2] + 2); i++) s.simuliere(0.5);
     aus.zurueck = rw.filter((t) => Math.hypot(t.pos.x - k[0], t.pos.z - k[1]) < k[2] + 2).length;
@@ -159,7 +162,7 @@ try {
     return aus;
   });
   pruefe('Rotwild (ein Hirsch, Hirschkühe) steht abends im Revier am Waldrand auf dem Boden', wild.zahl === 3 && wild.arten === 'hirsch,hirschkuh' && wild.imRevier && wild.boden < 0.02 && wild.ruhig, `${wild.zahl} Tiere (${wild.arten})`);
-  pruefe('Kommt die Figur in Sicht, sichert es; läuft sie heran, flieht es im Galopp über freies Gelände', wild.sichert >= 1 && wild.nochDa && wild.flieht >= 1 && wild.schnell > 6 && wild.d1 > wild.d0 + 25 && wild.frei, `${wild.sichert} sichern; ${wild.flieht} fliehen mit ${wild.schnell.toFixed(1)} m/s von ${wild.d0.toFixed(0)} auf ${wild.d1.toFixed(0)} m`);
+  pruefe('Kommt die Figur in Sicht, sichert es; läuft sie heran, flieht es im Galopp über freies Gelände (seit M9 ins nahe Dickicht)', wild.sichert >= 1 && wild.nochDa && wild.flieht >= 1 && wild.schnell > 6 && wild.d1 > wild.d0 + 15 && wild.frei, `${wild.sichert} sichern; ${wild.flieht} fliehen mit ${wild.schnell.toFixed(1)} m/s von ${wild.d0.toFixed(0)} auf ${wild.d1.toFixed(0)} m, ${wild.deckung} in der Deckung`);
   pruefe('Nach der Flucht kehrt es ins Revier zurück', wild.zurueck === wild.zahl, `${wild.zurueck} von ${wild.zahl}`);
   pruefe('Wer schleicht, kommt näher heran: Das Wild flieht erst später', wild.schleichAbstand < 22 && wild.schleichBleibt && wild.dannFlucht, `schleichend auf ${wild.schleichAbstand.toFixed(0)} m, aufgerichtet Flucht`);
   pruefe('Am hellen Tag hält sich das Wild in der Deckung, in der Dämmerung tritt es ins Freie', wild.waldTag > wild.waldAbend + 0.2, `im Wald: tags ${(wild.waldTag * 100).toFixed(0)} %, abends ${(wild.waldAbend * 100).toFixed(0)} %`);

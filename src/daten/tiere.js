@@ -1,5 +1,5 @@
 // Tiere des Übungsgeländes (Experiment, Etappe E6): Arten, Gestalt, Verhalten und Orte.
-// Alle Arten sind für Mitteleuropa um 1200 unstrittig: Haushuhn, Schaf, Rind, Schwein, Hund; Rothirsch, Feldhase,
+// Alle Arten sind für Mitteleuropa um 1200 unstrittig: Haushuhn, Schaf, Rind, Schwein, Hund; Rothirsch, Reh, Feldhase,
 // Rotfuchs, Stockente; Krähe, Mäusebussard, Rauchschwalbe, Star. Bewusst nicht dabei: Fasan und Wildkaninchen (im
 // hohen Mittelalter nördlich der Alpen höchstens in Gehegen), Truthuhn (Amerika). Größe und Farbe der Haustiere
 // folgen den kleinen, dunklen Landschlägen der Zeit (Rekonstruktion, im Einzelnen ungeprüft).
@@ -73,17 +73,26 @@ export const ARTEN = {
       ohr: [0.08, 0.07, 1.15], bein: [0.036, 0.024], schwanz: [0.3, 0.035, 0.55], farben: { fell: 0x86705a, bauch: 0xb8a488, kopf: 0x7c6650, nase: 0x2a2420, bein: 0x9a866c, schwanz: 0x7a6650 } },
   },
   // Rothirsch: ein Hirsch mit Geweih und Hirschkühe (dasselbe Verhalten, eigenes Netz ohne Geweih)
+  // (deckung: flieht ins nächste Dickicht, Etappe M9)
   hirsch: {
-    name: 'Rothirsch', wesen: 'wild', tempo: [0.7, 8.5], flucht: 26, wach: 42, radius: 0.5, schrittLaenge: 0.7, beinAusschlag: 0.42, frisst: 0.9, modell: 'hirsch', modellHoehe: 1.62, bewegungen: { steht: 'Idle', geht: 'Walk', frisst: 'Eating', rennt: 'Gallop' },
+    name: 'Rothirsch', wesen: 'wild', deckung: true, tempo: [0.7, 8.5], flucht: 26, wach: 42, radius: 0.5, schrittLaenge: 0.7, beinAusschlag: 0.42, frisst: 0.9, modell: 'hirsch', modellHoehe: 1.62, bewegungen: { steht: 'Idle', geht: 'Walk', frisst: 'Eating', rennt: 'Gallop' },
     spur: ['paarhufer', 1.0, 0.65], wasserMax: 0.5, ruheNach: 14,
     gestalt: { bau: 'vierbeiner', schulter: 1.2, laenge: 1.55, breite: 0.42, tiefe: 0.5, hals: [0.6, 0.95, 0.11], kopf: [0.34, 0.15, 0.17], kopfWinkel: -0.3, schnauze: 0.55, geweih: 0.7,
       ohr: [0.16, 0.08, 0.55], bein: [0.05, 0.027], schwanz: [0.14, 0.035, -1.0], farben: { fell: 0x8e5e3a, bauch: 0xb89a74, hals: 0x7a5234, kopf: 0x86583a, nase: 0x2e2622, bein: 0x74502f, huf: 0x231f1c, horn: 0x8a7458, schwanz: 0xc8b490 } },
   },
   hirschkuh: {
-    name: 'Hirschkuh', wesen: 'wild', tempo: [0.7, 8.5], flucht: 28, wach: 44, radius: 0.45, schrittLaenge: 0.65, beinAusschlag: 0.42, frisst: 0.9, modell: 'hirsch', modellHoehe: 1.62, bewegungen: { steht: 'Idle', geht: 'Walk', frisst: 'Eating', rennt: 'Gallop' }, ohneGeweih: true, mass: 0.88,
+    name: 'Hirschkuh', wesen: 'wild', deckung: true, tempo: [0.7, 8.5], flucht: 28, wach: 44, radius: 0.45, schrittLaenge: 0.65, beinAusschlag: 0.42, frisst: 0.9, modell: 'hirsch', modellHoehe: 1.62, bewegungen: { steht: 'Idle', geht: 'Walk', frisst: 'Eating', rennt: 'Gallop' }, ohneGeweih: true, mass: 0.88,
     spur: ['paarhufer', 0.9, 0.6], wasserMax: 0.5, ruheNach: 14,
     gestalt: { bau: 'vierbeiner', schulter: 1.08, laenge: 1.42, breite: 0.38, tiefe: 0.45, hals: [0.55, 0.95, 0.09], kopf: [0.32, 0.14, 0.16], kopfWinkel: -0.3, schnauze: 0.55,
       ohr: [0.16, 0.08, 0.55], bein: [0.045, 0.025], schwanz: [0.13, 0.03, -1.0], farben: { fell: 0x96663e, bauch: 0xbc9e78, kopf: 0x8c5e3c, nase: 0x2e2622, bein: 0x7a5432, huf: 0x231f1c, schwanz: 0xc8b490 } },
+  },
+  // Reh (Etappe M9): deutlich kleiner als die Hirschkuh, ohne Geweih (Ricken; die Böcke werfen es im Spätherbst ab),
+  // dasselbe Modell, wärmer getönt; ein Schlüpfer, der bei Gefahr ins Dickicht flieht
+  reh: {
+    name: 'Reh', wesen: 'wild', deckung: true, tempo: [0.7, 8.8], flucht: 24, wach: 40, radius: 0.3, schrittLaenge: 0.5, beinAusschlag: 0.45, frisst: 0.85, modell: 'hirsch', modellHoehe: 1.05, bewegungen: { steht: 'Idle', geht: 'Walk', frisst: 'Eating', rennt: 'Gallop' }, ohneGeweih: true, toene: [0xffe2c4, 0xf4d4b8],
+    spur: ['paarhufer', 0.62, 0.48], wasserMax: 0.4, ruheNach: 12,
+    gestalt: { bau: 'vierbeiner', schulter: 0.72, laenge: 1.0, breite: 0.27, tiefe: 0.32, hals: [0.38, 0.95, 0.065], kopf: [0.22, 0.1, 0.11], kopfWinkel: -0.3, schnauze: 0.5,
+      ohr: [0.12, 0.06, 0.55], bein: [0.032, 0.018], schwanz: [0.05, 0.03, -1.0], farben: { fell: 0xa0603a, bauch: 0xc8a07a, kopf: 0x94583a, nase: 0x2e2622, bein: 0x86502f, huf: 0x231f1c, schwanz: 0xe8e0d0 } },
   },
   hase: {
     name: 'Feldhase', wesen: 'wild', tempo: [0.8, 9.5], flucht: 9, wach: 20, radius: 0.15, schrittLaenge: 0.5, beinAusschlag: 0.7,
@@ -124,6 +133,8 @@ export const GRUPPEN = [
   { id: 'hund3', arten: ['hund'], anzahl: 'hund', heim: [-31.2, 89.6, 2.4], haus: 'leiterhaus' },
   // Wild: Reviere am Waldrand; nach einer Flucht kehrt es erst nach einer Weile zurück
   { id: 'rotwild', arten: ['hirsch', 'hirschkuh', 'hirschkuh', 'hirschkuh'], anzahl: 'hirsch', kreis: [-58, -37, 20], wild: true },
+  // (Etappe M9: Rehe am Waldrand im Südwesten, beim Dickicht; siehe daten/dickicht.js)
+  { id: 'rehe', arten: ['reh'], anzahl: 'reh', kreis: [-103, 165, 20], wild: true },
   { id: 'hasen', arten: ['hase'], anzahl: 'hase', kreis: [-78, 12, 34], wild: true },
   { id: 'fuchs', arten: ['fuchs'], anzahl: 'fuchs', kreis: [-84, -34, 22], wild: true, daemmerung: true, bau: [-88, -52] },
   { id: 'enten', arten: ['erpel', 'ente'], anzahl: 'ente', teich: 0 },

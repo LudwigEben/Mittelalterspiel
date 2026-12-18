@@ -9,6 +9,7 @@ export default {
       schwein: { einfach: 1, niedrig: 1, mittel: 2, hoch: 2 },
       hund: { einfach: 1, niedrig: 1, mittel: 1, hoch: 1 },
       hirsch: { einfach: 2, niedrig: 2, mittel: 3, hoch: 4 },
+      reh: { einfach: 2, niedrig: 2, mittel: 3, hoch: 3 },      // (Etappe M9)
       hase: { einfach: 1, niedrig: 2, mittel: 3, hoch: 4 },
       fuchs: { einfach: 1, niedrig: 1, mittel: 1, hoch: 1 },
       ente: { einfach: 2, niedrig: 3, mittel: 4, hoch: 5 },

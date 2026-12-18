@@ -195,7 +195,7 @@ export const EINTRAEGE = [
   },
   {
     // (Etappe M7: Währung geprüft, Fundstellen in experiment/notizen/kodex-quellen.md)
-    id: 'pfennig', titel: 'Der Pfennig', rubrik: 'alltag', status: 'gesichert',
+    id: 'pfennig', titel: 'Der Pfennig', rubrik: 'alltag', status: 'ungeprueft',
     text: 'Um 1200 ist der Pfennig (lateinisch Denar) die einzige Münze, die im Reich geprägt wird: Silber, dünn, oft einseitig geschlagen (Brakteat). Jeder Münzherr prägt seinen eigenen, und er gilt vor allem in dessen Gebiet. Ein Pfennig ist viel Geld; Kleines zahlt man in Naturalien.',
     abweichung: 'Im Spiel kosten Brot und Bier ein oder zwei Pfennige, damit es etwas zu kaufen gibt.',
     ausloeser: [{ art: 'ereignis', name: 'handel' }, { art: 'ereignis', name: 'auftrag', wenn: { art: 'erledigt' } }],
@@ -322,6 +322,19 @@ export const EINTRAEGE = [
     ausloeser: { art: 'tier', arten: ['hase', 'fuchs'], wild: true },
   },
   {
+    // (Etappe M9)
+    id: 'reh', titel: 'Das Reh', rubrik: 'natur', status: 'ungeprueft',
+    text: 'Das Reh ist in Europa das am weitesten verbreitete Schalenwild. Es lebt im Wald und am Waldrand, äst gern auf Lichtungen und flieht bei Gefahr in dichtes Unterholz; sein schmaler Körper ist dafür gebaut.',
+    abweichung: 'Gejagt wird in dieser Fassung nicht.',
+    ausloeser: { art: 'tier', arten: ['reh'], wild: true },
+  },
+  {
+    id: 'dickicht', titel: 'Dickicht und Niederwald', rubrik: 'natur', status: 'ungeprueft',
+    text: 'Wo Licht auf den Waldboden fällt, wachsen Hasel, Schlehe, Holunder und Brombeere zu einem Dickicht zusammen; durch kommt man nur mit der Axt. Abgehauene Sträucher treiben aus dem Stock wieder aus. So nutzen Dörfer ihren Niederwald für Brennholz.',
+    abweichung: 'Im Spiel ist ein Strauch nach einem Spieljahr wieder dicht.',
+    ausloeser: { art: 'ereignis', name: 'dickicht', wenn: { art: 'nahe' } },
+  },
+  {
     id: 'hoftiere', titel: 'Vieh im Weiler', rubrik: 'natur', status: 'ungeprueft',
     text: 'Rinder, Schafe, Schweine und Hühner sind tags auf Weide und Hof und gehen abends in den Stall. Rinder ziehen Pflug und Karren, Schafe geben Wolle. Der Hofhund meldet Fremde; mit einem Stück Brot ist man keiner mehr.',
     abweichung: 'Größe und Farbe der Tiere sind Annahmen: kleine, dunkle Landschläge, das Rind rotbraun.',
@@ -425,25 +438,25 @@ export const EINTRAEGE = [
   },
   {
     // (Etappe M8)
-    id: 'tagesablauf', titel: 'Ein Tag im Weiler', rubrik: 'alltag', status: 'rekonstruktion',
+    id: 'tagesablauf', titel: 'Ein Tag im Weiler', rubrik: 'alltag', status: 'ungeprueft',
     text: 'Der Tag richtet sich nach der Sonne: Gearbeitet wird von Sonnenaufgang bis Sonnenuntergang, außer an Sonn- und Feiertagen, auf Flur und Garten, in Haus und Werkstatt, im Winter auf der Tenne. Mit der Dunkelheit geht man zu Bett.',
     abweichung: 'Pläne und Uhrzeiten der Bewohner sind erfunden; die Feuer im Freien brennen als Spielregel nur abends und im Winter.',
     ausloeser: { art: 'ereignis', name: 'alltag', wenn: { art: 'da', was: 'tisch' } },
   },
   {
-    id: 'storch', titel: 'Der Weißstorch', rubrik: 'natur', status: 'gesichert',
+    id: 'storch', titel: 'Der Weißstorch', rubrik: 'natur', status: 'ungeprueft',
     text: 'Der Weißstorch baut sein Nest gern auf Dächern und Türmen und nimmt es jedes Jahr wieder. Im März kommt er aus dem Süden zurück, zieht im Sommer die Jungen auf und fliegt im August wieder fort.',
     abweichung: 'Im Spiel brütet ein Paar auf dem First der Scheune; die Zugzeiten folgen den Jahreszeiten des Spiels.',
     ausloeser: { art: 'nahe', geb: 'scheune', r: 40, nurTag: true },
   },
   {
-    id: 'bogenschiessen', titel: 'Bogenschießen', rubrik: 'alltag', status: 'rekonstruktion',
+    id: 'bogenschiessen', titel: 'Bogenschießen', rubrik: 'alltag', status: 'ungeprueft',
     text: 'Bogen und Armbrust dienen um 1200 zur Jagd und im Krieg; das Zweite Laterankonzil verbot 1139, sie gegen Christen einzusetzen. Wie auf dem Land geübt wurde, ist kaum überliefert. Am Stand lässt sich für einen Pfennig ein Bogen leihen.',
     abweichung: 'Ringscheiben und Lohn sind Spielregeln; Schießstände mit Erdwällen kennt man vor allem aus dem späteren England.',
     ausloeser: { art: 'ereignis', name: 'bogen', wenn: { art: 'start' } },
   },
   {
-    id: 'kinderspiele', titel: 'Kinderspiele', rubrik: 'alltag', status: 'rekonstruktion',
+    id: 'kinderspiele', titel: 'Kinderspiele', rubrik: 'alltag', status: 'ungeprueft',
     text: 'Aus mittelalterlichen Siedlungen kennt man Spielzeug aus Holz, Ton und Knochen, etwa Kreisel und Puppen. Laufspiele wie Fangen, Verstecken und Wettlauf sind kaum überliefert, liegen aber nahe. Im Weiler helfen Kinder früh mit: Tiere hüten, Wasser tragen, Holz sammeln.',
     abweichung: 'Hanno, Jutta und Kuno, ihre Spiele und der Dank der Eltern sind erfunden.',
     ausloeser: { art: 'ereignis', name: 'kinderspiel', wenn: { art: 'start' } },

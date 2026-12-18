@@ -104,11 +104,11 @@ Die vollständige Abweichungstabelle steht in `gasthaus/BERICHT-G1.md` und `gast
 
 | Eintrag | Angabe | Fundstelle | Stand |
 | --- | --- | --- | --- |
-| pfennig | um 1200 der Pfennig (Denar) als einzige deutsche Silbermünze | `https://de.wikipedia.org/wiki/Pfennig` (abgerufen 18.12.2026) | gesichert |
-| pfennig | Brakteaten der Stauferzeit (1138–1254), dünn, einseitig, regional begrenzter Umlauf (Hessen, Thüringen) | Deutsche Bundesbank, Geldmuseum, „Brakteaten der Stauferzeit“ (bundesbank.de, abgerufen 18.12.2026) | gesichert |
-| pfennig | Kaufkraft um 1000: zwei Hühner, ein Pfund Wachs oder 30 Pfund Roggenbrot je Pfennig; Pflugschar 4, Jungrind 12, Ochse 60, Pferd 156 Pfennige | Historisches Museum Frankfurt, Sammlungseintrag Denar 983–1002, `https://www.historisches-museum-frankfurt.de/iart/os-download-object/28333` (abgerufen 18.12.2026) | gesichert (für die Zeit um 1000) |
+| pfennig | um 1200 der Pfennig (Denar) als einzige deutsche Silbermünze | `https://de.wikipedia.org/wiki/Pfennig` (Trefferauszug, 18.12.2026) | ungeprüft (Seite nicht geöffnet) |
+| pfennig | Brakteaten der Stauferzeit (1138–1254), dünn, einseitig, regional begrenzter Umlauf (Hessen, Thüringen) | Deutsche Bundesbank, Geldmuseum, „Brakteaten der Stauferzeit“ (bundesbank.de, Trefferauszug, 18.12.2026) | ungeprüft (Seite nicht geöffnet) |
+| pfennig | Kaufkraft um 1000: zwei Hühner, ein Pfund Wachs oder 30 Pfund Roggenbrot je Pfennig; Pflugschar 4, Jungrind 12, Ochse 60, Pferd 156 Pfennige | Historisches Museum Frankfurt, Sammlungseintrag Denar 983–1002, `https://www.historisches-museum-frankfurt.de/iart/os-download-object/28333` (Trefferauszug, 18.12.2026) | ungeprüft (Seite nicht geöffnet; gilt für die Zeit um 1000) |
 | pfennig | Preise im Spiel (Brot 1–2, Axt 12 Pfennige) | Spielwerte | Abweichung im Kodex |
-| raeuber | Landfriede Friedrichs I. 1152 für das ganze Reich | `https://en.wikipedia.org/wiki/Landfriede`; Avalon Project, „Peace of the Land Established by Frederick Barbarossa Between 1152 and 1157 A.D.“, `https://avalon.law.yale.edu/medieval/peace.asp` (abgerufen 18.12.2026) | gesichert |
+| raeuber | Landfriede Friedrichs I. 1152 für das ganze Reich | `https://en.wikipedia.org/wiki/Landfriede`; Avalon Project, „Peace of the Land Established by Frederick Barbarossa Between 1152 and 1157 A.D.“, `https://avalon.law.yale.edu/medieval/peace.asp` (Trefferauszug, 18.12.2026) | ungeprüft (Seite nicht geöffnet) |
 | raeuber | Lager, Räuber, Namen, Wegzoll als Spielregel | – | erfunden |
 | wache | Nasalhelm, Speer, Mandelschild um 1200 | Vorgabe der `CLAUDE.md` (Nasalhelm bis etwa 1250 gebräuchlich) | angenommen |
 | wache | Wachposten und Wächter | – | erfunden |
@@ -117,12 +117,33 @@ Die vollständige Abweichungstabelle steht in `gasthaus/BERICHT-G1.md` und `gast
 
 | Eintrag | Angabe | Fundstelle | Stand |
 | --- | --- | --- | --- |
-| tagesablauf | Arbeit von Sonnenaufgang bis Sonnenuntergang, außer an Sonn- und Feiertagen | Universität Graz, Handzettel „Kultur“ (Trefferauszug): `https://static.uni-graz.at/fileadmin/projekte/science-ink/scienceInkFolge4HandzettelKultur.pdf` (abgerufen 18.12.2026) | Trefferauszug, allgemein |
+| tagesablauf | Arbeit von Sonnenaufgang bis Sonnenuntergang, außer an Sonn- und Feiertagen | Universität Graz, Handzettel „Kultur“ (Trefferauszug): `https://static.uni-graz.at/fileadmin/projekte/science-ink/scienceInkFolge4HandzettelKultur.pdf` (18.12.2026) | Trefferauszug, ungeprüft |
 | tagesablauf | Pläne, Essenszeiten, Uhrzeiten der Bewohner; Feuer im Freien nur abends und im Winter | – | erfunden bzw. Spielregel (Abweichung im Kodex) |
-| storch | Nest auf Dächern und Türmen, Rückkehr im März/April, Wegzug im August | NABU, Porträt Weißstorch: `https://www.nabu.de/tiere-und-pflanzen/voegel/portraets/weissstorch/`; Land Hessen, Natureg-Steckbrief Weißstorch (natureg.hessen.de) (abgerufen 18.12.2026) | gesichert |
-| bogenschiessen | Zweites Laterankonzil 1139, Kanon 29: Verbot, Armbrust- und Bogenschützen gegen Christen einzusetzen | `https://dewiki.de/Lexikon/Zweites_Laterankonzil`; Fordham Medieval Sourcebook, Lateran II: `https://sourcebooks.web.fordham.edu/halsall/basis/lateran2.asp` (abgerufen 18.12.2026) | gesichert; Deutung von „ballista“ umstritten |
-| bogenschiessen | Schießstände mit Erdwällen („butts“) vor allem im späteren Mittelalter in England | `https://en.wikipedia.org/wiki/Archery_butt` (abgerufen 18.12.2026) | Trefferauszug; für das Reich um 1200 nichts gefunden |
+| storch | Nest auf Dächern und Türmen, Rückkehr im März/April, Wegzug im August | NABU, Porträt Weißstorch: `https://www.nabu.de/tiere-und-pflanzen/voegel/portraets/weissstorch/`; Land Hessen, Natureg-Steckbrief Weißstorch (natureg.hessen.de) (Trefferauszug, 18.12.2026) | ungeprüft (Seite nicht geöffnet) |
+| bogenschiessen | Zweites Laterankonzil 1139, Kanon 29: Verbot, Armbrust- und Bogenschützen gegen Christen einzusetzen | `https://dewiki.de/Lexikon/Zweites_Laterankonzil`; Fordham Medieval Sourcebook, Lateran II: `https://sourcebooks.web.fordham.edu/halsall/basis/lateran2.asp` (Trefferauszug, 18.12.2026) | ungeprüft (Seite nicht geöffnet); Deutung von „ballista“ umstritten |
+| bogenschiessen | Schießstände mit Erdwällen („butts“) vor allem im späteren Mittelalter in England | `https://en.wikipedia.org/wiki/Archery_butt` (18.12.2026) | Trefferauszug, ungeprüft; für das Reich um 1200 nichts gefunden |
 | bogenschiessen | Scheiben mit Ringen, Leihgebühr, Preise | – | Spielregel |
-| kinderspiele | Spielzeug aus Holz, Ton, Leder und Knochen; Kreisel, Puppe, Steckenpferd | Trefferauszüge: `https://ausgraeberei.de/wordpress/wp-content/uploads/2017/07/zillo_mittelalterspielzeug.pdf`, `https://www.hausarbeiten.de/document/53995` (abgerufen 18.12.2026) | Trefferauszüge |
+| kinderspiele | Spielzeug aus Holz, Ton, Leder und Knochen; Kreisel, Puppe, Steckenpferd | Trefferauszüge: `https://ausgraeberei.de/wordpress/wp-content/uploads/2017/07/zillo_mittelalterspielzeug.pdf`, `https://www.hausarbeiten.de/document/53995` (18.12.2026) | Trefferauszüge, ungeprüft |
 | kinderspiele | Verstecken, Fangen, Wettlauf im Hochmittelalter | – | kein Beleg gefunden (so im Kodex) |
 | (ohne Eintrag) | Weidegatter, Dorfkatze, Hebelblasebalg in der Schmiede | nicht nachgeschlagen | allgemein angenommen |
+
+## Etappe M9: Dickicht, Reh
+
+| Eintrag | Angabe | Fundstelle | Stand |
+| --- | --- | --- | --- |
+| dickicht | Niederwälder seit dem Mittelalter genutzt; nach dem Hieb Verjüngung durch Stockausschlag | Spektrum der Wissenschaft, „Niederwälder: Die Wiederkehr der alten Wälder“: `https://www.spektrum.de/news/niederwaelder-die-wiederkehr-der-alten-waelder/1976446` (Trefferauszug, 18.12.2026) | ungeprüft (Seite nicht geöffnet) |
+| dickicht | Hasel mit hoher Ausschlagkraft, im Niederwald gefördert | LWL, Westfalen Regional, „Waldnutzung“: `https://www.lwl.org/westfalen-regional-download/PDF/279_Waldnutzung.pdf` (Trefferauszug, 18.12.2026) | ungeprüft (Seite nicht geöffnet) |
+| dickicht | Hasel, Schlehe, Holunder, Brombeere als heimische Sträucher | nicht nachgeschlagen | allgemein angenommen |
+| dickicht | Lage, Größe, Nachwachsen nach einem Spieljahr | – | erfunden bzw. Spielregel (Abweichung im Kodex) |
+| reh | in Europa das am weitesten verbreitete Schalenwild; vom Flachland bis zur Baumgrenze | Schutzgemeinschaft Deutscher Wald, Tierfaltblatt Reh: `https://www.sdw.de/fileadmin/Bundesverband/01_Dateien/Infobl%C3%A4tter/Tierfaltblatt_Reh.pdf` (Trefferauszug, 18.12.2026) | ungeprüft (Seite nicht geöffnet) |
+| reh | ursprünglich in dichten Wäldern, Körperbau dazu passend | NABU, „Das Reh im Porträt“: `https://www.nabu.de/natur-und-artenwissen/saeugetiere/portraets-saeugetiere/das-reh-im-portraet` (Trefferauszug, 18.12.2026) | ungeprüft (Seite nicht geöffnet) |
+
+## Öffnungsversuch vom 18.12.2026 (Etappe M9)
+
+Die Fundstellen der Einträge „Der Weißstorch“, „Das Reh“, „Dickicht und Niederwald“ und „Bogenschießen“ sollten im
+Volltext geprüft werden. Keine Seite ließ sich öffnen (Namensauflösung scheitert, die Rechner liegen außerhalb der
+Netzfreigabe der Sitzung): `www.nabu.de`, `www.sdw.de`, `www.spektrum.de`, `www.lwl.org`, `dewiki.de`. Nach der Regel
+oben tragen deshalb die Einträge der Etappen M7 bis M9, die sich nur auf Trefferauszüge stützen, den Status
+„ungeprüft“: „Der Pfennig“ (vorher „gesichert“), „Der Weißstorch“ (vorher „gesichert“), „Das Reh“, „Dickicht und
+Niederwald“ (beide in M9 zuerst „gesichert“), „Ein Tag im Weiler“, „Bogenschießen“ und „Kinderspiele“ (vorher
+„Rekonstruktion“). Die Angaben selbst bleiben; nach einer Freigabe der Rechner lässt sich der Status anheben.

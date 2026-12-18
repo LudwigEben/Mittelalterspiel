@@ -1,7 +1,8 @@
-// Kurze prozedurale Geräusche der Tätigkeiten (Experiment, Etappe E9): Feuerstahl, Pfiff, Platschen, Spielstein.
+// Kurze prozedurale Geräusche der Tätigkeiten (Experiment, Etappe E9): Feuerstahl, Pfiff, Platschen, Spielstein;
+// Etappe M9: Axthieb und brechender Strauch.
 // Ohne laufenden Ton-Kontext (vor der ersten Berührung, stumm) geschieht nichts; gezählt wird trotzdem (Tests).
 export function erzeugeKurzton(ton) {
-  const zaehler = { stahl: 0, pfiff: 0, platsch: 0, stein: 0, seil: 0 };
+  const zaehler = { stahl: 0, pfiff: 0, platsch: 0, stein: 0, seil: 0, hieb: 0, knack: 0 };
   let puffer = null;
   const kontext = () => { const k = ton.kontext; return !k || ton.zustand.stumm || k.state !== 'running' ? null : k; };
   function rausch(k, t, { dauer, typ = 'bandpass', freq, q = 0.8, pegel }) {
@@ -31,6 +32,19 @@ export function erzeugeKurzton(ton) {
     stein() { zaehler.stein++; const k = kontext(); if (!k) return; rausch(k, k.currentTime, { dauer: 0.05, freq: 1100, q: 2, pegel: 0.2 }); },
     // Zug am Glockenseil: dumpfes Knarren
     seil() { zaehler.seil++; const k = kontext(); if (!k) return; rausch(k, k.currentTime, { dauer: 0.3, typ: 'lowpass', freq: 380, pegel: 0.1 }); },
+    // Axthieb ins Gesträuch (Etappe M9): dumpfer Schlag, danach raschelnde Zweige
+    hieb(staerke = 1) {
+      zaehler.hieb++; const k = kontext(); if (!k) return; const t = k.currentTime;
+      rausch(k, t, { dauer: 0.08, typ: 'lowpass', freq: 650, pegel: 0.3 * staerke });
+      klang(k, t, { punkte: [[0, 190], [0.06, 110]], dauer: 0.08, pegel: 0.1 * staerke, form: 'triangle' });
+      rausch(k, t + 0.02, { dauer: 0.32, freq: 3000, q: 0.6, pegel: 0.06 * staerke });
+    },
+    // Ein Strauch gibt nach: Knacken der Ruten und Rauschen
+    knack() {
+      zaehler.knack++; const k = kontext(); if (!k) return; const t = k.currentTime;
+      for (let i = 0; i < 3; i++) rausch(k, t + i * 0.06 + Math.random() * 0.03, { dauer: 0.04, typ: 'highpass', freq: 1700, pegel: 0.15 });
+      rausch(k, t + 0.1, { dauer: 0.55, freq: 2300, q: 0.6, pegel: 0.08 });
+    },
   };
 }
 

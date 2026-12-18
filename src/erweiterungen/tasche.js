@@ -23,7 +23,8 @@ export default {
   erzeuge(K) {
     const C = K.CONFIG.tasche, BD = K.CONFIG.bedienung, inv = K.inventar, f = K.f, I = K.interaktion;
     const zustand = { hand: null, gewaehlt: null, kippen: 0 };   // kippen: rad, um die der Gegenstand zum Mund geneigt ist (Trinken)
-    const hat = (art) => (art === 'axt' ? (inv.traegt('axt') ? 1 : 0) : inv.zustand.sachen[art] || 0);
+    // (Axt: die der Ausrüstung und gekaufte zusammen; Etappe M9: vorher zählte die gekaufte nicht)
+    const hat = (art) => (art === 'axt' ? (inv.traegt('axt') ? 1 : 0) + (inv.zustand.sachen.axt || 0) : inv.zustand.sachen[art] || 0);
     const frei = () => K.reiten.zustand.zustand === 'frei';
     const pfennige = () => (K.erweiterungen.auftraege ? K.erweiterungen.auftraege.zustand.pf : 0);
     const nameVon = (art) => (art === 'axt' ? WAFFEN.axt.name : art === 'fackel' ? 'Fackel' : SACHEN[art] ? SACHEN[art].name : art);
@@ -224,11 +225,10 @@ export default {
     function liste() {
       const aus = [];
       for (const art of Object.keys(SACHEN)) if (hat(art)) aus.push(art);
-      if (hat('axt')) aus.push('axt');
       return aus;
     }
     function kachel(art) {
-      const n = art === 'axt' ? 1 : hat(art), sym = art === 'axt' ? 'axt' : SACHEN_SYMBOL[art] || 'hand';
+      const n = hat(art), sym = art === 'axt' ? 'axt' : SACHEN_SYMBOL[art] || 'hand';
       return `<button type="button" class="kachel${zustand.gewaehlt === art ? ' gewaehlt' : ''}${zustand.hand === art ? ' inhand' : ''}" data-a="tascheWahl" data-w="${art}">
         <i style="--sym: var(--sym-${sym})"></i><span>${esc(nameVon(art))}</span>${n > 1 ? `<small>× ${n}</small>` : ''}${zustand.hand === art ? '<em>in der Hand</em>' : ''}</button>`;
     }
@@ -242,7 +242,7 @@ export default {
       if (kannHalten(art)) k.push(zustand.hand === art ? '<button type="button" data-a="handLeer">In die Tasche stecken</button>' : `<button type="button" class="haupt" data-a="handNimm" data-w="${art}">In die Hand nehmen</button>`);
       if (S.nutzen) k.push(`<button type="button" data-a="${S.nutzen[0]}" data-w="${art}">${esc(S.nutzen[1])}</button>`);
       if (S.essbar) k.push(`<button type="button" data-a="essen" data-w="${art}">Essen</button>`);
-      if (SACHEN[art] && !S.fest) k.push(`<button type="button" data-a="ablegen" data-w="${art}">Ablegen</button>`);
+      if (SACHEN[art] && !S.fest && (inv.zustand.sachen[art] || 0) > 0) k.push(`<button type="button" data-a="ablegen" data-w="${art}">Ablegen</button>`);
       return k.join('');
     }
     function wahlText(art) {

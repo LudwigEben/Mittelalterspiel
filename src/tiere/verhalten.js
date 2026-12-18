@@ -18,7 +18,10 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
   // (Etappe M8: Dürfen Herden mit Weg (Schafe, Rinder) jetzt zwischen Stall und Weide wechseln? Ein Bewohner führt sie;
   // liefert die Erweiterung „alltag“. Ohne Führung wechseln sie wie bisher von selbst.)
   let fuehrung = () => true;
-  const zaehler = { laute: 0, bellen: 0, flucht: 0, letzterLaut: null };
+  // (Etappe M9: Dickicht als Deckung: liefert für Rotwild und Rehe einen Punkt im nächsten Dickicht abseits der Figur
+  // ({ x, z, sek, abstand }) oder null; setzt die Erweiterung „dickicht“)
+  let versteck = () => null;
+  const zaehler = { laute: 0, bellen: 0, flucht: 0, deckung: 0, letzterLaut: null };
 
   function bestimmeLage(lage = {}) {
     const s = K.tageslauf.sonne.y, S = C.scheu;
@@ -52,7 +55,8 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     if (G.wassertiefe(x, z) > (t.A.wasserMax ?? 0.1)) return false;
     G.gefaelle(x, z, gef);
     if (hyp(gef.x, gef.z) > C.hangMax) return false;
-    if (K.physik.blockiert(x, z, G.hoehe(x, z), t.A.radius)) return false;
+    // (Etappe M9: Wild geht durch das Dickicht)
+    if (K.physik.blockiert(x, z, G.hoehe(x, z), t.A.radius, t.gr.wild ? 'dickicht' : null)) return false;
     return !K.dorf.innen(x, z);
   }
   // Etappe M3: Lange Tiere (Rind) reichen mit Hals und Kopf weit über ihren Kreis hinaus; auch die Kopfspitze muss
@@ -61,7 +65,7 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     const ge = t.A.gestalt, vorn = ge && ge.laenge ? ge.laenge * 0.5 + 0.35 - t.A.radius : 0;
     if (vorn <= 0.1) return true;
     const hx = x + Math.sin(gier) * (t.A.radius + vorn * 0.85), hz = z + Math.cos(gier) * (t.A.radius + vorn * 0.85);
-    return !K.physik.blockiert(hx, hz, G.hoehe(hx, hz), 0.12);
+    return !K.physik.blockiert(hx, hz, G.hoehe(hx, hz), 0.12, t.gr.wild ? 'dickicht' : null);
   }
   // Ziel im Areal: mehrere Versuche; „fern“ bevorzugt Punkte weit weg von der Figur (Ausweichen)
   function waehleZiel(t, weit = 9, fern = false) {
@@ -395,14 +399,38 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
       }
     }
     t.uhr -= dt;
+    // (Etappe M9: in der Deckung eines Dickichts: still stehen und sichern; kommt die Figur zu nah, auf der anderen
+    // Seite ausbrechen; nach einer Weile, wenn die Figur fort ist, zurück ins Revier)
+    if (t.zustand === 'deckung') {
+      bremse(t, dt); t.kopfSoll = -0.1; wendeZu(t, dt, L.fx, L.fz, 1.2);
+      const v = D.versteck;
+      if (!v || d < v.abstand) { t.zustand = 'flieht'; t.uhr = 0; D.dauer = 0; D.versteck = null; D.ausbruch = true; zaehler.flucht++; }
+      else if (t.uhr <= 0 && d > A.flucht * L.scheu * 1.3) { t.zustand = 'kehrt'; D.versteck = null; t.ziel = wildZiel(t, 999) || { x: k[0], z: k[1] }; return; }
+      else return;
+    }
     // Störung: nah genug → Flucht (die Gruppe schließt sich an), weiter weg → sichern
     if (t.zustand !== 'flieht' && d < A.flucht * L.scheu) {
       t.zustand = 'flieht'; t.uhr = 0; D.dauer = 0; zaehler.flucht++;
-      for (const o of tiere) if (o !== t && o.gr === t.gr && o.an && !o.versteckt && o.zustand !== 'flieht' && hyp(o.pos.x - t.pos.x, o.pos.z - t.pos.z) < 30) { o.zustand = 'flieht'; o.uhr = zw(0.15, 0.6); o.daten.dauer = 0; }
+      D.versteck = A.deckung ? versteck(t, L.fx, L.fz) : null; D.ausbruch = false;
+      for (const o of tiere) if (o !== t && o.gr === t.gr && o.an && !o.versteckt && o.zustand !== 'flieht' && hyp(o.pos.x - t.pos.x, o.pos.z - t.pos.z) < 30) {
+        o.zustand = 'flieht'; o.uhr = zw(0.15, 0.6); o.daten.dauer = 0; o.daten.ausbruch = false;
+        o.daten.versteck = o.A.deckung && D.versteck ? versteck(o, L.fx, L.fz) : null;
+      }
     } else if (d < A.wach * L.scheu && (t.zustand === 'frisst' || t.zustand === 'steht' || t.zustand === 'geht')) { t.zustand = 'sichert'; t.uhr = zw(3, 7); }
     if (t.zustand === 'flieht') {
       D.dauer += dt; t.kopfSoll = -0.15;
       if (t.uhr > 0) { wendeZu(t, dt, L.fx, L.fz, 2); return; }       // (Schrecksekunde der Nachzügler)
+      // (Etappe M9: ins Dickicht; wer nicht hinkommt, flieht wie bisher)
+      if (D.versteck) {
+        const v = D.versteck, r = laufe(t, dt, v.x, v.z, A.tempo[1]);
+        if (r === 'da' || hyp(t.pos.x - v.x, t.pos.z - v.z) < 0.9) { t.zustand = 'deckung'; t.uhr = v.sek; zaehler.deckung++; K.ereignisse.melde('wild', { art: 'deckung', tier: t.id, dickicht: v.id }); }
+        else if (t.fest > 1.5 || D.dauer > 30) {
+          // (ein Stamm im Weg: nah genug am Ziel gilt auch als Deckung, sonst gewöhnliche Flucht)
+          if (hyp(t.pos.x - v.x, t.pos.z - v.z) < 3.5) { t.zustand = 'deckung'; t.uhr = v.sek; zaehler.deckung++; K.ereignisse.melde('wild', { art: 'deckung', tier: t.id, dickicht: v.id }); }
+          else D.versteck = null;
+        }
+        return;
+      }
       D.neu = (D.neu || 0) - dt;
       if (D.neu <= 0 || t.fest > 0.25) { D.neu = hase ? zw(0.35, 0.8) : 0.6; D.richtung = fluchtRichtung(t); t.fest = 0; }
       laufe(t, dt, t.pos.x + Math.sin(D.richtung) * 8, t.pos.z + Math.cos(D.richtung) * 8, A.tempo[1]);
@@ -555,5 +583,5 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
   }
   function neu() { L.tag = K.tageslauf.sonne.y > 0; for (const t of tiere) if (t.an) setze(t); }
 
-  return { L, zaehler, schritt, setze, neu, frei, imAreal, stallzeit, laut, bestimmeLage, tuerGesperrt, setzeRuf(fn) { rufReicht = fn; }, setzeHetze(fn) { hetze = fn; }, setzeFuehrung(fn) { fuehrung = fn; } };
+  return { L, zaehler, schritt, setze, neu, frei, imAreal, stallzeit, laut, bestimmeLage, tuerGesperrt, setzeRuf(fn) { rufReicht = fn; }, setzeHetze(fn) { hetze = fn; }, setzeFuehrung(fn) { fuehrung = fn; }, setzeVersteck(fn) { versteck = fn; } };
 }

@@ -44,8 +44,9 @@
   Unterstand. Bei Ruf 0 misstrauisch (er sieht der Figur nach und spricht sie einmal an), bei „zwielichtig“ gewarnt,
   ab „verrufen“ stellt sich Heinrich zwischen die Figur und den Posten, ruft sie zurück und begleitet sie hinaus (keine
   Verhaftung); ab +7 freundlich, ab +8 als Verbündete mit Hinweisen im Gespräch.
-- **Kodex**: „Der Pfennig“ (jetzt mit Fundstellen, Status „gesichert“), „Ruf im Dorf“ (neue Skala), neu „Räuber und
-  Wegzoll“ und „Die Wache an der Ostfurt“.
+- **Kodex**: „Der Pfennig“ (jetzt mit Fundstellen; zuerst „gesichert“, seit M9 wieder „ungeprüft“, weil die Seiten
+  nur als Trefferauszug vorlagen und sich nicht öffnen ließen), „Ruf im Dorf“ (neue Skala), neu „Räuber und Wegzoll“
+  und „Die Wache an der Ostfurt“.
 
 **Zweck im Spiel**
 - Geld: Es gibt jetzt etwas zu kaufen (Axt für den Wald in M9, Seil, Messer, Essen und Trinken) und mehrere Wege, es zu

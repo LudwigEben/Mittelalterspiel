@@ -340,3 +340,10 @@ Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichti
   Schmiede, Pfennig unter dem Stein. Kein Würfelspiel. Abweichungen von der `CLAUDE.md`: keine (Berthold sitzt nicht
   mehr den ganzen Tag am Feuer, wie im Auftrag verlangt; Mühle mit ihm nur noch abends). Keine fremden Dateien.
   Einzelheiten: `experiment/etappen/M8-alltag-minispiele.md`.
+- **Dichter Wald (M9, Version 0.13.0):** Sechs Dickichte aus Hasel, Schlehe, Holunder und Brombeere tief im Wald
+  sperren Figur und Pferd; ohne Axt erscheint ein Hinweis. Mit der Axt (Ausrüstung oder gekauft) lässt sich Strauch für
+  Strauch ein Gang freihacken: vier Hiebe, jeder kostet Ausdauer, jeder Strauch bringt ein Holzscheit. Nach einem
+  Spieljahr (32 Spielstunden) ist ein Strauch wieder dicht. Rotwild und neu Rehe fliehen ins nächste Dickicht, stehen
+  dort in der Deckung, brechen aus, wenn die Figur zu nah kommt, und kehren danach ins Revier zurück. Behoben: Die
+  gekaufte Axt fehlte in der Tasche. Keine Jagd. Abweichungen von der `CLAUDE.md`: keine. Keine fremden Dateien (das
+  vorhandene Strauchbild wird mitbenutzt). Einzelheiten: `experiment/etappen/M9-dichter-wald.md`.

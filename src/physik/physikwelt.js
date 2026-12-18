@@ -121,11 +121,12 @@ export function erzeugePhysikwelt(gelaende) {
   }
 
   // Steht an dieser Stelle etwas, das höher als die Stufenhöhe über fussY aufragt (Mauer, Stamm)?
-  function blockiert(x, z, fussY, rand = 0.04) {
+  // ohne: Kennung von Körpern, die hier nicht zählen (Etappe M9: 'dickicht' für das Wild)
+  function blockiert(x, z, fussY, rand = 0.04, ohne = null) {
     const liste = kandidaten(x, z);
     if (!liste) return false;
     for (const k of liste) {
-      if (k.aus || k.decke || k.y1 <= fussY + CONFIG.bewegung.stufenhoehe || k.y0 >= fussY + CONFIG.figur.groesse) continue;
+      if (k.aus || k.decke || (ohne && k[ohne]) || k.y1 <= fussY + CONFIG.bewegung.stufenhoehe || k.y0 >= fussY + CONFIG.figur.groesse) continue;
       if (ueberGrundflaeche(k, x, z, rand)) return true;
     }
     return false;

@@ -708,8 +708,9 @@ async function baue() {
         if (interaktion.aktiv) {
           interaktion.schritt(dt, ein, raffer); e.springen = false;
           // Während eines Ablaufs (Sitzen, Liegen, Trinken …) erholt sich die Ausdauer wie im Stehen; nur auf der Leiter
-          // nicht (Etappe M3: am Feuer sitzend stieg sie vorher nicht)
-          if (interaktion.zustand.ablauf !== 'leiter') {
+          // nicht (Etappe M3: am Feuer sitzend stieg sie vorher nicht), und nicht bei schwerer Arbeit (Etappe M9: Hacken)
+          if (f.erholungPause > 0) f.erholungPause = Math.max(0, f.erholungPause - dt);
+          else if (interaktion.zustand.ablauf !== 'leiter') {
             f.ausdauer = Math.min(f.ausdauerMax, f.ausdauer + CONFIG.ausdauer.erholungStehen * (interaktion.zustand.ablauf === 'sitz' || interaktion.zustand.ablauf === 'bett' ? CONFIG.ausdauer.erholungSitzenFaktor : 1) * dt);
             if (f.erschoepft && f.ausdauer >= CONFIG.ausdauer.sprintAb) f.erschoepft = false;
           }

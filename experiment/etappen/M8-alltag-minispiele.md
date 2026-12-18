@@ -70,7 +70,8 @@
   Handzettel). Pläne, Essenszeiten und Uhrzeiten der Bewohner sind erfunden. Dass die Feuer im Freien nur abends und
   im Winter brennen, ist eine Spielregel. Beides vermerkt der Kodex.
 - Weißstorch (Nest auf Dächern, Rückkehr im März oder April, Wegzug im August): NABU, Porträt Weißstorch; Steckbrief des
-  Landes Hessen. Status „gesichert“.
+  Landes Hessen (Trefferauszüge). Status zuerst „gesichert“, seit M9 „ungeprüft“: Die Seiten ließen sich nicht öffnen.
+  Ebenso tragen „Ein Tag im Weiler“, „Bogenschießen“ und „Kinderspiele“ seit M9 „ungeprüft“ statt „Rekonstruktion“.
 - Bogen und Armbrust in Jagd und Krieg; das Zweite Laterankonzil (1139, Kanon 29) verbot ihren Einsatz gegen Christen
   (dewiki „Zweites Laterankonzil“; Fordham Medieval Sourcebook). Wie auf dem Land geübt wurde, habe ich nicht
   gefunden. Schießstände mit Erdwällen („butts“) sind vor allem aus dem späteren England bekannt (enwiki „Archery

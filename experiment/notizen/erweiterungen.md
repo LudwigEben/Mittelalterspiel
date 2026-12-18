@@ -199,6 +199,15 @@ Zugriff über `K.erweiterungen.tiere` (`tiere`, `verhalten`, `voegel`, `zuwendun
   'herdeFertig', 'andacht'), 'glocke' (art 'gelaeutet'), 'kinderspiel', 'bogen', 'ueberraschung'.
   Testschalter: `globalThis.__testAlltagAus` (Option `alltag` von `oeffne` in tests/hilfe.mjs, Standard aus) schaltet
   den Plan ab; dann gelten die festen Plätze von Stufe 4a und die Feuer brennen immer.
+- **Dichter Wald (Etappe M9)**: `K.erweiterungen.dickicht` mit `dickichte` (je Dickicht `buesche` mit `kern`, `k`
+  (Zylinder der Physik, `k.dickicht = true`, `k.aus` bei gefällt), `gefaellt` (Spielstunde oder null), `wuchs`),
+  `versteck(t, fx, fz)`, `hatAxt()`, `naechsterStrauch(D)`, `mitBild`. Sperren, die nur für manche gelten: Körper mit
+  einer Kennung anlegen und `physik.blockiert(x, z, fussY, rand, 'kennung')` überspringt sie (das Wild geht so durch
+  das Dickicht). Deckung des Wilds: `T.verhalten.setzeVersteck(fn)` (src/tiere/verhalten.js; Arten mit `deckung: true`
+  fliehen zu dem gelieferten Punkt und stehen dort im Zustand 'deckung'). Schwere Arbeit ohne Erholung der Ausdauer:
+  `K.f.erholungPause` (Sekunden; gilt auch während eines Ablaufs). Gegenstand während eines Ablaufs in der Hand zeigen:
+  `K.erweiterungen.tasche.zustand.hand` setzen und `zustand.kippen` (rad) für die Neigung; am Ende zurücksetzen.
+  Ereignisse: 'dickicht' (art 'nahe', 'start', 'hieb', 'gefaellt', 'nachgewachsen', 'zuDicht'), 'wild' (art 'deckung').
 
 ## Konfiguration und Daten
 
