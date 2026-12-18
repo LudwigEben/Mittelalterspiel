@@ -105,8 +105,10 @@ export const AUSSTATTUNG_KNAPPE = {
 };
 // Standardausstattung eines neuen Spiels (Etappe F4, Aussehen eines Kreuzritters): Kotte unter dem Kettenhemd, weißer
 // Waffenrock mit schwarzem Kreuz, weißer Mantel mit kleinem schwarzem Kreuz, Schwert (Entscheidung nach Etappe F statt
-// des Übungsschwerts). Ein neues Spiel (auch über
-// den Figurenbaukasten) beginnt damit; geladene Stände behalten ihre Ausstattung (fehlt sie: die des Knappen).
+// des Übungsschwerts). Ein neues Spiel (auch über den Figurenbaukasten) beginnt damit; geladene Stände behalten ihre
+// Ausstattung (fehlt sie: die des Knappen). Das ist ein Teststart, solange es keine Geschichte gibt: Mit dem Prolog
+// (Stufe 7 der CLAUDE.md) beginnt die Figur wieder als Knappe in einfacher Kleidung mit Übungswaffe und erhält das
+// Schwert bei der Schwertleite.
 export const AUSSTATTUNG_STANDARD = {
   kleidung: { kotte: 'waidblau', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: 'weiss', kapuze: null, mantel: 'weiss' },
   ausruestung: ['kettenhemd', 'schwert'],

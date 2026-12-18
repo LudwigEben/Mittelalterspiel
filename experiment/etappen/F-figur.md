@@ -58,6 +58,10 @@
   Griffs bis 11,7 mm von der gelenkweise gebeugten Lage ab (die 3-mm-Grenze für die Kuppen wäre nicht zu halten).
 - **Lage des Kreuzes**: Waffenrock vorn und hinten mittig, 27 × 18 cm; Mantel auf der linken Brust nahe der Schulter,
   7 × 4,5 cm, nur auf weißem Mantel. Die Seite links ist eine Spielentscheidung (Auftrag), nicht belegt.
+- **Teststart**: Die Standardausstattung (Kreuzritter mit Schwert) gilt nur, solange es keine Geschichte gibt, damit
+  das Spiel ausprobiert werden kann. Mit dem Prolog beginnt die Figur wieder als Knappe in einfacher Kleidung mit
+  Übungswaffe und erhält das Schwert bei der Schwertleite (`CLAUDE.md`). Der Mantel mit Kreuz ist die Tracht des
+  Deutschen Ordens; er passt weder zu einem Ritter im Dienst eines weltlichen Herrn noch zu einem Weg in die Acht.
 - **Rocksaum am Pferd geschlitzt**: Der geschlossene Ring drückte sich über dem Widerrist als weiße Fläche vor die
   Brust. Der Schlitz ist nur am Pferd offen (Aufsitzen, Reiten, Absteigen); zu Fuß bleibt der Ring geschlossen.
 - **Prüfweg**: Ältere Browsertests beginnen weiter mit der Ausstattung des Knappen (Schalter in `tests/hilfe.mjs`),
