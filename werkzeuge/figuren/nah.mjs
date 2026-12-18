@@ -74,6 +74,9 @@ const BILDER = {
   'waffen-rechts-hinten': { kleid: 'standard-waffen', a: 2.2, h: 0.85, w: -2.3 },
   'waffen-hinten': { kleid: 'standard-ruecken', a: 2.6, h: 1.0, w: 2.9 },
   'waffen-schraeg': { kleid: 'standard-ruecken', a: 2.6, h: 1.0, w: 1.9 },
+  // (Etappe F5: Lauf und Sprint in Standardausstattung, von schräg vorn)
+  'std-lauf': { kleid: 'standard', a: 3.0, h: 0.95, w: 0.7, sim: [1.3, { y: 1 }] },
+  'std-sprint': { kleid: 'standard', a: 3.2, h: 0.95, w: 0.8, sim: [2.2, { y: 1, sprint: true }] },
   'gesicht-zu': { kleid: 'knappe', a: 0.42, h: 1.665, dh: 0.02, w: 0.2, lid: 1 },
   'helm-haar': { kleid: 'helm', a: 0.7, h: 1.62, dh: 0.08, w: 2.4, merkmale: { haarlaenge: 'mittel' } },
   lauf: { kleid: 'reise', a: 3.0, h: 0.95, w: 1.2, sim: [1.2, { y: 1 }] },

@@ -11,10 +11,21 @@ uniform vec3 uStoffK[2];
 uniform vec3 uStoffA[2];
 uniform vec4 uStoffP;     // x: Stärke, y: Höhe, ab der verformt wird, z: Höhe voller Wirkung (z < y), w: 1 = nur nach hinten
 uniform vec2 uStoffQ;     // x: halbe Breite des Übergangs zwischen den Beinen, y: Schwingen (seitlich, am Saum)
+uniform vec4 uStoffR;     // Etappe F5: x Drehung des Schultergürtels gegen das Becken, y/z Höhe Beginn/volle Drehung, w Atemhub (m)
 vec3 stoffBein(int i, float y) {
   vec3 h = uStoffH[i], k = uStoffK[i], a = uStoffA[i];
   if (y >= k.y) return mix(h, k, clamp((h.y - y) / max(h.y - k.y, 1e-3), 0.0, 1.0));
   return mix(k, a, clamp((k.y - y) / max(k.y - a.y, 1e-3), 0.0, 1.0));
+}
+// Rumpf (Etappe F5): verdreht sich von der Taille bis zu den Schultern mit dem Schultergürtel; beim Atmen heben sich
+// Brust und Schultern, die Brust weitet sich etwas nach vorn
+vec3 stoffRumpf(vec3 p) {
+  float k = smoothstep(uStoffR.y, uStoffR.z, p.y);
+  if (k <= 0.0) return p;
+  float a = uStoffR.x * k, c = cos(a), s = sin(a);
+  vec3 q = vec3(c * p.x + s * p.z, p.y + uStoffR.w * k, -s * p.x + c * p.z);
+  q.z += uStoffR.w * 0.5 * k * smoothstep(0.0, 0.08, q.z);
+  return q;
 }
 vec3 stoffVersatz(vec3 p) {
   float tief = 1.0 - smoothstep(uStoffP.z, uStoffP.y, p.y);
@@ -37,7 +48,9 @@ function verforme(material, u) {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\n${GLSL}`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += stoffVersatz(transformed);');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = stoffRumpf(transformed);\ntransformed += stoffVersatz(transformed);')
+      // (die Normalen drehen mit; das Atmen ist zu klein, um sie zu ändern)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n{ float kN = smoothstep(uStoffR.y, uStoffR.z, position.y); float aN = uStoffR.x * kN; objectNormal = vec3(cos(aN) * objectNormal.x + sin(aN) * objectNormal.z, objectNormal.y, -sin(aN) * objectNormal.x + cos(aN) * objectNormal.z); }');
   };
   material.customProgramCacheKey = () => 'stoff-bein-1';
   material.needsUpdate = true;
@@ -56,6 +69,8 @@ export function erzeugeStoff(beine, beinGruppe) {
       uStoffA: { value: [new THREE.Vector3(), new THREE.Vector3()] },
       uStoffP: { value: new THREE.Vector4(werte.staerke ?? 0.9, werte.oben, werte.voll, werte.nurHinten ? 1 : 0) },
       uStoffQ: { value: new THREE.Vector2(werte.breite ?? 0.06, 0) },
+      // (ohne Rumpf: Beginn über jeder Höhe, keine Drehung)
+      uStoffR: { value: new THREE.Vector4(0, werte.rumpf ? werte.rumpf[0] : 1e3, werte.rumpf ? werte.rumpf[1] : 1e3 + 1, 0) },
     };
     verforme(netz.material, u);
     const tiefe = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: netz.material.side });
@@ -68,7 +83,10 @@ export function erzeugeStoff(beine, beinGruppe) {
   // Je Bild nach der Beinanimation: Hüfte, Knie und Knöchel beider Beine in den Raum jedes Netzes umrechnen.
   // Der Saum des Mantels schwingt seitlich im Takt der Schritte, mit etwas Trägheit (je weiter ein Knie vorn ist,
   // desto weiter schwingt er zur anderen Seite).
-  let schwung = 0;
+  let schwung = 0, dreh = 0, atem = 0;
+  // Etappe F5: Drehung des Schultergürtels gegen das Becken (rad) und Atemhub (m) für die Rumpfnetze
+  function setzeDrehung(d) { dreh = d; }
+  function setzeAtem(a) { atem = a; }
   function aktualisiere(dt = 1 / 60) {
     if (!eintraege.length) return;
     beinGruppe.updateWorldMatrix(true, false);
@@ -81,6 +99,7 @@ export function erzeugeStoff(beine, beinGruppe) {
         e.u.uStoffK.value[i].copy(W.copy(b.unter.position).applyMatrix4(beinGruppe.matrixWorld).applyMatrix4(inv));
         e.u.uStoffA.value[i].copy(W.copy(b.fuss.position).applyMatrix4(beinGruppe.matrixWorld).applyMatrix4(inv));
       }
+      e.u.uStoffR.value.x = dreh; e.u.uStoffR.value.w = atem;
       if (e.schwingt) {
         const ziel = Math.max(-0.07, Math.min(0.07, (e.u.uStoffK.value[1].z - e.u.uStoffK.value[0].z) * 0.2));
         schwung += (ziel - schwung) * (1 - Math.exp(-dt * 5));
@@ -91,5 +110,5 @@ export function erzeugeStoff(beine, beinGruppe) {
   function setzeSchwingen(netz, an) { const e = eintraege.find((x) => x.netz === netz); if (e) e.schwingt = an; }
   function entsorge() { for (const e of eintraege) e.tiefe.dispose(); }
 
-  return { fuegeHinzu, aktualisiere, setzeSchwingen, entsorge, get anzahl() { return eintraege.length; }, eintraege };
+  return { fuegeHinzu, aktualisiere, setzeSchwingen, setzeDrehung, setzeAtem, entsorge, get anzahl() { return eintraege.length; }, eintraege };
 }

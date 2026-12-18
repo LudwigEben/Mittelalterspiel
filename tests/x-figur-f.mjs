@@ -3,7 +3,8 @@
 // Feinregler im Baukasten und im Spielstand samt Code der Version 5, Büschel je Stufe, Lidschluss); F3 Hände (Glieder,
 // Kuppen am Griff höchstens 3 mm, weicher Wechsel in etwa 0,15 s, kein eigener Zeichenaufruf, Glieder je Stufe); F4
 // Standardausstattung (neues Spiel, Baukasten, Laden alter Stände, Kreuze schwarz auf Weiß, Kapuze des Kettenhemds,
-// Schwimmstrecke mit Kettenhemd).
+// Schwimmstrecke mit Kettenhemd); F5 Körperbewegung (Becken und Schultern gegenläufig, Ellbogen im Lauf, Neigung im
+// Sprint nach Antritt, Atmen 1 bis 2 cm, Blinzeln alle 3 bis 6 s, auf „einfach“ nicht).
 // Aufruf: npm run build && TEST_PORT=4186 node tests/x-figur-f.mjs
 import { starteServer, oeffne, AUFNAHMEN } from './hilfe.mjs';
 import fs from 'node:fs';
@@ -221,6 +222,42 @@ try {
     return aus;
   });
   pruefe('Messung: Schwimmstrecke mit Standardausstattung (wird im Bericht genannt)', schwimm.teich.zeit > 0, 'Teich: ' + schwimm.teich.strecke.toFixed(1) + ' m in ' + schwimm.teich.zeit.toFixed(1) + ' s, ' + (schwimm.teich.gerettet ? 'zurückgesetzt' : 'nicht zurückgesetzt') + ', ' + schwimm.teich.kg.toFixed(1) + ' kg; Bach: Schwimmtiefe auf ' + schwimm.bachBreite.toFixed(1) + ' m Breite, ' + (schwimm.bach.gerettet ? 'zurückgesetzt' : 'überquert') + ' (Ende x ' + schwimm.bach.ende.x.toFixed(1) + ')');
+
+  // ----- F5 Körperbewegung -----
+  console.log('\n— F5 Körperbewegung —');
+  const bew = await z(seite, () => {
+    const s = window.__spiel, f = s.f, fi = () => s.figur, aus = {};
+    s.qualitaet.setzeModus('hoch'); s.wirkung.setzeAn(false);
+    // Atmen und Blinzeln im Stand
+    s.setzeFigur(-26, 4, 0); f.ausdauer = f.ausdauerMax;
+    let hMin = 9, hMax = -9, zu = 0, offen = 0;
+    const lidY = () => { let g = null; fi().kopf.traverse((o) => { if (o.name === 'kopf') g = o.geometry; }); return g.attributes.position.getY(fi().details.lidMitte); };
+    const y0 = lidY();
+    s.simuliere(9, {}, () => { const h = fi().atmen.hub; hMin = Math.min(hMin, h); hMax = Math.max(hMax, h); if (lidY() < y0 - 0.004) zu++; else offen++; });
+    aus.atem = hMax - hMin; aus.blinzelBilder = zu; aus.offenBilder = offen;
+    s.qualitaet.setzeModus('einfach');
+    let zuEinfach = 0; const y1 = lidY(); s.simuliere(8, {}, () => { if (lidY() < y1 - 0.004) zuEinfach++; }); aus.blinzelEinfach = zuEinfach;
+    s.qualitaet.setzeModus('hoch');
+    // Lauf: Becken und Schultern gegenläufig, Ellbogen
+    s.setzeFigur(-26, 4, 0); s.simuliere(1.2, { y: 1 });
+    let kor = 0, bMax = 0, sMax = 0, eMax = 0;
+    // (Becken: Drehung des Rumpfs; Schultern: dazu die des Schultergürtels; geradeaus gibt es keine Körperdrehung)
+    s.simuliere(2, { y: 1 }, () => { const becken = fi().rumpf.rotation.y, schulter = becken + fi().schultergurt.rotation.y; kor += becken * schulter; bMax = Math.max(bMax, Math.abs(becken)); sMax = Math.max(sMax, Math.abs(schulter)); eMax = Math.max(eMax, -fi().arme[0].ellbogen.rotation.x); });
+    aus.lauf = { kor, bMax, sMax, eMax };
+    // Sprint: Neigung beim Antritt und bei voller Geschwindigkeit
+    s.setzeFigur(-24, -2, Math.PI / 2); s.simuliere(0.6, {}); f.ausdauer = f.ausdauerMax;
+    let anfang = 0; s.simuliere(0.9, { y: 1, sprint: true }, () => { f.ausdauer = f.ausdauerMax; anfang = Math.max(anfang, fi().rumpf.rotation.x); });
+    s.simuliere(2.5, { y: 1, sprint: true }, () => { f.ausdauer = f.ausdauerMax; });
+    let voll = 9; s.simuliere(1, { y: 1, sprint: true }, () => { f.ausdauer = f.ausdauerMax; voll = Math.min(voll, fi().rumpf.rotation.x); });
+    aus.sprint = { anfang, voll, tempo: f.tempo };
+    return aus;
+  });
+  const grad = (r) => (r * 180 / Math.PI).toFixed(1);
+  pruefe('Atmen im Stand: Brust und Schultern heben sich um 1 bis 2 cm', bew.atem >= 0.01 && bew.atem <= 0.02, (bew.atem * 100).toFixed(2) + ' cm');
+  pruefe('Blinzeln: Die Lider schließen sich in 9 s kurz (alle 3 bis 6 s), auf „einfach“ nicht', bew.blinzelBilder >= 4 && bew.blinzelBilder < 60 && bew.blinzelEinfach === 0, bew.blinzelBilder + ' Bilder geschlossen, auf einfach ' + bew.blinzelEinfach);
+  pruefe('Lauf: Becken und Schultergürtel drehen gegenläufig um die Hochachse (je mindestens 3 Grad)', bew.lauf.kor < 0 && bew.lauf.bMax > 0.05 && bew.lauf.sMax > 0.05, 'Becken bis ' + grad(bew.lauf.bMax) + '°, Schultern bis ' + grad(bew.lauf.sMax) + '°');
+  pruefe('Lauf: Ellbogen stärker angewinkelt (bis mindestens 75 Grad)', bew.lauf.eMax > 75 * Math.PI / 180, grad(bew.lauf.eMax) + '°');
+  pruefe('Sprint: beim Antritt stärker vorgeneigt als bei voller Geschwindigkeit', bew.sprint.anfang > bew.sprint.voll + 0.08 && bew.sprint.tempo > 7, 'Antritt ' + grad(bew.sprint.anfang) + '°, voll ' + grad(bew.sprint.voll) + '° bei ' + bew.sprint.tempo.toFixed(1) + ' m/s');
 
   pruefe('Keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();

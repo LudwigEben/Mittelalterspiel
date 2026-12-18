@@ -469,7 +469,9 @@ try {
   });
   pruefe('Regen löscht die Fackel nicht', frueher.fackelRegen);
   pruefe('Das Kleidungsmenü reagiert auch nach mehrmaligem Gebrauch', frueher.kleidung.every((w) => { const [soll2, ist] = w.split(':'); return soll2 === ist; }), frueher.kleidung.join(' '));
-  pruefe('Sprint: Oberkörper deutlich vorgebeugt, große Schritte, Arme angewinkelt und eng', frueher.sprint.neigung > 0.38 && frueher.sprint.schritt > 2.1 && frueher.sprint.ellbogen < -1.7 && frueher.sprint.seite < 0.03, JSON.stringify(frueher.sprint));
+  // (Etappe F5: bei voller Geschwindigkeit etwas aufrechter als vorher 0,44 rad, beim Antritt stärker; der Antritt wird in
+  // tests/x-figur-f.mjs geprüft. Grenze deshalb 0,28 statt 0,38 rad)
+  pruefe('Sprint: Oberkörper deutlich vorgebeugt, große Schritte, Arme angewinkelt und eng', frueher.sprint.neigung > 0.28 && frueher.sprint.schritt > 2.1 && frueher.sprint.ellbogen < -1.7 && frueher.sprint.seite < 0.03, JSON.stringify(frueher.sprint));
   await z(seite, () => { const s = window.__spiel; s.setzeFigur(-26, 4, Math.PI / 2); s.f.ausdauer = 100; s.simuliere(1.6, { y: 1, sprint: true }); s.kam.zustand.gier = Math.PI; s.kam.zustand.neigung = -0.03; s.spiel.pausiert = true; });
   await warte(700); await seite.screenshot({ path: `${AUFNAHMEN}/m3-05-sprint.png` });
   await z(seite, () => { window.__spiel.spiel.pausiert = false; });

@@ -27,6 +27,30 @@ export default {
       mantel.scale.z = 1 + schwung * 0.35;          // das Tuch bauscht sich
     }
 
+    // --- Atmen und Blinzeln (Etappe F5): Brust und Schultern heben sich sacht (nach dem Sprint schneller und tiefer),
+    // die Figur blinzelt in unregelmäßigen Abständen (auf „einfach“ nicht) ---
+    let atemPhase = 0, blinzelIn = 3, lidZeit = -1, blinzeln = true, zufallB = 991;
+    const zufallLid = () => { zufallB = (zufallB * 16807) % 2147483647; return zufallB / 2147483647; };
+    function lebe(dt) {
+      const fi = K.figur;
+      if (!fi || !fi.schultergurt) return;
+      const T = K.CONFIG.figurdetail.bewegung, f = K.f;
+      const muede = f.ausdauerMax > 0 ? 1 - f.ausdauer / f.ausdauerMax : 0;
+      atemPhase += dt * T.atemRate * (1 + 1.2 * muede);
+      const hub = T.atemHub * (1 + 0.5 * muede) * 0.5 * (1 - Math.cos(2 * Math.PI * atemPhase));
+      fi.schultergurt.position.y = hub; fi.stoff.setzeAtem(hub);
+      fi.atmen.hub = hub;
+      if (!fi.lider) return;
+      if (!blinzeln) { if (lidZeit >= 0) { fi.lider.setze(0); lidZeit = -1; } return; }
+      if (lidZeit < 0) { blinzelIn -= dt; if (blinzelIn <= 0) lidZeit = 0; }
+      if (lidZeit >= 0) {
+        lidZeit += dt;
+        const d = T.lidschlagSek, t = lidZeit < d / 2 ? lidZeit / (d / 2) : 1 - (lidZeit - d / 2) / (d / 2);
+        fi.lider.setze(Math.max(0, Math.min(1, t)));
+        if (lidZeit >= d) { fi.lider.setze(0); lidZeit = -1; blinzelIn = T.blinzelnSek[0] + (T.blinzelnSek[1] - T.blinzelnSek[0]) * zufallLid(); }
+      }
+    }
+
     // --- Kinder ---
     const kinder = C.kinder.map((d, nr) => {
       const modell = K.bewohner.baueFigur({ ...d, kind: true });
@@ -152,11 +176,11 @@ export default {
     }
 
     return {
-      schritt(dt, lage) { zeit += dt; bewegeMantel(dt, lage); bewegeKinder(dt); },
-      qualitaet(q, name) { setzeStoff((q.texturen ?? 1024) > 0); anzahl = C.anzahl[name] ?? 3; sicht = C.sicht[name] ?? 90; },
+      schritt(dt, lage) { zeit += dt; bewegeMantel(dt, lage); lebe(dt); bewegeKinder(dt); },
+      qualitaet(q, name) { setzeStoff((q.texturen ?? 1024) > 0); anzahl = C.anzahl[name] ?? 3; sicht = C.sicht[name] ?? 90; blinzeln = name !== 'einfach'; },
       neu() { faenger = 1; saat = 4711; kinder.forEach((k) => { k.ziel = null; k.pause = k.nr * 0.7; k.haelt = 0; }); },
       kinder, sprichKind,
-      get zustand() { return { stoff: stoffZustand(), faenger, kinder: kinder.map((k) => ({ id: k.id, sichtbar: k.sichtbar, x: k.x, z: k.z, tempo: k.tempo })), mantel: schwung }; },
+      get zustand() { return { stoff: stoffZustand(), faenger, kinder: kinder.map((k) => ({ id: k.id, sichtbar: k.sichtbar, x: k.x, z: k.z, tempo: k.tempo })), mantel: schwung, blinzeln, lid: lidZeit }; },
     };
   },
 };

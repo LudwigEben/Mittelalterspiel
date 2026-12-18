@@ -94,6 +94,10 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   // rumpf: Ursprung auf Hüfthöhe; wird von der Beinanimation gehoben, gesenkt und geneigt
   const rumpf = new THREE.Group();
   wurzel.add(rumpf);
+  // Schultergürtel (Etappe F5): Arme, Kopf, Mantel und Kapuze drehen im Gang gegen das Becken (um die Achse durch die
+  // Hüftmitte); der Rumpf selbst verdreht sich dazu im Shader (stoff.js) von der Taille bis zu den Schultern
+  const schultergurt = new THREE.Group(); schultergurt.name = 'schultergurt';
+  rumpf.add(schultergurt);
 
   const oberHoehe = 0.29 * H; // Hüfte bis Schulter
   const sR = masse.schulterBreite * (dick > 1 ? 1.03 : 1);       // Schultergelenk seitlich der Mitte
@@ -198,7 +202,8 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     const UF = farbeVon('ueberrock');
     const ur = gewand({ w: 1.06, saumY: -0.26 * H, saumR: 0.15 * H * Math.max(breit, bauch * 0.9) * dick, eng: 0.45, aermel: false, basis: UF, falten: 0.07 });
     rockRinge.push(ur.userData.ringe);
-    verformt.push([netz(ur, mat(UF, 'wolle', beidseitig), rumpf, true, 'ueberrock'), false]);
+    const un = netz(ur, mat(UF, 'wolle', beidseitig), rumpf, true, 'ueberrock');
+    verformt.push([un, false]);
     marke(rumpf, 'ueberrock-rock');
   }
   // Mantel: halbkreisförmiger Umhang über Schultern und Rücken, an der rechten Schulter geschlossen.
@@ -207,7 +212,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   if (kl.mantel) {
     const MF = farbeVon('mantel'), a = Math.PI * 0.4, unten = -0.5 * H;
     // (Etappe M3: Der Mantel liegt höher und weiter über den Schultern; vorher ragten die Schultergelenke oben heraus)
-    const tuch = rohr([
+    const tuchRinge = [
       { y: 0.046 * H, rx: 0.052 * H, rz: 0.052 * H, f: 0.78 },
       { y: 0.036 * H, rx: 0.085 * H * breit, rz: 0.07 * H * tief * dick, z: -0.002 * H },
       { y: 0.022 * H, rx: sR + 0.03 * H, rz: 0.098 * H * tief * dick, z: -0.004 * H },
@@ -217,7 +222,8 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
       { y: unten + 0.014 * H, rx: 0.192 * H * breit, rz: 0.16 * H * tief, z: -0.018 * H, falten: 0.12 },
       { y: unten + 0.0135 * H, rx: 0.192 * H * breit, rz: 0.16 * H * tief, z: -0.018 * H, falten: 0.12, f: 0.74 },
       { y: unten, rx: 0.194 * H * breit, rz: 0.162 * H * tief, z: -0.018 * H, falten: 0.12, f: 0.74 },
-    ], 28, { bogen: [a, Math.PI * 2 - a], faltenZahl: 9, basis: MF });
+    ];
+    const tuch = rohr(tuchRinge, 28, { bogen: [a, Math.PI * 2 - a], faltenZahl: 9, basis: MF });
     // Band über Brust und Schultern, an der rechten Schulter von einer Fibel gehalten
     // (Etappe F4: Das Band reicht vorn ein Stück auf die Brust; das kleine Kreuz sitzt darauf)
     const bandRinge = [
@@ -233,7 +239,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
       const b = 0.0045 * H, hoch = 0.0195 * H, quer = 0.0135 * H, y = -0.023 * H, a0 = 0.5;
       mKreuz.push(...aufnaeher(bandRinge, 14, {}, [{ a0, s0: -b, s1: b, y0: y - hoch, y1: y + hoch }, { a0, s0: -quer, s1: quer, y0: y + 0.006 * H - b, y1: y + 0.006 * H + b }], 0.0025, 0.02).map((g) => faerbe(g, KREUZ, MF)));
     }
-    mantel = netz(fuege([tuch, band, fibel, ...mKreuz]), mat(MF, 'wolle', beidseitig), rumpf, true, 'mantel');
+    mantel = netz(fuege([tuch, band, fibel, ...mKreuz]), mat(MF, 'wolle', beidseitig), schultergurt, true, 'mantel');
     mantel.position.y = oberHoehe;
     verformt.push([mantel, true]);
     marke(rumpf, 'fibel');
@@ -251,14 +257,14 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     ], 14, { basis: KF, faltenZahl: 6 });
     // zurückgeschlagene Haube: liegt als Wulst im Nacken
     const haube = forme(kachel(kugel(0.06 * H, 1, 0.8, 0.72, 12, 8), 5, 3), (v) => { if (v.y > 0.01 * H && v.z > -0.01 * H) v.y -= 0.02 * H; }).translate(0, oberHoehe + 0.036 * H, -0.066 * H);
-    netz(fuege([kragen, haube]), mat(KF, 'wolle', beidseitig), rumpf, true, 'kapuze');
+    netz(fuege([kragen, haube]), mat(KF, 'wolle', beidseitig), schultergurt, true, 'kapuze');
     marke(rumpf, 'kapuze-haube');
   }
 
   // Kopf mit Gesicht (Etappe F2: Augen mit Lidern, Brauen, Nase, Lippen, Ohren als feine Gitter, siehe gesicht.js)
   const kopf = new THREE.Group();
   kopf.position.y = oberHoehe + 0.135 * H;
-  rumpf.add(kopf);
+  schultergurt.add(kopf);
   const [kb, kh, kt] = gesicht.kopf;
   const haube = hat('kettenhaube'), helm = hat('helm');
   let detail = stufe;
@@ -332,7 +338,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   for (const seite of [1, -1]) {
     const schulter = new THREE.Group();
     schulter.position.set(seite * sR, oberHoehe + 0.005 * H, 0);
-    rumpf.add(schulter);
+    schultergurt.add(schulter);
     const o = new THREE.Mesh(oberarm, rumpfMat); o.castShadow = true; schulter.add(o);
     const ellbogen = new THREE.Group();
     ellbogen.position.y = -0.17 * H;
@@ -513,7 +519,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   const stoff = erzeugeStoff(beine, beinGruppe);
   for (const [n, istMantel] of verformt) {
     const y0 = istMantel ? -oberHoehe : 0;
-    stoff.fuegeHinzu(n, { staerke: istMantel ? 0.95 : 0.92, oben: y0 + 0.01 * H, voll: y0 - 0.075 * H, nurHinten: istMantel, breite: 0.5 * masse.hueftBreite });
+    stoff.fuegeHinzu(n, { staerke: istMantel ? 0.95 : 0.92, oben: y0 + 0.01 * H, voll: y0 - 0.075 * H, nurHinten: istMantel, breite: 0.5 * masse.hueftBreite, rumpf: istMantel ? null : [0.06 * H, oberHoehe - 0.01 * H] });
     if (istMantel) stoff.setzeSchwingen(n, true);
   }
   // Gelenkformen und Gliederstärken (Etappe F; für Tests und Anzeige): größte Halbmesser in Metern
@@ -550,5 +556,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   // Namen der sichtbaren Teile (für Tests und Anzeige)
   function teile() { const n = []; wurzel.traverse((o) => { if (o.name) n.push(o.name); }); return n; }
 
-  return { wurzel, rumpf, kopf, arme, beinGruppe, beine, masse, mantel, stoff, setzeEgo, hand, handLinks, armRechts: rechts, armLinks: links, greifeMit, wendeGriffAn, stelleHin, entsorge, teile, setzeStufe, setzeGesicht, lider, details, merkmale: m, kleidung: kl, ausruestung: [...ausruestung] };
+  // Atmen (Etappe F5): Hub von Brust und Schultern in Metern (setzt die Erweiterung „figuren“)
+  const atmen = { hub: 0 };
+  return { wurzel, rumpf, schultergurt, atmen, kopf, arme, beinGruppe, beine, masse, mantel, stoff, setzeEgo, hand, handLinks, armRechts: rechts, armLinks: links, greifeMit, wendeGriffAn, stelleHin, entsorge, teile, setzeStufe, setzeGesicht, lider, details, merkmale: m, kleidung: kl, ausruestung: [...ausruestung] };
 }

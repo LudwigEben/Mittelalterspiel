@@ -20,7 +20,17 @@ export default {
     // Hände (Etappe F3): Ecken je Ring eines Fingerglieds (auf „einfach“ weniger Glieder je Ring und Ringe), Dauer
     // eines Haltungswechsels (s)
     hand: { segmente: { hoch: 6, mittel: 5, niedrig: 5, einfach: 4 }, wechselSek: 0.15 },
-    // Blinzeln (Teilschritt F5 nutzt es): Dauer eines Lidschlags (s)
-    lidschlagSek: 0.13,
+    // Körperbewegung (Etappe F5; nur Haltung und Drehung, keine Gangwerte): Drehung des Beckens und gegenläufig des
+    // Schultergürtels um die Hochachse im Gang [langsam, Lauf, Zuschlag im Sprint] (rad); Ellbogenbeugung im Lauf
+    // (rad, vorher 1,0); Sprint: Neigung bei voller Geschwindigkeit und beim Antritt (rad; vorher immer 0,44) und
+    // Beschleunigung, ab der die volle Antrittsneigung gilt (m/s²); Atmen: Hub von Brust und Schultern (m, Spitze zu Spitze) und Atemzüge je Sekunde in
+    // Ruhe; Blinzeln: Abstand (s) und Dauer eines Lidschlags (s); auf „einfach“ ohne Blinzeln
+    bewegung: {
+      becken: [0.05, 0.085, 0.02], schultern: [0.04, 0.09, 0.04],
+      ellbogenLauf: 1.25,
+      sprintNeigungVoll: 0.3, antrittNeigung: 0.5, antrittBeschl: 4,
+      atemHub: 0.014, atemRate: 0.25,
+      blinzelnSek: [3, 6], lidschlagSek: 0.13,
+    },
   },
 };
