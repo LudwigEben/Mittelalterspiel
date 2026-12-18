@@ -8,6 +8,7 @@
 // Geräusche: Ring, Riegel (Holz), Knarren und Zufallen (Aufnahmen des Spiels, sonst prozedural; siehe ton.js).
 // Zweck: Die Tür ist der Übergang zwischen draußen und drinnen; sie hält Licht und Lärm im Haus, solange sie zu ist.
 import * as THREE from 'three';
+import { hyp } from './mathe.js';
 
 const weich = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const aus = (t) => { t = Math.max(0, Math.min(1, t)); return 1 - (1 - t) * (1 - t); };
@@ -56,7 +57,7 @@ export function erzeugeTuer({ K, haus, C, ton, melde }) {
     // Ohne Zutun fällt die offene Tür zu, wenn niemand im Durchgang steht und die Figur weit genug weg ist
     if (o.wert > 0.95 && !z.frei && !z.belegt) {
       const l = haus.lokal(f.pos.x, f.pos.z), imGang = Math.abs(l.x - (M.angel + M.breite / 2)) < 0.95 && l.z > M.dz - 1.35 && l.z < haus.masse.Th + 0.9;
-      const fern = Math.hypot(l.x - (M.angel + M.breite / 2), l.z - M.dz) > C.zuAb;
+      const fern = hyp(l.x - (M.angel + M.breite / 2), l.z - M.dz) > C.zuAb;
       z.zuUhr = !imGang && fern ? z.zuUhr + dt : 0;
       if (z.zuUhr > C.zuNachSek) { z.zuUhr = 0; schwinge(0, C.zuDauer); ton.spiele('knarren', punkt(), 0.35); }
     } else z.zuUhr = 0;
@@ -75,6 +76,7 @@ export function erzeugeTuer({ K, haus, C, ton, melde }) {
   const zielInnen = { art: 'gasthaus-tuer', id: 'gasthaus-tuer-innen', seite: 'innen', x: zI.x, y: haus.y0, z: zI.z, r: 1.5, vorrang: 0.25, offen: false };
   const A = C.anker;
   K.interaktion.registriere('gasthaus-tuer', {
+    symbol: 'tuer',          // (Symbol des Aktionsknopfs seit Etappe M1; ältere Stände übergehen es)
     text(t) {
       if (z.belegt || z.frei) return null;
       if (t.seite === 'aussen') return o.wert < 0.05 ? 'Tür öffnen' : null;

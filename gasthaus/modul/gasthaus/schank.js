@@ -7,6 +7,7 @@
 // Zweck: Ein Getränk bestellen und trinken ist die kleine Belohnung des Gasthauses; Essen hilft beim Erholen.
 import * as THREE from 'three';
 import { hebeEllbogen } from './figuren.js';
+import { hyp } from './mathe.js';
 
 const weich = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -95,22 +96,45 @@ export function erzeugeSchank({ K, haus, D, C, dinge, ablaeufe, ton, WAREN, HAND
     melde('bezahlt', { ware: o.art, preis: o.preis, rest: pf() });
     // wie beim Handel im Dorf (Erweiterung „auftraege“): Ereignis „handel“
     K.ereignisse.melde('handel', { art: 'kauf', sache: o.art, preis: o.preis, wer: 'wirt' });
-    z.auftrag = ablaeufe.bestelle(o.art, (ding, speise) => { z.bereit = { ware: o.art, w, ding, speise }; z.auftrag = null; melde('serviert', { ware: o.art }); });
+    gibAuf(o.art, o.preis);
+  }
+  // Bestellung an Wirt bzw. Magd weitergeben (auch nach dem Laden eines Spielstands, dann ohne zu bezahlen)
+  function gibAuf(ware, preis = 0) {
+    const w = WAREN[ware];
+    const a = ablaeufe.bestelle(ware, (ding, speise) => {
+      // (verworfen, etwa durch Laden oder neues Spiel: Das Gefäß kommt gleich wieder an seinen Platz)
+      if (a.verworfen) { if (ding) ablaeufe.raeumeSofort(ding); return; }
+      z.auftrag = null;
+      // (kein Gefäß frei: Das Geld kommt zurück)
+      if (!ding) { if (preis) { zahle(-preis); meldung(`Der Wirt hat kein Gefäß frei und gibt ${pfText(preis)} zurück.`); } return; }
+      z.bereit = { ware, w, ding, speise }; melde('serviert', { ware });
+    });
+    z.auftrag = a;
   }
 
   // --- Ziel am Schanktisch und Ablauf ---
   const stand = haus.welt(O.gastStand.x, O.gastStand.z);
   const ziel = { art: 'gasthaus-schank', id: 'gasthaus-schank', x: stand.x, y: haus.y0, z: stand.z, r: 1.35, vorrang: 0.35 };
-  // Hand der Spielfigur (rechts) als Halter für Dinge
-  const halter = { welt: (aus) => K.figur.hand.getWorldPosition(aus), gier: () => f.gier, seite: 1, spieler: true };
+  // Hand der Spielfigur (rechts) als Halter für Dinge. Haltepunkt ist das Ende des Unterarms, auf das die Armrechnung
+  // des Spiels die Hand stellt (0,165 × Körpergröße unter dem Ellbogen, src/figur/beine.js). K.figur.hand liegt seit
+  // Etappe M3 in der Mitte der Faust, gut 2 cm daneben; die Gefäße sind auf den Endpunkt und die offene Hand abgestimmt.
+  const handPunkt = (aus) => { const F = K.figur, e = F.armRechts.ellbogen; e.updateWorldMatrix(true, false); return e.localToWorld(aus.set(0, -0.165 * F.masse.groesse, 0)); };
+  const halter = { welt: handPunkt, gier: () => f.gier, seite: 1, spieler: true };
   const mund = (aus) => { const H = K.figur.masse.groesse; return K.figur.kopf.localToWorld(aus.set(0, -0.031 * H, 0.06 * H)); };
   const vh = V(), vm = V(), vz = V();
+  // Gegenstand der Tasche in der rechten Hand (Erweiterung „tasche“ des Spiels, seit Etappe M1): Für die Dauer des
+  // Ablaufs steckt die Figur ihn weg (wie beim Trinken am Wasser) und nimmt ihn danach wieder in die Hand.
+  const tasche = () => (K.erweiterungen && K.erweiterungen.tasche && K.erweiterungen.tasche.zustand) || null;
+  function handFrei(d) { const t = tasche(); if (t && t.hand) { d.handVorher = t.hand; t.hand = null; } }
+  function handZurueck(d) { const t = tasche(); if (t && d && d.handVorher && !t.hand) t.hand = d.handVorher; }
   K.interaktion.registriere('gasthaus-schank', {
     text() {
       if (z.bereit) return z.bereit.w.art === 'trank' ? `${z.bereit.w.name} trinken` : `${z.bereit.w.name} essen`;
       if (z.auftrag) return null;
       return 'Bestellen';
     },
+    // Symbol des Aktionsknopfs (seit Etappe M1; ältere Stände übergehen es)
+    symbol: () => (z.bereit ? (z.bereit.w.art === 'trank' ? 'becher' : 'essen') : 'sprechen'),
     anker() { const w = haus.welt(O.gastStand.x, O.gastStand.z); return { x: w.x, z: w.z, gier: O.gastStand.gier + haus.dreh }; },
     ablauf(c) {
       const S = c.pose, r = c.rechts(), d = c.daten;
@@ -118,6 +142,7 @@ export function erzeugeSchank({ K, haus, D, C, dinge, ablaeufe, ton, WAREN, HAND
       const kante = (i, k) => { const s = c.seite(i), w = haus.punkt(O.gastStand.x - s * 0.2, D.schanktisch.h + 0.025, D.schanktisch.z + D.schanktisch.t / 2 - 0.06); S.hand[i].copy(w); S.handGewicht[i] = k; };
       if (c.phase === 'beginn') {
         d.modus = z.bereit ? (z.bereit.w.gefaess === 'schale' ? 'loeffeln' : z.bereit.w.art === 'trank' ? 'trinken' : 'beissen') : 'bestellen';
+        handFrei(d);
         if (d.modus === 'bestellen') { oeffne(); melde('amSchank', {}); }
         c.weiter(d.modus === 'bestellen' ? 'waehlt' : 'greifen');
         return false;
@@ -127,12 +152,16 @@ export function erzeugeSchank({ K, haus, D, C, dinge, ablaeufe, ton, WAREN, HAND
         for (let i = 0; i < 2; i++) kante(i, k * 0.85);
         S.neigung = 0.12 * k;
         // fertig, wenn gewählt; abbrechen mit dem Stick oder nach langer Zeit
-        if (!z.offen || c.t > 40 || (c.t > 0.6 && Math.hypot(c.stick.x, c.stick.y) > 0.5)) { if (z.offen) { schliesse(); } return true; }
+        if (!z.offen || c.t > 40 || (c.t > 0.6 && hyp(c.stick.x, c.stick.y) > 0.5)) { if (z.offen) { schliesse(); } return true; }
         return false;
       }
       return iss(c, S, r, d);
     },
-    ende() { if (z.offen) schliesse(); },
+    ende(c, abgebrochen) {
+      if (z.offen) schliesse();
+      if (abgebrochen) legeZurueck(c.daten || {}, c.phase);
+      handZurueck(c.daten);
+    },
   });
   K.interaktion.fuegeZielHinzu(ziel);
 
@@ -285,15 +314,63 @@ export function erzeugeSchank({ K, haus, D, C, dinge, ablaeufe, ton, WAREN, HAND
     }
   }
 
+  // Abgebrochen (das Spiel bricht Abläufe etwa beim Laden ab): Was die Figur in der Hand hat, kommt an seinen Platz.
+  // War schon fast alles getrunken bzw. gegessen, gilt es als verzehrt.
+  function legeZurueck(d, phase) {
+    const b = z.bereit;
+    z.ellbogenSoll = 0;
+    if (!b || !d.modus || d.modus === 'bestellen') return;
+    const spaet = phase === 'absetzen' || phase === 'los' || phase === 'zurueck';
+    if (d.modus === 'trinken') {
+      if (spaet || b.ding.fuell < 0.05) { if (b.ding.lage === 'hand') dinge.setzeFrei(b.ding, O.ausgabe, f.gier - haus.dreh); fertig(b); return; }
+      if (b.ding.lage === 'hand') dinge.setzeFrei(b.ding, O.ausgabe, f.gier - haus.dreh);
+    } else if (d.modus === 'beissen') {
+      const s = b.speise;
+      if (spaet || (d.nr || 0) >= (b.w.bissen || 2)) { dinge.zeige(s, false); s.netz.scale.setScalar(1); fertig(b); return; }
+      if (s.lage === 'hand') { s.kipp = 0; dinge.legeAuf(s, b.ding, [0.0, 0.016, 0.0], 0.3); }
+    } else if (d.modus === 'loeffeln') {
+      const l = b.speise;
+      if (l.lage === 'hand') { l.kipp = 0; l.dreh = 0; dinge.legeAuf(l, b.ding, [0.035, 0.03, 0.0], 0.5); l.auf.kipp = -0.35; }
+      if (spaet || (d.nr || 0) >= (b.w.loeffel || 3)) { b.ding.fuell = 0; fertig(b); }
+    }
+  }
+
   // Nach der Haltung der Figur (Interaktion und Arme sind gestellt): Ellbogen anheben, solange sie trinkt oder isst
   function nachPose(dt) {
     const aktiv = K.interaktion.zustand.ablauf === 'gasthaus-schank';
     if (!aktiv) z.ellbogenSoll = 0;
     z.ellbogen += (z.ellbogenSoll - z.ellbogen) * Math.min(1, dt * 5);
-    if (z.ellbogen > 0.01 && aktiv && K.figur) { const a = K.figur.armRechts; hebeEllbogen(a.schulter, a.ellbogen, K.figur.hand, z.ellbogen); }
+    if (z.ellbogen > 0.01 && aktiv && K.figur) { const a = K.figur.armRechts; hebeEllbogen(a.schulter, a.ellbogen, handPunkt, z.ellbogen); }
   }
+
+  // --- Spielstand: eine bezahlte, noch nicht verzehrte Bestellung und die eigene Börse (nur ohne „auftraege“) ---
+  // Eigene Bestellungen verwerfen (Laden, neues Spiel): offene Aufträge streichen, Gefäße sofort an ihren Platz
+  function verwerfe() {
+    if (z.offen) schliesse();
+    if (z.auftrag) { z.auftrag.verworfen = true; ablaeufe.streiche(z.auftrag); z.auftrag = null; }
+    if (z.bereit) { const b = z.bereit; z.bereit = null; if (b.ding) ablaeufe.raeumeSofort(b.ding); }
+    z.ellbogen = z.ellbogenSoll = 0;
+  }
+  function lies() {
+    const ware = z.bereit ? z.bereit.ware : z.auftrag ? z.auftrag.ware : null;
+    return { ware, pf: z.pf };
+  }
+  // Eine gespeicherte Bestellung steht nach dem Laden gleich auf dem Schanktisch (ohne erneut zu bezahlen); fehlt ein
+  // freies Gefäß, bedient der Wirt sie wie gewohnt
+  function wende(d) {
+    verwerfe();
+    z.pf = Number.isFinite(Number(d.pf)) && d.pf !== null ? Math.max(0, Math.round(Number(d.pf))) : C.eigenePfennige;
+    const ware = typeof d.ware === 'string' && WAREN[d.ware] ? d.ware : null;
+    if (!ware) return;
+    const w = WAREN[ware];
+    const sofort = ablaeufe.stelleBereit(ware);
+    if (sofort) z.bereit = { ware, w, ding: sofort.ding, speise: sofort.speise };
+    else gibAuf(ware);
+  }
+  function neu() { verwerfe(); z.pf = C.eigenePfennige; z.getrunken = 0; z.gegessen = 0; z.zuletzt = null; }
+
   return {
-    ziel, waehle, oeffne, schliesse, nachPose,
+    ziel, waehle, oeffne, schliesse, nachPose, lies, wende, neu, verwerfe,
     get zustand() { return { pf: pf(), offen: z.offen, auftrag: z.auftrag ? { ware: z.auftrag.ware, zustand: z.auftrag.zustand } : null, bereit: z.bereit ? z.bereit.ware : null, getrunken: z.getrunken, gegessen: z.gegessen }; },
     // Für Tests: Lage von Hand, Gefäß und Mund der Figur
     messe() {

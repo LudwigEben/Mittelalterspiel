@@ -5,6 +5,7 @@ export default {
   gasthaus: {
     aktivRadius: 90,        // m um das Haus: nur hier werden Feuer, Rauch, Licht und Leute berechnet
     innenSicht: 32,         // m, bis hierhin sind Innenraum und Leute sichtbar (Kamera)
+    naheWeite: 14,          // m um das Haus: Ereignis „gasthaus“ (art: nahe), etwa für den Kodex-Eintrag zum Hauszeichen
     // Einzelheiten im Innenraum (Binsen auf dem Boden, Geschirr, Vorräte, Kräuter): 0 = aus
     feinheiten: { einfach: 0, niedrig: 1, mittel: 1, hoch: 1 },
     leute: { einfach: 4, niedrig: 5, mittel: 6, hoch: 6 },   // so viele Leute sind im Gastraum
@@ -34,6 +35,7 @@ export default {
     // [x, z, Blickrichtung] in Gebäudekoordinaten (außen; innen zum Öffnen; innen zum Schließen)
     tuer: {
       winkel: 1.62, ringWinkel: 0.8, riegelHub: 0.2,
+      durchgang: 0.9,        // m, freier Durchgang für die Kollision (wie die Haustüren des Weilers: Das Pferd passt nicht hindurch)
       anstoss: { aussen: 0.15, innen: 0.35, zu: 0.74 },
       dauer: { greifen: 0.32, heben: 0.3, bewegen: 0.6, schieben: 0.6, los: 0.28 },
       aufDauer: 1.0, zuDauer: 1.4, zuAb: 1.4, zuNachSek: 1.2,

@@ -1,11 +1,13 @@
-// Gasthaus (Nebenzweig gasthaus, Etappen G1 und G2): ein Dorfgasthaus um 1200 am Rand des Weilers, als Erweiterung nach
-// experiment/notizen/erweiterungen.md. Baut Haus, Innenraum und Leute (src/gasthaus/), hängt das Herdfeuer in die
+// Gasthaus (Nebenzweig gasthaus, Etappen G1 bis G3): ein Dorfgasthaus um 1200 am Rand des Weilers, als Erweiterung
+// nach experiment/notizen/erweiterungen.md. Baut Haus, Innenraum und Leute (src/gasthaus/), hängt das Herdfeuer in die
 // Feuer des Dorfs (Licht, Flackern, Wärme), lässt Rauch aus Herd und Giebeln steigen, zeigt bei Tag Licht durch die
 // Scheiben aus Horn und bei Nacht Schein aus Fenstern, Ritzen und Giebel.
-// G2: Tür mit Zugring und Fallriegel (tuer.js), Bestellen, Bezahlen, Trinken und Essen am Schanktisch (schank.js),
-// Abläufe von Wirt, Magd und Gästen (leute.js, ablaeufe.js) mit beweglichen Gefäßen (dinge.js), Funken über dem Herd,
-// Geräusche (ton.js) und Ereignisse „gasthaus“ (art: betreten, verlassen, amSchank, bestellt, bezahlt, serviert,
-// getrunken, gegessen, tuer).
+// Tür mit Zugring und Fallriegel (tuer.js), Bestellen, Bezahlen, Trinken und Essen am Schanktisch (schank.js), Abläufe
+// von Wirt, Magd und Gästen (leute.js, ablaeufe.js) mit beweglichen Gefäßen (dinge.js), Funken über dem Herd,
+// Geräusche (ton.js). Ereignisse „gasthaus“ (art: nahe, betreten, verlassen, obergeschoss, amSchank, bestellt,
+// bezahlt, serviert, getrunken, gegessen, sitzt, tuer), dazu „handel“ beim Bezahlen.
+// G3: Spielstand (Tür, bezahlte Bestellung), „drinnen“ über K.dorf.registriereInnen (Diff in EINBAU.md), die Figur
+// geht nicht durch die Leute, Kodex-Einträge über die Ereignisse.
 // Daten: src/daten/gasthaus*.js; Stellschrauben: src/config/gasthaus.js (Abschnitt „gasthaus“).
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
@@ -23,6 +25,7 @@ import { erzeugeAblaeufe } from '../gasthaus/ablaeufe.js';
 import { erzeugeTuer } from '../gasthaus/tuer.js';
 import { erzeugeSchank } from '../gasthaus/schank.js';
 import { erzeugeGasthausTon } from '../gasthaus/ton.js';
+import { hyp } from '../gasthaus/mathe.js';
 
 // (vor dem Einbau steht der Abschnitt nicht in src/config/: dann aus der eigenen Datei)
 if (!CONFIG.gasthaus) CONFIG.gasthaus = FRAGMENT.gasthaus;
@@ -104,7 +107,9 @@ export default {
     const ton = erzeugeGasthausTon({ K, C: C.ton });
     let spielerDrin = false, spielerOben = false;
     const spieler = () => ({ pos: K.f.pos, drin: spielerDrin });
-    const bewegung = leute ? erzeugeBewegung({ K, haus, leute, dinge, C: C.gehen }) : null;
+    // (Sprechblasen nur, wenn man die Leute sieht: Figur im Gastraum oder Blick durch die offene Tür)
+    const hoerbar = () => (spielerDrin && !spielerOben) || (!spielerDrin && sicht);
+    const bewegung = leute ? erzeugeBewegung({ K, haus, leute, dinge, C: C.gehen, hoerbar }) : null;
     const ablaeufe = bewegung ? erzeugeAblaeufe({ K, haus, D, B: bewegung, dinge, material: leuteMaterial(), ton, SAETZE, WAREN, melde, spieler }) : null;
     const tuer = K.interaktion ? erzeugeTuer({ K, haus, C: C.tuer, ton, melde }) : null;
     const schank = K.interaktion && ablaeufe ? erzeugeSchank({ K, haus, D, C: C.schank, dinge, ablaeufe, ton, WAREN, HANDEL: WIRT_HANDEL, SAETZE, melde }) : null;
@@ -123,6 +128,17 @@ export default {
       const id = d.ziel && String(d.ziel.id || '');
       if (d.art === 'sitz' && id.startsWith('gasthaus-sitz') && d.phase === 'start') { ton.spiele('knarren', { x: d.ziel.sx, y: d.ziel.sy, z: d.ziel.sz }, 0.28, 0.5, 1.15); melde('sitzt', { platz: id }); }
     });
+    // „Drinnen“ für das Spiel: kein Regen, Schnee und Wind im Haus, gedämpfte Geräusche, Ortswechsel (Ereignis „ort“
+    // mit haus: 'gasthaus'), Tiere bleiben draußen, kein Lagerfeuer im Haus. Das Haus meldet sich dafür bei
+    // K.dorf.innen an (Einhängestelle registriereInnen, ein Diff in EINBAU.md). Fehlt sie, zählt der Gastraum für
+    // das Spiel als draußen; das Gasthaus selbst funktioniert trotzdem.
+    const INNEN = { id: 'gasthaus', name: 'Gasthaus', begehbar: true, gasthaus: true };
+    const innenPruefung = (x, z) => {
+      const l = haus.lokal(x, z), M = haus.masse;
+      return Math.abs(l.x) < M.Bh - M.W + 0.04 && Math.abs(l.z) < M.Th - M.W + 0.04 ? INNEN : null;
+    };
+    const innenAngemeldet = !!(K.dorf && typeof K.dorf.registriereInnen === 'function');
+    if (innenAngemeldet) K.dorf.registriereInnen(innenPruefung);
     // Ohne die Feuer des Dorfs (Vorschau): eigenes Licht für den Herd, gleiche Werte wie ein Dorffeuer
     const eigenesFeuer = !(K.dorf && K.dorf.feuer);
     const FD = K.CONFIG.dorf.feuer;
@@ -170,7 +186,7 @@ export default {
       uhr += dt;
       karte();
       const kam = K.kam ? K.kam.kamera.position : kamPos;
-      const ab = Math.hypot(kam.x - haus.mitte.x, kam.z - haus.mitte.z);
+      const ab = hyp(kam.x - haus.mitte.x, kam.z - haus.mitte.z);
       const warNah = nah;
       nah = ab < C.aktivRadius;
       // Das Innere wird nur gezeichnet, wenn man es sehen kann: Kamera im Haus oder Tür offen und Kamera nahe davor
@@ -270,22 +286,46 @@ export default {
     }
 
     // Schritt der Simulation (nach Bewegung und Interaktion der Figur): Tür, Leute, Dinge, Ein- und Austreten
+    let spielerNahe = false;
+    const stossRadius = ((K.CONFIG.bewohner && K.CONFIG.bewohner.radius) || 0.3) + ((K.CONFIG.figur && K.CONFIG.figur.radius) || 0.28) - 0.08;
+    const reitet = () => !!(K.reiten && K.reiten.zustand && K.reiten.zustand.zustand === 'reitet');
     function schritt(dt) {
       const l = haus.lokal(K.f.pos.x, K.f.pos.z), M = haus.masse;
       const drin = Math.abs(l.x) < M.Bh - M.W + 0.02 && Math.abs(l.z) < M.Th - M.W + 0.06 && K.f.pos.y > haus.y0 - 0.5 && K.f.pos.y < haus.y0 + M.FIRST;
       if (drin !== spielerDrin) { spielerDrin = drin; melde(drin ? 'betreten' : 'verlassen', {}); if (drin && ablaeufe) ablaeufe.gruesse(); }
       const oben = drin && K.f.pos.y - haus.y0 > M.EGH - 0.4;
       if (oben !== spielerOben) { spielerOben = oben; if (oben) melde('obergeschoss', {}); }
+      // In der Nähe des Hauses (Hauszeichen in Sicht): Ereignis „nahe“ beim Herankommen
+      const naheJetzt = hyp(K.f.pos.x - haus.mitte.x, K.f.pos.z - haus.mitte.z) < C.naheWeite;
+      if (naheJetzt !== spielerNahe) { spielerNahe = naheJetzt; if (naheJetzt) melde('nahe', {}); }
       if (tuer) tuer.aktualisiere(dt, K.f);
       if (bewegung) bewegung.aktualisiere(dt, nah || spielerDrin);
+      // Die Figur geht nicht durch Wirt, Magd und Gäste (nicht während eines Ablaufs: Dort führt die Interaktion)
+      if (bewegung && spielerDrin && !(K.interaktion && K.interaktion.aktiv) && !reitet()) bewegung.stosse(K.f.pos, K.f.pos.y, stossRadius, K.physik);
       if (schank) schank.nachPose(dt);
       dinge.aktualisiere();
     }
 
+    // Spielstand: Tür offen oder zu; eine bezahlte, noch nicht verzehrte Bestellung (sie steht nach dem Laden auf dem
+    // Schanktisch); die eigene Börse (nur ohne die Erweiterung „auftraege“). Wirt, Magd und Gäste werden wie die
+    // Dorfbewohner nicht gespeichert.
+    function lies() {
+      return { v: 1, tuer: tuer && haus.tuer.wert > 0.5 ? 1 : 0, ...(schank ? schank.lies() : {}) };
+    }
+    function wendeStand(d) {
+      const s = d && typeof d === 'object' ? d : {};
+      if (tuer) tuer.setze(s.tuer === 1 ? 1 : 0);
+      if (schank) schank.wende(s);
+    }
+    function neu() {
+      if (tuer) tuer.setze(0);
+      if (schank) schank.neu();
+    }
+
     return {
-      haus, leute, herdFeuer, lampe, dinge, bewegung, ablaeufe, tuer, schank, ton, herdLicht,
+      haus, daten: D, leute, herdFeuer, lampe, dinge, bewegung, ablaeufe, tuer, schank, ton, herdLicht, innen: INNEN, innenPruefung, innenAngemeldet,
       qualitaet(q, name) { wende(name); },
-      schritt, bild,
+      schritt, bild, lies, wende: wendeStand, neu,
       get zustand() {
         const z = { nah, sicht, drin: spielerDrin, oben: spielerOben, nacht: +nacht.toFixed(3), anpassung: +anpassung.toFixed(3), stufe: { ...stufe }, dreiecke: {}, leute: leute ? leute.anzahl : 0, imDorf,
           tuer: tuer ? tuer.zustand : null, schank: schank ? schank.zustand : null, personen: bewegung ? bewegung.zustand : null, ton: ton.zustand };

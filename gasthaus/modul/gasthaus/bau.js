@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { belege, vierecke } from '../dorf/flaechen.js';
 import * as F from './formen.js';
+import { hyp } from './mathe.js';
 
 const P = Math.PI;
 export const FARBE = {
@@ -135,7 +136,8 @@ export function baueGasthaus({ D, C, physik, gelaende, mitte, material }) {
     const tueren = oeffnungen.filter((f) => f.tuer).sort((p, q) => p.von - q.von);
     let a = u0;
     const stueck = (p, q, y1, y2, decke = false) => (quer(seite) ? koerper((p + q) / 2, c, (q - p) / 2, hd, y1, y2, decke) : koerper(c, (p + q) / 2, hd, (q - p) / 2, y1, y2, decke));
-    for (const f of tueren) { stueck(a, f.von, ya, yb); stueck(f.von, f.bis, f.oben, yb, true); a = f.bis; }
+    // (Tür: an der Angelseite um „eng“ schmaler, dort steht das geöffnete Blatt; so passt das Pferd nicht hindurch)
+    for (const f of tueren) { const v = f.von + (f.eng || 0); stueck(a, v, ya, yb); stueck(v, f.bis, f.oben, yb, true); a = f.bis; }
     stueck(a, u1, ya, yb);
   }
 
@@ -144,7 +146,7 @@ export function baueGasthaus({ D, C, physik, gelaende, mitte, material }) {
   const FE = { 0: { unten: 1.0, oben: 1.75, breite: 0.6 }, 1: { unten: EGH + 1.0, oben: EGH + 1.72, breite: 0.6 } };
   for (const f of D.fenster) { const m = FE[f.stock]; oeff[f.stock][f.seite].push({ von: f.pos - m.breite / 2, bis: f.pos + m.breite / 2, unten: m.unten, oben: m.oben, fenster: f }); }
   const TU = D.tuer;
-  oeff[0].vorn.push({ von: TU.x - TU.breite / 2, bis: TU.x + TU.breite / 2, unten: 0, oben: TU.hoehe, tuer: true });
+  oeff[0].vorn.push({ von: TU.x - TU.breite / 2, bis: TU.x + TU.breite / 2, unten: 0, oben: TU.hoehe, tuer: true, eng: Math.max(0, TU.breite - ((C.tuer && C.tuer.durchgang) || TU.breite)) });
   const spanne = (s, stock) => (quer(s) ? [-Bh, Bh] : stock ? [-Th + OGW, Th - OGW] : [-Th + W, Th - W]);
 
   // --- Erdgeschoss: Bruchstein (außen bis zum Fundament), innen Kalkputz als eigene Haut ---
@@ -270,7 +272,7 @@ export function baueGasthaus({ D, C, physik, gelaende, mitte, material }) {
   {
     const y = EGH, r = RL;
     for (const [x0, z0, x1, z1] of [[r.x0, r.z0, r.x1, r.z0], [r.x0, r.z1, r.x1, r.z1], [r.x0, r.z0, r.x0, r.z1], [r.x1, r.z0, r.x1, r.z1]]) {
-      const l = Math.hypot(x1 - x0, z1 - z0), lx = Math.abs(x1 - x0) > 0.01;
+      const l = hyp(x1 - x0, z1 - z0), lx = Math.abs(x1 - x0) > 0.01;
       teil(innen, lx ? F.box(l + 0.08, 0.62, 0.04, (x0 + x1) / 2, y + 0.31, z0) : F.box(0.04, 0.62, l + 0.08, x0, y + 0.31, (z0 + z1) / 2), 'bohlen', 0.75, lx ? { quer: true } : {});
       koerper((x0 + x1) / 2, (z0 + z1) / 2, lx ? l / 2 + 0.04 : 0.04, lx ? 0.04 : l / 2 + 0.04, y, y + 0.66);
     }

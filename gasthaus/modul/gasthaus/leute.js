@@ -8,6 +8,7 @@
 // den Händen (dinge.js). Sprechblasen über K.bewohner.sage wie bei den Dorfbewohnern.
 import * as THREE from 'three';
 import { hebeEllbogen } from './figuren.js';
+import { hyp } from './mathe.js';
 
 const P = Math.PI;
 const weich = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
@@ -16,8 +17,10 @@ const winkelDiff = (a, b) => { let d = (b - a) % (2 * P); if (d > P) d -= 2 * P;
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // K: Kontext; haus: baueGasthaus; leute: erzeugeLeute (figuren.js); dinge: erzeugeDinge; C: CONFIG.gasthaus.leute
-export function erzeugeBewegung({ K, haus, leute, dinge, C }) {
-  const personen = new Map();
+// hoerbar(): Kann die Spielfigur die Leute sehen und hören? Sonst erscheinen keine Sprechblasen (sie stünden sonst
+// durch die Mauer hindurch im Bild).
+export function erzeugeBewegung({ K, haus, leute, dinge, C, hoerbar = () => true }) {
+  const personen = new Map(), blasen = new Set();
   const V = () => new THREE.Vector3();
   const wv = V(), wv2 = V(), kopfW = V(), quat = new THREE.Quaternion();
 
@@ -44,7 +47,7 @@ export function erzeugeBewegung({ K, haus, leute, dinge, C }) {
       haendeRuhe: d.haende, halten: [null, null], spricht: 0, lacht: 0, atem: Math.random() * 6, fehlweite: [0, 0] };
     Object.assign(p, q);
     for (let i = 0; i < 2; i++) pose.hand[i].copy(ruhe(p, i));
-    personen.set(p.id, p);
+    personen.set(p.id, p); blasen.add(p.blase);
   }
   // Ruhelage einer Hand im Körperrahmen (i: 0 links, 1 rechts): hängend im Stehen, auf dem Oberschenkel im Sitzen
   function ruhe(p, i, aus = V()) {
@@ -110,7 +113,7 @@ export function erzeugeBewegung({ K, haus, leute, dinge, C }) {
   function* gehe(p, punkte, gierEnde = null, o = {}) {
     const tempo = (o.tempo || C.tempo) * p.s;
     for (const [px, pz] of punkte) {
-      let dx = px - p.pose.x, dz = pz - p.pose.z, d = Math.hypot(dx, dz);
+      let dx = px - p.pose.x, dz = pz - p.pose.z, d = hyp(dx, dz);
       if (d < 0.04) continue;
       // Erst zur Richtung drehen (im Stand, wenn der Winkel groß ist)
       const soll = Math.atan2(dx, dz);
@@ -123,7 +126,7 @@ export function erzeugeBewegung({ K, haus, leute, dinge, C }) {
         p.pose.neigung += (0.05 - p.pose.neigung) * (1 - Math.exp(-p.dt * 5));
         for (let i = 0; i < 2; i++) { handZiel(p, o.hand ? o.hand[i] : null, i, 1, zz); p.pose.hand[i].lerp(zz, 1 - Math.exp(-p.dt * 10)); }
         yield;
-        dx = px - p.pose.x; dz = pz - p.pose.z; d = Math.hypot(dx, dz);
+        dx = px - p.pose.x; dz = pz - p.pose.z; d = hyp(dx, dz);
       }
     }
     // auslaufen und zur Zielrichtung drehen
@@ -139,7 +142,7 @@ export function erzeugeBewegung({ K, haus, leute, dinge, C }) {
   function blicke(p, punkt) { p.blick = punkt; }
   function sprich(p, text, o = {}) {
     const B = K.bewohner;
-    if (!B || !B.sage || !text) return false;
+    if (!B || !B.sage || !text || !hoerbar()) return false;
     const sp = B.sprech;
     // Andere sprechen gerade (Dorfbewohner, Gespräch mit dem Spieler): Nebensätze warten
     if (!o.vorrang && sp && sp.rest > 0.3 && sp.bewohner && sp.bewohner !== p.blase) return false;
@@ -172,7 +175,7 @@ export function erzeugeBewegung({ K, haus, leute, dinge, C }) {
       const b = p.blick || p.blickAlt;
       p.blickAlt = b;
       m.kopf.getWorldPosition(kopfW);
-      const soll = winkelDiff(gw, Math.atan2(b.x - kopfW.x, b.z - kopfW.z)), neig = Math.atan2(kopfW.y + 0.1 - b.y, Math.hypot(b.x - kopfW.x, b.z - kopfW.z));
+      const soll = winkelDiff(gw, Math.atan2(b.x - kopfW.x, b.z - kopfW.z)), neig = Math.atan2(kopfW.y + 0.1 - b.y, hyp(b.x - kopfW.x, b.z - kopfW.z));
       kg = mische(kg, klemme(soll, -1.2, 1.2), p.blickGewicht);
       kn = mische(kn, klemme(neig, -0.5, 0.6) - ps.neigung * 0.6, p.blickGewicht);
     }
@@ -199,6 +202,9 @@ export function erzeugeBewegung({ K, haus, leute, dinge, C }) {
   function aktualisiere(dt, sichtbar) {
     // (erst die Zeit für alle, dann die Abläufe: Ein Ablauf darf mehrere Figuren führen, etwa die Gäste am Tisch)
     for (const p of personen.values()) { p.dt = dt; p.uhr += dt; }
+    // (Sprechblase einer Person ausblenden, sobald man sie nicht mehr sieht)
+    const sp = K.bewohner && K.bewohner.sprech;
+    if (sp && sp.bewohner && blasen.has(sp.bewohner) && !hoerbar()) { sp.bewohner = null; sp.rest = 0; }
     if (!sichtbar) return;
     for (const p of personen.values()) {
       if (!p.lauf) continue;
@@ -207,8 +213,21 @@ export function erzeugeBewegung({ K, haus, leute, dinge, C }) {
     for (const p of personen.values()) if (p.modell.wurzel.visible) zeichne(p, dt);
   }
 
+  // Die Spielfigur geht nicht durch die Leute: Steht sie in einer Person, wird sie hinausgeschoben (wie bei den
+  // Dorfbewohnern, K.bewohner.stosse), aber nicht in eine Wand (physik.blockiert). pos: Lage der Figur (wird geändert)
+  function stosse(pos, y, r, physik) {
+    if (Math.abs(y - haus.y0) > 1.2) return;            // (Obergeschoss: dort sind keine Leute)
+    for (const p of personen.values()) {
+      if (!p.modell.wurzel.visible) continue;
+      const w = haus.welt(p.pose.x, p.pose.z), dx = pos.x - w.x, dz = pos.z - w.z, d = hyp(dx, dz);
+      if (d >= r || d < 1e-4) continue;
+      const nx = pos.x + (dx / d) * (r - d), nz = pos.z + (dz / d) * (r - d);
+      if (!physik || !physik.blockiert(nx, nz, y, 0.1)) { pos.x = nx; pos.z = nz; }
+    }
+  }
+
   return {
-    personen, aktualisiere, zeichne, tu, gehe, warte, halte, blicke, sprich, ruhe, handHalter, raum, rel, zuGebaeude, zuKoerper, zuWelt, ausWelt,
+    personen, aktualisiere, zeichne, stosse, tu, gehe, warte, halte, blicke, sprich, ruhe, handHalter, raum, rel, zuGebaeude, zuKoerper, zuWelt, ausWelt,
     get zustand() {
       const z = {};
       for (const p of personen.values()) z[p.id] = { x: +p.pose.x.toFixed(2), z: +p.pose.z.toFixed(2), gier: +p.pose.gier.toFixed(2), geht: p.pose.geht > 0.3, schritt: p.schritt || null, teil: p.teil || null, fehler: p.fehler || null, fehlweite: p.fehlweite.map((x) => +x.toFixed(3)), halten: p.halten.map((d) => (d ? d.art : null)) };

@@ -10,6 +10,7 @@
 //  - Reisender am Schanktisch: trinken, mit dem Wirt reden, nachbestellen.
 // Zweck: Das Gasthaus wirkt belebt; die Abläufe zeigen, wie dort bestellt, ausgeschenkt und gegessen wird.
 import * as THREE from 'three';
+import { hyp } from './mathe.js';
 
 const P = Math.PI;
 const zufall = (a, b) => a + Math.random() * (b - a);
@@ -86,11 +87,11 @@ export function erzeugeAblaeufe({ K, haus, D, B, dinge, material, ton, SAETZE, W
   // Neigung des Oberkörpers, damit die Hand ein Ziel (Welt) erreicht: je weiter und tiefer, desto mehr
   function lehne(p, zielW) {
     // kleinste Neigung, bei der die Schulter nah genug am Ziel ist (Arm 0,535 m; Hüfte 0,92 m, Schulter 0,5 m darüber)
-    const l = haus.lokal(zielW.x, zielW.z), ab = Math.hypot(l.x - p.pose.x, l.z - p.pose.z), h = zielW.y - haus.y0, s = p.s;
+    const l = haus.lokal(zielW.x, zielW.z), ab = hyp(l.x - p.pose.x, l.z - p.pose.z), h = zielW.y - haus.y0, s = p.s;
     const huefte = p.pose.sitzt ? p.sitzH + 0.08 : 0.92 * s, reich = 0.5 * s;
     for (let n = 0; n <= 16; n++) {
       const a = n * 0.05, fwd = 0.5 * s * Math.sin(a), y = huefte + 0.5 * s * Math.cos(a);
-      if (Math.hypot(Math.max(0, ab - 0.08 - fwd), y - h) < reich) return Math.max(0.05, a);
+      if (hyp(Math.max(0, ab - 0.08 - fwd), y - h) < reich) return Math.max(0.05, a);
     }
     return p.pose.sitzt ? 0.5 : 0.8;
   }
@@ -146,7 +147,7 @@ export function erzeugeAblaeufe({ K, haus, D, B, dinge, material, ton, SAETZE, W
     if (d.fuell < 0.05) d.fuell = o.nachfuellen ? 0.7 : 0;
   }
   // Ist die Spielfigur nah und im Haus?
-  const nahSpieler = (p, weite) => { const s = spieler(); if (!s.drin) return false; const w = haus.welt(p.pose.x, p.pose.z); return Math.hypot(s.pos.x - w.x, s.pos.z - w.z) < weite; };
+  const nahSpieler = (p, weite) => { const s = spieler(); if (!s.drin) return false; const w = haus.welt(p.pose.x, p.pose.z); return hyp(s.pos.x - w.x, s.pos.z - w.z) < weite; };
   const spielerPunkt = () => { const s = spieler(); return V(s.pos.x, s.pos.y + 1.55, s.pos.z); };
 
   // --- Bestellungen ---
@@ -159,6 +160,58 @@ export function erzeugeAblaeufe({ K, haus, D, B, dinge, material, ton, SAETZE, W
     return a;
   }
   const beschaeftigt = () => auftraege.length > 0 || magdAuftraege.length > 0;
+  // Speise für das Brettchen: ein verborgenes Stück derselben Art wiederverwenden, sonst ein neues
+  const speisen = [];
+  function speiseFuer(ware) {
+    const art = ware === 'kaese' ? 'kaese' : ware === 'fisch' ? 'fisch' : 'brot';
+    let s = speisen.find((x) => x.art === art && !x.sichtbar && x.lage !== 'hand' && !x.auf);
+    if (!s) { s = dinge.neu(art, null, 0); speisen.push(s); }
+    s.netz.scale.setScalar(1); dinge.zeige(s, true);
+    return s;
+  }
+  // Auftrag streichen (Laden, neues Spiel): Wartet er noch, fällt er weg; sonst führt ihn die Person zu Ende und das
+  // Gefäß kommt danach sofort an seinen Platz (siehe schank.js)
+  function streiche(a) {
+    for (const l of [auftraege, magdAuftraege]) { const i = l.indexOf(a); if (i >= 0) l.splice(i, 1); }
+  }
+  // Gefäß sofort an seinen Platz (ohne Ablauf): Becher und Brett auf das Wandbrett, die Schale der Magd an den Herd
+  function raeumeSofort(d) {
+    const i = bereitstehend.findIndex((b) => b.d === d);
+    if (i >= 0) bereitstehend.splice(i, 1);
+    if (d.lage === 'hand') return;          // (hält eine Person es gerade, räumt sie es selbst ab)
+    for (const k of [...d.inhalt]) { dinge.loese(k); dinge.zeige(k, false); }
+    d.fuell = 0; d.kipp = 0; d.roll = 0;
+    if (d === magdSchale) {
+      dinge.setzeFrei(magdSchale, O.magdSchale, 0);
+      dinge.legeAuf(magdLoeffel, magdSchale, [0.035, 0.03, 0.0], 0.5); magdLoeffel.auf.kipp = -0.35; dinge.zeige(magdLoeffel, true);
+    } else if (d.heim) dinge.setzeFrei(d, d.heim, d.heimGier);
+    dinge.stelleFluessig(d);
+  }
+  // Gespeicherte Bestellung sofort bereitstellen (nach dem Laden): gefülltes Gefäß bzw. Brettchen mit Speise oder die
+  // Schale mit Eintopf auf den Schanktisch. Rückgabe { ding, speise } oder null (dann bedient der Wirt wie gewohnt).
+  function stelleBereit(ware) {
+    const w = WAREN[ware];
+    if (!w) return null;
+    // (leere Gefäße, die noch auf das Abräumen warten, gleich mit an ihren Platz)
+    for (const b of [...bereitstehend]) if (b.leer) raeumeSofort(b.d);
+    if (w.quelle === 'kessel') {
+      if (magdSchale.lage !== 'frei' || magd.halten.includes(magdSchale) || bereitstehend.some((b) => b.d === magdSchale)) return null;
+      dinge.setzeFrei(magdSchale, O.ausgabeMagd, 0);
+      dinge.setzeFarbe(magdSchale, FARBE.eintopf); magdSchale.fuell = 0.85; dinge.stelleFluessig(magdSchale);
+      dinge.loese(magdLoeffel);
+      dinge.legeAuf(magdLoeffel, magdSchale, [0.035, 0.03, 0.0], 0.5); magdLoeffel.auf.kipp = -0.35; dinge.zeige(magdLoeffel, true);
+      bereitstehend.push({ d: magdSchale, ware, speise: magdLoeffel, magd: true });
+      return { ding: magdSchale, speise: magdLoeffel };
+    }
+    const gef = nimmVomRegal(w.gefaess) || (w.gefaess === 'brett' ? null : nimmVomRegal('becher'));
+    if (!gef || bereitstehend.some((b) => !b.magd && !b.leer)) return null;
+    let speise = null;
+    if (gef.art === 'brett') { speise = speiseFuer(ware); dinge.legeAuf(speise, gef, [0.0, 0.016, 0.0], 0.3); }
+    else { dinge.setzeFarbe(gef, FARBE[ware] || FARBE.bier); gef.fuell = 0.85; }
+    dinge.setzeFrei(gef, O.ausgabe, 0);
+    bereitstehend.push({ d: gef, ware, speise });
+    return { ding: gef, speise };
+  }
 
   // ===================================================================== Wirt
   const WIRT_HAENDE = [B.rel(0.2, 1.03, 0.36), B.rel(-0.24, 1.035, 0.38)];
@@ -305,7 +358,7 @@ export function erzeugeAblaeufe({ K, haus, D, B, dinge, material, ton, SAETZE, W
     yield* nimm(p, hand, gef, { dauer: 0.7 });
     if (gef.art === 'brett') {
       // Brot, Käse oder Fisch auf das Brettchen legen (vom Laib bzw. aus dem Vorrat auf dem Brett)
-      const s = dinge.neu(a.ware === 'kaese' ? 'kaese' : a.ware === 'fisch' ? 'fisch' : 'brot', null, 0);
+      const s = speiseFuer(a.ware);
       dinge.legeAuf(s, gef, [0.0, 0.016, 0.0], 0.3);
       a.speise = s;
       yield* B.tu(p, 0.5, { hand: [null, B.rel(-0.05, 1.1, 0.34)] });
@@ -336,7 +389,7 @@ export function erzeugeAblaeufe({ K, haus, D, B, dinge, material, ton, SAETZE, W
   // Leeres Gefäß vom Schanktisch zurück auf das Wandbrett (sobald die Figur fort ist)
   function leerAufSchank() {
     const s = spieler(), a = haus.punkt(O.ausgabe.x, 1.0, O.ausgabe.z);
-    return bereitstehend.find((b) => b.leer && !b.magd && Math.hypot(s.pos.x - a.x, s.pos.z - a.z) > 1.6);
+    return bereitstehend.find((b) => b.leer && !b.magd && hyp(s.pos.x - a.x, s.pos.z - a.z) > 1.6);
   }
   function* raeumeAb(p, b) {
     bereitstehend.splice(bereitstehend.indexOf(b), 1);
@@ -631,7 +684,7 @@ export function erzeugeAblaeufe({ K, haus, D, B, dinge, material, ton, SAETZE, W
     for (;;) {
       if (magdAuftraege.length) { p.schritt = 'eintopf'; yield* eintopf(p, magdAuftraege.shift()); continue; }
       const leer = bereitstehend.find((b) => b.magd && b.leer);
-      if (leer && Math.hypot(spieler().pos.x - leer.d.netz.position.x, spieler().pos.z - leer.d.netz.position.z) > 1.6) { p.schritt = 'raeumt'; yield* magdRaeumt(p, leer); continue; }
+      if (leer && hyp(spieler().pos.x - leer.d.netz.position.x, spieler().pos.z - leer.d.netz.position.z) > 1.6) { p.schritt = 'raeumt'; yield* magdRaeumt(p, leer); continue; }
       runde++;
       if (magdKrug.ort.z > 0) { p.schritt = 'holt Krug'; yield* holeKrug(p); }
       else { p.schritt = 'bringt Krug'; yield* bringeKrug(p); }
@@ -649,7 +702,7 @@ export function erzeugeAblaeufe({ K, haus, D, B, dinge, material, ton, SAETZE, W
   magd.lauf = magdLauf(magd);
 
   return {
-    bestelle, beschaeftigt, wirt, magd, personen: per,
+    bestelle, beschaeftigt, streiche, raeumeSofort, stelleBereit, wirt, magd, personen: per,
     // Satz in der Sprechblase einer Person (Vorrang: Antworten an die Spielfigur)
     sage(p, text) { return B.sprich(p, text, { vorrang: true }); }, dinge: { regal, putzBecher, magdKrug, magdSchale, kelle, schlaegel, becherReisender, becherHerd, becher1, becher2, loeffel2, muenzen },
     // Die Figur ist eingetreten: Der Wirt nickt ihr zu

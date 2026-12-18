@@ -1,29 +1,24 @@
-// Kodex-Einträge zum Gasthaus (Nebenzweig gasthaus), im Aufbau von EINTRAEGE in src/daten/kodex.js. Beim Einbau
-// (Etappe G3) werden sie dort angehängt; bis dahin zeigt sie nur die Vorschau. Fundstellen (Nummern wie in
-// gasthaus/BERICHT-G1.md, Abschnitt „Netzfreigabe und Fundstellen“): [5] Kümin, Das Wirtshaus als sozialer Ort;
-// [11] Kümin, Essen und Trinken unterwegs (Wege und Geschichte 2013/1). Alles Übrige ist nicht an Quellen geprüft.
-// Auslöser: Ereignis „gasthaus“ dieses Moduls (art: betreten | bestellt | bezahlt | getrunken | gegessen | tuer |
-// sitzt) oder Nähe zum Haus. „nahe … geb: 'gasthaus'“ setzt den Einbau voraus (G3); die Vorschau prüft die Nähe selbst.
+// Kodex-Einträge zum Gasthaus (Nebenzweig gasthaus), im Aufbau von EINTRAEGE in src/daten/kodex.js; beim Einbau dort
+// angehängt (Diff in gasthaus/EINBAU.md). Im Spiel stehen nur Text und Quellenstatus; die Fundstellen stehen in
+// experiment/notizen/kodex-quellen.md (Abschnitt „Gasthaus“, ebenfalls als Diff in EINBAU.md).
+// Auslöser: Ereignis „gasthaus“ dieses Moduls (art: nahe | betreten | bestellt | bezahlt | getrunken | tuer).
 export const GASTHAUS_KODEX = [
   {
     id: 'gasthaus', titel: 'Das Gasthaus', rubrik: 'orte', status: 'erfunden',
     text: 'Unten Bruchstein, oben Fachwerk, ein Kranz über der Tür: Hier gibt es Bier, Brot und ein Strohlager für die Nacht. Das Haus ist erfunden. Wirtshäuser gab es seit dem hohen Mittelalter wieder, zuerst an größeren Orten und an den Straßen.',
     abweichung: 'Ein Gasthaus in einem so kleinen Weiler wäre selten. Es steht hier, damit es etwas zu bestellen gibt.',
     ausloeser: { art: 'ereignis', name: 'gasthaus', wenn: { art: 'betreten' } },
-    quellen: [11],
   },
   {
     id: 'hauszeichen', titel: 'Der Kranz über der Tür', rubrik: 'orte', status: 'rekonstruktion',
     text: 'Ein Kranz aus grünen Zweigen an einer Stange zeigt: Hier wird ausgeschenkt. Zweige, Kränze und Schilder als Zeichen der Wirtshäuser sind belegt; die Belege stammen vor allem aus späteren Jahrhunderten.',
-    ausloeser: { art: 'nahe', geb: 'gasthaus', r: 14 },
-    quellen: [11],
+    ausloeser: { art: 'ereignis', name: 'gasthaus', wenn: { art: 'nahe' } },
   },
   {
     id: 'schanktisch', titel: 'Der Schanktisch', rubrik: 'alltag', status: 'gesichert',
     text: 'Bretter auf drei Fässern, dahinter der Wirt. Eine feste Theke kennt diese Zeit nicht: Wirt oder Magd füllen Krüge und Becher am Fass und bringen sie an den Tisch.',
     abweichung: 'Der Schanktisch ist ein Zugeständnis an das Spiel: An ihm wird bestellt, bezahlt und getrunken.',
     ausloeser: { art: 'ereignis', name: 'gasthaus', wenn: { art: 'bestellt' } },
-    quellen: [5],
   },
   {
     id: 'getraenke', titel: 'Bier, Met und Wein', rubrik: 'alltag', status: 'ungeprueft',
@@ -35,7 +30,6 @@ export const GASTHAUS_KODEX = [
     text: 'Getrunken wird aus Bechern aus Ton oder Holz, ausgeschenkt aus Krügen. Gläser sind selten und kostbar; der Wirt holt sie nur für den Wein vom oberen Brett.',
     abweichung: 'Dass ein Dorfwirt um 1200 überhaupt Gläser besitzt, ist unwahrscheinlich. Hier sind es drei Becher aus grünlichem Waldglas.',
     ausloeser: { art: 'ereignis', name: 'gasthaus', wenn: { art: 'getrunken' } },
-    quellen: [5],
   },
   {
     id: 'preise', titel: 'Preise im Gasthaus', rubrik: 'regeln', status: 'erfunden',

@@ -152,13 +152,15 @@ export function erzeugeLeute(K, haus, daten) {
 // Ellbogen heben: den Arm um die Linie Schulter–Hand drehen (die Hand bleibt, wo sie ist). Beim Trinken und Essen steht
 // der Ellbogen dann seitlich ab, und die Finger liegen am Becher statt senkrecht vor dem Gesicht.
 const _S = new THREE.Vector3(), _H = new THREE.Vector3(), _A = new THREE.Vector3(), _E = new THREE.Vector3(), _q = new THREE.Quaternion();
-// schulter: Gruppe des Schultergelenks (Eltern: Rumpf bzw. Oberkörper), hand: Punkt am Ende des Unterarms (Object3D),
-// ellbogen: Gruppe des Ellbogens; winkel: wie weit (rad); der Ellbogen geht nach oben (das Vorzeichen wird gewählt)
+// schulter: Gruppe des Schultergelenks (Eltern: Rumpf bzw. Oberkörper), hand: Punkt am Ende des Unterarms (Object3D
+// oder Funktion (aus) → Weltpunkt), ellbogen: Gruppe des Ellbogens; winkel: wie weit (rad); der Ellbogen geht nach
+// oben (das Vorzeichen wird gewählt)
 export function hebeEllbogen(schulter, ellbogen, hand, winkel) {
   if (!winkel) return;
   const eltern = schulter.parent;
   eltern.updateMatrixWorld(true);
-  hand.getWorldPosition(_H); eltern.worldToLocal(_H);
+  if (typeof hand === 'function') hand(_H); else hand.getWorldPosition(_H);
+  eltern.worldToLocal(_H);
   _A.subVectors(_H, schulter.position);
   if (_A.lengthSq() < 1e-6) return;
   _A.normalize();

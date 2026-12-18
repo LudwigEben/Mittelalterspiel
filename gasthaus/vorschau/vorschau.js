@@ -26,7 +26,7 @@ import MEDIEN_KLANG from '../../src/daten/medien/klang.js';
 import gasthaus from '../modul/erweiterungen/gasthaus.js';
 import { GASTHAUS_KODEX } from '../modul/daten/gasthaus-kodex.js';
 import { BILDER, TOENE } from './medien.js';
-import NACHWEISE from '../nachweise/vorschau-eingebettet.json';
+import NACHWEISE from './nachweise-eingebettet.json';
 
 const P = Math.PI;
 const leinwand = document.getElementById('leinwand'), ui = document.getElementById('ui');
