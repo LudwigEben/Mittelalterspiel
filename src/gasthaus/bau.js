@@ -240,7 +240,8 @@ export function baueGasthaus({ D, C, physik, gelaende, mitte, material }) {
   }
 
   // --- Decke des Erdgeschosses: Balken (quer zur Tiefe), Wechsel an Luke und Rauchloch, Dielen ---
-  const LUKE = { x0: -Bh + OGW, x1: TR.x1, z0: TR.z - (TR.stufen - 1) * TR.auftritt, z1: TR.z - 2 * TR.auftritt };
+  // (Mega-Auftrag 4.1: Die Luke beginnt über der zweiten Stufe, damit der Kopf am Wechsel vorbeikommt)
+  const LUKE = { x0: -Bh + OGW, x1: TR.x1, z0: TR.z - (TR.stufen - 1) * TR.auftritt, z1: TR.z - TR.auftritt };
   const loecher = [LUKE, RL];
   const imLoch = (x, z0, z1) => loecher.find((l) => x > l.x0 - 0.1 && x < l.x1 + 0.1 && z1 > l.z0 && z0 < l.z1);
   for (let x = -Bh + W + 0.25; x < Bh - W - 0.1; x += 0.95) {
@@ -397,7 +398,8 @@ export function baueGasthaus({ D, C, physik, gelaende, mitte, material }) {
         const za = v * (Th - 0.05), ze = v * (Th + DA.traufe * 0.9);
         teil(aussen, stab(x, unter(za) + 0.02, za, x, unter(ze) + 0.02, ze, 0.1, 0.13), 'balken', 0.7, { geschuetzt: true });
       }
-      teil(innen, F.box(0.16, 0.2, T - 2 * OGW, x, YT - HO - 0.1, 0, 0, [1, 1, 4]), 'balken', 0.62);
+      // (Mega-Auftrag 4.1: Die Dachbalken liegen auf dem Rähm, nicht darunter: 2,3 m Kopffreiheit im Obergeschoss)
+      teil(innen, F.box(0.16, 0.2, T - 2 * OGW - 0.1, x, YT + 0.08, 0, 0, [1, 1, 4]), 'balken', 0.62);
       const yk = YT + HUB * 0.5, wk = breiteBei(yk);
       if (Math.round((x + Bh) / 0.95) % 2 === 0) teil(innen, F.box(0.1, 0.14, wk * 2 - 0.1, x, yk - 0.25, 0), 'balken', 0.6);
     }
@@ -646,8 +648,9 @@ export function baueGasthaus({ D, C, physik, gelaende, mitte, material }) {
     else if (m.art === 'faesser') { fass(innen, m.x, fy, m.z, { r: 0.25, h: 0.75 }); fass(innen, m.x + 0.05, fy, m.z + 0.62, { r: 0.22, h: 0.66 }); koerper(m.x, m.z + 0.3, 0.32, 0.62, fy, fy + 0.8); }
     else if (m.art === 'korb') { teil(fein, F.korb().translate(m.x, fy, m.z), 'flecht', 1.05, { eigen: [3, 0.6] }); teil(fein, F.korb().scale(0.85, 0.8, 0.85).translate(m.x + 0.48, fy, m.z + 0.1), 'flecht', 0.95, { eigen: [3, 0.6] }); }
     else if (m.art === 'stange') {
+      // (Mega-Auftrag 4.1: Die Stange reicht nur 20 cm über die Brüstung hinaus, nicht über die Gehfläche)
       const y = YT - 0.35;
-      teil(innen, F.walze(0.03, 0.03, RL.z1 - RL.z0 + 1.0, 0, 0, 0, 6).rotateX(P / 2).translate(m.x, y, m.z), 'balken', 0.5);
+      teil(innen, F.walze(0.03, 0.03, RL.z1 - RL.z0 + 0.4, 0, 0, 0, 6).rotateX(P / 2).translate(m.x, y, (RL.z0 + RL.z1) / 2), 'balken', 0.5);
       for (const [dz, art] of [[-0.55, 's'], [-0.3, 'w'], [-0.12, 'w'], [0.15, 's'], [0.42, 'w'], [0.58, 'w']]) {
         teil(fein, F.box(0.008, 0.12, 0.008, m.x, y - 0.06, m.z + dz), FARBE.leinen, 0.6);
         if (art === 's') teil(fein, F.schinken().translate(m.x, y - 0.1, m.z + dz), FARBE.schinken, 0.85);

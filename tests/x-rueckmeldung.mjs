@@ -1,11 +1,14 @@
 // Browsertest des Mega-Auftrags, Teil R (Korrekturen aus dem Spieltest vom 18.12.2026). Prüfungen mit Zahlen je
 // Teilschritt: R1 Steuerung und Kamera (Standards, Übernahme älterer Einstellungen, rückwärts, drehen, Rückschwenk
 // nach Bewegung am Stück, Wisch bricht ab, Zoom, Kamerakollision, Dämpfung); R2 Abstand der Stoffschichten je Lage und
-// Grafikstufe (tests/schichten.mjs), Schultern, Waffenrock mit Schlitzen, Mantel beim Reiten, Löffel.
+// Grafikstufe (tests/schichten.mjs), Schultern, Waffenrock mit Schlitzen, Mantel beim Reiten, Löffel; R3 Kopffreiheit in
+// allen begehbaren Gebäuden (tests/kopffreiheit.mjs), Kollision mit Pferd, Tieren und Personen.
 // Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4186 node tests/x-rueckmeldung.mjs
+// (nur einzelne Teilschritte: TEIL=R3 oder TEIL=R2,R3)
 import { starteServer, oeffne } from './hilfe.mjs';
 import { messeSchichtenImBrowser } from './schichten.mjs';
 import { EINTRAEGE } from '../src/daten/kodex.js';
+import { messeKopffreiheitImBrowser } from './kopffreiheit.mjs';
 
 const ergebnisse = [];
 function pruefe(name, ok, info = '') {
@@ -16,10 +19,12 @@ const z = (seite, fn, arg) => seite.evaluate(fn, arg);
 const f2 = (x) => (Number.isFinite(x) ? x.toFixed(3) : String(x));
 const grad = (r) => (r * 180 / Math.PI).toFixed(1);
 const SCHLUESSEL = 'mittelalterspiel-experiment.einstellungen';
+const teil = (n) => !process.env.TEIL || process.env.TEIL.split(',').includes(n);
 
 const server = await starteServer();
 let abbruch = null;
 try {
+  if (teil('R1')) {
   const { browser, seite, fehler } = await oeffne({ breite: 1180, hoehe: 820, steuerung: 'neu' });
 
   // ----- R1 Steuerung und Kamera -----
@@ -177,8 +182,10 @@ try {
 
   pruefe('Keine Konsolenfehler (R1)', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();
+  }
 
   // ----- R2 Durchdringungen und Kleidung -----
+  if (teil('R2')) {
   console.log('\n— R2 Durchdringungen und Kleidung —');
   const r2 = await oeffne({ breite: 800, hoehe: 600, ausstattung: 'standard' });
   const s2 = r2.seite;
@@ -343,6 +350,102 @@ try {
   pruefe('Kodex „waffenrock“: Schlitz als ungeprüft vermerkt (Feld abweichung)', /geschlitzt/.test(kodex) && /ungeprüft/.test(kodex), kodex.slice(0, 60) + '…');
   pruefe('Keine Konsolenfehler (R2)', r2.fehler.length === 0, r2.fehler.slice(0, 3).join(' | '));
   await r2.browser.close();
+  }
+
+  // ----- R3 Gebäude und Kollisionen -----
+  if (teil('R3')) {
+  console.log('\n— R3 Gebäude und Kollisionen —');
+  const r3 = await oeffne({ breite: 900, hoehe: 640 });
+  const s3 = r3.seite;
+  await s3.click('#s-neu'); await s3.click('#b-start');
+  await s3.waitForFunction(() => window.__spiel.spiel.laeuft, null, { timeout: 60000 });
+  await s3.evaluate(() => { const s = window.__spiel; s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false; s.wetter.halteFest('sonne'); s.qualitaet.setzeModus('mittel'); });
+  // Kopffreiheit (4.1): kleinste freie Höhe je Gebäude über allen begehbaren Stellen (Raster 0,25 m)
+  await s3.evaluate(`window.__kopf = ${messeKopffreiheitImBrowser.toString()};`);
+  const kopf = await z(s3, () => window.__kopf({ grenze: 2.15 }));
+  console.log('    Kopffreiheit (kleinste freie Höhe je Gebäude, m): ' + Object.entries(kopf).map(([id, e]) => `${id} ${e.min} (${e.punkte} Stellen)`).join(', '));
+  for (const [id, e] of Object.entries(kopf)) pruefe(`Kopffreiheit ${id}: an allen begehbaren Stellen mindestens 2,15 m`, e.punkte > 0 && e.unter.length === 0, `kleinste ${e.min} m bei ${e.punkte} Stellen${e.unter.length ? '; darunter: ' + JSON.stringify(e.unter.slice(0, 4)) : ''}`);
+  // Pferd (4.2): Die Figur läuft aus mehreren Richtungen gegen das stehende Pferd (Kamera hinter der Figur, damit „vorwärts“
+  // auf das Pferd zu führt)
+  const pferd = await z(s3, () => {
+    const s = window.__spiel, P = s.CONFIG.pferd, F = s.CONFIG.figur, pz = s.pferd.zustand;
+    s.setzePferd(-30, 20, 0, false); s.simuliere(0.3);
+    let min = Infinity, nah = 0;
+    for (const w of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 0.6]) {
+      const ax = pz.pos.x + Math.sin(w) * 3, az = pz.pos.z + Math.cos(w) * 3;
+      s.setzeFigur(ax, az, w + Math.PI); s.kam.zustand.gier = w + Math.PI; s.simuliere(0.2);
+      let lauf = Infinity;
+      s.simuliere(2.5, { y: 1 }, () => {
+        const fx = Math.sin(pz.gier), fz = Math.cos(pz.gier);
+        for (const ab of [P.kreisAbstand, 0, -P.kreisAbstand]) lauf = Math.min(lauf, Math.hypot(s.f.pos.x - (pz.pos.x + fx * ab), s.f.pos.z - (pz.pos.z + fz * ab)));
+      });
+      min = Math.min(min, lauf);
+      if (lauf < P.radius + F.radius + 0.2) nah++;
+    }
+    return { min, summe: P.radius + F.radius, nah };
+  });
+  pruefe('Figur gegen das stehende Pferd: Mittelpunktabstand nie unter der Summe der Kollisionsradien (5 Anläufe bis ans Pferd)', pferd.nah === 5 && pferd.min >= pferd.summe - 0.01, `kleinster Abstand ${f2(pferd.min)} m, Summe ${f2(pferd.summe)} m, ${pferd.nah} von 5 Anläufen am Pferd`);
+  // Tiere (4.3): Rind, Schaf, Schwein, Hund halten kurz still; die Figur läuft quer auf Kopfende, Mitte und Kruppe zu
+  // (freie Anlaufrichtung ohne Zaun oder Wand); das Tier darf wie bisher zur Seite treten. Gemessen wird der Abstand zur
+  // Mittellinie des Rumpfs als Kapsel (Länge ohne Kopf, an den Enden um die halbe Breite gerundet)
+  const tiere = await z(s3, () => {
+    const s = window.__spiel, E = s.erweiterungen.tiere, P = s.physik, aus = {};
+    for (const art of ['rind', 'schaf', 'schwein', 'hofhund']) {
+      const t = E.tiere.find((q) => q.an && q.A && (q.art === art || q.A.name.toLowerCase() === art || q.A.modell === art || (art === 'hofhund' && q.A.wesen === 'hund')) && q.A.gestalt);
+      if (!t) { aus[art] = null; continue; }
+      let min = Infinity, laeufe = 0, nah = 0;
+      for (const ab of [0.4, 0, -0.4]) {
+        for (let k = 0; k < 32; k++) {
+          const sx = Math.sin(t.gier), sz = Math.cos(t.gier), L = t.A.gestalt.laenge * ab, cx = t.pos.x + sx * L, cz = t.pos.z + sz * L;
+          const weite = k < 16 ? 2.2 : 1.5, w = (t.gier || 0) + Math.PI / 2 + ((k % 16) * Math.PI) / 8, x0 = cx + Math.sin(w) * weite, z0 = cz + Math.cos(w) * weite;
+          // (Weg frei bis 0,6 m vor die Körpermitte; ein Zaun oder eine Hütte gleich neben dem Tier stört nicht)
+          let frei = s.gelaende.wassertiefe(x0, z0) === 0;
+          for (let i = 0; i <= 12 && frei; i++) { const a = (i / 12) * (1 - 0.6 / weite), px = x0 + (cx - x0) * a, pz = z0 + (cz - z0) * a; if (P.blockiert(px, pz, s.gelaende.hoehe(px, pz), 0.32)) frei = false; }
+          if (!frei) continue;
+          t.daten.halt = 3;
+          s.setzeFigur(x0, z0, w + Math.PI); s.kam.zustand.gier = w + Math.PI; s.simuliere(0.2);
+          s.simuliere(1.6, { y: 1 }, () => {
+            const hl = Math.max(0, t.A.gestalt.laenge / 2 - t.A.gestalt.breite / 2), qx = Math.sin(t.gier), qz = Math.cos(t.gier), lx = s.f.pos.x - t.pos.x, lz = s.f.pos.z - t.pos.z, u = Math.max(-hl, Math.min(hl, lx * qx + lz * qz));
+            const d = Math.hypot(lx - qx * u, lz - qz * u);
+            min = Math.min(min, d);
+            if (d < t.A.gestalt.breite / 2 + 0.6) nah = Math.max(nah, 1);
+          });
+          t.daten.halt = 0; laeufe++;
+          break;
+        }
+      }
+      aus[art] = { min: +min.toFixed(3), breite: t.A.gestalt.breite, laeufe, nah };
+    }
+    return aus;
+  });
+  for (const [art, w] of Object.entries(tiere)) pruefe(`Figur gegen ${art}: kein Durchlaufen (Abstand zur Mittellinie des Rumpfs mindestens halbe Breite + 0,2 m; 3 Anläufe bis ans Tier)`, w && w.laeufe === 3 && w.nah && w.min >= w.breite / 2 + 0.2, w ? `kleinster Abstand ${f2(w.min)} m (halbe Breite ${f2(w.breite / 2)} m), ${w.laeufe} Anläufe` : 'nicht gefunden');
+  // Personen (4.4): Ein Bewohner hält still; die Figur läuft aus drei Richtungen auf ihn zu. Der Mittelpunktabstand
+  // bleibt mindestens 0,6 m, und „Ansprechen“ wird danach angeboten; Umarmen steht auf 0,6 m
+  const personen = await z(s3, () => {
+    const s = window.__spiel, aus = { min: Infinity, ansprechen: 0, laeufe: 0 };
+    const list = (s.bewohner && s.bewohner.liste) || [];
+    const b = list.find((q) => q.sichtbar && !q.liegt && !q.sitzt && Math.hypot(q.pos.x - s.dorf.daten.mitte.x, q.pos.z - s.dorf.daten.mitte.z) < 40);
+    if (!b) return { fehlt: true };
+    for (let k = 0; k < 16 && aus.laeufe < 3; k++) {
+      const w = (k * Math.PI) / 8 + (k % 2) * 0.3, x0 = b.pos.x + Math.sin(w) * 2.2, z0 = b.pos.z + Math.cos(w) * 2.2;
+      let frei = true;
+      for (let i = 0; i <= 10 && frei; i++) { const px = x0 + ((b.pos.x - x0) * i) / 10, pz = z0 + ((b.pos.z - z0) * i) / 10; if (s.physik.blockiert(px, pz, s.gelaende.hoehe(px, pz), 0.3)) frei = false; }
+      if (!frei) continue;
+      b.haelt = 4;
+      s.setzeFigur(x0, z0, w + Math.PI); s.kam.zustand.gier = w + Math.PI; s.simuliere(0.2);
+      s.simuliere(1.6, { y: 1 }, () => { aus.min = Math.min(aus.min, Math.hypot(s.f.pos.x - b.pos.x, s.f.pos.z - b.pos.z)); });
+      aus.laeufe++;
+      if ((s.interaktion.angebote || []).some((t) => t.art === 'bewohner' && t.bewohner === b)) aus.ansprechen++;
+    }
+    aus.min = +aus.min.toFixed(3);
+    aus.umarmen = s.CONFIG.aktionen.umarmen.abstand;
+    aus.personenAbstand = s.CONFIG.bewohner.personenAbstand;
+    return aus;
+  });
+  pruefe('Personen: Mittelpunktabstand zur Figur mindestens 0,6 m beim Zugehen; danach wird „Ansprechen“ angeboten; Umarmen auf 0,6 m', !personen.fehlt && personen.laeufe === 3 && personen.min >= 0.6 - 0.01 && personen.min < 0.75 && personen.ansprechen === personen.laeufe && personen.umarmen >= 0.6, JSON.stringify(personen));
+  pruefe('Keine Konsolenfehler (R3)', r3.fehler.length === 0, r3.fehler.slice(0, 3).join(' | '));
+  await r3.browser.close();
+  }
 } catch (f) {
   abbruch = f;
 } finally {

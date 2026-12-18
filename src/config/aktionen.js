@@ -11,7 +11,7 @@ export default {
       ruf: 0.25,            // Ruf beim ersten Händedruck mit jemandem aus dem Dorf (kennenlernen; Skala −10 … +10)
     },
     umarmen: {
-      abstand: 0.46,        // m
+      abstand: 0.6,         // m (Mega-Auftrag 4.4: mindestens 0,6 m Mittelpunktabstand; vorher 0,46)
       dauer: 2.4,           // s
     },
   },

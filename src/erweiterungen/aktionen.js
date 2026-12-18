@@ -119,10 +119,11 @@ export default {
           d.k = 0; d.aus = false;
           starteGeste(b, (bb, mm) => {
             if (d.aus) { for (const a of mm.arme) { a.rotation.z *= 0.8; a.rotation.x *= 0.85; } mm.kopf.rotation.z *= 0.8; return Math.abs(mm.arme[0].rotation.z) + Math.abs(mm.arme[0].rotation.x) > 0.02; }
-            // beide Arme um den Rücken der Figur
+            // beide Arme um die Flanken der Figur (Mega-Auftrag 4.4: auf 0,6 m Abstand reichen die Arme nicht mehr um den
+            // Rücken; sie liegen seitlich an, die Figur beugt sich etwas vor)
             const gx = Math.sin(f.gier), gz = Math.cos(f.gier), qx = Math.cos(f.gier), qz = -Math.sin(f.gier), hy = f.pos.y + c.masse().groesse * 0.68;
-            // (der rechte Arm des Gegenübers, arme[0], greift auf der linken Seite der Figur um ihren Rücken)
-            for (let i = 0; i < 2; i++) { const sei = i ? -1 : 1; zielArm(mm, mm.arme[i], f.pos.x - gx * 0.12 + qx * sei * 0.16, hy, f.pos.z - gz * 0.12 + qz * sei * 0.16, d.k); }
+            // (der rechte Arm des Gegenübers, arme[0], greift auf der linken Seite der Figur)
+            for (let i = 0; i < 2; i++) { const sei = i ? -1 : 1; zielArm(mm, mm.arme[i], f.pos.x - gx * 0.04 + qx * sei * 0.25, hy, f.pos.z - gz * 0.04 + qz * sei * 0.25, d.k); }
             mm.kopf.rotation.z = 0.18 * d.k;
             return true;
           });
@@ -135,10 +136,10 @@ export default {
         const wiegen = t > 0.5 && t < D - 0.5 ? 0.025 * Math.sin((t - 0.5) * 4) : 0;
         for (let i = 0; i < 2; i++) {
           const sei = c.seite(i) * -1;
-          S.hand[i].set(bp.x - bx * 0.1 * s + qx * sei * 0.15 * s + wiegen, bp.y + 1.3 * s, bp.z - bz * 0.1 * s + qz * sei * 0.15 * s);
+          S.hand[i].set(bp.x - bx * 0.02 * s + qx * sei * 0.21 * s + wiegen, bp.y + 1.28 * s, bp.z - bz * 0.02 * s + qz * sei * 0.21 * s);
           S.handGewicht[i] = d.k;
         }
-        S.neigung = 0.08 * d.k;
+        S.neigung = 0.13 * d.k;
         if (t > 0.7 && !d.gesagt) {
           d.gesagt = true;
           sage(b, UMARMEN.gern[b.id] || 'Ach!');

@@ -24,7 +24,7 @@ export const GASTHAUS = {
   // Satteldach mit Holzschindeln, First entlang x: Steigung (Höhe je halbe Spannweite), Dicke, Überstand (die Traufe
   // reicht tief herunter, bis unter die Oberkante der Fenster im Obergeschoss)
   dach: { steil: 1.2, dicke: 0.12, traufe: 0.95, giebel: 0.44, first: 0.26, rauchloch: 0.9 },
-  tuer: { x: -0.2, breite: 1.0, hoehe: 2.1 },
+  tuer: { x: -0.2, breite: 1.0, hoehe: 2.2 },        // (Mega-Auftrag 4.1: 2,2 statt 2,1)
   // Fenster: seite, pos (Mitte entlang der Wand), stock (0 Stein, 1 Fachwerk), laden ('offen' | 'zu' | 'halb')
   fenster: [
     { seite: 'vorn', pos: -3.4, stock: 0, laden: 'offen' },

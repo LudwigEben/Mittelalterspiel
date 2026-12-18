@@ -104,7 +104,8 @@ export default {
     function stosseKinder(p, y) {
       for (const k of kinder) {
         if (!k.sichtbar || Math.abs(k.y - y) > 1.2) continue;
-        const dx = p.x - k.x, dz = p.z - k.z, d = hyp(dx, dz), r = C.radius + K.CONFIG.figur.radius - 0.06;
+        // (Mega-Auftrag 4.4: auch zu Kindern mindestens der Personenabstand)
+        const dx = p.x - k.x, dz = p.z - k.z, d = hyp(dx, dz), r = Math.max(K.CONFIG.bewohner.personenAbstand, C.radius + K.CONFIG.figur.radius);
         if (d >= r || d < 1e-4) continue;
         const nx = p.x + (dx / d) * (r - d), nz = p.z + (dz / d) * (r - d);
         if (!K.physik.blockiert(nx, nz, y, 0.1)) { p.x = nx; p.z = nz; }

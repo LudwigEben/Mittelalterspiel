@@ -158,8 +158,9 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       const dy = m.stock ? g.wandH - 0.1 : g.deckeU;      // Unterkante der Decke
       beweglich.add(feuerstelle(liste, g, m.x, m.z, fy, id, true, (m.stock ? g.wandH : g.ober ? g.ober.hoehe - 0.15 : g.wandH - 0.1) - 0.35));
       // Kesselhaken an einem rußigen Balken über dem Feuer, daran der Kessel; Kugeltöpfe am Rand der Glut
-      teil(liste, g, box(0.14, 0.14, 1.7, m.x, dy - 0.24, m.z), 'balken', 0.4);
-      teil(liste, g, box(0.025, dy - 0.3 - fy - 1.1, 0.025, m.x, (dy - 0.3 + fy + 1.1) / 2, m.z), FARBE.eisen, 0.8);
+      // (Mega-Auftrag 4.1: Der Balken liegt zwischen den Deckenbalken und reicht nur so weit, wie niemand stehen kann)
+      teil(liste, g, box(0.14, 0.14, 1.2, m.x, dy - 0.1, m.z), 'balken', 0.4);
+      teil(liste, g, box(0.025, dy - 0.17 - fy - 1.1, 0.025, m.x, (dy - 0.17 + fy + 1.1) / 2, m.z), FARBE.eisen, 0.8);
       teil(liste, g, new THREE.TorusGeometry(0.17, 0.012, 4, 10, P).translate(m.x, fy + 0.96, m.z), FARBE.eisen, 0.8);
       teil(liste, g, new THREE.SphereGeometry(0.2, 9, 6, 0, 2 * P, P * 0.28, P * 0.72).translate(m.x, fy + 0.84, m.z), 0x2a2622, 1);
       teil(liste, g, walze(0.155, 0.155, 0.01, m.x, fy + 0.93, m.z, 9), 0x3a3024, 1);
@@ -175,16 +176,20 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       teil(liste, g, drehe(walze(0.08, 0.065, 0.035, -0.35, 1.68, 0, 8)), 0x5c4a3c, 1);
       teil(liste, g, drehe(walze(0.09, 0.06, 0.06, 0.05, 1.5, 0.02, 9)), 'bohlen', 1.15, { eigen: [1, 0.1] });
       teil(liste, g, drehe(walze(0.06, 0.045, 0.1, 0.38, 1.52, 0, 8)), 0x7a5a40, 1);
+      koerper(g, m.x, m.z, 0.62, 0.14, fy + 1.22, fy + 1.78, false, d);      // (Mega-Auftrag 4.1: Schulter und Kopf nicht im Brett)
     } else if (m.art === 'kienspan') {
       // Kienspanhalter: Eisenstab auf einem Holzklotz, oben ein schräg eingeklemmter Span
       teil(liste, g, drehe(walze(0.09, 0.11, 0.08, 0, 0.04, 0, 7)), 'balken', 0.8, { eigen: [0.4, 0.1] });
       teil(liste, g, drehe(box(0.018, 1.05, 0.018, 0, 0.6, 0)), FARBE.eisen, 0.9);
       teil(liste, g, drehe(new THREE.BoxGeometry(0.34, 0.012, 0.03).rotateZ(0.5).translate(0.1, 1.17, 0)), 0xcaa266, 1);
+      koerper(g, m.x, m.z, 0.1, 0.1, fy, fy + 1.25, false, d);      // (Mega-Auftrag 4.1: niemand läuft durch den Halter)
     } else if (m.art === 'kraeuter') {
       // Kräuterbündel, kopfüber an einer Schnur unter den Deckenbalken
+      // (Mega-Auftrag 4.1: Sie hängen über Tisch oder Bett oder an der Wand, wo niemand steht; l: Länge der Schnur)
       const dy = (m.stock ? g.wandH - 0.1 : g.deckeU) - fy - 0.19, farben = [0x74744e, 0x8c865e, 0x676a4a];
-      teil(liste, g, drehe(box(1.3, 0.012, 0.012, 0, dy, 0)), FARBE.stoff, 0.8);
-      for (let i = 0; i < 5; i++) teil(liste, g, drehe(new THREE.ConeGeometry(0.05 + 0.015 * (i % 2), 0.26, 5).translate((i - 2) * 0.25, dy - 0.16 - 0.03 * (i % 3), 0)), farben[i % 3], ton());
+      const l = m.l || 1.3, n = Math.max(2, Math.round(l / 0.26));
+      teil(liste, g, drehe(box(l, 0.012, 0.012, 0, dy, 0)), FARBE.stoff, 0.8);
+      for (let i = 0; i < n; i++) teil(liste, g, drehe(new THREE.ConeGeometry(0.05 + 0.015 * (i % 2), 0.26, 5).translate(-l / 2 + 0.15 + (i * (l - 0.3)) / (n - 1), dy - 0.16 - 0.03 * (i % 3), 0)), farben[i % 3], ton());
     } else {
       // (Etappe M6: Hausrat der weiteren Häuser, der Scheune und des Stalls, siehe dorf/hausrat.js)
       const c = Math.cos(d), sn = Math.sin(d);
@@ -429,6 +434,10 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       for (let a = S; a < lang - 0.1; a += S) teil(liste, g, box(0.04, 0.04, 0.46, L.x0 + ux * a, uy * a, L.z), 'balken', 1.15);
       const u = welt(g, L.x0, L.z), o = welt(g, L.x1, L.z), st = welt(g, L.obenX, L.z), fu = welt(g, L.x0 + 0.42, L.z), gier = Math.atan2(-1, 0) + g.dreh;
       const daten = { unten: { x: u.x, y: g.y0 + g.boden, z: u.z }, oben: { x: o.x, y: g.y0 + y1, z: o.z }, stand: { x: st.x, y: g.y0 + y1, z: st.z }, fuss: { x: fu.x, y: g.y0 + g.boden, z: fu.z }, gier };
+      // (Mega-Auftrag 4.1: Unter der schrägen Leiter und um ihr oberes Ende über der Luke steht niemand)
+      koerper(g, (L.x0 + L.x1) / 2, L.z, Math.abs(L.x0 - L.x1) / 2, 0.28, g.boden, y1 - 0.2);
+      const xo = L.x0 + ux * lang;
+      koerper(g, (xo + L.x1) / 2 - 0.02, L.z, Math.abs(L.x1 - xo) / 2 + 0.02, 0.28, y1, y1 + 0.75);
       ziel({ art: 'leiter', id: `${g.id}-leiter-unten`, x: u.x, y: g.y0, z: u.z, r: 1.3, leiter: daten, ende: 'unten' });
       ziel({ art: 'leiter', id: `${g.id}-leiter-oben`, x: o.x, y: g.y0 + y1, z: o.z, r: 1.4, leiter: daten, ende: 'oben' });
     }

@@ -503,7 +503,8 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
   // Zu Fuß: Die Figur läuft nicht durch das Pferd hindurch
   function stossAb(heran = false) {
     if (z.zustand !== 'frei' && !heran) return;
-    const fx = Math.sin(pz.gier), fz = Math.cos(pz.gier), abstand = P.radius + F.radius - 0.08;
+    // (Mega-Auftrag 4.2: Summe der Kollisionsradien ohne Überlappung; vorher 8 cm darunter)
+    const fx = Math.sin(pz.gier), fz = Math.cos(pz.gier), abstand = P.radius + F.radius;
     if (Math.abs(f.pos.y - pz.pos.y) > 1.6) return;
     for (const ab of [P.kreisAbstand, 0, -P.kreisAbstand]) {
       const dx = f.pos.x - (pz.pos.x + fx * ab), dz = f.pos.z - (pz.pos.z + fz * ab), d = hyp(dx, dz);

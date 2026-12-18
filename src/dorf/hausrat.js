@@ -62,7 +62,7 @@ export function baueHausrat(m, h) {
         setze(new THREE.TorusGeometry(0.42, 0.025, 4, 10, 0.95).rotateZ(-P / 2 - 0.475).translate(0, 0.5, sz), 'balken', 0.8);
         setze(box(0.06, 0.12, 0.05, 0, 0.13, sz), 'balken', 0.8);
       }
-      koerper(0.3, 0.45, 0.45);
+      koerper(0.3, 0.45, 0.52);      // (Mega-Auftrag 4.1: höher als eine Stufe, niemand steigt hinein)
       return true;
     }
     case 'fass': {
@@ -214,6 +214,9 @@ export function baueHausrat(m, h) {
       for (const [y, z] of [[1.15, 0.12], [1.38, -0.12]]) setze(walze(0.025, 0.025, l + 0.1, 0, 0, 0, 6).rotateZ(P / 2).translate(0, y, z), 'balken', 1.05);
       setze(box(0.2, 0.02, 1.25, 0, 0, 0).rotateX(-0.95).translate(l / 2 - 0.3, 0.55, 0.55), 'bohlen', 1);
       setze(box(l, 0.02, 0.6, 0, 0.01, 0), 0x6a604a, 1);
+      // (Mega-Auftrag 4.1: Stangen und Leiterchen mit Kollision)
+      koerper(l / 2 + 0.04, 0.17, 1.42);
+      koerper(0.12, 0.36, 1.08, l / 2 - 0.3, 0.55);
       return true;
     }
     case 'trennwand': {

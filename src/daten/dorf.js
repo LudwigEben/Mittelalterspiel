@@ -17,7 +17,7 @@ export const DORF = {
   // begehbar: mit Innenraum; ober: Obergeschoss (hoehe = Oberkante der Decke, luke = Öffnung in der Decke)
   gebaeude: [
     {
-      id: 'wohnhaus1', art: 'haus', name: 'Wohnhaus', wand: 'lehm', dach: 'stroh', x: -11, z: -16, dreh: P / 2, b: 6, t: 5, wandH: 2.4, begehbar: true, tuer: { x: 1.6 },
+      id: 'wohnhaus1', art: 'haus', name: 'Wohnhaus', wand: 'lehm', dach: 'stroh', x: -11, z: -16, dreh: P / 2, b: 6, t: 5, wandH: 2.5, begehbar: true, tuer: { x: 1.6 },
       laeden: [{ seite: 'hinten', pos: 0.9, stock: 0 }],
       moebel: [
         { art: 'herd', x: 0.3, z: 0.1 },
@@ -29,7 +29,7 @@ export const DORF = {
         { art: 'truhe', x: -2.4, z: 1.75, dreh: P / 2 },
         { art: 'regal', x: -2.63, z: 0.5, dreh: P / 2 },
         { art: 'kienspan', x: -1.0, z: -1.95 },
-        { art: 'kraeuter', x: -0.9, z: -1.7 },
+        { art: 'kraeuter', x: -1.8, z: -1.6, l: 0.8 },      // über dem Tisch (Mega-Auftrag 4.1)
       ],
     },
     {
@@ -48,12 +48,12 @@ export const DORF = {
         { art: 'hocker', x: 1.0, z: 0.4, dreh: 0, stock: 1 },
         { art: 'regal', x: 0.4, z: 2.83, dreh: P },
         { art: 'kienspan', x: 1.3, z: 0.3 },
-        { art: 'kraeuter', x: -1.2, z: 1.05 },
+        { art: 'kraeuter', x: 0.2, z: 0.7, l: 1.0 },        // über dem Tisch
       ],
     },
     {
-      id: 'leiterhaus', art: 'haus', name: 'Holzhaus', wand: 'holz', dach: 'schindel', x: -12, z: 2, dreh: P / 2, b: 6, t: 5.5, wandH: 4.7, begehbar: true, tuer: { x: -1.7 },
-      ober: { hoehe: 2.4, luke: { x0: 0.9, x1: 2.75, z0: -2.5, z1: -1.4 } },
+      id: 'leiterhaus', art: 'haus', name: 'Holzhaus', wand: 'holz', dach: 'schindel', x: -12, z: 2, dreh: P / 2, b: 6, t: 5.5, wandH: 5.05, begehbar: true, tuer: { x: -1.7 },
+      ober: { hoehe: 2.55, luke: { x0: 0.9, x1: 2.75, z0: -2.5, z1: -1.4 } },
       leiter: { x0: 1.95, x1: 0.9, z: -1.95, obenX: 0.4 },     // Fuß, Anlehnpunkt an der Luke, Standpunkt oben
       laeden: [{ seite: 'vorn', pos: 1.2, stock: 1 }],
       moebel: [
@@ -72,7 +72,7 @@ export const DORF = {
     // „Hausrat“; die Bewohner kommen mit M8.)
     // Haus einer Weberfamilie: Gewichtswebstuhl an der Rückwand, Wiege am Bett, Handmühle, Spinnrocken
     {
-      id: 'wohnhaus2', art: 'haus', name: 'Wohnhaus', wand: 'lehm', dach: 'stroh', x: 11, z: -18, dreh: -P / 2, b: 6.5, t: 5, wandH: 2.4, begehbar: true, tuer: { x: 1.2 },
+      id: 'wohnhaus2', art: 'haus', name: 'Wohnhaus', wand: 'lehm', dach: 'stroh', x: 11, z: -18, dreh: -P / 2, b: 6.5, t: 5, wandH: 2.5, begehbar: true, tuer: { x: 1.2 },
       laeden: [{ seite: 'hinten', pos: -1.2, stock: 0 }, { seite: 'rechts', pos: 0.4, stock: 0 }],
       moebel: [
         { art: 'herd', x: -0.4, z: 0.0 },
@@ -87,12 +87,12 @@ export const DORF = {
         { art: 'regal', x: 2.83, z: -0.75, dreh: -P / 2 },
         { art: 'korb', x: 2.5, z: 1.8, inhalt: 'rueben' },
         { art: 'kienspan', x: 0.55, z: -1.0 },
-        { art: 'kraeuter', x: -1.2, z: -0.7 },
+        { art: 'kraeuter', x: -2.45, z: -1.0, dreh: P / 2 },  // über dem Bett
       ],
     },
     // Haus eines Böttchers: Werkbank, Fässer, ein halbfertiges Fass, Hackklotz
     {
-      id: 'wohnhaus3', art: 'haus', name: 'Wohnhaus', wand: 'holz', dach: 'stroh', x: 10, z: -30, dreh: 0, b: 6, t: 4.5, wandH: 2.3, begehbar: true, tuer: { x: -1.2 },
+      id: 'wohnhaus3', art: 'haus', name: 'Wohnhaus', wand: 'holz', dach: 'stroh', x: 10, z: -30, dreh: 0, b: 6, t: 4.5, wandH: 2.5, begehbar: true, tuer: { x: -1.2 },
       laeden: [{ seite: 'links', pos: 0.6, stock: 0 }, { seite: 'hinten', pos: 0.9, stock: 0 }],
       moebel: [
         { art: 'herd', x: 0.5, z: -0.2 },
@@ -110,7 +110,7 @@ export const DORF = {
     },
     // Haus der Alten: Kräuter, Mörser, Backtrog, Spinnrocken, Tisch mit Hocker
     {
-      id: 'wohnhaus4', art: 'haus', name: 'Wohnhaus', wand: 'lehm', dach: 'stroh', x: -9, z: 28, dreh: P, b: 6, t: 4.5, wandH: 2.3, begehbar: true, tuer: { x: 1.0 },
+      id: 'wohnhaus4', art: 'haus', name: 'Wohnhaus', wand: 'lehm', dach: 'stroh', x: -9, z: 28, dreh: P, b: 6, t: 4.5, wandH: 2.5, begehbar: true, tuer: { x: 1.0 },
       laeden: [{ seite: 'hinten', pos: -1.0, stock: 0 }, { seite: 'rechts', pos: -1.2, stock: 0 }],
       moebel: [
         { art: 'herd', x: -0.3, z: 0.1 },
@@ -123,8 +123,8 @@ export const DORF = {
         { art: 'moerser', x: 2.2, z: 0.0 },
         { art: 'backtrog', x: 2.4, z: 1.0, dreh: P / 2 },
         { art: 'regal', x: -0.6, z: -1.83, dreh: 0 },
-        { art: 'kraeuter', x: 0.9, z: 0.3 },
-        { art: 'kraeuter', x: -1.0, z: -1.1 },
+        { art: 'kraeuter', x: -2.2, z: -1.0, dreh: P / 2 },   // über dem Bett
+        { art: 'kraeuter', x: 1.35, z: -1.4, l: 0.6 },       // über dem Tisch
         { art: 'kienspan', x: 0.9, z: -1.05 },
       ],
     },
@@ -155,8 +155,8 @@ export const DORF = {
     // Stall mit zweiflügeligem Tor: Krippe und Raufe für die Rinder, Koben für die Schweine, Hühnerstange;
     // nachts liegen die Tiere auf ihren Plätzen (daten/tiere.js, STALL.plaetze)
     {
-      id: 'stall', art: 'scheune', name: 'Stall', wand: 'holz', dach: 'stroh', x: -10, z: -28, dreh: 0, b: 6, t: 4.5, wandH: 2.3, begehbar: true,
-      tuer: { x: 0, breite: 1.6, hoehe: 2.0, fluegel: 2 },
+      id: 'stall', art: 'scheune', name: 'Stall', wand: 'holz', dach: 'stroh', x: -10, z: -28, dreh: 0, b: 6, t: 4.5, wandH: 2.5, begehbar: true,
+      tuer: { x: 0, breite: 1.6, hoehe: 2.2, fluegel: 2 },
       laeden: [{ seite: 'links', pos: 1.3, stock: 0 }],
       moebel: [
         { art: 'streu', x: 0, z: 0, b: 5.4, t: 3.9 },

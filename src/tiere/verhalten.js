@@ -557,20 +557,38 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
   }
   // Etappe M3: Figur und Tiere gehen nicht durcheinander hindurch. Die Figur (zu Fuß) wird sanft aus dem Tier
   // geschoben, das Tier tritt weich zur Seite, soweit dort Platz ist. Vögel und schwimmende Enten ausgenommen.
+  // Mega-Auftrag 4.3: Längliche Tiere (Rind, Schaf, Schwein, Hund, Wild) tragen eine Reihe von Kreisen längs des Körpers
+  // statt eines Kreises um die Mitte (sonst ging die Figur durch Kopf und Kruppe); auch schlafende Tiere stoßen (sie
+  // selbst rühren sich dann nicht), und die Kreise überlappen die Figur nicht mehr.
   const STOSS_AUS = ['ente'];
+  function kreise(t) {
+    const ge = t.A.gestalt;
+    if (!ge || !ge.laenge || ge.bau !== 'vierbeiner') return [[0, t.A.radius]];
+    if (t.A.kreise) return t.A.kreise;
+    const rr = Math.min(t.A.radius, Math.max(0.16, (ge.breite || 0.3) / 2 + 0.08)), a = -ge.laenge / 2 + rr, b = ge.laenge / 2 + (ge.kopf ? ge.kopf[0] * 0.5 : 0) - rr * 0.5;
+    const n = Math.max(1, Math.ceil((b - a) / rr) + 1), liste = [];
+    for (let i = 0; i < n; i++) liste.push([n > 1 ? a + ((b - a) * i) / (n - 1) : 0, rr]);
+    t.A.kreise = liste;
+    return liste;
+  }
   function stosse(dt, lage) {
     if (lage.reitet || K.reiten.zustand.zustand !== 'frei' || K.interaktion.aktiv || f.schwimmt) return;
     const fr = K.CONFIG.figur.radius;
     for (const t of tiere) {
       // (Etappe M6: Die Tiere im Stall weichen nicht, die Figur geht um sie herum; die Hühner sitzen auf der Stange)
-      if (!t.an || !t.wach || t.versteckt || (t.zustand === 'stall' && (t.A.wesen === 'huhn' || !t.daten.imStall)) || STOSS_AUS.includes(t.A.wesen)) continue;
-      const dx = f.pos.x - t.pos.x, dz = f.pos.z - t.pos.z, r = t.A.radius + fr - C.stoss.ueberlapp;
-      if (Math.abs(dx) > r || Math.abs(dz) > r || Math.abs(f.pos.y - t.pos.y) > 1.5) continue;
-      const d = hyp(dx, dz);
-      if (d >= r || d < 1e-4) continue;
-      const nx = dx / d, nz = dz / d, tief = r - d;
+      if (!t.an || t.versteckt || (t.zustand === 'stall' && (t.A.wesen === 'huhn' || !t.daten.imStall)) || STOSS_AUS.includes(t.A.wesen)) continue;
+      const gross = (t.A.gestalt && t.A.gestalt.laenge ? t.A.gestalt.laenge : 0) + t.A.radius + fr;
+      if (Math.abs(f.pos.x - t.pos.x) > gross || Math.abs(f.pos.z - t.pos.z) > gross || Math.abs(f.pos.y - t.pos.y) > 1.5) continue;
+      const sx = Math.sin(t.gier || 0), sz = Math.cos(t.gier || 0);
+      let nx = 0, nz = 0, tief = 0;
+      for (const [ab, rk] of kreise(t)) {
+        const dx = f.pos.x - (t.pos.x + sx * ab), dz = f.pos.z - (t.pos.z + sz * ab), r = rk + fr - C.stoss.ueberlapp, d = hyp(dx, dz);
+        if (d >= r || d < 1e-4 || r - d <= tief) continue;
+        tief = r - d; nx = dx / d; nz = dz / d;
+      }
+      if (tief <= 0) continue;
       // das Tier weicht um seinen Anteil zurück (schwere Tiere weniger), die Figur um den Rest
-      const anteil = t.festStellen || t.zustand === 'stall' ? 0 : C.stoss.tierAnteil * Math.min(1, C.stoss.leicht / Math.max(t.A.radius, 0.05));
+      const anteil = t.festStellen || t.zustand === 'stall' || !t.wach ? 0 : C.stoss.tierAnteil * Math.min(1, C.stoss.leicht / Math.max(t.A.radius, 0.05));
       const tx = t.pos.x - nx * tief * anteil, tz = t.pos.z - nz * tief * anteil;
       let tierWeg = 0;
       if (frei(t, tx, tz)) { t.pos.x = tx; t.pos.z = tz; t.pos.y = G.hoehe(tx, tz); tierWeg = anteil; }

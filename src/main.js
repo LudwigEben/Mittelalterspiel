@@ -782,7 +782,8 @@ async function baue() {
           if (einstellungen.figurSteuerung) bewegung.aktualisiere(dt, figurEingabe(dt, ein, ego), ego ? kam.zustand.gier : f.gier, true);
           else bewegung.aktualisiere(dt, ein, steuerRichtung(), ego);
           if (fuehrt) ein.tempoMax = 0;
-          bewohner.stosse(f.pos, f.pos.y); reiten.stossAb();
+          // (Mega-Auftrag 4.2: weiches Hinausschieben aus dem Pferd, nicht beim Führen; 4.4: Abstand zu Personen)
+          bewohner.stosse(f.pos, f.pos.y); if (!fuehrt) reiten.stossAb();
         }
         if (f.sprintLeer) eingabe.sprintErschoepft();
         if (f.gerettet) {

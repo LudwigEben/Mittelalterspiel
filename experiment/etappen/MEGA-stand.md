@@ -47,9 +47,44 @@ fortgeschrieben, damit der Lauf nach einem Sitzungsende ohne Verlust weitergehen
   Gesamtlauf `node tests/alle.mjs`: alle übrigen Läufe bestanden (Nachweise, stufe1 bis stufe4a, alle x-Tests außer
   `x-figur-f.mjs` mit den zwei genannten Prüfungen).
 
+- R3 Gebäude und Kollisionen: Messung `tests/kopffreiheit.mjs`: Raster 0,25 m, nur Stellen, die die Figur erreicht (von
+  der Tür aus Schritt für Schritt bis zur Stufenhöhe, über Treppen und von der oberen Haltestelle der Leiter; Radius
+  0,27 m), freie Höhe vom Boden bis zum ersten sichtbaren Teil über 1 m (fünf Strahlen für den Kopf; Türen offen).
+  Kleinste freie Höhe je Gebäude in m (in Klammern: Stellen unter 2,15 m); vorher = Stand R2 (e79e0ee), gleiche Messung:
+
+  | Gebäude | vorher | nachher |
+  |---|---|---|
+  | Wohnhaus 1 | 1,72 (65) | 2,16 (0) |
+  | Steinhaus | 1,90 (5) | 2,17 (0) |
+  | Holzhaus (Leiter) | 1,04 (150) | 2,16 (0) |
+  | Wohnhaus 2 | 1,10 (73) | 2,16 (0) |
+  | Wohnhaus 3 | 1,85 (27) | 2,16 (0) |
+  | Wohnhaus 4 | 1,62 (46) | 2,16 (0) |
+  | Kirche | 2,31 (0) | 2,31 (0) |
+  | Schmiede | 2,43 (0) | 2,43 (0) |
+  | Scheune | 2,36 (0) | 2,36 (0) |
+  | Stall | 1,02 (66) | 2,16 (0) |
+  | Gasthaus | 2,00 (347) | 2,20 (0) |
+
+  Behoben durch: Wandhöhe 2,5 m (Wohnhaus 1 und 2 vorher 2,4, Wohnhaus 3 und 4 und Stall 2,3); Holzhaus Wand 5,05
+  statt 4,7 m, Decke des Obergeschosses 2,55 statt 2,4 m; Türen 2,2 m (Dorf 2,05, Gasthaus 2,1, Stalltor 2,0); Kesselbalken über dem Herd zwischen den
+  Deckenbalken und kürzer (1,2 statt 1,7 m); Kräuterbündel über Tisch oder Bett statt über der Gehfläche (Länge der
+  Schnur in den Daten); Sperrfläche unter der schrägen Leiter und um ihr oberes Ende; Gasthaus: Dachbalken auf dem
+  Rähm statt darunter (Obergeschoss 2,3 m frei), Luke über der Treppe eine Stufe länger, Räucherstange nur 20 cm über
+  die Brüstung hinaus; Kollision für Kienspanhalter, Wandbrett (in Brett-Höhe), Hühnerstange; Wiege höher als eine
+  Stufe. Ego-Kamera: Augen der größten Figur 0,3 m unter dem Kopf, also ebenfalls frei.
+  4.2 Pferd: weiches Hinausschieben auf die Summe der Radien (0,76 m; vorher 8 cm darunter), nicht beim Führen;
+  Aufsitzen und Absteigen unberührt (Seitenabstand 0,85 m). 4.3 Tiere: Reihe von Kreisen längs des Rumpfs statt eines
+  Kreises um die Mitte, ohne Überlappung; auch schlafende Tiere. 4.4 Personen: kleinster Mittelpunktabstand 0,6 m
+  (`bewohner.personenAbstand`, auch Kinder), Umarmen auf 0,6 m (vorher 0,46) mit Armen um Schultern und Flanken.
+  Ergebnis `tests/x-rueckmeldung.mjs` (R3): 18 von 18 (Pferd 0,760 m bei Summe 0,760 m in 5 Anläufen; Rind 0,56,
+  Schaf 0,45, Schwein 0,45, Hund 0,46 m Abstand zur Rumpflinie je 3 Anläufe; Personen 0,600 m, „Ansprechen“ danach in
+  3 von 3 Anläufen). Bilder: `experiment/notizen/mega-bilder/r3-innen.jpg`, `r3-personen.jpg` (größte Figur 1,95 m).
+  Angepasste ältere Prüfungen: `tests/stufe4a.mjs` Leiter, Höhe des Obergeschosses aus den Daten statt fest 2,4 m.
+
 ## Offen (Reihenfolge nach 0.4)
 
-R3 Gebäude und Kollisionen · R4 Kopf und Bewohnerbewegung ·
+R4 Kopf und Bewohnerbewegung ·
 R5 Brunnen und Ablegen · R6 Pferd führen, lenken, rückwärts · R7 Gelände, Wasser, Wege, Linie · R8 Bewohner aus dem
 Figurbau · N1 Herbstlaub · N2 Regen, Pfützen, Matsch, Ton · N3 Dorfkirche und Pfarrer · N4 Getreide mit Schneise ·
 N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
@@ -90,6 +125,11 @@ N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stad
   Die Gäste des Gasthauses halten ihren Löffel weiter wie bisher (Hände ohne Finger; Bewohner aus dem Figurbau: R8).
 - R2 Becken: Die Füllung im Schritt unter dem Rock ist flacher und höher; der Shader zog ihren unteren Teil mit dem
   Oberschenkel bis zum Knie, sodass sie beim Schleichen vor das Gewand trat.
+- R3 Was „begehbar“ ist: was die Figur zu Fuß erreicht (Stufenhöhe 0,45 m), nicht der Dachboden über der Decke und
+  nicht Möbel über Stufenhöhe; gemessen wird ab 1 m über den Füßen (Schwelle, Streu und Herdrand betreffen die Beine).
+  Die Leute im Gasthaus und die Flüssigkeit in Bechern zählen nicht als Decke.
+- R3 Flache Decken bleiben (sie halten die Kamera im Raum); statt offener Dachräume genügen 10 cm mehr Wandhöhe.
+- R3 Tiere: Sie bleiben beim Anstoßen weich (treten weiter wie bisher zur Seite); der Test hält sie dafür kurz an.
 
 ## Offene Fragen
 

@@ -641,7 +641,7 @@ export const CONFIG = {
       hoch:    { lichter: 3, rauch: 8, bewohner: 8, bewohnerSicht: 130 },
     },
     abgelegtMax: 24,        // so viele abgelegte Gegenstände bleiben liegen (der älteste verschwindet)
-    tuer: { breite: 0.9, hoehe: 2.05, winkel: 1.62, dauer: 0.6 },   // m, m, rad, s
+    tuer: { breite: 0.9, hoehe: 2.2, winkel: 1.62, dauer: 0.6 },    // m, m, rad, s (Mega-Auftrag 4.1: Höhe 2,2 statt 2,05)
     ladenWinkel: 1.9, ladenDauer: 0.5, truheWinkel: 1.25, truheDauer: 0.5,
     // (Etappe M4: Reichweite 13 → 22 m und Abfall 1,5 → 1,6: Das Licht läuft weich aus und erreicht die Häuser)
     feuer: {
@@ -686,6 +686,7 @@ export const CONFIG = {
   bewohner: {
     tempo: 1.15,            // m/s
     radius: 0.3,            // m
+    personenAbstand: 0.6,   // m, kleinster Mittelpunktabstand zur Spielfigur (Mega-Auftrag 4.4)
     blickAb: 4.5,           // m, ab hier wendet ein Bewohner den Kopf zur Figur
     ausweichAb: 0.95,       // m, ab hier tritt er zur Seite
     ausweichWeg: 0.7,       // m

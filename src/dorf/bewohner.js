@@ -323,7 +323,8 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
   function stosse(p, y) {
     for (const b of liste) {
       if (!b.sichtbar || b.liegt || Math.abs(b.ziel.y - y) > 1.2) continue;
-      const dx = p.x - b.pos.x, dz = p.z - b.pos.z, d = hyp(dx, dz), r = B.radius + CONFIG.figur.radius - 0.08;
+      // (Mega-Auftrag 4.4: Mittelpunktabstand zur Figur mindestens personenAbstand)
+      const dx = p.x - b.pos.x, dz = p.z - b.pos.z, d = hyp(dx, dz), r = Math.max(B.personenAbstand, B.radius + CONFIG.figur.radius);
       if (d >= r || d < 1e-4) continue;
       const nx = p.x + (dx / d) * (r - d), nz = p.z + (dz / d) * (r - d);
       if (!physik.blockiert(nx, nz, y, 0.1)) { p.x = nx; p.z = nz; }

@@ -295,6 +295,8 @@ try {
       s.simuliere(1 / 60);
       if (p === 'steigen') { const h = new (s.figur.hand.position.constructor)(); s.figur.hand.getWorldPosition(h); const l = s.dorf.lokal(g, h.x, h.z); hand += Math.abs(l.z + 1.95); n++; }
     }
+    // (Mega-Auftrag 4.1: Höhe des Obergeschosses aus den Daten, seit R3 2,55 statt 2,4 m)
+    aus.soll = g.ober.hoehe;
     aus.phasen = phasen.join('>'); aus.sek = t; aus.oben = s.f.pos.y - g.y0; aus.handSeite = hand / Math.max(1, n); aus.frei = T.frei(); aus.l = T.lokal('leiterhaus');
     aus.text2 = T.text();
     // oben umhergehen, dann hinab; auf halber Höhe umkehren und wieder hinab
@@ -310,8 +312,8 @@ try {
     T.gehIn('leiterhaus', 0.35, -1.9, 2, 0.25); T.lauf(12); aus.unten = s.f.pos.y - g.y0; aus.untenFrei = T.frei() && !s.interaktion.aktiv; aus.lu = T.lokal('leiterhaus');
     return aus;
   });
-  pruefe('Leiter: „Hinaufsteigen“ führt Sprosse für Sprosse auf den Boden des Obergeschosses, die Hände an den Holmen', leiter.text === 'Hinaufsteigen' && leiter.phasen === 'hin>drehen>auf>steigen>oben' && Math.abs(leiter.oben - 2.4) < 0.02 && leiter.handSeite < 0.4 && leiter.frei && Math.abs(leiter.obenWeit - 2.4) < 0.02, `${leiter.phasen}, ${f2(leiter.sek)} s, oben ${f2(leiter.oben)} m`);
-  pruefe('Leiter: „Hinabsteigen“, unterwegs „Umkehren“; am Ende steht die Figur unten frei', leiter.text3 === 'Hinabsteigen' && leiter.um && leiter.knopf === 'Umkehren' && Math.abs(leiter.nachUmkehr - 2.4) < 0.02 && leiter.unten < 0.1 && leiter.untenFrei, `nach dem Umkehren wieder auf ${f2(leiter.nachUmkehr)} m, zuletzt unten auf ${f2(leiter.unten)} m`);
+  pruefe('Leiter: „Hinaufsteigen“ führt Sprosse für Sprosse auf den Boden des Obergeschosses, die Hände an den Holmen', leiter.text === 'Hinaufsteigen' && leiter.phasen === 'hin>drehen>auf>steigen>oben' && Math.abs(leiter.oben - leiter.soll) < 0.02 && leiter.handSeite < 0.4 && leiter.frei && Math.abs(leiter.obenWeit - leiter.soll) < 0.02, `${leiter.phasen}, ${f2(leiter.sek)} s, oben ${f2(leiter.oben)} m`);
+  pruefe('Leiter: „Hinabsteigen“, unterwegs „Umkehren“; am Ende steht die Figur unten frei', leiter.text3 === 'Hinabsteigen' && leiter.um && leiter.knopf === 'Umkehren' && Math.abs(leiter.nachUmkehr - leiter.soll) < 0.02 && leiter.unten < 0.1 && leiter.untenFrei, `nach dem Umkehren wieder auf ${f2(leiter.nachUmkehr)} m, zuletzt unten auf ${f2(leiter.unten)} m`);
 
   // ----- Brunnen -----
   // (Etappe M5: Kurbel statt Ziehen Hand über Hand; der Eimer kommt auf den Rand, getrunken wird daraus bzw. mit dem Becher)
