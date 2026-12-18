@@ -26,13 +26,16 @@ export async function starteServer() {
 
 // umwelt: false hält für die Tests der Grundbewegung das Wetter fest (heiter) und schaltet die Wirkung von
 // Wetter und Jahreszeit auf Boden und Figur ab; die Stufe 2 prüft sie in einer eigenen Testdatei.
-export async function oeffne({ touch = false, breite = 1180, hoehe = 820, umwelt = false } = {}) {
+// hunde: false (Grundwert) lässt die Wachhunde der Häuser (Etappe M5) beruhigt beginnen, damit Tests, die Häuser
+// betreten, nicht an ihnen hängen bleiben; die Tests der Hunde selbst setzen hunde: true.
+export async function oeffne({ touch = false, breite = 1180, hoehe = 820, umwelt = false, hunde = false } = {}) {
   const browser = await chromium.launch();
   const kontext = await browser.newContext({
     viewport: { width: breite, height: hoehe }, hasTouch: touch, isMobile: touch,
     deviceScaleFactor: 1, permissions: ['clipboard-read', 'clipboard-write'],
   });
   const seite = await kontext.newPage();
+  if (!hunde) await seite.addInitScript(() => { window.__testHundeRuhig = true; });
   const fehler = [];
   seite.on('console', (m) => { if (m.type() === 'error') fehler.push(`Konsole: ${m.text()}`); });
   seite.on('pageerror', (f) => fehler.push(`Seitenfehler: ${f.message}`));

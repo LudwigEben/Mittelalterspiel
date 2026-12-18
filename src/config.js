@@ -1,7 +1,7 @@
 // Zentrale Konfiguration: alle Stellschrauben des Spiels an einer Stelle.
 // Spielinhalte (Orte, Hindernisse, Texte) stehen in src/daten/.
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.9.0';
 export const STUFE = '4a';
 export const SPIELSTAND_VERSION = 5;
 // Experiment (getrennte Fassung neben dem Hauptspiel): eigene Kennung, eigenes Format der Spielstand-Codes
@@ -352,7 +352,15 @@ export const CONFIG = {
       trinkTiefe: [0.03, 0.4], // m, Wassertiefe einer Stelle zum Trinken
       trinkenAmWasser: 0.75,  // Anteil: Steht es am oder im flachen Wasser, trinkt es meist
       trinkenPause: 45,       // s, so lange trinkt es danach nicht wieder
-      trinkenNachAbsteigen: 15, // s nach dem Absteigen, bis es zur Wasserstelle geht (falls eine im Areal liegt)
+      trinkenNachAbsteigen: [20, 30], // s nach dem Absteigen, bis es zur Wasserstelle geht (falls eine im Areal liegt; Etappe M5, vorher 15)
+      // Trinken (Etappe M5): Es taucht das Maul mehrmals ein, je einige Sekunden, dazwischen hebt es den Kopf ein wenig
+      tauchRunden: [2, 5], tauchSek: [2, 3], tauchPause: [0.9, 1.8],
+      tauchTiefe: [0.12, 0.15],   // m unter der Wasserfläche: ein Fünftel bis ein Viertel des Kopfes
+      // Reicht das gesenkte Maul nicht ins Wasser (so tief muss es dort sein), tritt es mit diesem Tempo höchstens so
+      // weit näher (m/s, m)
+      maulTiefeMin: 0.18, nachrueckenTempo: 0.35, nachrueckenMax: 1.4, maulVor: 0.52,
+      // am Trog im Dorf (Wasser in halber Höhe): Maul weiter vorn, Weg zum Trog bis zu (m)
+      maulVorTrog: 1.0, nachrueckenTrog: 2.6,
       stehen: [5, 12], grasen: [9, 20], umsehen: [6, 12], trinken: [5, 9],
       wandernMax: 16,       // s, danach bricht es eine Wanderung ab
       trinkenSpaetestens: 90, // s, nach dieser Zeit ohne Trinken geht es zur Wasserstelle (falls eine im Areal liegt)
@@ -632,6 +640,13 @@ export const CONFIG = {
       staerke: 15, reichweite: 22, abfall: 1.6, farbe: 0xff9a45, flackern: 0.2, flackerTempo: 9,
       waermeRadius: 3.6,    // m, bis hierhin wärmt und trocknet ein Feuer (volle Wirkung bis 1 m)
       knisternWeite: 14,    // m, bis hierhin ist das Knistern zu hören
+    },
+    // Brunnen (Etappe M5): Welle mit Kurbel (Höhe, Länge des Kurbelarms), höchster Stand des Eimers (Boden, über dem
+    // Rand von 0,8 m), Standplatz der Figur an der Kurbel (lokal),
+    // Abstand des abgesetzten Eimers von der Mitte (auf dem Rand), Erfrischung, Dauer der Abschnitte (s)
+    brunnen: {
+      wellenHoehe: 1.5, kurbelArm: 0.26, eimerHoch: 1.02, stand: [1.2, 0.85], randAbstand: 0.62, ausdauer: 35,
+      dauer: { ab: 2.2, auf: 3.4, greifen: 1.3, schoepfen: 0.9, heben: 0.8, trinken: 1.8, zurueck: 1.2 },
     },
     // Licht der Feuer (Etappe M4): Wechselt ein Licht das Feuer, blendet es aus und am neuen Feuer ein (s);
     // die Auswahl wird alle wahlTakt s erneuert; ein Feuer mit Licht zählt so viel näher (halten), damit es nicht

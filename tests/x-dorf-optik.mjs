@@ -86,7 +86,8 @@ try {
   await stufe('einfach');
   const einfach = await z(seite, () => ({ ...window.T.optik(), aufrufe: window.T.aufrufe(), gpu: window.__spiel.renderer.info.memory.textures }));
   pruefe('„einfach“: keine Feldtextur, Materialien ohne Textur', !einfach.texturen && !einfach.texturenAn && einfach.material.every((m) => !m), JSON.stringify(einfach));
-  pruefe('„einfach“: nicht mehr Zeichenaufrufe im Dorf als vor der Etappe', einfach.aufrufe <= AUFRUFE_VORHER, `${einfach.aufrufe}`);
+  // (Etappe M5: die Kurbel des Brunnens dreht sich als eigenes Netz: ein Aufruf mehr)
+  pruefe('„einfach“: nicht mehr Zeichenaufrufe im Dorf als vor der Etappe (dazu die Brunnenkurbel aus M5)', einfach.aufrufe <= AUFRUFE_VORHER + 1, `${einfach.aufrufe}`);
   await seite.screenshot({ path: `${AUFNAHMEN}/x-dorf-einfach.png` });
   await stufe('niedrig');
   await seite.waitForFunction(() => window.T.optik().texturen, null, { timeout: 60000 }).catch(() => {});

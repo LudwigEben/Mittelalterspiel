@@ -17,7 +17,7 @@ const z = (seite, fn, arg) => seite.evaluate(fn, arg);
 const server = await starteServer();
 let abbruch = null;
 try {
-  const { browser, seite, fehler } = await oeffne({ breite: 1024, hoehe: 700, umwelt: true });
+  const { browser, seite, fehler } = await oeffne({ breite: 1024, hoehe: 700, umwelt: true, hunde: true });
   await seite.click('#s-neu'); await seite.click('#b-start');
   await z(seite, () => {
     const s = window.__spiel;
@@ -99,26 +99,28 @@ try {
   pruefe('Am Abend gehen Hühner, Schafe, Rinder und Schweine in den Stall, am Morgen kommen sie wieder heraus', stall.vorher === 0 && stall.sonne < -0.05 && stall.imStall === stall.alle && stall.unterwegs >= 3 && stall.draussen === stall.alle, `abends ${stall.imStall} von ${stall.alle} im Stall (bis zu ${stall.unterwegs} zugleich auf dem Weg), morgens ${stall.draussen} draußen`);
   pruefe('Bei starkem Regen suchen die Hühner den Stall auf, die Schafe bleiben auf der Weide', stall.huehnerRegen >= 5 && stall.schafeRegen === 0, `${stall.huehnerRegen} Hühner im Stall, ${stall.schafeRegen} Schafe`);
 
+  // (Etappe M5: Wachhunde an den Türen der begehbaren Häuser; vorher ein Hofhund, der zur Figur kam und nachts bellte)
   const hund = await z(seite, () => {
-    const s = window.__spiel, T = window.T, E = s.erweiterungen.tiere, aus = {}, h = T.gruppe('hund')[0], heim = h.gr.heim, H = s.CONFIG.tiere.hund;
-    T.jahr(0.55, 11); T.wetter('sonne'); T.start(heim[0] + 30, heim[1]); T.neu(); s.simuliere(1);
+    const s = window.__spiel, T = window.T, E = s.erweiterungen.tiere, aus = {}, h = T.gruppe('hund')[0], heim = h.gr.heim, tuer = h.gr.tuer, H = s.CONFIG.tiere.hund;
+    aus.zahl = E.tiere.filter((t) => t.an && t.art === 'hund').length; aus.haeuser = [...new Set(E.tiere.filter((t) => t.an && t.art === 'hund').map((t) => t.gr.haus))].length;
+    T.jahr(0.55, 11); T.wetter('sonne'); T.start(tuer.x + 40, tuer.z); T.neu(); s.simuliere(1);
     aus.liegt = h.zustand === 'liegt' && h.liegt > 0.9;
-    // Die Figur kommt in die Nähe: Der Hund steht auf, läuft hin und bleibt bei ihr
-    T.start(heim[0] + 7, heim[1] + 3.5);
-    for (let i = 0; i < 100 && h.zustand !== 'bei'; i++) s.simuliere(0.1);
-    aus.bei = h.zustand; aus.abstand = Math.hypot(h.pos.x - s.f.pos.x, h.pos.z - s.f.pos.z); s.simuliere(0.7); aus.wedelt = Math.abs(h.schwanzSoll) > 0.01 || Math.abs(h.schwanz) > 0.01;
-    // Er geht von selbst wieder heim und legt sich hin
+    // Die Figur kommt auf die Tür zu: Er springt auf, bellt und stellt sich zwischen sie und die Tür
+    const b0 = E.verhalten.zaehler.bellen;
+    T.start(tuer.x + (H.wacheAb - 4), tuer.z);
+    for (let i = 0; i < 60; i++) s.simuliere(0.1);
+    aus.bellt = h.zustand; aus.bellen = E.verhalten.zaehler.bellen - b0; aus.laut = E.verhalten.zaehler.letzterLaut && E.verhalten.zaehler.letzterLaut.satz;
+    const fx = s.f.pos.x - tuer.x, fz = s.f.pos.z - tuer.z, l = Math.hypot(fx, fz);
+    aus.zwischen = ((h.pos.x - tuer.x) * fx + (h.pos.z - tuer.z) * fz) / l; aus.vorTuer = Math.hypot(h.pos.x - tuer.x, h.pos.z - tuer.z);
+    // Geht die Figur weg, legt er sich wieder an seinen Platz
+    T.start(tuer.x + H.wacheAb + 12, tuer.z);
     for (let i = 0; i < 200 && h.zustand !== 'liegt'; i++) s.simuliere(0.5);
     aus.heim = h.zustand; aus.vomHof = Math.hypot(h.pos.x - heim[0], h.pos.z - heim[1]);
-    // Nachts verbellt er die Figur, die sich nähert
-    T.start(heim[0] + 60, heim[1]); T.jahr(0.55, 24); T.neu(); s.simuliere(1); const b0 = E.verhalten.zaehler.bellen;
-    T.start(heim[0] + H.bellAb - 6, heim[1]); s.simuliere(8);
-    aus.bellen = E.verhalten.zaehler.bellen - b0; aus.steht = h.liegt < 0.2; aus.laut = E.verhalten.zaehler.letzterLaut && E.verhalten.zaehler.letzterLaut.satz;
-    T.jahr(0.55, 11); T.neu();
     return aus;
   });
-  pruefe('Der Hofhund liegt am Haus, läuft zur Figur, wedelt und geht wieder heim', hund.liegt && hund.bei === 'bei' && hund.abstand < 3 && hund.wedelt && hund.heim === 'liegt' && hund.vomHof < 1.5, `Zustand ${hund.bei}, Abstand ${hund.abstand.toFixed(1)} m, danach ${hund.heim} (${hund.vomHof.toFixed(1)} m vom Platz)`);
-  pruefe('Nachts steht er auf und bellt die Figur an', hund.bellen >= 2 && hund.steht && hund.laut === 'hund', `${hund.bellen}-mal gebellt`);
+  pruefe('Drei Hofhunde, je einer an einem Haus; einer liegt an seiner Tür', hund.zahl === 3 && hund.haeuser === 3 && hund.liegt, `${hund.zahl} Hunde an ${hund.haeuser} Häusern`);
+  pruefe('Nähert sich die Figur der Tür, bellt er und stellt sich zwischen sie und die Tür; danach legt er sich wieder hin', hund.bellt === 'bellt' && hund.bellen >= 2 && hund.laut === 'hund' && hund.zwischen > 0.2 && hund.vorTuer < 2.2 && hund.heim === 'liegt' && hund.vomHof < 1.5,
+    `${hund.bellen}-mal gebellt, ${hund.vorTuer.toFixed(1)} m vor der Tür, danach ${hund.heim} (${hund.vomHof.toFixed(1)} m vom Platz)`);
 
   console.log('\n— Wild, Enten, Vögel —');
   const wild = await z(seite, () => {
@@ -230,14 +232,16 @@ try {
     T.jahr(0.55, 11); T.wetter('sonne'); T.start(-25, 92); T.neu(); s.simuliere(3);
     const schafRuf = kl.tiere.find((q) => q.art === 'schaf'), schafe = T.gruppe('schafe');
     aus.rufAmTier = Math.min(...schafe.map((t) => Math.hypot(t.pos.x - schafRuf.ort.x, t.pos.z - schafRuf.ort.z)));
-    // Hund streicheln: Er hält still, die Hand geht zu ihm
-    T.start(heim[0] + 1.6, heim[1] + 1.2); const g0 = E.zuwendung.gestreichelt;
-    for (let i = 0; i < 60 && (h.tempo > 0.1 || Math.hypot(h.pos.x - s.f.pos.x, h.pos.z - s.f.pos.z) > 1.95); i++) s.simuliere(0.1);      // (der Hund kommt heran)
-    aus.textHund = fuehre(); aus.gestreichelt = E.zuwendung.gestreichelt - g0; aus.hundBleibt = Math.hypot(h.pos.x - s.f.pos.x, h.pos.z - s.f.pos.z);
-    // Mit Brot im Beutel: füttern; danach kennt er die Figur und bellt nachts nicht mehr
+    // (Etappe M5) Wachhund beruhigen: Hand hinhalten (er schnuppert und wird still), dann streicheln; mit Brot füttern
+    const tuer = h.gr.tuer; T.start(tuer.x + 3.2, tuer.z + 0.3); s.simuliere(3);
+    const g0 = E.zuwendung.gestreichelt;
+    aus.textHand = fuehre(); aus.stillNach = h.zustand;
+    s.simuliere(0.3); T.start(h.pos.x + 1.4, h.pos.z + 0.2); s.simuliere(0.2);
+    aus.textHund = fuehre(); aus.gestreichelt = E.zuwendung.gestreichelt - g0; aus.hundBleibt = Math.hypot(h.pos.x - s.f.pos.x, h.pos.z - s.f.pos.z); aus.bekannt = h.daten.bekannt > 100;
     s.inventar.nimm('brot'); s.simuliere(0.5); const f0 = E.zuwendung.gefuettert;
-    aus.textBrot = fuehre(); aus.gefuettert = E.zuwendung.gefuettert - f0; aus.brotWeg = !s.inventar.zustand.sachen.brot; aus.bekannt = h.daten.bekannt > 100;
-    T.start(heim[0] + 60, heim[1]); T.jahr(0.55, 24); s.simuliere(1); const b0 = E.verhalten.zaehler.bellen; T.start(heim[0] + 12, heim[1]); s.simuliere(6); aus.bellen = E.verhalten.zaehler.bellen - b0;
+    aus.textBrot = fuehre(); aus.gefuettert = E.zuwendung.gefuettert - f0; aus.brotWeg = !s.inventar.zustand.sachen.brot;
+    // beruhigt: Er bellt nicht mehr, wenn die Figur wieder an die Tür kommt
+    T.start(tuer.x + 30, tuer.z); s.simuliere(1); const b0 = E.verhalten.zaehler.bellen; T.start(tuer.x + 6, tuer.z); s.simuliere(6); aus.bellen = E.verhalten.zaehler.bellen - b0;
     T.jahr(0.55, 11); T.neu();
     // Schaf streicheln (die Figur steht auf der Weide)
     const sch = schafe[0]; T.start(sch.pos.x + 1.25, sch.pos.z + 1.0); const g1 = E.zuwendung.gestreichelt, p0 = { x: sch.pos.x, z: sch.pos.z };
@@ -250,7 +254,7 @@ try {
     return aus;
   });
   pruefe('Die Rufe der Hoftiere erklingen am Tier (Klang-Wiedergabe aus E1)', zuw.rufAmTier < 1.5, `Schafruf ${zuw.rufAmTier.toFixed(1)} m vom nächsten Schaf`);
-  pruefe('Der Hund lässt sich streicheln und mit Brot füttern; danach bellt er die Figur nachts nicht mehr an', zuw.textHund === 'Hund streicheln' && zuw.gestreichelt === 1 && zuw.hundBleibt < 2.2 && zuw.textBrot === 'Dem Hund Brot geben' && zuw.gefuettert === 1 && zuw.brotWeg && zuw.bekannt && zuw.bellen === 0, `„${zuw.textHund}“, „${zuw.textBrot}“, nachts ${zuw.bellen}-mal gebellt`);
+  pruefe('Der Wachhund lässt sich beruhigen (Hand hinhalten, streicheln), dann mit Brot füttern; danach bellt er nicht mehr', zuw.textHand === 'Hand hinhalten' && zuw.stillNach === 'wacht' && zuw.textHund === 'Hund streicheln' && zuw.gestreichelt === 1 && zuw.hundBleibt < 2.4 && zuw.textBrot === 'Dem Hund Brot geben' && zuw.gefuettert === 1 && zuw.brotWeg && zuw.bekannt && zuw.bellen === 0, `„${zuw.textHund}“, „${zuw.textBrot}“, nachts ${zuw.bellen}-mal gebellt`);
   pruefe('Schafe lassen sich streicheln und halten dabei still', zuw.textSchaf === 'Schaf streicheln' && zuw.schafGestreichelt === 1 && zuw.schafBleibt < 0.6, `„${zuw.textSchaf}“, ${zuw.schafBleibt.toFixed(2)} m bewegt`);
   pruefe('Das Pferd nimmt einen Apfel aus dem Beutel (nur mit Apfel angeboten) und erholt sich', zuw.ohneApfel !== 'Apfel geben' && zuw.textPferd === 'Apfel geben' && zuw.pferdGefuettert === 1 && zuw.apfelWeg && zuw.ausdauer > 0.95, `ohne Apfel „${zuw.ohneApfel}“, mit „${zuw.textPferd}“`);
 
@@ -262,8 +266,9 @@ try {
       s.qualitaet.setzeModus(name); s.simuliere(0.2);
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const zahl = {}; let passt = true;
-      for (const t of E.tiere) if (t.an) zahl[t.gr.anzahl] = (zahl[t.gr.anzahl] || 0) + 1;
-      for (const [k, v] of Object.entries(zahl)) if (v !== C.anzahl[k][name]) passt = false;
+      // (je Gruppe: Seit der Etappe M5 teilen sich die drei Wachhunde den Schlüssel „hund“)
+      for (const t of E.tiere) if (t.an) zahl[t.gr.id] = (zahl[t.gr.id] || 0) + 1;
+      for (const [id, v] of Object.entries(zahl)) { const gr = E.tiere.find((t) => t.gr.id === id).gr; if (v !== C.anzahl[gr.anzahl][name]) passt = false; }
       aus[name] = { passt, gesamt: Object.values(zahl).reduce((a, b) => a + b, 0), gezeigt: E.gezeigt.gesamt, netze: [...E.herden.values()].filter((h) => h.netz.visible).length };
     }
     return aus;

@@ -23,7 +23,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   // Zwei Materialien: außen mit Wetter (Schnee, Nässe), innen ohne. Flächen mit dem Namen einer Lage
   // (daten/dorfflaechen.js) tragen auf den Stufen mit Texturen deren Bild, sonst ihre Farbe.
   const O = CONFIG.dorfoptik, matAussen = erzeugeDorfMaterial('aussen'), matInnen = erzeugeDorfMaterial('innen'), material = matInnen;
-  const rauchloecher = [], schein = [];
+  const rauchloecher = [], schein = [], troege = [];
 
   // --- Hilfen: Formen in Gebäudekoordinaten, Lage in der Welt ---
   const box = (sx, sy, sz, x, y, z, ry = 0) => { const q = new THREE.BoxGeometry(sx, sy, sz); if (ry) q.rotateY(ry); return q.translate(x, y, z); };
@@ -592,6 +592,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       teil(aussen, g, box(1.7, 0.34, 0.46, 0, 0.33, 0), 'balken', 0.9, { quer: true });
       teil(aussen, g, box(1.5, 0.02, 0.3, 0, 0.505, 0), FARBE.wasser, 1); teil(aussen, g, box(1.52, 0.01, 0.32, 0, 0.502, 0), 'balken', 0.5);
       koerper(g, 0, 0, 0.85, 0.23, -0.3, 0.52);
+      troege.push({ g, y: g.y0 + 0.505, hx: 0.75, hz: 0.15 });     // (Wasserfläche, für das Pferd: Etappe M5)
     } else if (o.art === 'anbinde') {
       // Anbindebalken auf zwei Pfosten
       for (const s of [-1, 1]) teil(aussen, g, box(0.13, 1.12, 0.13, s * 1.1, 0.56, 0), 'balken', 0.85);
@@ -602,19 +603,62 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       teil(aussen, g, walze(0.58, 0.58, 0.02, 0, 0.81, 0, 12), FARBE.wasser, 1);
       for (const s of [-1, 1]) teil(aussen, g, box(0.12, 2.0, 0.12, s * 0.85, 1.0, 0), 'balken', 0.85);
       teil(aussen, g, box(1.9, 0.12, 0.12, 0, 2.0, 0), 'balken', 0.85, { quer: true });
-      teil(aussen, g, new THREE.CylinderGeometry(0.07, 0.07, 1.5, 6).rotateZ(P / 2).translate(0, 1.75, 0), 'balken', 1.1, { eigen: [0.3, 1] });
       rund(g, 0, 0, 0.82, 1.0);
+      // (Etappe M5) Welle mit Kurbel als eigenes, drehbares Teil, niedriger, damit die Figur die Kurbel dreht; das Seil
+      // läuft von der Mitte der Welle zum Henkel des Eimers. Die Kurbel sitzt außen am Pfosten auf der Seite +x.
+      const B = K.brunnen, WH = B.wellenHoehe, KA = B.kurbelArm;
+      const welle = new THREE.Group(), dreh = new THREE.Group(), w0 = welt(g, 0, 0);
+      welle.position.set(w0.x, g.y0 + WH, w0.z); welle.rotation.y = g.dreh; welle.add(dreh);
+      dreh.add(new THREE.Mesh(mergeGeometries([
+        faerbe(new THREE.CylinderGeometry(0.07, 0.07, 1.62, 8).rotateZ(P / 2), 'balken', 1.1, { eigen: [0.3, 1] }),
+        faerbe(new THREE.CylinderGeometry(0.088, 0.088, 0.34, 8).rotateZ(P / 2), FARBE.stoff, 0.9),
+        faerbe(box(0.05, KA + 0.06, 0.06, 0.95, -KA / 2, 0), 'balken', 0.9),
+        faerbe(new THREE.CylinderGeometry(0.024, 0.024, 0.2, 6).rotateZ(P / 2).translate(1.05, -KA, 0), 'balken', 1.05),
+      ]), matInnen));
+      gruppe.add(welle);
       const eimer = new THREE.Group(), seil = new THREE.Mesh(faerbe(walze(0.012, 0.012, 1, 0, 0.5, 0, 4), FARBE.stoff), matInnen);
-      eimer.add(new THREE.Mesh(faerbe(walze(0.15, 0.12, 0.26, 0, 0.13, 0, 8), 'bohlen', 1, { eigen: [1.5, 0.2] }), matInnen));
+      eimer.add(new THREE.Mesh(mergeGeometries([
+        faerbe(walze(0.15, 0.12, 0.26, 0, 0.13, 0, 8), 'bohlen', 1, { eigen: [1.5, 0.2] }),
+        faerbe(new THREE.TorusGeometry(0.15, 0.008, 4, 12, P).translate(0, 0.27, 0), FARBE.eisen, 0.8),
+      ]), matInnen));
+      const fuellung = new THREE.Mesh(faerbe(walze(0.135, 0.135, 0.01, 0, 0.22, 0, 8), FARBE.wasser, 1), matInnen);
+      fuellung.visible = false; eimer.add(fuellung);
       eimer.position.set(g.wx, g.y0 + 0.86, g.wz); seil.position.copy(eimer.position);
       gruppe.add(eimer, seil);
-      brunnen = { eimer, seil, oben: g.y0 + 1.75, ruhe: g.y0 + 0.86, tief: g.y0 + 0.2, x: g.wx, z: g.wz };
+      brunnen = { eimer, seil, welle, dreh, fuellung, g, oben: g.y0 + WH, ruhe: g.y0 + 0.86, tief: g.y0 + 0.2, hoch: g.y0 + B.eimerHoch, x: g.wx, z: g.wz, winkel: 0, kurbelArm: KA, frei: false };
       setzeEimer(brunnen.ruhe);
-      zielBei(g, 'brunnen', 'brunnen', 0, 0, 0, 0, 1.22, P, { r: 1.7, brunnen });
+      // Standplatz an der Kurbel: neben dem Rand auf der Seite der Kurbel, Blick quer zur Welle (lokal −z)
+      zielBei(g, 'brunnen', 'brunnen', 0, 0, 0, B.stand[0], B.stand[1], P, { r: 1.9, brunnen });
     }
   }
+  // Eimer am Seil über der Mitte (Höhe y) bzw. frei an einem Punkt (x, y, z; kipp: Neigung zum Trinken, rad); das Seil
+  // läuft dann schräg von der Welle zum Henkel. Die Kurbel dreht sich mit dem Seil (abgewickelte Länge / Halbmesser).
+  const seilOben = new THREE.Vector3(), seilUnten = new THREE.Vector3(), seilRichtung = new THREE.Vector3(), OBEN = new THREE.Vector3(0, 1, 0);
+  function setzeSeil() {
+    const b = brunnen, e = b.eimer;
+    seilOben.set(b.x, b.oben - 0.088, b.z);
+    seilUnten.set(0, 0.27, 0).applyQuaternion(e.quaternion).add(e.position);
+    seilRichtung.subVectors(seilOben, seilUnten);
+    const laenge = Math.max(0.01, seilRichtung.length());
+    b.seil.position.copy(seilUnten); b.seil.scale.set(1, laenge, 1);
+    b.seil.quaternion.setFromUnitVectors(OBEN, seilRichtung.multiplyScalar(1 / laenge));
+  }
   function setzeEimer(y) {
-    brunnen.eimer.position.y = y; brunnen.seil.position.y = y + 0.26; brunnen.seil.scale.y = Math.max(0.01, brunnen.oben - y - 0.26);
+    const b = brunnen;
+    b.frei = false; b.eimer.position.set(b.x, y, b.z); b.eimer.rotation.set(0, 0, 0);
+    b.winkel = (b.ruhe - y) / 0.088; b.dreh.rotation.x = b.winkel;
+    setzeSeil();
+  }
+  function setzeEimerFrei(x, y, z, kipp = 0, gier = 0) {
+    const b = brunnen;
+    b.frei = true; b.eimer.position.set(x, y, z); b.eimer.rotation.set(kipp, gier, 0, 'YXZ');
+    setzeSeil();
+  }
+  // Griff der Kurbel in der Welt (beim Winkel der Welle)
+  function kurbelGriff(aus) {
+    const b = brunnen, w = b.winkel;
+    aus.set(1.1, -b.kurbelArm * Math.cos(w), -b.kurbelArm * Math.sin(w));
+    return b.welle.localToWorld(aus);
   }
 
   const gebaeude = D.gebaeude.map(baue);
@@ -712,6 +756,20 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       if (Math.abs(l.x) < g.ix + 0.04 && Math.abs(l.z) < g.iz + 0.04) return g;
     }
     return null;
+  }
+  // Wasserfläche eines Trogs an dieser Stelle (-Infinity: kein Trog)
+  function trogWasser(x, z, rand = 0) {
+    for (const t of troege) { const l = lokal(t.g, x, z); if (Math.abs(l.x) < t.hx + rand && Math.abs(l.z) < t.hz + rand) return t.y; }
+    return -Infinity;
+  }
+  // Nächster Punkt einer Trog-Wasserfläche im Umkreis r (null: keiner)
+  function trogNah(x, z, r) {
+    let beste = null, bd = r;
+    for (const t of troege) {
+      const l = lokal(t.g, x, z), lx = Math.max(-t.hx + 0.1, Math.min(t.hx - 0.1, l.x)), lz = Math.max(-t.hz, Math.min(t.hz, l.z)), w = welt(t.g, lx, lz), d = hyp(w.x - x, w.z - z);
+      if (d < bd) { bd = d; beste = { x: w.x, z: w.z, y: t.y }; }
+    }
+    return beste;
   }
   // Wärme des nächsten Feuers an dieser Stelle (0 … 1) und sein Abstand
   const nahe = { waerme: 0, abstand: Infinity, feuer: null };
@@ -845,7 +903,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   const ankunft = { x: M.x + D.ankunft.x, z: M.z + D.ankunft.z, gier: D.ankunft.gier };
   return {
     gruppe, daten: D, gebaeude, ziele, feuer, rauchloecher, materialien: { aussen: matAussen, innen: matInnen }, netz, schein: scheinNetz, objekte, sachen, sitze, brunnen, ankunft, welt, lokal,
-    innen, feuerBei, aktualisiere, setzeOffen, setzeEimer, nimmSache, legeSache, lies, wende,
+    innen, trogWasser, trogNah, feuerBei, aktualisiere, setzeOffen, setzeEimer, setzeEimerFrei, kurbelGriff, nimmSache, legeSache, lies, wende,
     setzeQualitaet(name) { stufe = K.stufen[name] || K.stufen.mittel; },
     get stufe() { return stufe; },
   };

@@ -5,7 +5,7 @@
 // Figur, die Zahl der Tiere hängt an der Grafikstufe. Der Zustand der Tiere wird nicht gespeichert.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ARTEN, GRUPPEN, WEIDE, STALL } from '../daten/tiere.js';
+import { ARTEN, GRUPPEN, WEIDE, STALL, HUNDETEXTE as HT } from '../daten/tiere.js';
 import { baueVierbeiner, baueHuhn, baueEnte, erzeugeHerde } from '../tiere/gestalt.js';
 import { erzeugeVerhalten, WESEN_BEKANNT } from '../tiere/verhalten.js';
 import { erzeugeVoegel } from '../tiere/voegel.js';
@@ -75,7 +75,14 @@ export default {
 
     // --- Tiere anlegen: je Gruppe so viele, wie die höchste Stufe zeigt; die Stufe schaltet sie zu und ab ---
     const tiere = [], herden = new Map();
-    for (const gr of GRUPPEN) {
+    // (Etappe M5: Wachhunde: Liegeplatz und Türpunkt aus dem Haus; die Tür liegt in der Front des Hauses, lokal +z)
+    const gruppen = GRUPPEN.map((gr) => {
+      const g = gr.haus && K.dorf.gebaeude.find((q) => q.id === gr.haus);
+      if (!g || !g.tuer) return gr;
+      const tx = g.tuer.x || 0, vor = K.dorf.welt(g, tx, g.t / 2 + C.hund.vorTuer), seite = K.dorf.welt(g, tx + C.hund.liegeSeite * (tx >= 0 ? 1 : -1), g.t / 2 + 1.1);
+      return { ...gr, heim: [seite.x, seite.z, 2.0], tuer: { x: vor.x, z: vor.z, gier: g.dreh } };
+    });
+    for (const gr of gruppen) {
       if (!WESEN_BEKANNT.includes(ARTEN[gr.arten[0]].wesen)) continue;
       const max = Math.max(...Object.values(C.anzahl[gr.anzahl]));
       for (let nr = 0; nr < max; nr++) {
@@ -230,19 +237,24 @@ export default {
     const Z = C.zuwendung, zuwendung = { gestreichelt: 0, gefuettert: 0, letzte: null }, pz = K.pferd.zustand;
     const HANDHOEHE = { hund: 0.62, schaf: 0.66, rind: 1.12 }, UNRUHIG = ['weicht', 'heim', 'raus', 'bellt', 'stall'];
     const sachen = () => K.inventar.zustand.sachen;
+    // (Etappe M5: Hunde fressen Brot und Fisch; Futter geht auch an einen bellenden Hund)
+    const hundeFutter = () => ['brot', 'bratfisch', 'fisch'].find((a) => sachen()[a] > 0) || null;
+    const FUTTERNAME = { brot: 'Brot', bratfisch: 'Fisch', fisch: 'Fisch' };
     K.interaktion.registriere('tier', {
-      symbol(ziel) { return ziel.pferd || (ziel.tier && ziel.tier.art === 'hund' && sachen().brot) ? 'geben' : 'streicheln'; },
+      symbol(ziel) { return ziel.pferd || (ziel.tier && ziel.tier.art === 'hund' && hundeFutter()) ? 'geben' : 'streicheln'; },
       text(ziel) {
         if (ziel.pferd) return K.reiten.zustand.zustand === 'frei' && sachen().apfel && pz.tempo < 0.3 ? 'Apfel geben' : null;
         const t = ziel.tier;
-        if (!t.an || t.versteckt || t.tempo > 1.2 || UNRUHIG.includes(t.zustand)) return null;
+        if (!t.an || t.versteckt || t.tempo > 1.2) return null;
+        if (t.art === 'hund' && hundeFutter() && (t.zustand === 'bellt' || !UNRUHIG.includes(t.zustand))) return `Dem Hund ${FUTTERNAME[hundeFutter()]} geben`;
+        if (UNRUHIG.includes(t.zustand)) return null;
         // (Etappe M1: Beschriftung mit dem Tier, etwa „Hund streicheln“)
-        return t.art === 'hund' && sachen().brot ? 'Dem Hund Brot geben' : `${Z.namen[t.art] || 'Tier'} streicheln`;
+        return `${Z.namen[t.art] || 'Tier'} streicheln`;
       },
       naehe: Z.naehe,
       ablauf(c) {
         const ziel = c.ziel, t = ziel.tier, r = c.rechts(), k = Math.sin(Math.PI * Math.min(1, c.t / Z.dauer));
-        if (c.phase === 'beginn') { c.daten.gabe = ziel.pferd ? 'apfel' : t.art === 'hund' && sachen().brot ? 'brot' : null; c.daten.getan = false; c.weiter('hand'); }
+        if (c.phase === 'beginn') { c.daten.gabe = ziel.pferd ? 'apfel' : t.art === 'hund' ? hundeFutter() : null; c.daten.getan = false; c.weiter('hand'); }
         if (t) t.daten.halt = 1.2;
         // Hand zum Tier; beim Streicheln fährt sie ein Stück hin und her
         const streich = c.daten.gabe ? 0 : Math.sin(c.t * 6.5) * 0.07;
@@ -255,6 +267,7 @@ export default {
           if (gabe) zuwendung.gefuettert++; else zuwendung.gestreichelt++;
           zuwendung.letzte = { tier: ziel.pferd ? 'pferd' : t.id, gabe };
           if (ziel.pferd) { pz.ausdauer = pz.ausdauerMax; pz.erschoepft = false; if (K.pferdeton.schnauben) K.pferdeton.schnauben(0.7); K.ui.meldung('Das Pferd nimmt den Apfel.'); }
+          else if (t.art === 'hund' && t.gr.tuer) beruhige(t, gabe ? 2 : 1, gabe);
           else if (t.art === 'hund') {
             // Wer ihn füttert, den kennt er: Er begleitet länger und bellt nachts nicht mehr
             t.daten.bekannt = Math.max(t.daten.bekannt || 0, gabe ? Z.bekanntSek : Z.bekanntSek * 0.2); t.daten.pause = 0;
@@ -267,6 +280,61 @@ export default {
         return c.t >= Z.dauer;
       },
     });
+    // --- Wachhunde (Etappe M5): beruhigen (Hand hinhalten, streicheln, füttern), dann je nach Ruf zur Tür lassen ---
+    // (wer nicht verrufen ist, darf nach dem Beruhigen hinein; Ruf und Geld baut die Etappe M7 aus)
+    const rufReicht = () => { const a = K.erweiterungen.auftraege; return !a || !a.rufStufe || a.rufStufe().id !== 'verrufen'; };
+    V.setzeRuf(rufReicht);
+    if (K.interaktion.setzeTuerSperre) K.interaktion.setzeTuerSperre((g) => V.tuerGesperrt(g));
+    let tuerGemeldet = 0;
+    function beruhige(t, punkte, gabe) {
+      const D = t.daten;
+      D.ruhe = (D.ruhe || 0) + punkte; D.still = Math.max(D.still || 0, C.hund.stillSek); D.pause = 0;
+      if (gabe) K.ui.meldung(HT.frisst, '', 2500);
+      if (D.ruhe >= 2 && !(D.bekannt > 0)) { D.bekannt = Z.bekanntSek; K.ui.meldung(rufReicht() ? HT.laesstVorbei : HT.bleibtVorTuer, rufReicht() ? 'gut' : '', 4500); K.ereignisse.melde('hund', { art: 'beruhigt', tier: t.id, vorbei: rufReicht() }); }
+    }
+    K.interaktion.registriere('hundhand', {
+      symbol: () => 'hand',
+      text(ziel) {
+        const t = ziel.tier;
+        // (nach dem Schnuppern ist er eine Weile still: dann ist Streicheln dran)
+        if (!t.an || t.versteckt || K.reiten.zustand.zustand !== 'frei' || t.daten.bekannt > 0 || (t.daten.ruhe > 0 && t.daten.still > 0) || (t.zustand !== 'bellt' && t.zustand !== 'wacht')) return null;
+        return 'Hand hinhalten';
+      },
+      naehe: 1.4,
+      ablauf(c) {
+        const t = c.ziel.tier, r = c.rechts(), D = C.hund.handDauer, k = Math.sin(Math.PI * Math.min(1, c.t / D));
+        if (c.phase === 'beginn') { c.daten.getan = false; c.weiter('hand'); }
+        // in die Hocke, die offene Hand tief zum Hund hin
+        t.daten.halt = 0.4; t.daten.schnuppern = true;
+        const fx = Math.sin(c.f.gier), fz = Math.cos(c.f.gier);
+        c.pose.y -= 0.32 * k; c.pose.neigung = 0.38 * k;
+        c.pose.hand[r].set(c.f.pos.x + fx * 0.55, c.f.pos.y + 0.42, c.f.pos.z + fz * 0.55); c.pose.handGewicht[r] = k;
+        if (c.t >= D * 0.6 && !c.daten.getan) {
+          c.daten.getan = true;
+          if (!(t.daten.ruhe > 0)) K.ui.meldung(HT.schnuppert, '', 2500);
+          beruhige(t, 1, null);
+        }
+        if (c.t >= D) { t.daten.schnuppern = false; t.daten.halt = 0; return true; }
+        return false;
+      },
+      ende(c) { if (c.ziel && c.ziel.tier) c.ziel.tier.daten.schnuppern = false; },
+    });
+    const handZiele = tiere.filter((t) => t.gr.tuer).map((t) => K.interaktion.fuegeZielHinzu({ art: 'hundhand', id: `hundhand-${t.id}`, x: 0, y: -999, z: 0, r: 2.6, vorrang: -3.1, tier: t }));
+    // (nur für die Browsertests: Die Wachhunde beginnen beruhigt, damit Tests, die Häuser betreten, nicht an ihnen hängen;
+    // auch nach „Neues Spiel“ und nach dem Laden, die die Tiere neu setzen)
+    const testRuhig = () => { if (globalThis.__testHundeRuhig) for (const t of tiere) if (t.gr.tuer) { t.daten.bekannt = 1e12; t.daten.ruhe = 9; } };
+    testRuhig();
+    // (vor der versperrten Tür einmal sagen, warum sie zu bleibt)
+    function pruefeTuer(dt) {
+      tuerGemeldet = Math.max(0, tuerGemeldet - dt);
+      if (tuerGemeldet > 0 || K.reiten.zustand.zustand !== 'frei') return;
+      for (const t of tiere) {
+        if (!t.an || !t.gr.tuer || !t.festStellen) continue;
+        const T = t.gr.tuer;
+        if (hyp(K.f.pos.x - T.x, K.f.pos.z - T.z) < C.hund.tuerNah && V.tuerGesperrt(K.dorf.gebaeude.find((g) => g.id === t.gr.haus))) { tuerGemeldet = 20; K.ui.meldung(HT.tuer, 'schlecht', 3500); return; }
+      }
+    }
+
     // (schon auf dem Weg zum Tier bleibt es stehen, statt auszuweichen)
     K.ereignisse.an('interaktion', (d) => { if (d.phase === 'start' && d.art === 'tier' && d.ziel && d.ziel.tier) d.ziel.tier.daten.halt = 6; });
     // (vorrang −3: Ein Tier nimmt keinem anderen Ziel das Bedienelement weg, etwa wenn der Hund am Brunnen neben der Figur steht)
@@ -281,6 +349,11 @@ export default {
         const vor = (t.A.gestalt.laenge || 0.6) * 0.22 * t.groesse;
         q.x = t.pos.x + Math.sin(t.gier) * vor; q.z = t.pos.z + Math.cos(t.gier) * vor; q.y = t.pos.y - t.liegt * 0.3; q.hoehe = HANDHOEHE[t.art] * t.groesse * (1 - 0.35 * t.liegt);
       }
+      for (const q of handZiele) {
+        const t = q.tier;
+        q.aktiv = t.an && !t.versteckt && t.wach;
+        if (q.aktiv) { q.x = t.pos.x; q.z = t.pos.z; q.y = t.pos.y; }
+      }
       const frei = K.reiten.zustand.zustand === 'frei';
       pferdeziel.aktiv = frei;
       if (frei) { pferdeziel.x = pz.pos.x + Math.sin(pz.gier) * 1.15; pferdeziel.z = pz.pos.z + Math.cos(pz.gier) * 1.15; pferdeziel.y = pz.pos.y; }
@@ -289,11 +362,11 @@ export default {
     wendeStufeAn(stufe);
     return {
       tiere, herden, gezeigt, verhalten: V, voegel, zaun, STALL, zuwendung,
-      schritt(dt, lage) { V.schritt(dt, lage); if (!lage.raffer) voegel.schritt(dt, V.L); versetzeLaute(dt); versetzeZiele(); },
+      schritt(dt, lage) { V.schritt(dt, lage); if (!lage.raffer) voegel.schritt(dt, V.L); versetzeLaute(dt); versetzeZiele(); if (!lage.raffer) pruefeTuer(dt); },
       bild,
       qualitaet(q, name) { wendeStufeAn(name); },
-      neu() { V.neu(); voegel.neu(); },
-      wende() { V.neu(); voegel.neu(); },
+      neu() { V.neu(); voegel.neu(); testRuhig(); },
+      wende() { V.neu(); voegel.neu(); testRuhig(); },
     };
   },
 };

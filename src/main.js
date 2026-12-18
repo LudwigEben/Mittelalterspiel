@@ -132,7 +132,7 @@ async function baue() {
   const wetter = erzeugeWetter(tageslauf, jahr, (name, d) => { if (name === 'donner') umweltton.donner(d.naehe); });
   const wz = wetter.zustand;
   const wirkung = erzeugeUmweltwirkung(wetter, tageslauf);
-  gelaende.setzeUeberzug((art) => wirkung.untergrund(art));
+  gelaende.setzeUeberzug((art, x, z) => wirkung.untergrund(art, x, z));
   const niederschlag = erzeugeNiederschlag(szene);
 
   // Figur: Bewegung und Kamera; Modell, Beinanimation, Fackel und Reiten hängen von Aussehen und
@@ -170,6 +170,8 @@ async function baue() {
     else if (name === 'halte') bewohner.halte(d);
     else if (name === 'sprich') bewohner.sprich(d);
     else if (name === 'gereicht') { bewohner.danke(d.bewohner); ui.meldung(`${SACHEN[d.art].name} überreicht.`, '', 2500); }
+    // (Etappe M5: am Brunnen getrunken: erfrischt wie Wasser am Ufer)
+    else if (name === 'getrunken') { f.ausdauer = Math.min(f.ausdauerMax, f.ausdauer + CONFIG.dorf.brunnen.ausdauer); ui.meldung('Das Brunnenwasser ist kalt und frisch.', 'gut', 2500); ereignisse.melde('getrunken', { wo: d.wo }); }
     else if (name === 'ton') dorfton.spiele(d.art, naeheZu(d, 16), true, d);
   }
 
@@ -265,7 +267,7 @@ async function baue() {
       if (pAnimation.galoppAnteil > 0.4 && hufZaehler % 4 === 3) pferdeton.atem(0.5 + 0.5 * pAnimation.galoppAnteil, nah);
     } else if (name === 'schnauben') pferdeton.schnauben(naehe());
   });
-  const verhalten = erzeugePferdverhalten({ bewegung: pBewegung, gelaende, physik });
+  const verhalten = erzeugePferdverhalten({ bewegung: pBewegung, gelaende, physik, maul: () => pAnimation.maul, trog: { wasser: (x, z, r) => dorf.trogWasser(x, z, r), nah: (x, z, r) => dorf.trogNah(x, z, r) } });
   let mitteOffen = false;           // nach dem Abspringen: Areal festlegen, sobald das Pferd steht
   const pferd = { daten: WELT.pferde[0], modell: pModell, bewegung: pBewegung, animation: pAnimation, verhalten, zustand: pz, farbe: { fell: WELT.pferde[0].fell, maehne: WELT.pferde[0].maehne } };
   // Figur aus Aussehen, Kleidung und Ausrüstung (neu) bauen

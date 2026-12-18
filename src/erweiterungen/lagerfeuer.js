@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { kurztonVon } from '../ton/kurzton.js';
 import { FEUERTEXTE as TX } from '../daten/taetigkeiten.js';
 import { hyp } from '../kern/mathe.js';
+import { zufallsgenerator } from '../kern/rauschen.js';
 
 const weich = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -25,6 +26,7 @@ export default {
     const matFlamme = new THREE.MeshBasicMaterial({ color: 0xff9a3c }), matKern = new THREE.MeshBasicMaterial({ color: 0xffe08a });
     const geoFlamme = new THREE.ConeGeometry(0.2, 0.55, 7).translate(0, 0.27, 0), geoKern = new THREE.ConeGeometry(0.11, 0.34, 6).translate(0, 0.17, 0);
     let nummer = 0, zeit = 0, erzwinge = null;
+    const zufall = zufallsgenerator(K.WELT.seed + 1184);   // (Zündversuche: gleiche Folge in jeder Sitzung)
     const jetzt = () => K.tageslauf.zustand.stunden;
     const hat = (art) => K.inventar.zustand.sachen[art] || 0;
     const melde = (text, art = '', dauer = 3500) => K.ui.meldung(text, art, dauer);
@@ -40,11 +42,14 @@ export default {
     }
     function baueGeometrie(q, scheite) {
       const teile = [];
-      for (let i = 0; i < 9; i++) {
+      // (Etappe M5: Beim Anlegen kommen die Steine des Kranzes und das Reisig nach und nach dazu)
+      const steine = q.steine ?? 9;
+      for (let i = 0; i < steine; i++) {
         const w = (i / 9) * Math.PI * 2 + 0.2, r = 0.46 + 0.04 * Math.sin(i * 3.1), s = 0.1 + 0.03 * Math.sin(i * 1.7 + 1);
         teile.push(gefaerbt(new THREE.DodecahedronGeometry(s, 0).scale(1.25, 0.8, 1).rotateY(i * 1.3).translate(Math.sin(w) * r, s * 0.45, Math.cos(w) * r), 0x8f8a80, 0.25));
       }
       teile.push(gefaerbt(new THREE.CylinderGeometry(0.38, 0.4, 0.03, 9).translate(0, 0.015, 0), q.zustand === 'geschichtet' ? 0x5a4c3c : 0x3a3632));
+      if (q.reisig ?? true) for (let i = 0; i < 7; i++) teile.push(gefaerbt(new THREE.CylinderGeometry(0.008, 0.01, 0.34, 3).rotateX(Math.PI / 2 - 0.1).rotateY(i * 0.9 + 0.2).translate(Math.sin(i * 2.3) * 0.05, 0.04, Math.cos(i * 2.3) * 0.05), q.zustand === 'erloschen' ? 0x2a2522 : 0x7a6244, 0.3));
       for (let i = 0; i < scheite; i++) teile.push(gefaerbt(new THREE.CylinderGeometry(0.045, 0.05, 0.6, 6).rotateX(Math.PI / 2 - 0.22).rotateY(i * 2.1 + 0.3).translate(0, 0.1, 0), q.zustand === 'erloschen' ? 0x2a2522 : 0x6b4a30, 0.2));
       // Sitzstein: in Richtung q.gier neben dem Feuer, auf seiner eigenen Geländehöhe
       const sx = Math.sin(q.gier) * C.sitzAbstand, sz = Math.cos(q.gier) * C.sitzAbstand;
@@ -175,20 +180,43 @@ export default {
     // --- Ablauf: Feuer anlegen bzw. ein erloschenes neu entfachen ---
     const zielNeu = I.fuegeZielHinzu({ art: 'feueranlegen', id: 'feueranlegen', x: 0, y: -999, z: 0, r: 0, aktiv: false });
     function anlegen(c, q, neu) {
-      const S = c.pose, r = c.rechts(), l = 1 - r, fx = Math.sin(f.gier), fz = Math.cos(f.gier);
+      const S = c.pose, r = c.rechts(), l = 1 - r, fx = Math.sin(f.gier), fz = Math.cos(f.gier), qx = Math.cos(f.gier), qz = -Math.sin(f.gier);
       const abbruch = c.gedrueckt || (c.t > 0.25 && hyp(c.stick.x, c.stick.y) > 0.5);
+      // (Etappe M5: mehr Handgriffe, und das Zünden gelingt nicht sofort)
       if (c.phase === 'knien') {
         c.setzeText('Abbrechen');
         knie(c, weich(c.t / D.knien));
-        if (c.t >= D.knien) c.weiter('schichten');
+        if (c.t >= D.knien) { c.daten.versuch = 0; c.daten.erstickt = false; if (neu) { q.steine = 0; q.reisig = false; erneuereGestalt(q, 0); } c.weiter(neu ? 'platz' : 'schichten'); }
+      } else if (c.phase === 'platz') {
+        // den Boden freiräumen (die Hände streichen Laub und Schnee zur Seite) und die Steine des Kranzes setzen
+        knie(c, 1);
+        const n = Math.min(9, Math.floor((c.t / D.platz) * 10));
+        if (n > q.steine) { q.steine = n; erneuereGestalt(q, 0); if (n % 3 === 0) ton.stein(); }
+        for (let i = 0; i < 2; i++) {
+          const a = Math.sin(c.t * 4.4 + i * Math.PI), seite = c.seite(i);
+          S.hand[i].set(q.x - fx * 0.12 + qx * seite * (0.18 + 0.22 * a), q.y + 0.06 + 0.05 * Math.max(0, -a), q.z - fz * 0.12 + qz * seite * (0.18 + 0.22 * a));
+          S.handGewicht[i] = 0.95;
+        }
+        S.neigung += 0.12;
+        if (c.t >= D.platz) { q.steine = 9; c.weiter('reisig'); }
+      } else if (c.phase === 'reisig') {
+        // dürres Reisig in die Mitte legen und zusammenschieben
+        knie(c, 1);
+        if (c.t > D.reisig * 0.45 && !q.reisig) { q.reisig = true; erneuereGestalt(q, 0); }
+        for (let i = 0; i < 2; i++) {
+          const a = Math.max(0, Math.sin(c.t * 3.6 + i * Math.PI));
+          S.hand[i].set(mische(f.pos.x + fx * 0.3, q.x, a) + qx * c.seite(i) * 0.1, q.y + 0.08 + 0.18 * (1 - a), mische(f.pos.z + fz * 0.3, q.z, a) + qz * c.seite(i) * 0.1);
+          S.handGewicht[i] = 0.95;
+        }
+        if (c.t >= D.reisig) c.weiter('schichten');
       } else if (c.phase === 'schichten') {
         knie(c, 1);
-        // die Hände tragen im Wechsel Reisig und Scheite zur Mitte
+        // die Hände tragen im Wechsel die Scheite zur Mitte und lehnen sie aneinander
         const n = Math.min(3, Math.floor((c.t / D.schichten) * 3 + 0.5));
         if (q.zustand === 'geschichtet' && n > q.scheite) erneuereGestalt(q, n);
         for (let i = 0; i < 2; i++) {
-          const a = Math.max(0, Math.sin(c.t * 5.2 + i * Math.PI));
-          S.hand[i].set(mische(f.pos.x + fx * 0.3, q.x, a) + Math.cos(f.gier) * c.seite(i) * 0.12, q.y + 0.16 + 0.22 * (1 - a), mische(f.pos.z + fz * 0.3, q.z, a) - Math.sin(f.gier) * c.seite(i) * 0.12);
+          const a = Math.max(0, Math.sin(c.t * 4.2 + i * Math.PI));
+          S.hand[i].set(mische(f.pos.x + fx * 0.3, q.x, a) + qx * c.seite(i) * 0.12, q.y + 0.16 + 0.22 * (1 - a), mische(f.pos.z + fz * 0.3, q.z, a) + qz * c.seite(i) * 0.12);
           S.handGewicht[i] = 0.95;
         }
         if (c.t >= D.schichten) { c.daten.schlag = 0; c.weiter('funken'); }
@@ -197,23 +225,46 @@ export default {
         // die Linke hält den Feuerstein mit dem Zunder dicht über dem Reisig, die Rechte schlägt den Stahl daran herab
         const takt = D.funken / C.schlaege, u = (c.t % takt) / takt, hieb = u < 0.35 ? weich(u / 0.35) : 1 - weich((u - 0.35) / 0.65);
         const hx = mische(f.pos.x, q.x, 0.72), hz = mische(f.pos.z, q.z, 0.72), hy = q.y + 0.3;
-        S.hand[l].set(hx + Math.cos(f.gier) * c.seite(l) * 0.05, hy, hz - Math.sin(f.gier) * c.seite(l) * 0.05); S.handGewicht[l] = 1;
-        S.hand[r].set(hx + Math.cos(f.gier) * c.seite(r) * 0.06, hy + 0.04 + 0.22 * (1 - hieb), hz - Math.sin(f.gier) * c.seite(r) * 0.06); S.handGewicht[r] = 1;
+        S.hand[l].set(hx + qx * c.seite(l) * 0.05, hy, hz + qz * c.seite(l) * 0.05); S.handGewicht[l] = 1;
+        S.hand[r].set(hx + qx * c.seite(r) * 0.06, hy + 0.04 + 0.22 * (1 - hieb), hz + qz * c.seite(r) * 0.06); S.handGewicht[r] = 1;
         const nr = Math.floor((c.t - takt * 0.35) / takt) + 1;
         if (nr > c.daten.schlag && c.daten.schlag < C.schlaege) { c.daten.schlag = nr; ton.stahl(); schlageFunken(hx, hy, hz); }
         if (c.t >= D.funken) {
-          if (!K.inventar.gib('holzscheit')) { melde(TX.keinHolz, 'schlecht'); if (neu) entferne(q); return true; }
-          entzuende(q);
-          K.ui.aktualisiereInventar && K.ui.aktualisiereInventar();
-          c.setzeText(null); c.weiter('anblasen');
+          // Fängt der Zunder? Der erste Versuch nie, dann immer wahrscheinlicher; Nässe macht es schwerer
+          const w = K.wetter.zustand, nass = Math.max(w.regenfall || 0, w.schneefall || 0, w.bodenNass > 0.6 ? 0.5 : 0);
+          const chance = (C.zuendChance[Math.min(c.daten.versuch, C.zuendChance.length - 1)] ?? 1) - (c.daten.versuch < C.zuendChance.length - 1 ? nass * C.naesseMalus : 0);
+          c.daten.versuch++;
+          if (zufall() >= chance) {
+            if (c.daten.versuch === 1) melde(TX.zunderNicht, '', 2200);
+            c.daten.schlag = 0; c.weiter('pause');
+          } else {
+            if (!K.inventar.gib('holzscheit')) { melde(TX.keinHolz, 'schlecht'); if (neu) entferne(q); return true; }
+            entzuende(q); q.wuchs = 0.08;
+            K.ui.aktualisiereInventar && K.ui.aktualisiereInventar();
+            melde(TX.zunderGlimmt, '', 2200);
+            c.setzeText(null); c.weiter('anblasen');
+          }
         }
-      } else if (c.phase === 'anblasen') {
-        // tief vorgebeugt in die Glut blasen: Die Flamme wächst
+      } else if (c.phase === 'pause') {
+        // kurz absetzen, den Zunder zurechtzupfen, dann noch einmal
         knie(c, 1);
-        const k = Math.sin(Math.PI * klemme(c.t / D.anblasen, 0, 1));
-        S.neigung += 0.38 * k;
-        for (let i = 0; i < 2; i++) { S.hand[i].set(mische(f.pos.x, q.x, 0.55) + Math.cos(f.gier) * c.seite(i) * 0.2, q.y + 0.08, mische(f.pos.z, q.z, 0.55) - Math.sin(f.gier) * c.seite(i) * 0.2); S.handGewicht[i] = 0.9 * k; }
-        q.wuchs = klemme(c.t / D.anblasen, 0.15, 1);
+        const k = Math.sin(Math.PI * klemme(c.t / 0.7, 0, 1));
+        S.hand[l].set(mische(f.pos.x, q.x, 0.6), q.y + 0.25 + 0.05 * k, mische(f.pos.z, q.z, 0.6)); S.handGewicht[l] = 0.9;
+        S.hand[r].set(mische(f.pos.x, q.x, 0.55) + qx * c.seite(r) * 0.08, q.y + 0.3 + 0.08 * k, mische(f.pos.z, q.z, 0.55) + qz * c.seite(r) * 0.08); S.handGewicht[r] = 0.9;
+        if (c.t >= 0.7) c.weiter('funken');
+      } else if (c.phase === 'anblasen') {
+        // tief vorgebeugt in die Glut blasen: Die Flamme wächst; die junge Flamme kann einmal wieder ersticken
+        knie(c, 1);
+        const k = Math.sin(Math.PI * klemme((c.t % 1.1) / 1.1, 0, 1));
+        S.neigung += 0.38 * (0.5 + 0.5 * k);
+        for (let i = 0; i < 2; i++) { S.hand[i].set(mische(f.pos.x, q.x, 0.55) + qx * c.seite(i) * 0.2, q.y + 0.08, mische(f.pos.z, q.z, 0.55) + qz * c.seite(i) * 0.2); S.handGewicht[i] = 0.9; }
+        const a = c.t / D.anblasen;
+        if (c.daten.erstickWurf === undefined) c.daten.erstickWurf = zufall() < C.erstickt;
+        if (!c.daten.erstickt && c.daten.erstickWurf && a > 0.45) {
+          c.daten.erstickt = true; q.wuchs = 0.06; melde(TX.erstickt, '', 2200); c.weiter('anblasen');
+          return false;
+        }
+        q.wuchs = klemme(0.08 + a * 0.92, 0.08, 1);
         if (c.t >= D.anblasen) { q.wuchs = 1; melde(TX.brennt, 'gut'); c.weiter('auf'); }
         return false;
       } else {

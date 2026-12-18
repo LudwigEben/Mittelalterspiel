@@ -5,6 +5,7 @@
 // Auf der Stufe „einfach“ bleibt das Gelände bei den Vertexfarben (diese Materialien werden dort nicht benutzt).
 import * as THREE from 'three';
 import { NATUR } from '../umwelt/natur.js';
+import { SCHMELZE, SCHMELZE_GLSL } from '../umwelt/schmelze.js';
 
 // Gemeinsame Werte des Bodens (setzt die Erweiterung „boden“ je Bild)
 export const BODEN = {
@@ -34,7 +35,7 @@ const WELT_V = /* glsl */ `
 const KOPF_F = /* glsl */ `
 uniform vec3 uTon; uniform float uSchnee; uniform float uNass; uniform float uHerbst;
 uniform vec3 uBodenHimmel; uniform float uBodenPfuetze; uniform float uBodenMatsch;
-varying vec3 vBodenWelt; varying vec3 vBodenNormal; varying vec3 vBodenGrob;${RAUSCHEN}
+varying vec3 vBodenWelt; varying vec3 vBodenNormal; varying vec3 vBodenGrob;${RAUSCHEN}${SCHMELZE_GLSL}
 // Bachbett und Gewässergrund (Etappe M4): dicht liegender Kies, dazwischen größeres Geröll, in den Fugen dunkler
 // Sand. Jeder Stein hat seinen Ton (grau, braun, ocker) und ist zur Mitte heller (gewölbt); die Felstextur gibt ihm
 // Körnung. Wo ein Stein kleiner als gut drei Bildpunkte würde, geht die Lage weich in ihren Mittelton über.
@@ -75,7 +76,8 @@ float bodenSchnee(vec2 xz, float oben, float steil) {
   if (uSchnee < 0.001) return 0.0;
   float fleck = bodenRausch(xz * 0.45) * 0.6 + bodenRausch(xz * 2.3) * 0.15 + 0.25 * clamp(oben, 0.0, 1.0) - steil;
   float kante = 1.0 - uSchnee * 1.3;
-  return smoothstep(kante, kante + 0.25, fleck) * smoothstep(0.3, 0.7, oben) * step(0.001, uSchnee);
+  // (Etappe M5: um ein Feuer weggetaut)
+  return smoothstep(kante, kante + 0.25, fleck) * smoothstep(0.3, 0.7, oben) * step(0.001, uSchnee) * (1.0 - schmelzeBei(xz));
 }`;
 
 // Nasser Boden spiegelt bei flachem Blick den Himmel, Pfützen deutlich; dazu ein Glanzlicht der Sonne bzw. des
@@ -115,7 +117,7 @@ export function erzeugeBodenMaterial(medien, C, o) {
   const makroMittel = f((m.r * 0.3 + m.g * 0.5 + m.b * 0.2) * 1.12);
   material.onBeforeCompile = (shader) => {
     for (const k of ['uTon', 'uSchnee', 'uNass', 'uHerbst']) shader.uniforms[k] = NATUR[k];
-    Object.assign(shader.uniforms, BODEN);
+    Object.assign(shader.uniforms, BODEN, SCHMELZE);
     texturUniformen(medien, TEXTUREN, shader, laub);
     if (o.normalen) { shader.uniforms.tFelsN = { value: medien.textur('boden_fels_n') }; shader.uniforms.tErdeN = { value: medien.textur('boden_erde_n') }; }
     shader.vertexShader = shader.vertexShader
@@ -179,6 +181,8 @@ export function erzeugeBodenMaterial(medien, C, o) {
         bFarbe = mix(bFarbe, bFarbe * uTon, bGruen);
         // Nässe: am Ufer immer, sonst nach dem Wetter; Erde dunkelt stärker ab als Bewuchs. Unter Wasser trüb.
         float bNass = max(uNass, smoothstep(-0.75, -0.25, bTiefe));
+        // (Etappe M5: Schmelzwasser, wo um ein Feuer der Schnee weggetaut ist)
+        if (uSchnee > 0.001) bNass = max(bNass, schmelzeBei(bXZ) * min(1.0, uSchnee * 2.0) * 0.8);
         bFarbe *= 1.0 - bNass * (${f(C.nassDunkel[0])} + ${f(C.nassDunkel[1] - C.nassDunkel[0])} * (1.0 - bGruen));
         bFarbe = mix(bFarbe, vec3(0.035, 0.06, 0.05), smoothstep(0.15, 2.2, bTiefe) * 0.75);
         // Pfützen auf Hof und Wegsaum, nur auf ebenem Boden
@@ -216,7 +220,7 @@ export function erzeugeWegMaterial(medien, C) {
   const abruf = (n) => `textureGrad(t${gross(n)}, bXZ * ${sk(n)}, bDx * ${sk(n)}, bDy * ${sk(n)}).rgb`;
   material.onBeforeCompile = (shader) => {
     for (const k of ['uTon', 'uSchnee', 'uNass', 'uHerbst']) shader.uniforms[k] = NATUR[k];
-    Object.assign(shader.uniforms, BODEN);
+    Object.assign(shader.uniforms, BODEN, SCHMELZE);
     texturUniformen(medien, ['weg', 'wiese', 'matsch'], shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec3 weg; attribute float wegNass; varying vec3 vWeg; varying float vWegNass;${KOPF_V}`)

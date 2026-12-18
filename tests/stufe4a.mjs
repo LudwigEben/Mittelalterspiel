@@ -313,16 +313,17 @@ try {
   pruefe('Leiter: „Hinabsteigen“, unterwegs „Umkehren“; am Ende steht die Figur unten frei', leiter.text3 === 'Hinabsteigen' && leiter.um && leiter.knopf === 'Umkehren' && Math.abs(leiter.nachUmkehr - 2.4) < 0.02 && leiter.unten < 0.1 && leiter.untenFrei, `nach dem Umkehren wieder auf ${f2(leiter.nachUmkehr)} m, zuletzt unten auf ${f2(leiter.unten)} m`);
 
   // ----- Brunnen -----
+  // (Etappe M5: Kurbel statt Ziehen Hand über Hand; der Eimer kommt auf den Rand, getrunken wird daraus bzw. mit dem Becher)
   const brunnen = await z(seite, () => {
-    const s = window.__spiel, T = window.T, aus = {}, b = s.dorf.brunnen;
-    s.setzeFigur(b.x, b.z + 1.6, Math.PI); s.kam.zustand.gier = Math.PI; s.simuliere(0.2); T.warteAuf('brunnen');
+    const s = window.__spiel, T = window.T, aus = {}, b = s.dorf.brunnen, a = s.dorf.ziele.find((q) => q.art === 'brunnen');
+    s.setzeFigur(a.ax, a.az, a.gier); s.kam.zustand.gier = a.gier; s.simuliere(0.2); T.warteAuf('brunnen');
     aus.text = T.text(); aus.kandidat = T.kandidat();
     s.aktion('aktion'); let tief = 9, hoch = 0; const phasen = []; let t = 0;
-    for (; t < 10 && s.interaktion.aktiv; t += 1 / 60) { const p = s.interaktion.zustand.phase; if (phasen[phasen.length - 1] !== p) phasen.push(p); s.simuliere(1 / 60); tief = Math.min(tief, b.eimer.position.y - b.ruhe); hoch = Math.max(hoch, b.eimer.position.y - b.ruhe); }
-    aus.phasen = phasen.join('>'); aus.sek = t; aus.tief = tief; aus.hoch = hoch; aus.ruhe = Math.abs(b.eimer.position.y - b.ruhe); aus.ton = [s.dorfton.zaehler.brunnen, s.dorfton.zaehler.platsch];
+    for (; t < 30 && s.interaktion.aktiv; t += 1 / 60) { const p = s.interaktion.zustand.phase; if (phasen[phasen.length - 1] !== p) phasen.push(p); s.simuliere(1 / 60); tief = Math.min(tief, b.eimer.position.y - b.ruhe); hoch = Math.max(hoch, b.eimer.position.y - b.ruhe); }
+    aus.phasen = phasen.join('>'); aus.sek = t; aus.tief = tief; aus.hoch = hoch; aus.ruhe = Math.hypot(b.eimer.position.x - b.x, b.eimer.position.y - b.ruhe, b.eimer.position.z - b.z); aus.ton = [s.dorfton.zaehler.brunnen, s.dorfton.zaehler.platsch];
     return aus;
   });
-  pruefe('Brunnen: „Wasser schöpfen“ – Eimer hinab und herauf, dann trinken (nur Bewegung und Geräusch)', brunnen.text === 'Wasser schöpfen' && brunnen.phasen.includes('ziehen>trinken') && brunnen.tief < -0.5 && brunnen.hoch > 0.2 && brunnen.ruhe < 0.001 && brunnen.ton[0] >= 1 && brunnen.ton[1] >= 1, `${brunnen.text} (${brunnen.kandidat}): ${brunnen.phasen}, ${f2(brunnen.sek)} s`);
+  pruefe('Brunnen: „Wasser schöpfen“ – Eimer mit der Kurbel hinab und herauf, auf den Rand, trinken, zurück', brunnen.text === 'Wasser schöpfen' && brunnen.phasen.includes('kurbeln>ziehen>greifen') && brunnen.phasen.includes('trinken>zurueck') && brunnen.tief < -0.5 && brunnen.hoch > 0.1 && brunnen.ruhe < 0.001 && brunnen.ton[0] >= 1 && brunnen.ton[1] >= 1, `${brunnen.text} (${brunnen.kandidat}): ${brunnen.phasen}, ${f2(brunnen.sek)} s`);
 
   // ----- Sitzen am Feuer im Freien -----
   const amFeuer = await z(seite, () => {

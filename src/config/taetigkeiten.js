@@ -11,9 +11,16 @@ export default {
     neigungMax: 0.35,         // größtes Gefälle (Höhe je Meter)
     nachlegenNah: 2.6,        // m, so nah gilt „Feuer anlegen“ im Inventar als Nachlegen
     knapp: 1,                 // Spielstunden: darunter drängt sich „Holz nachlegen“ vor die Fackel
-    // Abschnitte des Anlegens (s): hinknien, schichten, Funken schlagen, anblasen, aufstehen
-    dauer: { knien: 0.55, schichten: 1.7, funken: 1.9, anblasen: 1.0, auf: 0.5, nachlegen: 1.2, setzen: 0.8 },
-    schlaege: 4,              // Schläge mit dem Feuerstahl
+    // Abschnitte des Anlegens (s; Etappe M5 länger und mit mehr Handgriffen): hinknien, Platz bereiten (Boden freiräumen,
+    // Steine setzen), Reisig legen, Scheite schichten, je Versuch Funken schlagen, anblasen, aufstehen
+    dauer: { knien: 0.6, platz: 3.4, reisig: 2.4, schichten: 2.8, funken: 2.2, anblasen: 3.4, auf: 0.6, nachlegen: 1.2, setzen: 0.8 },
+    schlaege: 4,              // Schläge mit dem Feuerstahl je Versuch
+    // Der Zunder fängt nicht sofort: Chance je Versuch (der letzte Versuch gelingt immer); bei Regen oder Schnee seltener
+    zuendChance: [0, 0.45, 0.8, 1], naesseMalus: 0.25,
+    erstickt: 0.3,            // Chance, dass die junge Flamme beim ersten Anblasen wieder erstickt (dann noch einmal)
+    // Schneeschmelze um brennende Feuer (m, s): Halbmesser, Anfang, bis zum vollen Kreis, bis der Schnee zurück ist;
+    // im Zeitraffer entsprechend schneller
+    schmelze: { radius: 9, anfang: 0.8, wachsenSek: 90, zurueckSek: 240, raffer: 30 },
     rastStunden: 1,           // „Rasten“ am Feuer: Zeitraffer um so viele Spielstunden
     sitzAbstand: 1.25,        // m vom Feuer zum Sitzstein
     glutStunden: 0.6,         // in der letzten Zeit brennt es kleiner

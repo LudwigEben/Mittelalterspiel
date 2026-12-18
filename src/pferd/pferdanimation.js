@@ -23,6 +23,10 @@ export function erzeugePferdanimation(modell, physik, gelaende, ereignis) {
   const G = { zyklus: 1.2, stand: 0.7, hub: 0.06, wippen: 0, nicken: 0, aufsetzen: [0.25, 0.75, 0, 0.5] };
   let z = null, phase = 0, zeit = 0, bereit = false, wippen = 0, galoppAnteil = 0, trabAnteil = 0;
   let schweifSchlag = 0, naechsterSchweif = 3, naechstesOhr = 2, kopfTief = 0, kopfZiel = 0, naechsterKopf = zwischen(R.kopfAlleSek), kopfBis = 0;
+  // Trinken (Etappe M5): zusätzliches Senken des Halses, bis die Maulspitze auf der vorgegebenen Höhe ist (Regelung
+  // über die Lage der Maulspitze im letzten Bild)
+  let tauch = 0;
+  const maulWelt = new THREE.Vector3(0, -999, 0);
   let naechstesSchnauben = zwischen(R.schnaubenAlleSek), ohrZucken = [0, 0], warBewegt = false, warSprung = false, warSchwimmt = false;
   let fx = 0, fz = 1, lenk = 0, brems = 0, blick = 0, kauen = 0;
   const KO = P.kopf;
@@ -167,6 +171,9 @@ export function erzeugePferdanimation(modell, physik, gelaende, ereignis) {
 
     eigenbewegung(dt, bewegt, reiter, verhalten);
     richteBeineAus();
+    // (Maulspitze für das nächste Bild: Trinken, Tests)
+    modell.kopf.updateWorldMatrix(true, false);
+    maulWelt.copy(M.maul).applyMatrix4(modell.kopf.matrixWorld);
   }
 
   // Kopf, Hals, Ohren, Mähne, Schweif und Atmung
@@ -199,7 +206,9 @@ export function erzeugePferdanimation(modell, physik, gelaende, ereignis) {
     lenk += (lenkZiel - lenk) * (1 - Math.exp(-dt * KO.lenkRate));
     // Beim Anhalten gleichen Kopf und Hals aus: hoch und zurück, danach wieder in die Ruhelage
     brems += (Math.min(KO.bremsenMax, (z.bremsung || 0) * KO.bremsen) - brems) * (1 - Math.exp(-dt * KO.bremsRate));
-    const halsZiel = 0.78 - 0.07 * trabAnteil + 0.2 * galoppAnteil - 0.28 * z.schwimmAnteil + nicken + kopfTief * 1.25 - brems
+    if (verhalten && !reiter && verhalten.tauchZiel != null && !bewegt && maulWelt.y > -900) tauch = klemme(tauch + (maulWelt.y - verhalten.tauchZiel) * dt * 5, -0.35, 0.9);
+    else tauch *= Math.exp(-dt * 2.5);
+    const halsZiel = 0.78 - 0.07 * trabAnteil + 0.2 * galoppAnteil - 0.28 * z.schwimmAnteil + nicken + kopfTief * 1.25 - brems + tauch
       + (z.springt ? 0.25 * Math.sin(Math.PI * z.sprungAnteil) : 0);
     modell.hals.rotation.x += (halsZiel - modell.hals.rotation.x) * Math.min(1, dt * (bewegt ? 34 : 12));
     modell.hals.rotation.z = -(lenk * 0.55 + blick * 0.5 * (1 - kopfTief));
@@ -269,6 +278,8 @@ export function erzeugePferdanimation(modell, physik, gelaende, ereignis) {
     get wippen() { return wippen; },
     get galoppAnteil() { return galoppAnteil; },
     get kopfTief() { return kopfTief; },
+    // Maulspitze in der Welt (nach dem letzten Bild)
+    get maul() { return maulWelt; },
     // Punkte des Körpers in Weltkoordinaten (Sattel, Steigbügel, Maul)
     punkt(lokal, aus) { return aus.copy(lokal).applyMatrix4(modell.koerper.matrixWorld); },
     schlageSchweif() { schweifSchlag = 1; },

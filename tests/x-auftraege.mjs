@@ -232,16 +232,20 @@ try {
     const s = window.__spiel, T = window.T, zz = T.e.zustand, C = s.CONFIG.auftraege, M = s.DORF.mitte, aus = {};
     T.sprich('knecht'); T.waehle('Kann ich helfen?'); T.waehle('Das übernehme ich.');
     const tx = M.x + C.trog.x, tz = M.z + C.trog.z;
-    s.pferd.verhalten.zustand.an = true; s.setzePferd(tx + 3, tz + 0.5, -Math.PI / 2, false); s.pferd.verhalten.setzeMitte(tx + 3, tz + 0.5); s.setzeFigur(tx + 6, tz + 3.5, -2);
+    // (Etappe M5: die Figur weiter weg; näher als 3,6 m bleibt das Pferd ruhig stehen, und mit dem Herumgehen im Areal
+    // kann es ihr so nahe kommen)
+    s.pferd.verhalten.zustand.an = true; s.setzePferd(tx + 3, tz + 0.5, -Math.PI / 2, false); s.pferd.verhalten.setzeMitte(tx + 3, tz + 0.5); s.setzeFigur(tx + 9, tz + 7, -2);
     s.kam.zustand.gier = -2;
     let t = 0; for (; t < 300 && zz.auftraege.pferd.schritt === 0; t += 0.5) s.simuliere(0.5);
+    // (Etappe M5: Am Trog tritt es noch heran, bis das Maul über dem Wasser ist)
+    for (let i = 0; i < 16 && s.pferd.verhalten.zustand.trinkPhase === 'senken'; i++) s.simuliere(0.5);
     aus.t = t; aus.art = s.pferd.verhalten.zustand.art; aus.schritt = zz.auftraege.pferd.schritt; aus.amTrog = Math.hypot(s.pferd.zustand.pos.x - (M.x - 12), s.pferd.zustand.pos.z - (M.z + 12.5));
     return aus;
   });
   await warte(700);
   await seite.screenshot({ path: `${AUFNAHMEN}/x8-08-traenke.png` });
   const pferd2 = await z(seite, () => { const s = window.__spiel, T = window.T, zz = T.e.zustand; s.pferd.verhalten.zustand.an = false; s.setzePferd(60, 60, 0, false); T.sprich('knecht'); const a = T.hat('apfel'); T.waehle('Das Pferd hat gesoffen.'); return [T.hat('apfel') - a, zz.auftraege.pferd.stand].join(); });
-  pruefe('Das Pferd tränken: An der Tränke im Dorf geht das Pferd von selbst zum Trog und säuft; Dietrich gibt einen Apfel', pferd.schritt === 1 && pferd.art === 'trinken' && pferd.amTrog < 3 && pferd2 === '1,fertig', `nach ${pferd.t} s, ${pferd.amTrog.toFixed(1)} m vom Trog`);
+  pruefe('Das Pferd tränken: An der Tränke im Dorf geht das Pferd von selbst zum Trog und säuft; Dietrich gibt einen Apfel', pferd.schritt === 1 && pferd.art === 'trinken' && pferd.amTrog < 2.4 && pferd2 === '1,fertig', `nach ${pferd.t} s, ${pferd.amTrog.toFixed(1)} m vom Trog`);
 
   const feuer = await z(seite, () => {
     const s = window.__spiel, T = window.T, zz = T.e.zustand, C = s.CONFIG.auftraege, M = s.DORF.mitte, aus = {};

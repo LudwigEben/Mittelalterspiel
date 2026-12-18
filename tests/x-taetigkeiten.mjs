@@ -76,16 +76,21 @@ try {
       const dorfFeuer = s.dorf.feuer.length;
       s.aktion('feuerAnlegen');
       aus.laeuft = s.interaktion.aktiv;
-      T.weiter(8, () => T.phase() === 'funken');
-      aus.geschichtet = e.liste.length === 1 && e.liste[0].zustand === 'geschichtet' && e.liste[0].scheite === 3; aus.textVor = T.text(); aus.holzVor = T.hat('holzscheit');
+      // (Etappe M5: vorher Platz bereiten, Steine setzen und Reisig legen)
+      aus.phasen = [];
+      T.weiter(16, () => { const p = T.phase(); if (p && aus.phasen[aus.phasen.length - 1] !== p) aus.phasen.push(p); return p === 'funken'; });
+      aus.geschichtet = e.liste.length === 1 && e.liste[0].zustand === 'geschichtet' && e.liste[0].scheite === 3 && e.liste[0].steine === 9 && e.liste[0].reisig; aus.textVor = T.text(); aus.holzVor = T.hat('holzscheit');
       return { ...aus, dorfFeuer };
     });
     await aufnahme(seite, 'x9-01-feuer-funken');
     const b = await z(seite, (dorfFeuer) => {
       const s = window.__spiel, T = window.T, e = s.erweiterungen.lagerfeuer, C = s.CONFIG.lagerfeuer, aus = {};
-      T.weiter(8, () => T.phase() === 'anblasen');
+      // (Etappe M5: Der Zunder fängt erst nach mehreren Versuchen; danach anblasen, die Flamme kann einmal ersticken)
+      let versuche = 0, warPause = false;
+      T.weiter(30, () => { const p = T.phase(); if (p === 'pause' && !warPause) versuche++; warPause = p === 'pause'; return p === 'anblasen'; });
+      aus.versuche = versuche + 1;
       aus.schlaege = e.ton.zaehler.stahl;
-      T.weiter(8);
+      T.weiter(12);
       const q = e.liste[0];
       aus.brennt = q.zustand === 'brennt' && !s.interaktion.aktiv; aus.holz = T.hat('holzscheit'); aus.rest = e.rest(q);
       aus.inDorfliste = s.dorf.feuer.length === dorfFeuer + 1;
@@ -107,8 +112,8 @@ try {
       return aus;
     }, a.dorfFeuer);
     pruefe('Ohne Holzscheit entsteht kein Feuer; im Haus ist es nicht erlaubt', a.ohneHolz && a.imHaus === 'drinnen', `im Haus: ${a.imHaus}`);
-    pruefe('Mit Holzscheit auf freier Wiese: Die Figur kniet und schichtet; bis zum Funken lässt es sich abbrechen, das Scheit bleibt', a.stelle.ok && a.laeuft && a.geschichtet && a.textVor === 'Abbrechen' && a.holzVor === 4, `Text „${a.textVor}“`);
-    pruefe('Funken schlagen (vier Schläge), anblasen: Das Feuer brennt, ein Scheit ist verbraucht, Brenndauer nach Konfiguration', b.schlaege === 4 && b.brennt && b.holz === 3 && Math.abs(b.rest - 3) < 0.1, `${b.schlaege} Schläge, Rest ${b.rest.toFixed(2)} h`);
+    pruefe('Mit Holzscheit auf freier Wiese: Die Figur kniet, räumt den Platz, setzt die Steine, legt Reisig und schichtet; bis zum Funken lässt es sich abbrechen, das Scheit bleibt', a.stelle.ok && a.laeuft && a.geschichtet && a.phasen.join('>').includes('knien>platz>reisig>schichten>funken') && a.textVor === 'Abbrechen' && a.holzVor === 4, `${a.phasen.join(' > ')}; Text „${a.textVor}“`);
+    pruefe('Funken schlagen (vier Schläge je Versuch; der Zunder fängt nicht sofort), anblasen: Das Feuer brennt, ein Scheit ist verbraucht, Brenndauer nach Konfiguration', b.versuche >= 2 && b.schlaege === 4 * b.versuche && b.brennt && b.holz === 3 && Math.abs(b.rest - 3) < 0.1, `${b.versuche} Versuche, ${b.schlaege} Schläge, Rest ${b.rest.toFixed(2)} h`);
     pruefe('Es wärmt und trocknet wie die Feuerstellen des Dorfs (steht in deren Liste)', b.inDorfliste && b.waerme > 0.8 && b.nass < 0.8, `Wärme ${b.waerme.toFixed(2)} bei ${b.abstand.toFixed(2)} m, nass 0,8 → ${b.nass.toFixed(2)}`);
     pruefe('Die Fackel lässt sich am Lagerfeuer entzünden', b.fackelZiel && b.fackelText === 'Fackel entzünden' && b.fackel, `„${b.fackelText}“`);
     pruefe('Holz nachlegen (am Feuer und über das Inventar) verlängert die Brenndauer bis zur Höchstdauer', b.nachZiel && b.nachText === 'Holz nachlegen' && b.restNach > 5.5 && b.holzNach === 2 && b.restInv > 8.5 && b.holzInv === 1 && b.zahl === 1 && b.voll, `Rest ${b.restNach.toFixed(2)} → ${b.restInv.toFixed(2)} h`);
@@ -147,14 +152,15 @@ try {
       // neu entfachen an der alten Stelle
       T.leere(); T.gib('holzscheit', 3);
       T.stelle(q.x - 1.2, q.z, Math.PI / 2); aus.neuZiel = T.warteAuf(q.id, 3); aus.neuText = T.text();
-      T.lauf(10); aus.neuBrennt = q.zustand === 'brennt' && T.hat('holzscheit') === 2;
+      T.lauf(30); aus.neuBrennt = q.zustand === 'brennt' && T.hat('holzscheit') === 2;   // (Etappe M5: mehrere Zündversuche)
       // Abbruch beim Anlegen eines zweiten Feuers: Schichtung verschwindet, Scheit bleibt
       T.stelle(q.x + 9, q.z + 2, 0.3);
       s.aktion('feuerAnlegen'); T.weiter(8, () => T.phase() === 'schichten'); s.simuliere(0.4); s.aktion('aktion'); T.weiter(3);
       aus.abgebrochen = e.liste.length === 1 && T.hat('holzscheit') === 2 && !s.interaktion.aktiv;
       // zweites und drittes Feuer: höchstens zwei zugleich
-      s.aktion('feuerAnlegen'); T.weiter(10); aus.zwei = e.liste.length;
-      T.stelle(q.x - 9, q.z + 3, 0.3); s.aktion('feuerAnlegen'); T.weiter(10); aus.drei = e.liste.length; aus.erstesWeg = !e.liste.includes(q);
+      // (Etappe M5: Das Anlegen dauert mit Zündversuchen bis gut eine halbe Minute)
+      s.aktion('feuerAnlegen'); T.weiter(40); aus.zwei = e.liste.length;
+      T.stelle(q.x - 9, q.z + 3, 0.3); s.aktion('feuerAnlegen'); T.weiter(40); aus.drei = e.liste.length; aus.erstesWeg = !e.liste.includes(q);
       // Spielstand
       const vor = JSON.stringify(e.lies()), code = s.speicher.exportiere(s.standDaten());
       s.neuesSpiel(); s.simuliere(0.2); aus.neu = e.liste.length === 0 && s.dorf.feuer.every((x) => !x.fremd);
@@ -175,7 +181,7 @@ try {
     const menue = await z(seite, () => { const s = window.__spiel; s.ui.zeigeMenue('inventar'); const k = document.querySelector('button[data-a="feuerAnlegen"]'); return { knopf: !!k, text: k && k.textContent, hoehe: k ? k.getBoundingClientRect().height : 0 }; });
     if (menue.knopf) await seite.click('button[data-a="feuerAnlegen"]');
     await warte(400);
-    const e2 = await z(seite, () => { const s = window.__spiel, T = window.T, e = s.erweiterungen.lagerfeuer; const aus = { zu: !s.ui.menueOffen, laeuft: s.interaktion.aktiv && !s.spiel.pausiert }; T.weiter(10); aus.brennt = e.liste.length === 1 && e.liste[0].zustand === 'brennt'; return aus; });
+    const e2 = await z(seite, () => { const s = window.__spiel, T = window.T, e = s.erweiterungen.lagerfeuer; const aus = { zu: !s.ui.menueOffen, laeuft: s.interaktion.aktiv && !s.spiel.pausiert }; T.weiter(40); aus.brennt = e.liste.length === 1 && e.liste[0].zustand === 'brennt'; return aus; });
     pruefe('Knopf „Feuer anlegen“ am Holzscheit im Inventar: schließt das Menü und beginnt den Ablauf', menue.knopf && menue.text === 'Feuer anlegen' && e2.zu && e2.laeuft && e2.brennt, `Knopf ${menue.knopf}, zu ${e2.zu}, läuft ${e2.laeuft}`);
     await aufnahme(seite, 'x9-05-feuer-tag');
   }

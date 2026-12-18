@@ -10,7 +10,9 @@ export const WESEN_BEKANNT = ['weide', 'huhn', 'hund', 'wild', 'ente'];
 export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
   const C = K.CONFIG.tiere, G = K.gelaende, f = K.f, grenze = K.WELT.begehbar - 8, gef = { x: 0, z: 0 };
   // Lage der Welt, je Schritt bestimmt: Tag (mit Hysterese), Regen, Standort und Auftreten der Figur
-  const L = { tag: true, regen: 0, fx: 0, fz: 0, scheu: 1, reitet: false, daemmerung: 0, drinnen: false, zeit: 0 };
+  const L = { tag: true, regen: 0, fx: 0, fz: 0, scheu: 1, reitet: false, daemmerung: 0, drinnen: false, zeit: 0, erlaubt: false };
+  // (Etappe M5: Reicht der Ruf im Dorf, dass die Wachhunde die Figur zur Tür lassen? Liefert die Erweiterung „tiere“)
+  let rufReicht = () => false;
   const zaehler = { laute: 0, bellen: 0, flucht: 0, letzterLaut: null };
 
   function bestimmeLage(lage = {}) {
@@ -22,6 +24,7 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     const p = L.reitet ? K.pferd.zustand.pos : f.pos;
     L.fx = p.x; L.fz = p.z;
     L.drinnen = !L.reitet && !!K.dorf.innen(L.fx, L.fz);
+    L.erlaubt = rufReicht();
     L.scheu = L.reitet ? S.reiten : f.schleicht ? S.schleichen : f.sprintet ? S.sprint : f.tempo < 0.3 ? S.stehen : S.laufen;
   }
   // Soll das Tier jetzt im Stall sein?
@@ -249,6 +252,55 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     t.schwanzSoll = wedelt ? Math.sin(L.zeit * H.wedeln) * H.wedelWeite * wedelt : 0;
   }
 
+  // --- Wachhund (Etappe M5): Er liegt seitlich vor der Tür seines Hauses. Nähert sich die Figur, springt er auf,
+  // bellt und stellt sich zwischen sie und die Tür. Beruhigen lässt er sich, wenn man ihm die Hand hinhält, ihn
+  // streichelt oder füttert (zwei Mal Zuwendung, Futter zählt doppelt). Danach lässt er die Figur zur Tür, wenn ihr Ruf
+  // im Dorf reicht (nicht „verrufen“); sonst bleibt er still vor der Tür stehen und knurrt, wenn sie ihr zu nahe kommt.
+  // Er beißt nicht, er stellt sich nur in den Weg (die Figur schiebt ihn nicht beiseite).
+  function wachhund(t, dt) {
+    const H = C.hund, D = t.daten, T = t.gr.tuer, heim = t.gr.heim;
+    const dTuer = hyp(L.fx - T.x, L.fz - T.z);
+    D.bekannt = Math.max(0, (D.bekannt || 0) - dt); D.bell = (D.bell ?? 0) - dt;
+    // (nach langer Zeit fern vom Haus beginnt das Kennenlernen von vorn)
+    if (D.bekannt <= 0 && dTuer > H.wacheAb + 10) D.ruhe = 0;
+    D.still = Math.max(0, (D.still || 0) - dt);
+    const ruhig = D.bekannt > 0, leise = ruhig || D.still > 0, wach = !L.drinnen && dTuer < H.wacheAb;
+    t.festStellen = false;
+    let wedelt = 0;
+    if (!wach || (ruhig && L.erlaubt)) {
+      // an den Liegeplatz seitlich der Tür; der Bekannte wird mit Schwanzwedeln begrüßt
+      const dh = hyp(t.pos.x - heim[0], t.pos.z - heim[1]);
+      if (dh > 0.5) { t.zustand = 'zurueck'; t.liegt = Math.max(0, t.liegt - dt * 3); const r = laufe(t, dt, heim[0], heim[1], t.A.tempo[0] * 1.5, t.fest < 2.5); if (r === 'da') t.zustand = 'liegt'; }
+      else { bremse(t, dt); t.zustand = ruhig && wach ? 'ruhig' : 'liegt'; t.liegt = Math.min(1, t.liegt + dt * (ruhig && wach ? 0.6 : 1.6)); }
+      t.kopfSoll = wach ? -0.1 : 0.45;
+      if (ruhig && wach && hyp(L.fx - t.pos.x, L.fz - t.pos.z) < 8) { wedelt = 1; wendeZu(t, dt, L.fx, L.fz, 2); }
+    } else {
+      // vor die Tür, zur Figur hin: zwischen ihr und der Tür
+      const ux = (L.fx - T.x) / Math.max(dTuer, 0.01), uz = (L.fz - T.z) / Math.max(dTuer, 0.01);
+      const ab = Math.min(H.stellAbstand, Math.max(0.5, dTuer - 1.05));
+      const zx = T.x + ux * ab, zz = T.z + uz * ab, dz = hyp(t.pos.x - zx, t.pos.z - zz);
+      t.liegt = Math.max(0, t.liegt - dt * 3);
+      if (dz > 0.3) laufe(t, dt, zx, zz, Math.min(t.A.tempo[1], 1.6 + dz * 0.7), t.fest < 2.5);
+      else { bremse(t, dt); wendeZu(t, dt, L.fx, L.fz, 4); }
+      t.festStellen = true;
+      if (!leise) {
+        t.zustand = 'bellt';
+        if (D.bell <= 0) { D.bell = zw(H.bellSek[0], H.bellSek[1]); zaehler.bellen++; laut(t, 'hund', H.bellPegel, H.bellWeite, 3); }
+        t.kopfSoll = D.bell < 0.16 ? -0.35 : 0;
+      } else {
+        // still, aber er weicht nicht: Kommt die Figur der Tür zu nahe, knurrt und bellt er kurz
+        t.zustand = 'wacht'; t.kopfSoll = -0.15; wedelt = 0.25;
+        if (dTuer < H.tuerNah && D.bell <= 0) { D.bell = H.knurrSek; zaehler.bellen++; laut(t, 'hund', H.bellPegel * 0.6, H.bellWeite * 0.5, 1); D.geknurrt = (D.geknurrt || 0) + 1; }
+      }
+    }
+    t.schwanzSoll = wedelt ? Math.sin(L.zeit * H.wedeln) * H.wedelWeite * wedelt : 0;
+  }
+  // Steht ein Wachhund vor dieser Tür (Gebäude)? Dann bleibt sie zu.
+  function tuerGesperrt(g) {
+    for (const t of tiere) if (t.an && t.gr.tuer && t.gr.haus === g.id && t.festStellen && !(t.daten.bekannt > 0 && L.erlaubt)) return true;
+    return false;
+  }
+
   // --- Wild (Rothirsch, Feldhase, Rotfuchs): äsen, sichern, fliehen; nach der Flucht bleibt es eine Weile fern ---
   // Am hellen Tag hält sich das Wild in der Deckung des Waldrands, in der Dämmerung und nachts tritt es ins Freie.
   // Der Fuchs zeigt sich nur in der Dämmerung und bei Nacht (sonst liegt er im Bau).
@@ -382,7 +434,7 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
     if (t.lautUhr <= 0) { t.lautUhr = zw(25, 80); if (L.tag) laut(t, 'ente', 0.4); }
   }
 
-  const WESEN = { weide, huhn, hund, wild, ente };
+  const WESEN = { weide, huhn, hund: (t, dt) => (t.gr.tuer ? wachhund(t, dt) : hund(t, dt)), wild, ente };
 
   // Tier an seinen Platz setzen (Areal, Stall oder Liegeplatz), passend zur Tageszeit
   function setze(t) {
@@ -416,7 +468,11 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
       // Zuwendung (streicheln, füttern): Das Tier hält still und wendet sich der Figur zu
       if (t.daten.halt > 0) {
         t.daten.halt -= dt; bremse(t, dt); t.kopfSoll = t.art === 'hund' ? -0.25 : 0; t.liegt = Math.max(0, t.liegt - dt * 3);
-        if (t.art === 'hund') { wendeZu(t, dt, L.fx, L.fz, 3); t.schwanzSoll = Math.sin(L.zeit * C.hund.wedeln) * C.hund.wedelWeite; if (t.zustand === 'liegt') t.zustand = 'bei'; }
+        if (t.art === 'hund') {
+          wendeZu(t, dt, L.fx, L.fz, 3); t.schwanzSoll = Math.sin(L.zeit * C.hund.wedeln) * C.hund.wedelWeite; if (t.zustand === 'liegt') t.zustand = 'bei';
+          // (Etappe M5: Zum Schnuppern an der hingehaltenen Hand kommt er heran)
+          if (t.daten.schnuppern) { const d = hyp(L.fx - t.pos.x, L.fz - t.pos.z); if (d > 0.75) laufe(t, dt, L.fx, L.fz, 1.1, false); }
+        }
         haltung(t, dt);
         continue;
       }
@@ -439,7 +495,7 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
       if (d >= r || d < 1e-4) continue;
       const nx = dx / d, nz = dz / d, tief = r - d;
       // das Tier weicht um seinen Anteil zurück (schwere Tiere weniger), die Figur um den Rest
-      const anteil = C.stoss.tierAnteil * Math.min(1, C.stoss.leicht / Math.max(t.A.radius, 0.05));
+      const anteil = t.festStellen ? 0 : C.stoss.tierAnteil * Math.min(1, C.stoss.leicht / Math.max(t.A.radius, 0.05));
       const tx = t.pos.x - nx * tief * anteil, tz = t.pos.z - nz * tief * anteil;
       let tierWeg = 0;
       if (frei(t, tx, tz)) { t.pos.x = tx; t.pos.z = tz; t.pos.y = G.hoehe(tx, tz); tierWeg = anteil; }
@@ -452,5 +508,5 @@ export function erzeugeVerhalten(K, { tiere, rnd, zw }) {
   }
   function neu() { L.tag = K.tageslauf.sonne.y > 0; for (const t of tiere) if (t.an) setze(t); }
 
-  return { L, zaehler, schritt, setze, neu, frei, imAreal, stallzeit, laut, bestimmeLage };
+  return { L, zaehler, schritt, setze, neu, frei, imAreal, stallzeit, laut, bestimmeLage, tuerGesperrt, setzeRuf(fn) { rufReicht = fn; } };
 }

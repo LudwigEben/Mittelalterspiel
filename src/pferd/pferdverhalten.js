@@ -7,7 +7,10 @@ import { CONFIG } from '../config.js';
 import { zufallsgenerator, winkelDiff, klemme } from '../kern/rauschen.js';
 import { hyp } from '../kern/mathe.js';
 
-export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
+// maul(): Lage der Maulspitze in der Welt (aus der Animation, für das Eintauchen beim Trinken)
+// trog: Tröge im Dorf (Etappe M5): wasser(x, z, rand) Höhe der Wasserfläche an dieser Stelle (-Infinity: keiner),
+// nah(x, z, r) nächster Punkt einer Wasserfläche im Umkreis r ({ x, z, y } oder null)
+export function erzeugePferdverhalten({ bewegung, gelaende, physik, maul = null, trog: troege = null }) {
   const P = CONFIG.pferd, V = P.verhalten, R = CONFIG.pferdruf;
   const pz = bewegung.zustand;
   const rnd = zufallsgenerator(4711);
@@ -29,6 +32,8 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
     ziel: { x: 0, z: 0 }, trab: 0,
     traenke: null,            // { x, z }: flache Stelle am Wasser innerhalb des Areals
     wechsel: 0,               // Zahl der Verhaltenswechsel (Tests)
+    // Trinken (Etappe M5): Höhe, auf die die Animation die Maulspitze führt (null: frei), Phase und Zahl der Züge
+    tauchZiel: null, trinkPhase: null, trinkRunden: 0, trinkUhr: 0, tauchTiefe: 0.13, getaucht: 0,
   };
   const eingabe = { x: 0, y: 0, trab: false, galopp: false, springen: false, tempoMax: 0, wendeEng: false };
   const g = { x: 0, z: 0 };
@@ -97,6 +102,9 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
   function waehle(art, d) {
     if (art !== z.art) z.wechsel++;
     z.art = art; dauer = d; fest = 0; z.trab = 0; z.ausWasser = false;
+    // (Trinken: erst den Kopf senken, dann mehrmals eintauchen; es endet nach den Zügen, nicht nach der Zeit)
+    if (art === 'trinken') { z.trinkPhase = 'senken'; z.trinkUhr = 1.4; z.trinkRunden = Math.round(zwischen([V.tauchRunden[0] - 0.49, V.tauchRunden[1] + 0.49])); z.nachruecken = 0; }
+    else { z.trinkPhase = null; z.tauchZiel = null; }
   }
   function wandere() {
     for (let i = 0; i < 10; i++) {
@@ -132,14 +140,72 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
     return waehle(rnd() < 0.3 ? 'umsehen' : 'stehen', zwischen(V.stehen));
   }
 
-  function ruhe() { z.kopfTief = 0; z.blick = 0; z.kauen = 0; z.wachsam = false; }
+  function ruhe() { z.kopfTief = 0; z.blick = 0; z.kauen = 0; z.wachsam = false; z.tauchZiel = null; }
+
+  // Trinken (Etappe M5): Es taucht das Maul zwei- bis fünfmal ein Fünftel bis ein Viertel des Kopfes tief ins Wasser,
+  // je zwei bis drei Sekunden; dazwischen hebt es den Kopf ein wenig. Danach grast es (auf Wiese) oder steht.
+  // Trinken am Trog (Etappe M5): Die Wasserfläche liegt in halber Höhe; das Pferd wendet sich ihr zu und tritt heran
+  let stockt = 0;
+  function trinke(dt) {
+    const m = maul ? maul() : null, fx = Math.sin(pz.gier), fz = Math.cos(pz.gier);
+    const mx = m ? m.x : pz.pos.x + fx * 1.2, mz = m ? m.z : pz.pos.z + fz * 1.2;
+    let pegel = gelaende.wasserpegel(mx, mz);
+    if (pegel === -Infinity) pegel = gelaende.wasserpegel(pz.pos.x + fx * 1.3, pz.pos.z + fz * 1.3);
+    const trog = pegel === -Infinity && troege ? troege.nah(pz.pos.x, pz.pos.z, 3.4) : null;
+    if (trog) pegel = trog.y;
+    // (kein Wasser vor dem Maul: Kopf gesenkt, ohne Eintauchen, so lange wie bisher)
+    if (pegel === -Infinity) { z.tauchZiel = null; return null; }
+    dauer = Math.max(dauer, 1);       // (am Gewässer endet das Trinken nach den Zügen, nicht nach der Zeit)
+    // Reicht das gesenkte Maul noch nicht ins Wasser, tritt es langsam näher heran (höchstens gut einen Meter)
+    // (nur vor dem ersten Eintauchen; maßgeblich ist, wo das Maul bei ganz gesenktem Kopf sein wird: maulVor m vor dem
+    // Pferd, denn beim Senken wandert es zum Körper hin; am Trog bleibt der Kopf höher und das Maul weiter vorn)
+    const vor = trog ? V.maulVorTrog : V.maulVor, nachMax = trog ? V.nachrueckenTrog : V.nachrueckenMax;
+    const tiefeVorn = trog ? (troege.wasser(pz.pos.x + fx * vor, pz.pos.z + fz * vor, 0.08) > -Infinity ? 1 : 0) : gelaende.wassertiefe(pz.pos.x + fx * vor, pz.pos.z + fz * vor);
+    if (z.trinkPhase === 'senken' && z.nachruecken < nachMax && tiefeVorn >= V.maulTiefeMin) z.nachruecken = nachMax;
+    if (z.trinkPhase === 'senken' && tiefeVorn < V.maulTiefeMin && z.nachruecken < nachMax) {
+      const vx = pz.pos.x + fx * 0.5, vz = pz.pos.z + fz * 0.5;
+      // (am Trog: heran, bis es nicht weitergeht; der Trog selbst hält es auf)
+      stockt = pz.tempo < 0.04 && z.nachruecken > 0.05 ? stockt + dt : 0;
+      if (trog ? stockt < 0.8 : begehbar(vx, vz, V.trinkTiefe[1] + 0.1)) {
+        z.nachruecken += Math.max(0.05, pz.tempo) * dt; z.tauchZiel = pegel + 0.1; z.kopfTief = 0.75; z.trinkUhr = Math.max(z.trinkUhr, 0.6);
+        const e = eingabe;
+        // (zum Trog hin gewendet; sonst geradeaus)
+        let rx = fx, rz = fz;
+        if (trog) { const dx = trog.x - pz.pos.x, dz = trog.z - pz.pos.z, n = Math.max(hyp(dx, dz), 0.01); rx = dx / n; rz = dz / n; }
+        e.x = -rx * V.auslenkung; e.y = rz * V.auslenkung; e.trab = false; e.galopp = false; e.springen = false; e.wendeEng = !!trog; e.tempoMax = V.nachrueckenTempo;
+        return e;
+      }
+      z.nachruecken = nachMax;   // (kein Platz: dann so, wie es steht)
+    }
+    z.trinkUhr -= dt;
+    if (z.trinkPhase === 'senken') {
+      z.tauchZiel = pegel + 0.06;
+      if (z.trinkUhr <= 0) { z.trinkPhase = 'tauchen'; z.trinkUhr = zwischen(V.tauchSek); z.tauchTiefe = zwischen(V.tauchTiefe); }
+    } else if (z.trinkPhase === 'tauchen') {
+      z.tauchZiel = pegel - z.tauchTiefe; z.kauen = 0.5;
+      if (m && m.y < pegel - 0.05) z.getaucht += dt;
+      if (z.trinkUhr <= 0) {
+        z.trinkRunden--;
+        if (z.trinkRunden <= 0) {
+          const art = gelaende.untergrund(pz.pos.x, pz.pos.z);
+          waehle(art === 'gras' ? 'grasen' : 'stehen', zwischen(art === 'gras' ? V.grasen : V.stehen));
+          return null;
+        }
+        z.trinkPhase = 'heben'; z.trinkUhr = zwischen(V.tauchPause);
+      }
+    } else if (z.trinkPhase === 'heben') {
+      z.tauchZiel = pegel + 0.14; z.kopfTief = 0.9; z.kauen = 1;
+      if (z.trinkUhr <= 0) { z.trinkPhase = 'tauchen'; z.trinkUhr = zwischen(V.tauchSek); z.tauchTiefe = zwischen(V.tauchTiefe); }
+    }
+    return null;
+  }
 
   // Mittelpunkt des Areals setzen (Ausgangsposition, Ort des Absteigens, geladener Spielstand)
   function setzeMitte(x, zz) {
     z.mitte.x = x; z.mitte.z = zz;
     sucheTraenke();
     ruhe();
-    seitTrinken = Math.max(seitTrinken, V.trinkenSpaetestens - V.trinkenNachAbsteigen);
+    seitTrinken = Math.max(seitTrinken, V.trinkenSpaetestens - (Array.isArray(V.trinkenNachAbsteigen) ? zwischen(V.trinkenNachAbsteigen) : V.trinkenNachAbsteigen));
     waehle('stehen', zwischen(V.stehen) * 0.6);
   }
 
@@ -306,9 +372,17 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik }) {
       return e;
     }
     // Ruhende Verhaltensweisen
+    // (Etappe M5: Ist es Zeit zu trinken und liegt Wasser im Areal, geht es gleich hin, statt das Grasen abzuwarten:
+    // nach dem Absteigen etwa 20 bis 30 s)
+    if (z.traenke && seitTrinken > V.trinkenSpaetestens && (z.art === 'stehen' || z.art === 'grasen' || z.art === 'umsehen') && wegFrei(pz.pos.x, pz.pos.z, z.traenke.x, z.traenke.z)) {
+      z.ziel.x = z.traenke.x; z.ziel.z = z.traenke.z;
+      waehle('zurTraenke', V.wandernMax);
+      return null;
+    }
     z.wachsam = z.art === 'umsehen';
     z.kopfTief = z.art === 'grasen' || z.art === 'trinken' ? 1 : 0;
     z.kauen = z.art === 'grasen' ? 1 : z.art === 'trinken' ? 0.3 : 0;
+    if (z.art === 'trinken') { const e = trinke(dt); if (e) return e; }
     if (z.art === 'umsehen') {
       blickUhr -= dt;
       if (blickUhr <= 0) { blickUhr = zwischen(V.blickWechsel); z.blick = (rnd() * 2 - 1) * (0.45 + 0.55 * rnd()); }

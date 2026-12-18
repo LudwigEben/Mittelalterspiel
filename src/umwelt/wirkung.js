@@ -1,6 +1,7 @@
 // Rückwirkung von Wetter und Jahreszeit auf das Spiel: Bodenhaftung (Rutschen), Schnee und Matsch als
 // schwieriger Untergrund, Durchnässen und Auskühlen der Figur (Kälte, Nässe, Wind; Kleidung und Feuer wärmen).
 import { CONFIG } from '../config.js';
+import { schmelzeBei } from './schmelze.js';
 import { klemme } from '../kern/rauschen.js';
 
 export function erzeugeUmweltwirkung(wetter, tageslauf) {
@@ -15,9 +16,11 @@ export function erzeugeUmweltwirkung(wetter, tageslauf) {
   };
 
   // Untergrund mit Wetter: Schnee deckt alles zu, weicher Boden wird matschig
-  function untergrund(basis) {
+  function untergrund(basis, x, zz) {
     if (!z.an) return basis;
     if (basis === 'wasser' || basis === 'flachwasser' || basis === 'hindernis' || basis === 'eis') return basis;
+    // (Etappe M5: Um ein Feuer ist der Schnee weggetaut; dort ist der Boden nass)
+    if (w.schneedecke >= U.schneeAb && x !== undefined && schmelzeBei(x, zz) > 0.6) return U.matschBoden.includes(basis) ? 'matsch' : basis;
     if (w.schneedecke >= U.schneeAb) return 'schnee';
     if (w.matsch >= U.matschAb && U.matschBoden.includes(basis)) return 'matsch';
     return basis;

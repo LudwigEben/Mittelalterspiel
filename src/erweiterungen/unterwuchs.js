@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { PFLANZEN, KAHLER_STRAUCH, STANDORTE } from '../daten/pflanzen.js';
 import { erzeugeRauschen, zufallsgenerator } from '../kern/rauschen.js';
+import { SCHMELZE, SCHMELZE_GLSL } from '../umwelt/schmelze.js';
 
 // n gekreuzte senkrechte Flächen der Breite 1 und Höhe 1 (Fuß am Boden); aBlatt: Nummer der Fläche
 function kartenGeometrie(n) {
@@ -36,13 +37,14 @@ export default {
     function material(textur, bereich, band) {
       const m = new THREE.MeshLambertMaterial({ map: textur, alphaTest: C.alphaTest, side: THREE.DoubleSide });
       m.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, gemeinsam, { uPflBereich: bereich, uPflBand: band });
+        Object.assign(shader.uniforms, gemeinsam, { uPflBereich: bereich, uPflBand: band }, SCHMELZE);
         for (const k of ['uWind', 'uZeit', 'uKahl', 'uSchnee', 'uHerbst']) shader.uniforms[k] = N[k];
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', /* glsl */ `#include <common>
             attribute vec4 aPflanze; attribute float aBlatt;
             uniform vec4 uSaison; uniform vec3 uPflBereich; uniform vec3 uPflBand; uniform vec3 uPflKahl; uniform vec3 uWind; uniform float uZeit; uniform float uKahl; uniform float uSchnee; uniform float uPflWind;
-            varying vec2 vPflUv; varying float vPflHoch; varying float vPflArt; varying float vPflKahl;`)
+            varying vec2 vPflUv; varying float vPflHoch; varying float vPflArt; varying float vPflKahl; varying float vPflSchnee;
+            ${SCHMELZE_GLSL}`)
           .replace('#include <begin_vertex>', /* glsl */ `
             vec3 transformed = vec3(position);
             float pflSaison = floor(aPflanze.w), pflZufall = fract(aPflanze.w);
@@ -58,8 +60,10 @@ export default {
             vPflUv = pflFeld + (uv * 0.96 + 0.02) * pflKante;
             // flach am Boden (von oben gesehen): die erste Fläche legt sich hin, die übrigen entfallen
             if (aPflanze.z < 0.0) transformed = aBlatt < 0.5 ? vec3(position.x, 0.06, uv.y - 0.5) : vec3(0.0);
-            // Schnee drückt die Krautschicht nieder
-            if (pflSaison < 3.5) transformed.y *= 1.0 - 0.55 * uSchnee;
+            // Schnee drückt die Krautschicht nieder (Etappe M5: um ein Feuer ist er weggetaut)
+            float pflSchnee = uSchnee > 0.001 ? uSchnee * (1.0 - schmelzeBei(pflOrt.xz)) : 0.0;
+            vPflSchnee = pflSchnee;
+            if (pflSaison < 3.5) transformed.y *= 1.0 - 0.55 * pflSchnee;
             // Wind
             vec3 pflQuer = instanceMatrix[0].xyz;
             vec3 pflWind = vec3(uWind.x, 0.0, uWind.z) * mat3(instanceMatrix) / dot(pflQuer, pflQuer);
@@ -74,7 +78,7 @@ export default {
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', /* glsl */ `#include <common>
             uniform float uSchnee; uniform float uHerbst; uniform float uPflHerbst;
-            varying vec2 vPflUv; varying float vPflHoch; varying float vPflArt; varying float vPflKahl;`)
+            varying vec2 vPflUv; varying float vPflHoch; varying float vPflArt; varying float vPflKahl; varying float vPflSchnee;`)
           .replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vPflUv);')
           .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
             // Herbst: Grünes vergilbt (Blüten und Pilze behalten ihre Farbe)
@@ -83,7 +87,7 @@ export default {
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.72, 0.22) * (0.12 + pflHell * 2.6), pflGruen * uHerbst * uPflHerbst);
             if (vPflKahl > 0.5) diffuseColor.rgb = diffuseColor.rgb * 0.55 + 0.08;
             // Schnee auf dem, was herausschaut
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), uSchnee * (vPflArt > 3.5 ? 0.25 + 0.45 * vPflHoch : 0.6));`)
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), vPflSchnee * (vPflArt > 3.5 ? 0.25 + 0.45 * vPflHoch : 0.6));`)
           .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
       };
       m.customProgramCacheKey = () => 'unterwuchs';

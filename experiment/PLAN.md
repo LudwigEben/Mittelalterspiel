@@ -35,7 +35,7 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | M2 | Robustheit auf dem iPad | Grafikkontext, Ton nach Unterbrechung, Home-Bildschirm, Automatik, Startzeit, Speicherabfall | fertig (0.6.0) |
 | M3 | Fehler an Figur, Pferd, Tieren und Kindern | Mantel, Greifsystem, Ausstieg aus dem Wasser, Doppeltreppe, Aufsitzen, Zügel, Kinder, Tiere, Aufträge, Laub | fertig (0.7.0) |
 | M4 | Licht, Wasser und weiche Übergänge | Feuerlicht, Bachbett, Überblendung der Detailstufen, Ufer- und Ackerrand | fertig (0.8.0) |
-| M5 | Tätigkeiten mit Sinn | Lagerfeuer, Trinken, Pferd trinkt, Brunnen, Hunde | offen |
+| M5 | Tätigkeiten mit Sinn | Lagerfeuer, Trinken, Pferd trinkt, Brunnen, Hunde | fertig (0.9.0) |
 | M6 | Häuser, Dorf und Gasthof | alle Gebäude begehbar, Gasthof, Dorfkirche, Äcker | offen |
 | M7 | Geld und Ruf | Münzen, Preise, Ruf −10 bis +10, Räubersiedlungen, Wachposten | offen |
 | M8 | Alltag, Minispiele, Überraschungen | Tagesabläufe, Hirte, Kinder, Glocke, Bogenschießen, Würfel, Einfälle | offen |

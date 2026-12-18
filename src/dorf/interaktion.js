@@ -70,6 +70,10 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
   // --- Ziele suchen und beschriften ---
   // (Etappe M1: Was die Figur in der Hand hält, reicht sie zuerst; siehe setzeReichQuelle)
   let reichQuelle = null;
+  // (Etappe M5: Becher oder Krug für den Brunnen; die Tasche stellt ihn in die Hand und neigt ihn zum Trinken)
+  let gefaessHilfe = null;
+  // (Etappe M5: Ein Wachhund kann die Tür seines Hauses versperren: tuerSperre(gebaeude) → true, solange er davorsteht)
+  let tuerSperre = null;
   function reichbares() {
     const r = reichQuelle ? reichQuelle() : null;
     if (r) return r;
@@ -80,7 +84,9 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     switch (t.art) {
       case 'sache': return `${SACHEN[t.sache.art].name} aufheben`;
       case 'sitz': return 'Hinsetzen';
-      case 'tuer': return t.obj.soll === 0 ? 'Tür öffnen' : 'Tür schließen';
+      case 'tuer':
+        if (tuerSperre && t.obj.soll === 0 && !dorf.innen(f.pos.x, f.pos.z) && tuerSperre(t.obj.g)) return null;
+        return t.obj.soll === 0 ? 'Tür öffnen' : 'Tür schließen';
       case 'truhe': return t.obj.soll === 0 ? 'Truhe öffnen' : 'Truhe schließen';
       case 'laden': return t.obj.soll === 0 ? 'Laden öffnen' : 'Hinaussehen';
       case 'bett': return 'Schlafen bis zum Morgen';
@@ -249,6 +255,12 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     if (z.ablauf === null) return;
     const hatte = z.pose, art = z.ablauf, ziel = z.ziel;
     if (eigene[art] && eigene[art].ende) { try { eigene[art].ende(ctx, fertig !== true); } catch (f) { console.error(`Interaktion „${art}“, ende:`, f); } }
+    // (Etappe M5: Ein abgebrochener Gang zum Brunnen hängt den Eimer zurück und gibt den Becher in die Tasche)
+    if (art === 'brunnen' && ziel && ziel.brunnen) {
+      dorf.setzeEimer(ziel.brunnen.ruhe); ziel.brunnen.fuellung.visible = false; z.getrunken = false;
+      if (gefaessHilfe && z.gefaess !== undefined) gefaessHilfe.zurueck();
+      z.gefaess = undefined;
+    }
     if (z.ego) { z.ego = false; rufe('ego', { an: false }); }
     z.ablauf = null; z.phase = null; z.ziel = null; z.pose = false; z.schlaeft = false; z.text = null; gedrueckt = false;
     if (hatte) { bewegung.setze(f.pos.x, f.pos.z, f.gier, f.pos.y); sichere(); beine().setzeZurueck(f); }
@@ -435,32 +447,86 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
       return false;
     },
 
-    // Brunnen: Eimer hinablassen und heraufziehen (Hand über Hand), dann aus den Händen trinken
+    // Brunnen (Etappe M5): An der Kurbel stehend dreht die rechte Hand die Welle, der Eimer sinkt in den Schacht
+    // (Platschen) und kommt voll wieder herauf; die Figur beugt sich über den Rand, zieht ihn am Henkel herüber und
+    // setzt ihn auf den Rand. Mit Becher: eintauchen, zum Mund, neigen, trinken. Ohne: den Eimer mit beiden Händen an
+    // den Mund heben und trinken. Danach schiebt sie den Eimer zurück über den Schacht.
     brunnen() {
-      const b = z.ziel.brunnen, m = M(), fx = Math.sin(f.gier), fz = Math.cos(f.gier);
+      const b = z.ziel.brunnen, m = M(), r = rechts(), l = 1 - r, B = KD.brunnen, BD = B.dauer;
+      const fx = Math.sin(f.gier), fz = Math.cos(f.gier), qx = Math.cos(f.gier), qz = -Math.sin(f.gier);
       stehpose();
-      if (z.phase === 'runter') { rufe('ton', { art: 'brunnen', x: b.x, z: b.z }); weiter('ziehen'); }
-      if (z.phase === 'ziehen') {
-        const a = z.t / D.ziehen, ab = 0.3;
-        if (a < ab) dorf.setzeEimer(mische(b.ruhe, b.tief, weich(a / ab)));
-        else { if (!z.platsch) { z.platsch = true; rufe('ton', { art: 'platsch', x: b.x, z: b.z }); } dorf.setzeEimer(mische(b.tief, b.ruhe + 0.3, weich((a - ab) / (1 - ab)))); }
-        const g = Math.min(1, z.t * 5) * Math.min(1, (D.ziehen - z.t) * 5);
-        for (let i = 0; i < 2; i++) {
-          const hub = 0.2 * Math.sin(z.t * 6 * (a < ab ? -1 : 1) + i * Math.PI);
-          S.hand[i].set(f.pos.x + fx * 0.4 + Math.cos(f.gier) * seite(i) * 0.06, f.pos.y + m.groesse * 0.68 + hub, f.pos.z + fz * 0.4 - Math.sin(f.gier) * seite(i) * 0.06);
-          S.handGewicht[i] = Math.max(0, g);
+      if (z.phase === 'runter') {
+        z.gefaess = gefaessHilfe ? gefaessHilfe.nimm() : null;
+        rufe('ton', { art: 'brunnen', x: b.x, z: b.z });
+        weiter('kurbeln');
+      }
+      // Punkt auf dem Rand zur Figur hin (dort setzt sie den Eimer ab)
+      const dx = f.pos.x - b.x, dz = f.pos.z - b.z, dl = Math.max(0.01, hyp(dx, dz));
+      const randX = b.x + (dx / dl) * B.randAbstand, randZ = b.z + (dz / dl) * B.randAbstand, randY = b.g.y0 + 0.8;
+      const mundX = f.pos.x + fx * 0.14, mundZ = f.pos.z + fz * 0.14, mundY = f.pos.y + m.augen - 0.12;
+      const griff = (k) => { dorf.kurbelGriff(S.hand[r]); S.handGewicht[r] = k; S.neigung = 0.12 * k; };
+      if (z.phase === 'kurbeln') {
+        // hinab: die Welle dreht sich zurück, der Eimer sinkt
+        const a = weich(z.t / BD.ab);
+        dorf.setzeEimer(mische(b.ruhe, b.tief, a));
+        griff(Math.min(1, z.t * 4));
+        if (z.t >= BD.ab) { rufe('ton', { art: 'platsch', x: b.x, z: b.z }); b.fuellung.visible = true; weiter('ziehen'); }
+      } else if (z.phase === 'ziehen') {
+        // herauf: langsamer, der volle Eimer ist schwer
+        const a = weich(z.t / BD.auf);
+        dorf.setzeEimer(mische(b.tief, b.hoch, a));
+        griff(1); S.neigung = 0.14 + 0.06 * Math.sin(b.winkel);
+        if (z.t >= BD.auf) weiter('greifen');
+      } else if (z.phase === 'greifen') {
+        // über den Rand greifen, den Eimer am Henkel herüberziehen und auf den Rand setzen
+        const a = z.t / BD.greifen, hin = weich(Math.min(1, a / 0.4)), her = weich(klemme((a - 0.4) / 0.6, 0, 1));
+        const ex = mische(b.x, randX, her), ez = mische(b.z, randZ, her), ey = mische(b.hoch, randY + 0.02, her);
+        if (her > 0) dorf.setzeEimerFrei(ex, ey, ez); else dorf.setzeEimer(b.hoch);
+        S.hand[r].set(mische(f.pos.x + fx * 0.35, ex, hin), mische(f.pos.y + m.huefte + 0.2, ey + 0.27, hin), mische(f.pos.z + fz * 0.35, ez, hin));
+        S.handGewicht[r] = Math.max(hin, 0.3); S.neigung = 0.45 * hin * (1 - 0.5 * her);
+        if (z.t >= BD.greifen) weiter(z.gefaess ? 'schoepfen' : 'heben');
+      } else if (z.phase === 'schoepfen') {
+        // den Becher in den Eimer tauchen
+        const k = Math.sin(Math.PI * klemme(z.t / BD.schoepfen, 0, 1));
+        dorf.setzeEimerFrei(randX, randY + 0.02, randZ);
+        S.hand[r].set(mische(f.pos.x + fx * 0.32, randX, k), mische(f.pos.y + m.huefte + 0.15, randY + 0.2, k), mische(f.pos.z + fz * 0.32, randZ, k));
+        S.handGewicht[r] = 1; S.neigung = 0.3 * k;
+        if (z.t >= BD.schoepfen) weiter('trinken');
+      } else if (z.phase === 'heben') {
+        // ohne Becher: den Eimer mit beiden Händen anheben und zum Mund führen
+        const k = weich(z.t / BD.heben);
+        const ex = mische(randX, mundX + fx * 0.12, k), ez = mische(randZ, mundZ + fz * 0.12, k), ey = mische(randY + 0.02, mundY - 0.2, k);
+        dorf.setzeEimerFrei(ex, ey, ez, 0, f.gier);
+        for (const i of [r, l]) { const sd = (i === r ? 1 : -1) * 0.15; S.hand[i].set(ex + qx * sd, ey + 0.16, ez + qz * sd); S.handGewicht[i] = 1; }
+        S.neigung = 0.25 * (1 - k);
+        if (z.t >= BD.heben) weiter('trinken');
+      } else if (z.phase === 'trinken') {
+        const k = weich(Math.min(1, z.t / (BD.trinken * 0.35))), aus = weich(klemme((z.t - BD.trinken * 0.75) / (BD.trinken * 0.25), 0, 1));
+        if (z.gefaess) {
+          dorf.setzeEimerFrei(randX, randY + 0.02, randZ);
+          const h = mische(k, 0, aus);
+          S.hand[r].set(mische(f.pos.x + fx * 0.32, mundX, h), mische(f.pos.y + m.huefte + 0.15, mundY, h), mische(f.pos.z + fz * 0.32, mundZ, h));
+          S.handGewicht[r] = 1;
+          if (gefaessHilfe) gefaessHilfe.kippe(h * (z.gefaess === 'krug' ? 1.0 : 1.35));
+        } else {
+          const kipp = 0.55 * k * (1 - aus);
+          const ex = mundX + fx * 0.12, ez = mundZ + fz * 0.12, ey = mundY - 0.2 + 0.04 * k;
+          dorf.setzeEimerFrei(ex, ey, ez, kipp, f.gier + Math.PI);
+          for (const i of [r, l]) { const sd = (i === r ? 1 : -1) * 0.15; S.hand[i].set(ex + qx * sd, ey + 0.16, ez + qz * sd); S.handGewicht[i] = 1; }
         }
-        S.neigung = 0.15;
-        if (z.t >= D.ziehen) { z.platsch = false; weiter('trinken'); }
+        S.neigung = -0.08 * k;
+        if (z.t > BD.trinken * 0.5 && !z.getrunken) { z.getrunken = true; rufe('getrunken', { wo: 'brunnen' }); }
+        if (z.t >= BD.trinken) weiter('zurueck');
       } else {
-        const k = Math.sin(Math.PI * klemme(z.t / D.trinken, 0, 1)), g = Math.min(1, k * 1.6);
-        for (let i = 0; i < 2; i++) {
-          S.hand[i].set(f.pos.x + fx * 0.16 + Math.cos(f.gier) * seite(i) * 0.05, f.pos.y + m.augen - 0.11, f.pos.z + fz * 0.16 - Math.sin(f.gier) * seite(i) * 0.05);
-          S.handGewicht[i] = g;
-        }
-        S.neigung = 0.12 + 0.2 * k;
-        dorf.setzeEimer(mische(b.ruhe + 0.3, b.ruhe, weich(z.t / D.trinken)));
-        if (z.t >= D.trinken) { dorf.setzeEimer(b.ruhe); return true; }
+        // den Eimer zurück über den Schacht schieben (ohne Becher: erst absetzen) und loslassen
+        const a = z.t / BD.zurueck, ab = weich(Math.min(1, a / 0.35)), schieb = weich(klemme((a - 0.35) / 0.45, 0, 1)), los = weich(klemme((a - 0.8) / 0.2, 0, 1));
+        if (gefaessHilfe) gefaessHilfe.kippe(0);
+        const sx = z.gefaess ? randX : mische(mundX + fx * 0.12, randX, ab), sz = z.gefaess ? randZ : mische(mundZ + fz * 0.12, randZ, ab), sy = z.gefaess ? randY + 0.02 : mische(mundY - 0.2, randY + 0.02, ab);
+        const ex = mische(sx, b.x, schieb), ez = mische(sz, b.z, schieb), ey = mische(sy, b.hoch, schieb);
+        if (schieb >= 1) dorf.setzeEimer(mische(b.hoch, b.ruhe, los)); else dorf.setzeEimerFrei(ex, ey, ez);
+        S.hand[r].set(ex, ey + 0.27, ez); S.handGewicht[r] = 1 - los; S.neigung = 0.4 * schieb * (1 - los);
+        if (!z.gefaess) { S.hand[l].set(ex - qx * 0.15, ey + 0.16, ez - qz * 0.15); S.handGewicht[l] = 1 - ab; }
+        if (z.t >= BD.zurueck) { dorf.setzeEimer(b.ruhe); b.fuellung.visible = false; z.getrunken = false; return true; }
       }
       return false;
     },
@@ -572,6 +638,8 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     // Experiment (Etappe M1): Angebote (bestes zuerst), Wahl aus der Auswahlleiste, Aktionsregister
     angebote, waehle, registriereAktion, aktionen, beschrifte, symbolVon, personen,
     setzeReichQuelle(fn) { reichQuelle = fn; },
+    setzeGefaessHilfe(h) { gefaessHilfe = h; },
+    setzeTuerSperre(fn) { tuerSperre = fn; },
     setzeZiele(liste) { extra = liste; },
     get aktiv() { return z.ablauf !== null; },
   };

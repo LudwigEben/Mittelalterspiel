@@ -156,6 +156,13 @@ Zugriff über `K.erweiterungen.tiere` (`tiere`, `verhalten`, `voegel`, `zuwendun
   Wassertiefe gekrümmt zwischen den Rasterpunkten: `K.gelaende.tiefeNeigung(x, z, aus)` (Gefälle der Tiefe vor der
   Teilung in Dreiecke); Attribute `boden3` (Gelände) und `aWasserNeig` (Wasser). Wege tragen `wegNass` (Tiefe, im Wasser
   unsichtbar); Gewässergrund im Bodenshader: `bodenKies()`.
+- Etappe M5: Schneeschmelze um Feuer: `src/umwelt/schmelze.js` (`SCHMELZE.uSchmelze`, GLSL `schmelzeBei(p)`, in JS
+  `schmelzeBei(x, z)`; Kreise setzt die Erweiterung `schmelze` aus `K.dorf.feuer`); eigene Schneeshader dort einhängen.
+  Becher bzw. Krug für Abläufe: `K.interaktion.setzeGefaessHilfe({ nimm, kippe, zurueck })` (belegt die Tasche).
+  Tür sperren: `K.interaktion.setzeTuerSperre((gebaeude) => true | false)` (belegen die Wachhunde). Brunnen:
+  `K.dorf.setzeEimer(y)`, `setzeEimerFrei(x, y, z, kipp, gier)`, `kurbelGriff(aus)`, `K.dorf.brunnen` (winkel, frei,
+  fuellung). Pferd: Maulspitze `K.pferd.animation.maul`, Eintauchen über `verhalten.zustand.tauchZiel`.
+  Wachhunde: Gruppe mit `haus` (Liegeplatz und Türpunkt aus dem Gebäude), `K.erweiterungen.tiere.verhalten.tuerGesperrt(g)`.
 
 ## Konfiguration und Daten
 

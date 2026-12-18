@@ -10,6 +10,7 @@ import './tasche.css';
 import { SACHEN, SACHEN_SYMBOL, KLEIDUNG, RUESTUNG, WAFFEN, AUSSTATTUNG_KNAPPE } from '../daten/gegenstaende.js';
 import { HALTEN, HALTUNGEN, handNetz, kannHalten } from '../figur/handgegenstaende.js';
 import { beiBeruehrung } from '../oberflaeche/tippen.js';
+import { kurztonVon } from '../ton/kurzton.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const kg = (v) => `${v.toFixed(1).replace('.', ',')} kg`;
@@ -21,7 +22,7 @@ export default {
   id: 'tasche', reihenfolge: 320,
   erzeuge(K) {
     const C = K.CONFIG.tasche, BD = K.CONFIG.bedienung, inv = K.inventar, f = K.f, I = K.interaktion;
-    const zustand = { hand: null, gewaehlt: null };
+    const zustand = { hand: null, gewaehlt: null, kippen: 0 };   // kippen: rad, um die der Gegenstand zum Mund geneigt ist (Trinken)
     const hat = (art) => (art === 'axt' ? (inv.traegt('axt') ? 1 : 0) : inv.zustand.sachen[art] || 0);
     const frei = () => K.reiten.zustand.zustand === 'frei';
     const pfennige = () => (K.erweiterungen.auftraege ? K.erweiterungen.auftraege.zustand.pf : 0);
@@ -62,7 +63,7 @@ export default {
         arm.schulter.rotation.z = mische(arm.schulter.rotation.z, arm.seite * h.aussen, gewicht);
         arm.ellbogen.rotation.x = mische(arm.ellbogen.rotation.x, h.ellbogen, gewicht);
       }
-      netz.rotation.set(-(arm.schulter.rotation.x + arm.ellbogen.rotation.x) - figur.rumpf.rotation.x + ((HALTEN[art] || {}).neigung || 0), 0, -arm.schulter.rotation.z);
+      netz.rotation.set(-(arm.schulter.rotation.x + arm.ellbogen.rotation.x) - figur.rumpf.rotation.x + ((HALTEN[art] || {}).neigung || 0) - zustand.kippen, 0, -arm.schulter.rotation.z);
     }
 
     // ------------------------------------------------------------------ Aktionen mit dem Gegenstand in der Hand
@@ -109,32 +110,92 @@ export default {
       }
       return null;
     }
+    // Trinken (Etappe M5): Die Figur kniet am Ufer auf dem rechten Knie, beugt sich vor und schöpft mit dem Becher (oder
+    // dem Krug) bzw. ohne Gefäß mit beiden hohlen Händen, führt es zum Mund, neigt den Becher und trinkt, dann steht sie
+    // auf. Der Becher kommt dafür aus der Tasche in die Hand und danach wieder zurück.
+    const ton = kurztonVon(K);
+    // (beide: 0 … 1, beim Schöpfen auf beide Knie, damit sich der Oberkörper weit genug vorbeugen kann)
+    function knie(c, k, beide = 0) {
+      const S = c.pose, m = c.masse(), r = c.rechts(), l = 1 - r, fx = Math.sin(f.gier), fz = Math.cos(f.gier);
+      S.y = mische(S.y, f.pos.y + m.unterschenkel * 0.92 + 0.1 - 0.06 * beide, k);
+      S.x += fx * 0.06 * k * (1 - beide); S.z += fz * 0.06 * k * (1 - beide);
+      S.fuss[r].x -= fx * 0.42 * k; S.fuss[r].z -= fz * 0.42 * k; S.fuss[r].neigung = 1.1 * k; S.fuss[r].y += 0.03 * k;
+      S.fuss[l].x += fx * (0.14 * (1 - beide) - 0.42 * beide) * k; S.fuss[l].z += fz * (0.14 * (1 - beide) - 0.42 * beide) * k;
+      S.fuss[l].neigung = 1.1 * beide * k; S.fuss[l].y += 0.03 * beide * k;
+      f.sichtY = f.pos.y - 0.45 * k;
+    }
+    const gefaess = () => (zustand.hand === 'becher' || zustand.hand === 'krug' ? zustand.hand : hat('becher') ? 'becher' : null);
     I.registriere('trinken', {
-      text: () => (wasser && (zustand.hand === 'becher' || zustand.hand === 'krug' || hat('becher')) ? 'Wasser trinken' : null), symbol: 'becher',
+      text: () => (wasser ? (gefaess() ? 'Wasser trinken' : 'Aus den Händen trinken') : null), symbol: 'becher',
       anker: () => (wasser ? { x: wasser.ux, z: wasser.uz, gier: wasser.gier } : { x: f.pos.x, z: f.pos.z, gier: f.gier }),
       ablauf(c) {
-        const S = c.pose, r = c.rechts(), m = c.masse(), D = C.trinken.dauer, w = c.daten.w || (c.daten.w = wasser);
+        const S = c.pose, r = c.rechts(), l = 1 - r, m = c.masse(), P = C.trinken.phasen, w = c.daten.w || (c.daten.w = wasser);
         if (!w) return true;
-        if (c.phase === 'beginn') { c.daten.vorher = zustand.hand; if (zustand.hand !== 'krug') { if (hat('becher')) zustand.hand = 'becher'; } c.weiter('knien'); }
-        // knien, schöpfen, zum Mund führen, trinken, aufstehen
-        const t = c.t, knie = t < 0.5 ? weich(t / 0.5) : t > D - 0.5 ? weich((D - t) / 0.5) : 1;
-        S.y -= 0.45 * knie; S.neigung = 0.35 * knie;
-        const fx = Math.sin(f.gier), fz = Math.cos(f.gier);
-        const schoepf = t > 0.5 && t < 1.3 ? Math.sin(Math.PI * (t - 0.5) / 0.8) : 0, mund = t > 1.3 ? weich((t - 1.3) / 0.5) * (t > D - 0.7 ? weich((D - 0.2 - t) / 0.5) : 1) : 0;
-        const hx = mische(f.pos.x + fx * 0.25, w.x - fx * 0.2, schoepf), hz = mische(f.pos.z + fz * 0.25, w.z - fz * 0.2, schoepf), hy = mische(f.pos.y + 0.55, w.pegel + 0.02, schoepf);
-        S.hand[r].set(mische(hx, f.pos.x + fx * 0.16, mund), mische(hy, f.pos.y - 0.45 * knie + m.augen - 0.1, mund), mische(hz, f.pos.z + fz * 0.16, mund));
-        S.handGewicht[r] = Math.max(knie * 0.9, mund);
-        if (t > 1.0 && !c.daten.platsch) { c.daten.platsch = true; if (K.ringe) K.ringe.ring(w.x - fx * 0.2, w.pegel, w.z - fz * 0.2, 0.5, 0.6); }
-        if (t > D - 0.6 && !c.daten.getrunken) {
-          c.daten.getrunken = true;
-          f.ausdauer = Math.min(f.ausdauerMax, f.ausdauer + C.trinken.ausdauer);
-          melde(K.wetter.zustand.temperatur < 6 ? 'Das Wasser ist eiskalt.' : 'Das Wasser ist kühl und erfrischt.', 'gut', 2500);
-          K.ereignisse.melde('getrunken', { wo: 'wasser' });
+        const fx = Math.sin(f.gier), fz = Math.cos(f.gier), qx = Math.cos(f.gier), qz = -Math.sin(f.gier);
+        if (c.phase === 'beginn') {
+          c.daten.vorher = zustand.hand; c.daten.mit = gefaess();
+          if (c.daten.mit) zustand.hand = c.daten.mit;
+          // Schöpfstelle: das erste Wasser vor der Figur, eine Handbreit hinein, in Armlänge des Knienden
+          let sd = 0.55;
+          for (let d = 0.2; d <= 0.7; d += 0.05) if (K.gelaende.wassertiefe(f.pos.x + fx * d, f.pos.z + fz * d) > 0.03) { sd = klemme(d + 0.08, 0.4, 0.62); break; }
+          c.daten.s = { x: f.pos.x + fx * sd, z: f.pos.z + fz * sd, y: w.pegel };
+          c.weiter('knien');
         }
-        return t >= D;
+        const sp = c.daten.s, mit = c.daten.mit;
+        // Haltung: kniend, nach dem Schöpfen aufrecht, beim Trinken etwas zurückgelehnt
+        const t = c.t;
+        let knieK = 1, vor = 0, mund = 0, unten = 0, kipp = 0;
+        if (c.phase === 'knien') { knieK = weich(t / P.knien); if (t >= P.knien) c.weiter('schoepfen'); }
+        else if (c.phase === 'schoepfen') {
+          vor = weich(Math.min(1, t / (P.schoepfen * 0.45))); unten = Math.sin(Math.PI * klemme(t / P.schoepfen, 0, 1));
+          if (t > P.schoepfen * 0.5 && !c.daten.platsch) { c.daten.platsch = true; ton.platsch(0.5); if (K.ringe) K.ringe.ring(sp.x, sp.y, sp.z, 0.5, 0.6); }
+          if (t >= P.schoepfen) c.weiter('heben');
+        } else if (c.phase === 'heben') { vor = 1 - weich(t / P.heben); mund = weich(t / P.heben); if (t >= P.heben) c.weiter('trinken'); }
+        else if (c.phase === 'trinken') {
+          mund = 1; kipp = weich(Math.min(1, t / (P.trinken * 0.4)));
+          if (t > P.trinken * 0.5 && !c.daten.getrunken) {
+            c.daten.getrunken = true;
+            f.ausdauer = Math.min(f.ausdauerMax, f.ausdauer + C.trinken.ausdauer);
+            melde(K.wetter.zustand.temperatur < 6 ? 'Das Wasser ist eiskalt.' : 'Das Wasser ist kühl und erfrischt.', 'gut', 2500);
+            K.ereignisse.melde('getrunken', { wo: 'wasser' });
+          }
+          if (t >= P.trinken) c.weiter('senken');
+        } else if (c.phase === 'senken') { mund = 1 - weich(t / P.senken); kipp = 1 - weich(t / P.senken); if (t >= P.senken) c.weiter('auf'); }
+        else { knieK = 1 - weich(t / P.auf); if (t >= P.auf) { zustand.kippen = 0; return true; } }
+        knie(c, knieK, vor);
+        S.neigung = 0.3 * knieK + 0.95 * vor - 0.12 * kipp;
+        // Hände: Ruhe vor dem Körper → Schöpfstelle (unter die Wasserfläche) → vor den Mund
+        const hy = f.pos.y + m.unterschenkel * 0.92 + 0.1 + 0.25;
+        const mundX = f.pos.x + fx * 0.13, mundZ = f.pos.z + fz * 0.13, mundY = f.pos.y - 0.45 * knieK + m.augen - 0.11;
+        const ruheX = f.pos.x + fx * 0.32, ruheZ = f.pos.z + fz * 0.32;
+        const zielX = mische(ruheX, sp.x, vor), zielZ = mische(ruheZ, sp.z, vor), zielY = mische(hy, sp.y - 0.04 * unten, vor * (0.6 + 0.4 * unten));
+        const hx = mische(zielX, mundX, mund), hz = mische(zielZ, mundZ, mund), hyy = mische(zielY, mundY, mund);
+        const g = Math.max(knieK > 0.05 ? 0.9 : 0, vor, mund);
+        if (mit) {
+          S.hand[r].set(hx, hyy, hz); S.handGewicht[r] = g;
+          zustand.kippen = kipp * (mit === 'krug' ? 1.0 : 1.35);
+        } else {
+          // ohne Gefäß: beide Hände hohl aneinander
+          for (const i of [r, l]) { const sd = (i === r ? 1 : -1) * 0.045; S.hand[i].set(hx + qx * sd, hyy, hz + qz * sd); S.handGewicht[i] = g; }
+          const fi = K.figur; if (fi) { fi.greifeMit('rechts', 'hohl'); fi.greifeMit('links', 'hohl'); }
+        }
+        return false;
       },
-      ende(c) { if (c.daten && c.daten.vorher !== undefined && zustand.hand === 'becher' && c.daten.vorher !== 'becher') zustand.hand = c.daten.vorher; },
+      ende(c) {
+        zustand.kippen = 0;
+        if (c.daten && c.daten.vorher !== undefined && zustand.hand !== c.daten.vorher && (zustand.hand === 'becher' || zustand.hand === 'krug')) zustand.hand = c.daten.vorher;
+      },
     });
+
+    // (Etappe M5: Am Brunnen stellt die Tasche den Becher bzw. Krug in die Hand und neigt ihn zum Trinken)
+    if (I.setzeGefaessHilfe) {
+      let vorher;
+      I.setzeGefaessHilfe({
+        nimm() { const art = gefaess(); vorher = zustand.hand; if (art) zustand.hand = art; return art; },
+        kippe(w) { zustand.kippen = w; },
+        zurueck() { zustand.kippen = 0; if (vorher !== undefined && zustand.hand !== vorher && (zustand.hand === 'becher' || zustand.hand === 'krug')) zustand.hand = vorher; vorher = undefined; },
+      });
+    }
 
     // Einem Dorfbewohner reicht die Figur zuerst, was sie in der Hand hält
     if (I.setzeReichQuelle) I.setzeReichQuelle(() => (zustand.hand && SACHEN[zustand.hand] && SACHEN[zustand.hand].reichbar && hat(zustand.hand) ? zustand.hand : null));
@@ -242,6 +303,9 @@ export default {
         if (!I.aktiv) wasser = da ? sucheWasser() : null;
         trinkZiel.aktiv = !!wasser && !I.aktiv;
         if (wasser) { trinkZiel.x = wasser.ux; trinkZiel.z = wasser.uz; trinkZiel.y = f.pos.y; }
+        // (Etappe M5: Trinken gibt es jetzt an jedem Ufer; mit Becher oder Krug in der Hand steht es vorn, sonst hinter
+        // anderen Angeboten wie dem Angeln, in der Auswahlleiste)
+        trinkZiel.vorrang = zustand.hand === 'becher' || zustand.hand === 'krug' ? 0.2 : -2.5;
         zeigeHand(dt);
       },
       neu() { zustand.hand = null; zustand.gewaehlt = null; ausstatten(); },

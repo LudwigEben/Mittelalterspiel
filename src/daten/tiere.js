@@ -106,7 +106,11 @@ export const GRUPPEN = [
   { id: 'schafe', arten: ['schaf'], anzahl: 'schaf', rechteck: [WEIDE.x0 + 1, WEIDE.x1 - 1, WEIDE.z0 + 1, WEIDE.z1 - 1], stall: true, weg: HEIMWEG },
   { id: 'rinder', arten: ['rind'], anzahl: 'rind', rechteck: [WEIDE.x0 + 1.5, WEIDE.x1 - 1.5, WEIDE.z0 + 1.5, WEIDE.z1 - 1.5], stall: true, weg: HEIMWEG },
   { id: 'schweine', arten: ['schwein'], anzahl: 'schwein', kreis: [-29.6, 75.6, 3.2], stall: true, weg: [] },
-  { id: 'hund', arten: ['hund'], anzahl: 'hund', heim: [-31.2, 89.6, 2.4] },
+  // Hofhunde (Etappe M5: je einer an den drei Häusern, die man betreten kann; sie bewachen die Tür). Der Liegeplatz
+  // ergibt sich aus der Tür des Hauses (seitlich davor); heim ist nur der Ausweichwert ohne Haus
+  { id: 'hund', arten: ['hund'], anzahl: 'hund', heim: [-31.2, 89.6, 2.4], haus: 'wohnhaus1' },
+  { id: 'hund2', arten: ['hund'], anzahl: 'hund', heim: [-31.2, 89.6, 2.4], haus: 'steinhaus' },
+  { id: 'hund3', arten: ['hund'], anzahl: 'hund', heim: [-31.2, 89.6, 2.4], haus: 'leiterhaus' },
   // Wild: Reviere am Waldrand; nach einer Flucht kehrt es erst nach einer Weile zurück
   { id: 'rotwild', arten: ['hirsch', 'hirschkuh', 'hirschkuh', 'hirschkuh'], anzahl: 'hirsch', kreis: [-58, -37, 20], wild: true },
   { id: 'hasen', arten: ['hase'], anzahl: 'hase', kreis: [-78, 12, 34], wild: true },
@@ -121,4 +125,13 @@ export const VOEGEL = {
   greif: { name: 'Mäusebussard', farbe: 0x5a4632, spanne: 1.25, schlag: 0, ausschlag: 0, vStellung: 0.14 },
   schwalbe: { name: 'Rauchschwalbe', farbe: 0x1e222e, spanne: 0.38, schlag: 7.5, ausschlag: 0.75, jahreszeiten: ['fruehling', 'sommer'] },
   schwarm: { name: 'Star', farbe: 0x24221f, spanne: 0.46, schlag: 9, ausschlag: 0.7, jahreszeiten: ['herbst'] },
+};
+
+// Meldungen der Wachhunde (Etappe M5)
+export const HUNDETEXTE = {
+  schnuppert: 'Der Hund schnuppert an Ihrer Hand und hört auf zu bellen.',
+  frisst: 'Der Hund frisst und wedelt.',
+  laesstVorbei: 'Der Hund wedelt und lässt Sie zur Tür.',
+  bleibtVorTuer: 'Der Hund ist ruhig, bleibt aber vor der Tür stehen. Im Dorf hat man von Ihnen nichts Gutes gehört.',
+  tuer: 'Der Hund steht vor der Tür und lässt Sie nicht vorbei.',
 };

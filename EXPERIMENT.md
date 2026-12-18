@@ -299,3 +299,12 @@ Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichti
   größeres Grasfeld. Uferlinie rund (Tiefe zwischen den Rasterpunkten gekrümmt ergänzt), Ackerränder glatt mit offener
   Erde am Rand. Abweichungen von der `CLAUDE.md`: keine (Zahl der Feuerlichter je Stufe unverändert). Keine fremden
   Dateien. Einzelheiten: `experiment/etappen/M4-licht-wasser-uebergaenge.md`.
+- **Tätigkeiten mit Sinn (M5, Version 0.9.0):** Lagerfeuer in mehreren Handgriffen (Platz räumen, Steinkranz, Reisig,
+  Scheite, Funken schlagen mit Fehlversuchen, Anblasen), etwa 20 bis 30 s; um jedes Feuer im Freien schmilzt der Schnee
+  in gut eineinhalb Minuten bis 9 m zurück und kehrt nach dem Erlöschen langsam zurück (dort Matsch statt Schnee).
+  Trinken an jedem Ufer: knien, mit Becher oder hohlen Händen schöpfen, trinken. Das Pferd geht 20 bis 30 s nach dem
+  Absteigen ans Wasser und taucht das Maul zwei- bis fünfmal ein. Brunnen mit Kurbel: Die Figur dreht sie, zieht den
+  Eimer heran, trinkt mit dem Becher oder aus dem Eimer und hängt ihn zurück. Drei Wachhunde vor den begehbaren Häusern:
+  Sie bellen und stellen sich vor die Tür (kein Beißen); beruhigt (Hand hinhalten, streicheln, füttern) lassen sie jeden
+  vorbei, der im Dorf nicht verrufen ist. Abweichungen von der `CLAUDE.md`: keine. Keine fremden Dateien. Einzelheiten:
+  `experiment/etappen/M5-taetigkeiten-mit-sinn.md`.

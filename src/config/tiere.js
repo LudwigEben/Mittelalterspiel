@@ -39,6 +39,10 @@ export default {
     lautWeite: 70,           // m, Hörweite der Laute
     // Hofhund
     hund: {
+      // Wachhund (Etappe M5): Türpunkt so weit vor der Tür, Liegeplatz so weit seitlich; ab wacheAb m bis zur Tür wacht
+      // er, stellt sich höchstens stellAbstand m vor die Tür, knurrt, wenn die Figur näher als tuerNah an die Tür kommt
+      // (alle knurrSek); nach Hand hinhalten oder Streicheln bleibt er stillSek still (dann lässt er sich streicheln)
+      vorTuer: 1.2, liegeSeite: 1.7, wacheAb: 14, stellAbstand: 1.5, tuerNah: 2.4, knurrSek: 2.6, stillSek: 12, handDauer: 2.6,
       kommtAb: 13, bleibtBei: 1.3, folgtSek: 22, leine: 46,   // m, m, s, m (weiter folgt er vom Hof nicht)
       bellAb: 24, bellSek: [1.1, 2.4], bellDauer: 11, bellPegel: 0.6, bellWeite: 150,
       wedeln: 9, wedelWeite: 0.55,     // rad/s, rad

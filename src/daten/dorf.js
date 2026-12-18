@@ -135,7 +135,7 @@ export const DORF = {
     { id: 's-apfel2', art: 'apfel', haus: 'steinhaus', in: 0 },
     { id: 's-seil1', art: 'seil', haus: 'leiterhaus', x: -0.6, z: 1.6, y: 0, stock: 1 },
     { id: 's-messer2', art: 'messer', haus: 'leiterhaus', in: 0 },
-    { id: 's-krug2', art: 'krug', x: 4.5, z: 3.6 },
+    { id: 's-krug2', art: 'krug', x: 2.3, z: 3.9 },   // (Etappe M5: auf die andere Seite des Brunnens; an der Kurbel steht jetzt die Figur)
     { id: 's-scheit1', art: 'holzscheit', x: -7.5, z: -20.4 },
     { id: 's-scheit2', art: 'holzscheit', x: -4.6, z: -7.2 },
     { id: 's-apfel3', art: 'apfel', wx: -14, wz: 2 },

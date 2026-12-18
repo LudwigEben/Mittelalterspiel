@@ -2,6 +2,7 @@
 // im Winter, Schneedecke, dunkler nasser Boden und das Wiegen im Wind. Die Werte stehen in gemeinsamen
 // Uniformen; die Materialien werden dafür um wenige Shaderzeilen ergänzt (kein eigener Shader).
 import * as THREE from 'three';
+import { SCHMELZE, SCHMELZE_GLSL } from './schmelze.js';
 
 export const NATUR = {
   uTon: { value: new THREE.Color(1, 1, 1) },      // Farbton der Pflanzen (Wiese, Waldboden, Nadelbäume)
@@ -22,7 +23,8 @@ uniform vec3 uTon; uniform float uSchnee; uniform float uNass; uniform float uHe
 varying vec3 vNaturWelt; varying float vNaturOben; varying vec2 vNaturUrsprung; varying float vNaturBoe;
 float naturHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float naturRausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(naturHash(i), naturHash(i + vec2(1.0, 0.0)), f.x), mix(naturHash(i + vec2(0.0, 1.0)), naturHash(i + vec2(1.0, 1.0)), f.x), f.y); }`;
+  return mix(mix(naturHash(i), naturHash(i + vec2(1.0, 0.0)), f.x), mix(naturHash(i + vec2(0.0, 1.0)), naturHash(i + vec2(1.0, 1.0)), f.x), f.y); }
+${SCHMELZE_GLSL}`;
 
 // art: 'boden' (Gelände, Wege), 'laub' (Laubbaum), 'nadel' (Nadelbaum), 'gras'
 export function mitNatur(material, art = 'boden') {
@@ -30,6 +32,7 @@ export function mitNatur(material, art = 'boden') {
   material.onBeforeCompile = (shader, renderer) => {
     if (vorher) vorher(shader, renderer);
     for (const k of Object.keys(NATUR)) shader.uniforms[k] = NATUR[k];
+    shader.uniforms.uSchmelze = SCHMELZE.uSchmelze;
     const baum = art === 'laub' || art === 'nadel', wiegt = baum || art === 'gras';
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${KOPF_V}`)
@@ -82,6 +85,8 @@ export function mitNatur(material, art = 'boden') {
         float naturFleck = naturRausch(vNaturWelt.xz * 0.45) * 0.6 + naturRausch(vNaturWelt.xz * 2.3) * 0.15 + 0.25 * clamp(vNaturOben, 0.0, 1.0);
         float naturKante = 1.0 - uSchnee * 1.3;
         float naturSchnee = smoothstep(naturKante, naturKante + 0.25, naturFleck) * smoothstep(${baum ? '0.15, 0.55' : art === 'gras' ? '-1.0, -0.5' : '0.3, 0.7'}, vNaturOben) * step(0.001, uSchnee);
+        // (Etappe M5: um ein Feuer ist der Schnee weggetaut; nicht auf den Kronen)
+        ${baum ? '' : 'if (uSchnee > 0.001) naturSchnee *= 1.0 - schmelzeBei(vNaturWelt.xz);'}
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.94, 0.97), naturSchnee * ${baum ? '0.85' : '1.0'});`);
   };
   material.customProgramCacheKey = () => `natur-${art}`;
