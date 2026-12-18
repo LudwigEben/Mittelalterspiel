@@ -8,6 +8,7 @@ import { HAUTTOENE, HAARFARBEN, GESICHTER, AUSSEHEN_STANDARD } from '../daten/au
 import { KLEIDUNG, AUSSTATTUNG_KNAPPE } from '../daten/gegenstaende.js';
 import { rohr, fuege, faerbe, kachel, forme, kugel, quader, walze, stoffMaterial, vergissMaterial } from './gestalt.js';
 import { erzeugeStoff } from './stoff.js';
+import { baueKopf, baueHaar } from './gesicht.js';
 
 const mische = (a, b, t) => a + (b - a) * t;
 const weich = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
@@ -30,7 +31,13 @@ function woelbe(v, y0, by, w0, bw, d) {
   v.x += (v.x / r) * k; v.z += (v.z / r) * k;
 }
 
-export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUNG_KNAPPE.kleidung, ausruestung = []) {
+// Feinheit von Gesicht und Haar (Etappe F2) folgt der Grafikstufe; die Vorschau des Baukastens wählt „hoch“
+let figurStufe = 'mittel';
+export function setzeFigurStufe(name) { figurStufe = name; }
+
+// optionen: { stufe } (Grafikstufe für Gesicht und Haar; sonst die zuletzt mit setzeFigurStufe gesetzte)
+export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUNG_KNAPPE.kleidung, ausruestung = [], optionen = {}) {
+  const stufe = optionen.stufe || figurStufe;
   const m = typeof merkmale === 'number' ? { ...AUSSEHEN_STANDARD, groesse: merkmale } : { ...AUSSEHEN_STANDARD, ...merkmale };
   const kl = { ...AUSSTATTUNG_KNAPPE.kleidung, ...kleidung };
   const hat = (id) => ausruestung.includes(id);
@@ -197,87 +204,28 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     marke(rumpf, 'kapuze-haube');
   }
 
-  // Kopf: Form, Nase, Kinn und Brauen nach dem gewählten Gesicht; Hals, Ohren, Augen und Mund im selben Netz
+  // Kopf mit Gesicht (Etappe F2: Augen mit Lidern, Brauen, Nase, Lippen, Ohren als feine Gitter, siehe gesicht.js)
   const kopf = new THREE.Group();
   kopf.position.y = oberHoehe + 0.135 * H;
   rumpf.add(kopf);
-  const [kb, kh, kt] = gesicht.kopf, R = 0.062 * H;
-  // Schädelform: Kiefer und Nacken laufen nach unten zusammen (ein kantiges Kinn weniger), das Gesicht ist abgeflacht
-  const kopfForm = (v) => {
-    const u = weich(-v.y / (R * kh));
-    v.x *= 1 - (0.3 - 0.17 * gesicht.kinn) * u;
-    v.z *= v.z < 0 ? 1 - 0.24 * u : 0.96 * (1 - 0.1 * (1 - 0.8 * gesicht.kinn) * u);
-  };
-  // Tiefe der Gesichtsoberfläche an der Stelle (x, y)
-  const vorn = (y, x = 0) => {
-    const u = weich(-y / (R * kh)), fx = 1 - (0.3 - 0.17 * gesicht.kinn) * u;
-    return R * kt * Math.sqrt(Math.max(0.02, 1 - (y / (R * kh)) ** 2 - (x / (R * kb * fx)) ** 2)) * 0.96 * (1 - 0.1 * (1 - 0.8 * gesicht.kinn) * u);
-  };
+  const [kb, kh, kt] = gesicht.kopf;
   const haube = hat('kettenhaube'), helm = hat('helm');
-  const [nb, nl, nv] = gesicht.nase, augeX = 0.0225 * H * kb, augeY = 0.004 * H, mundY = -0.0345 * H * kh / 1.12;
-  const LIPPE = new THREE.Color(HAUT).multiply(new THREE.Color(0.82, 0.6, 0.58)).getHex(), SCHATTEN = new THREE.Color(HAUT).multiplyScalar(0.84).getHex();
-  const kopfTeile = [
-    forme(new THREE.SphereGeometry(R, 18, 14).scale(kb, kh, kt), kopfForm),
-    rohr([{ y: -0.126 * H, rx: 0.031 * H, z: -0.008 * H }, { y: -0.085 * H, rx: 0.0275 * H, rz: 0.03 * H, z: -0.006 * H }, { y: -0.04 * H, rx: 0.03 * H, z: -0.004 * H }], 10),
-    // Nase: Rücken und Spitze
-    kugel(1, 0.0055 * H * nb, 0.0155 * H * nl, 0.0075 * H * nv, 8, 6).rotateX(-0.3).translate(0, -0.004 * H, vorn(-0.004 * H) + 0.0005 * H * nv),
-    kugel(1, 0.0074 * H * nb, 0.0058 * H, 0.007 * H * nv, 8, 6).translate(0, -0.016 * H * nl, vorn(-0.016 * H) + 0.003 * H * nv),
-    faerbe(kugel(1, 0.0135 * H, 0.0027 * H, 0.004 * H, 8, 5).translate(0, mundY, vorn(mundY) + (m.bart === 'vollbart' ? 0.004 * H : 0)), LIPPE, HAUT),
-  ];
-  marke(kopf, 'nase');
-  if (gesicht.kinn > 0.2) { kopfTeile.push(kugel(1, 0.021 * H * kb * (0.7 + 0.3 * gesicht.kinn), 0.012 * H, 0.012 * H, 8, 6).translate(0, -0.056 * H * kh, vorn(-0.056 * H * kh) * 0.82)); marke(kopf, 'kinn'); }
-  for (const s of [1, -1]) {
-    const az = vorn(augeY, augeX);
-    kopfTeile.push(
-      faerbe(kugel(1, 0.0095 * H, 0.0056 * H, 0.004 * H, 8, 6).translate(s * augeX, augeY, az - 0.0012 * H), 0xe6dfd2, HAUT),          // Augapfel
-      faerbe(kugel(1, 0.0046 * H, 0.0046 * H, 0.003 * H, 8, 6).translate(s * augeX, augeY, az + 0.0012 * H), AUGE, HAUT),              // Iris
-      faerbe(kugel(1, 0.0115 * H, 0.003 * H, 0.0045 * H, 8, 5).translate(s * augeX, augeY + 0.0062 * H, az + 0.0002 * H), SCHATTEN, HAUT), // Oberlid
-      faerbe(kugel(1, 0.0118 * H, 0.0026 * H * gesicht.brauen, 0.0042 * H, 8, 5).rotateZ(-s * 0.1).translate(s * augeX * 1.03, augeY + 0.0135 * H, vorn(augeY + 0.0135 * H, augeX) + 0.0012 * H), HAAR, HAUT),
-      kugel(1, 0.005 * H * kb, 0.0135 * H, 0.0085 * H, 8, 6).rotateY(s * 0.35).translate(s * R * kb * 0.985, -0.003 * H, -0.004 * H),   // Ohr
-    );
-    marke(kopf, 'auge', 'braue');
-  }
-  // Bart (im Netz des Kopfes, in der Haarfarbe)
-  if (m.bart === 'schnurrbart' || m.bart === 'vollbart') {
-    for (const s of [1, -1]) kopfTeile.push(faerbe(kugel(1, 0.0105 * H, 0.0036 * H, 0.0042 * H, 8, 5).rotateZ(-s * 0.3).translate(s * 0.0085 * H, -0.0262 * H * kh / 1.12, vorn(-0.026 * H, 0.008 * H) + 0.0022 * H), HAAR, HAUT));
-    marke(kopf, 'bart-schnurrbart');
-  }
-  if (m.bart === 'kinnbart') { kopfTeile.push(faerbe(kugel(1, 0.0145 * H, 0.021 * H, 0.0125 * H, 8, 6).translate(0, -0.064 * H * kh, vorn(-0.058 * H * kh) * 0.8), HAAR, HAUT)); marke(kopf, 'bart-kinn'); }
-  if (m.bart === 'vollbart') {
-    const b = forme(new THREE.SphereGeometry(R, 16, 6, Math.PI / 2 - 2.05, 4.1, Math.PI * 0.56, Math.PI * 0.4).scale(kb, kh, kt), (v) => { kopfForm(v); v.x *= 1.08; v.z *= v.z > 0 ? 1.1 : 1.04; if (v.y < -0.03 * H) v.y = -0.03 * H + (v.y + 0.03 * H) * 1.25; });
-    kopfTeile.push(faerbe(kachel(b, 8, 2), HAAR, HAUT)); marke(kopf, 'bart-voll');
-  }
-  netz(fuege(kopfTeile), mat(HAUT), kopf, true, 'kopf');
+  let detail = stufe;
+  const kopfDaten = (s) => baueKopf({ H, gesicht, m, HAUT, HAAR, auge: AUGE, stufe: s });
+  let kd = kopfDaten(detail);
+  const kopfNetz = netz(kd.geo, mat(HAUT), kopf, true, 'kopf');
+  marke(kopf, ...kd.marken);
+  if (gesicht.kinn > 0.2) marke(kopf, 'kinn');
 
-  // Haar: Länge und Stil in einem Netz; unter Kettenhaube und Helm ist es verdeckt
+  // Haar: Büschel über einer Kappe (Etappe F2), ein Netz; unter der Kettenhaube verdeckt, unter dem Helm enger
   const haar = new THREE.Group(); haar.name = 'haar';
   kopf.add(haar);
+  let haarNetz = null, hd = null;
+  const haarDaten = (s) => baueHaar({ H, gesicht, m, HAAR, stufe: s, helm, flaeche: kd.flaeche });
   if (!haube) {
-    const gewellt = m.haarstil === 'gewellt', hx = kb / 0.92, voll = helm ? 1 : 1.05;
-    // Kappe: nach hinten gekippt, damit die Stirn frei bleibt und der Nacken bedeckt ist
-    const kappe = new THREE.SphereGeometry(0.066 * H, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.57).rotateX(-0.52).scale(0.95 * hx * voll, 1.1 * kh / 1.12 * voll, 1.04 * kt * voll).translate(0, 0.008 * H, -0.005 * H);
-    if (gewellt) forme(kappe, (v) => { v.multiplyScalar(1 + 0.04 * Math.sin(7 * Math.atan2(v.x, v.z)) * Math.sin(v.y / (0.0105 * H))); });
-    const haarTeile = [kachel(kappe, 7, 2)];
-    const lang = m.haarlaenge === 'lang' ? 0.17 * H : m.haarlaenge === 'mittel' ? 0.1 * H : 0;
-    if (lang > 0) {
-      // Haar fällt hinten und seitlich herab (kinnlang bzw. schulterlang)
-      const fa = gewellt ? 0.13 : 0.05, a = Math.PI * 0.36;
-      haarTeile.push(rohr([
-        { y: 0.034 * H, rx: 0.06 * H * hx, rz: 0.062 * H * kt, z: -0.004 * H },
-        { y: -0.002 * H, rx: 0.07 * H * hx, rz: 0.072 * H * kt, z: -0.004 * H, falten: fa * 0.3 },
-        { y: 0.012 * H - lang * 0.55, rx: 0.07 * H * hx, rz: 0.068 * H * kt, z: -0.007 * H, falten: fa * 0.7 },
-        { y: 0.012 * H - lang, rx: (lang > 0.12 * H ? 0.074 : 0.066) * H * hx, rz: 0.064 * H * kt, z: -0.01 * H, falten: fa, f: 0.9 },
-        { y: 0.024 * H - lang, rx: 0.05 * H * hx, rz: 0.046 * H * kt, z: -0.008 * H, f: 0.6 },
-      ], 18, { bogen: [a, Math.PI * 2 - a], faltenZahl: gewellt ? 9 : 15, kachelM: 0.035 }));
-      marke(haar, 'haar-lang');
-    }
-    if (gewellt) marke(haar, 'haar-welle');
-    if (m.haarstil === 'pony') {
-      const a = Math.PI * 0.3, y0 = 0.046 * H * kh / 1.12;
-      haarTeile.push(rohr([{ y: y0, rx: 0.05 * H * kb, rz: 0.052 * H * kt }, { y: y0 - 0.014 * H, rx: 0.06 * H * kb, rz: 0.0615 * H * kt, falten: 0.03 }, { y: y0 - 0.03 * H, rx: 0.0615 * H * kb, rz: 0.062 * H * kt, falten: 0.05, f: 0.9 }], 10, { bogen: [-a, a], faltenZahl: 22, kachelM: 0.035 }));
-      marke(haar, 'haar-pony');
-    }
-    netz(fuege(haarTeile), mat(HAAR, 'haar', beidseitig), haar, true, 'haar-kappe');
+    hd = haarDaten(detail);
+    haarNetz = netz(hd.geo, mat(HAAR, 'haar', beidseitig), haar, true, 'haar-kappe');
+    marke(haar, ...hd.marken);
   }
   // Kettenhaube: bedeckt Kopf, Hals und Schultern, das Gesicht bleibt frei
   if (haube) {
@@ -505,8 +453,28 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   masse.gelenke = Object.fromEntries(Object.entries(GELENK).map(([k, w]) => [k, w * H]));
   marke(rumpf, 'ellbogenspitze', 'kniescheibe', 'kniekehle', 'handgelenk-knochen', 'knoechel-knochen');
   function entsorge() { stoff.entsorge(); for (const x of geometrien) x.dispose(); for (const x of materialien) { vergissMaterial(x); x.dispose(); } }
+  // Grafikstufe wechseln: nur Kopf und Haar werden neu gebaut (die übrige Figur bleibt, auch im Sattel)
+  const ersetze = (alt, neu) => { const i = geometrien.indexOf(alt); if (i >= 0) geometrien[i] = neu; alt.dispose(); };
+  function setzeStufe(s) {
+    if (!s || s === detail) return false;
+    detail = s;
+    const altK = kopfNetz.geometry;
+    kd = kopfDaten(s); kopfNetz.geometry = kd.geo; ersetze(altK, kd.geo);
+    if (haarNetz) { const altH = haarNetz.geometry; hd = haarDaten(s); haarNetz.geometry = hd.geo; ersetze(altH, hd.geo); }
+    return true;
+  }
+  // Feinregler des Gesichts ändern (Vorschau im Baukasten): nur Kopf und Haar werden neu gebaut
+  function setzeGesicht(werte) {
+    Object.assign(m, werte);
+    const altK = kopfNetz.geometry;
+    kd = kopfDaten(detail); kopfNetz.geometry = kd.geo; ersetze(altK, kd.geo);
+    if (haarNetz) { const altH = haarNetz.geometry; hd = haarDaten(detail); haarNetz.geometry = hd.geo; ersetze(altH, hd.geo); }
+  }
+  // Lidschluss (0 offen … 1 geschlossen; Blinzeln, Teilschritt F5)
+  const lider = { setze: (t) => kd.lider.setze(t, kopfNetz.geometry) };
+  const details = { get stufe() { return detail; }, get bueschel() { return hd ? hd.bueschel : 0; }, get gesicht() { return kd.masse; }, get lidEcken() { return kd.lider.anzahl; }, get lidMitte() { return kd.lider.mitte; } };
   // Namen der sichtbaren Teile (für Tests und Anzeige)
   function teile() { const n = []; wurzel.traverse((o) => { if (o.name) n.push(o.name); }); return n; }
 
-  return { wurzel, rumpf, kopf, arme, beinGruppe, beine, masse, mantel, stoff, setzeEgo, hand, handLinks, armRechts: rechts, armLinks: links, greifeMit, wendeGriffAn, stelleHin, entsorge, teile, merkmale: m, kleidung: kl, ausruestung: [...ausruestung] };
+  return { wurzel, rumpf, kopf, arme, beinGruppe, beine, masse, mantel, stoff, setzeEgo, hand, handLinks, armRechts: rechts, armLinks: links, greifeMit, wendeGriffAn, stelleHin, entsorge, teile, setzeStufe, setzeGesicht, lider, details, merkmale: m, kleidung: kl, ausruestung: [...ausruestung] };
 }

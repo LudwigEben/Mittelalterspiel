@@ -17,7 +17,7 @@ import { erzeugeHindernisse } from './welt/hindernisse.js';
 import { erzeugeWald, erzeugeGras } from './welt/vegetation.js';
 import { erzeugePhysikwelt } from './physik/physikwelt.js';
 import { erzeugeFigurbewegung } from './physik/figurbewegung.js';
-import { erzeugeFigur } from './figur/figur.js';
+import { erzeugeFigur, setzeFigurStufe } from './figur/figur.js';
 import { erzeugeBeinanimation } from './figur/beine.js';
 import { erzeugeKamera } from './figur/kamera.js';
 import { erzeugeTageslauf } from './umwelt/tageslauf.js';
@@ -47,7 +47,7 @@ import { erzeugeUmweltton } from './ton/umweltton.js';
 import { NATUR } from './umwelt/natur.js';
 import { erzeugeInventar } from './inventar/inventar.js';
 import { erzeugeBaukasten } from './oberflaeche/baukasten.js';
-import { AUSSEHEN_STANDARD, HAUTTOENE, HAARFARBEN, GESICHTER, HAARLAENGEN, HAARSTILE, BAERTE } from './daten/aussehen.js';
+import { AUSSEHEN_STANDARD, HAUTTOENE, HAARFARBEN, GESICHTER, HAARLAENGEN, HAARSTILE, BAERTE, GESICHTSREGLER } from './daten/aussehen.js';
 import { FELLFARBEN, MAEHNENFARBEN } from './daten/pferde.js';
 import { hyp } from './kern/mathe.js';
 
@@ -290,6 +290,8 @@ async function baue() {
     const m = { ...AUSSEHEN_STANDARD }, F = CONFIG.figur, zahl = (v, a, b, ersatz) => (Number.isFinite(Number(v)) && v !== null && v !== undefined && v !== '' ? Math.max(a, Math.min(b, Number(v))) : ersatz);
     m.groesse = zahl(d.groesse, F.groesseMin, F.groesseMax, m.groesse); m.statur = zahl(d.statur, 0, 1, m.statur);
     for (const [k, t] of [['haut', HAUTTOENE], ['gesicht', GESICHTER], ['haarfarbe', HAARFARBEN], ['haarlaenge', HAARLAENGEN], ['haarstil', HAARSTILE], ['bart', BAERTE]]) if (t[d[k]]) m[k] = d[k];
+    // Feinregler des Gesichts (Etappe F2): −1 … +1, fehlend oder ungültig 0
+    for (const k of Object.keys(GESICHTSREGLER)) m[k] = zahl(d[k], -1, 1, 0);
     return m;
   }
   baueFigur();
@@ -332,6 +334,8 @@ async function baue() {
     gras.setzeAnzahl(q.pflanzen, q.name);
     dorf.setzeQualitaet(q.name); bewohner.setzeQualitaet(dorf.stufe);
     medien.setzeStufe(q);
+    // Gesicht und Haar der Figur je Stufe (Etappe F2): nur Kopf und Haar werden neu gebaut
+    setzeFigurStufe(q.name); if (figur) figur.setzeStufe(q.name);
     if (erweiterungen) erweiterungen.qualitaet(q, q.name);
     ereignisse.melde('qualitaet', q);
     // Die von der Automatik erreichte Stufe merken: Die nächste Sitzung beginnt dort statt wieder auf dem Startwert

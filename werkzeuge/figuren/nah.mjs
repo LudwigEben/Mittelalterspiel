@@ -16,6 +16,8 @@ const KLEIDER = {
   ritter: { kleidung: { waffenrock: 'weiss', mantel: null, kapuze: null, ueberrock: null }, an: ['gambeson', 'kettenhemd', 'kettenhaube', 'helm', 'schwert', 'schild'] },
   // (Etappe F: helle Kleidung, damit Gelenkformen im Bild erkennbar sind)
   hell: { kleidung: { kotte: 'natur', beinlinge: 'natur', mantel: null, kapuze: null, ueberrock: null, waffenrock: null }, an: [] },
+  // (Etappe F2: Helm ohne Kettenhaube, damit das Haar darunter zu sehen ist)
+  helm: { kleidung: { kotte: 'krapprot', beinlinge: 'braun', mantel: null, kapuze: null, ueberrock: null, waffenrock: null }, an: ['helm'] },
 };
 // was: 'figur' | 'pferd' | 'bewohner:<id>'; kamera: Abstand, Höhe des Blickpunkts, Winkel um das Ziel (0 = von vorn)
 const BILDER = {
@@ -34,6 +36,18 @@ const BILDER = {
   'knie-lauf': { kleid: 'hell', a: 1.3, h: 0.55, w: 1.5, sim: [0.95, { y: 1 }] },
   'ellbogen-nah': { kleid: 'hell', a: 1.2, h: 1.15, w: 2.2, sim: [0.9, { y: 1, sprint: true }] },
   'arm-nah': { kleid: 'hell', a: 0.9, h: 0.95, w: 2.0 },
+  // (Etappe F2: Gesicht und Haar; dh = Höhe der Kamera über dem Blickpunkt, merkmale = Aussehen)
+  gesicht: { kleid: 'knappe', a: 0.42, h: 1.665, dh: 0.02, w: 0 },
+  'gesicht-schraeg': { kleid: 'knappe', a: 0.45, h: 1.665, dh: 0.03, w: 0.6 },
+  'gesicht-seite': { kleid: 'knappe', a: 0.45, h: 1.665, dh: 0.02, w: 1.57 },
+  'kopf-hinten': { kleid: 'knappe', a: 0.62, h: 1.65, dh: 0.12, w: 2.8 },
+  'kopf-schulter': { kleid: 'knappe', a: 1.5, h: 1.6, dh: 0.15, w: 0.35 },
+  'haar-lang': { kleid: 'knappe', a: 0.75, h: 1.6, dh: 0.1, w: 2.3, merkmale: { haarlaenge: 'lang', haarstil: 'gewellt', bart: 'vollbart', gesicht: 'kantig' } },
+  'haar-pony': { kleid: 'knappe', a: 0.55, h: 1.65, dh: 0.05, w: 0.4, merkmale: { haarlaenge: 'mittel', haarstil: 'pony', bart: 'schnurrbart', gesicht: 'rund', haarfarbe: 'blond' } },
+  'gesicht-markant': { kleid: 'knappe', a: 0.45, h: 1.665, dh: 0.02, w: 0.35, merkmale: { gesicht: 'markant', bart: 'kinnbart', haarfarbe: 'schwarz', haut: 'oliv' } },
+  'gesicht-schmal': { kleid: 'knappe', a: 0.45, h: 1.665, dh: 0.02, w: 0.35, merkmale: { gesicht: 'schmal', haarfarbe: 'rotblond', haut: 'hell' } },
+  'gesicht-zu': { kleid: 'knappe', a: 0.42, h: 1.665, dh: 0.02, w: 0.2, lid: 1 },
+  'helm-haar': { kleid: 'helm', a: 0.7, h: 1.62, dh: 0.08, w: 2.4, merkmale: { haarlaenge: 'mittel' } },
   lauf: { kleid: 'reise', a: 3.0, h: 0.95, w: 1.2, sim: [1.2, { y: 1 }] },
   sprint: { kleid: 'knappe', a: 3.0, h: 0.95, w: 1.9, sim: [1.6, { y: 1, sprint: true }] },
   schleichen: { kleid: 'reise', a: 2.8, h: 0.8, w: 1.0, sim: [1.2, { y: 1, schleichen: true }] },
@@ -76,6 +90,9 @@ try {
     if (!B) { console.log(`unbekanntes Bild: ${name}`); continue; }
     const aus = await seite.evaluate(async ({ B, K }) => {
       const s = window.__spiel, T = s.renderer.constructor ? null : null;
+      // Aussehen (sonst der Standard)
+      const mk = JSON.stringify(B.merkmale || {});
+      if (window.__nahMerkmale !== mk) { window.__nahMerkmale = mk; s.neuesSpiel({ merkmale: B.merkmale || {} }); s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false; }
       // Kleidung und Ausrüstung
       if (B.kleid) {
         if (s.reiten.zustand.zustand !== 'frei') s.setzePferd(8, 14, 0.6, false);
@@ -105,6 +122,7 @@ try {
       const zaehle = (...wurzeln) => { let netze = 0, schatten = 0, dreiecke = 0; for (const w of wurzeln) w.traverse((o) => { if (!o.isMesh || !o.visible) return; netze++; if (o.castShadow) schatten++; const g = o.geometry; dreiecke += (g.index ? g.index.count : g.attributes.position.count) / 3; }); return `${netze} Netze (${schatten} mit Schatten), ${Math.round(dreiecke)} Dreiecke`; };
       const zahl = was === 'pferd' ? zaehle(s.pferd.modell.wurzel, s.pferd.modell.beinGruppe) + (B.reitet ? ' | Figur ' + zaehle(s.figur.wurzel, s.figur.beinGruppe) : '') : was === 'figur' ? zaehle(s.figur.wurzel, s.figur.beinGruppe) : zaehle((s.erweiterungen.figuren.kinder.find((x) => x.id === was.slice(9)) || s.bewohner.liste.find((x) => x.id === was.slice(9))).modell.wurzel);
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      if (B.lid !== undefined && s.figur.lider) s.figur.lider.setze(B.lid);
       if (probe) { s.bewohner.stelleBeine(probe.modell, 0, false, true); probe.modell.wurzel.position.y -= 0.42; }
       let bild;
       if (B.ego) { s.renderer.render(s.szene, s.kam.kamera); bild = s.renderer.domElement.toDataURL('image/jpeg', 0.9); }
@@ -112,7 +130,7 @@ try {
         const k = s.kam.kamera.clone(); k.fov = 34; k.near = 0.05; k.aspect = s.renderer.domElement.width / s.renderer.domElement.height; k.updateProjectionMatrix();
         const w = gier + B.w, vor = B.vor || 0;
         const zx = ziel.x + Math.sin(gier) * vor, zz = ziel.z + Math.cos(gier) * vor;
-        k.position.set(zx + Math.sin(w) * B.a, ziel.y + B.h + 0.25, zz + Math.cos(w) * B.a); k.lookAt(zx, ziel.y + B.h, zz); k.updateMatrixWorld(true);
+        k.position.set(zx + Math.sin(w) * B.a, ziel.y + B.h + (B.dh ?? 0.25), zz + Math.cos(w) * B.a); k.lookAt(zx, ziel.y + B.h, zz); k.updateMatrixWorld(true);
         s.renderer.render(s.szene, k); bild = s.renderer.domElement.toDataURL('image/jpeg', 0.9);
       }
       return { bild, zahl };

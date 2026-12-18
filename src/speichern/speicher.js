@@ -2,6 +2,7 @@
 // zum Kopieren und Einfügen. Alle Zugriffe sind gegen Fehler abgesichert
 // (z. B. privater Modus, voller oder gelöschter Speicher).
 import { CONFIG, SPIELSTAND_VERSION, EXPERIMENT_FORMAT, VERSION } from '../config.js';
+import { GESICHTSREGLER } from '../daten/aussehen.js';
 
 // Codes des Experiments beginnen mit MAX, Codes des Hauptspiels mit MAS. Das Experiment liest beide;
 // das Hauptspiel weist Codes des Experiments ab.
@@ -32,6 +33,8 @@ function migriere(stand) {
   // Möglichkeit übernommen, auch aus einem neueren Format: Unbekannte Angaben entfallen, fehlende erhalten Standardwerte.
   if (typeof stand.x === 'number' && stand.x > EXPERIMENT_FORMAT) throw new Error(`Der Spielstand stammt aus einer neueren Fassung des Experiments (Format ${stand.x}).`);
   if (typeof stand.x !== 'number') stand.hauptspiel = true;
+  // Version 6 (Etappe F2): sechs Feinregler des Gesichts; ältere Stände erhalten die Grundform (0)
+  if (stand.v < 6 && stand.figur && typeof stand.figur === 'object') for (const k of Object.keys(GESICHTSREGLER)) if (!(k in stand.figur)) stand.figur[k] = 0;
   return stand;
 }
 

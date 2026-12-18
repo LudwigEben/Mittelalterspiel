@@ -553,7 +553,7 @@ try {
   // Automatisches Speichern, Erinnerung, Speicherfehler
   await z(seite, () => { const s = window.__spiel; localStorage.removeItem('mittelalterspiel-experiment.stand.auto'); s.spiel.pausiert = true; s.setzeFigur(25, 30, 0.5); s.simuliere(61, {}); s.spiel.pausiert = false; });
   const auto = await z(seite, () => JSON.parse(localStorage.getItem('mittelalterspiel-experiment.stand.auto') || 'null'));
-  pruefe('Automatisches Speichern nach einer Minute', auto && auto.v === 5 && Math.abs(auto.spieler.x - 25) < 0.01 && auto.pferd && auto.spieler.ausdauerMax === 100);
+  pruefe('Automatisches Speichern nach einer Minute', auto && auto.v === 6 && Math.abs(auto.spieler.x - 25) < 0.01 && auto.pferd && auto.spieler.ausdauerMax === 100);
   await z(seite, () => { const s = window.__spiel; s.speicher.status.letzterExport = null; s.spiel.pausiert = true; s.simuliere(s.CONFIG.speichern.erinnerungMinuten * 60 + 1, {}); s.spiel.pausiert = false; });
   pruefe('Erinnerung an den Spielstand-Code', await bis(seite, () => [...document.querySelectorAll('.meldung')].some((e) => /Spielstand-Code/.test(e.textContent)), null, 3000));
   await z(seite, () => { Storage.prototype._echt = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('QuotaExceededError (Test)'); }; });
