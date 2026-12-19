@@ -185,7 +185,8 @@ function verschmelzeTeile(P, netze, mitStoffMaske, innenlicht, name) {
     for (let i = 0; i < anzahl; i++) { si[i * 4] = b; sw[i * 4] = 1; }
     geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
     geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
-    farbe.copy(n.material.color);
+    // (Mega-Auftrag N3: Netze mit gemalter Textur, etwa die Kasel, behalten in der mittleren Stufe ihre Grundfarbe)
+    if (n.material.userData.mittelFarbe !== undefined) farbe.set(n.material.userData.mittelFarbe); else farbe.copy(n.material.color);
     if (!geo.attributes.color) geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(anzahl * 3).fill(1), 3));
     const c = geo.attributes.color;
     for (let i = 0; i < anzahl; i++) c.setXYZ(i, c.getX(i) * farbe.r, c.getY(i) * farbe.g, c.getZ(i) * farbe.b);
@@ -290,6 +291,7 @@ export function stellePerson(P, m, boden) {
     const e = m.ellbogen && m.ellbogen[i];
     if (e) a.ellbogen.quaternion.copy(e.quaternion); else a.ellbogen.rotation.set(-0.12, 0, 0);
   }
+  if (F.manipel) haengeManipel(F);
   // Beine: Hüftpunkte am Becken des Gerüsts (Breite der Figur), Richtung von Ober- und Unterschenkel aus dem Gerüst,
   // Längen der Figur; der Knöchel bleibt über dem Boden (dann beugt sich das Knie)
   const liegt = Math.abs(m.wurzel.rotation.x) > 0.3;
@@ -328,6 +330,26 @@ export function stellePerson(P, m, boden) {
     b.fuss.position.copy(AN);
     b.fuss.quaternion.copy(QB);
   }
+}
+
+// Manipel (Mega-Auftrag N3): Die beiden Enden hängen lotrecht zu beiden Seiten des Unterarms. Liegt der Unterarm flach,
+// fallen sie links und rechts über ihn; hängt er fast lotrecht, liegen sie vor und hinter ihm.
+const MX = new THREE.Vector3(), MY = new THREE.Vector3(0, 1, 0), MZ = new THREE.Vector3(), MQ = new THREE.Quaternion(), MM = new THREE.Matrix4(), MS = new THREE.Vector3();
+export function haengeManipel(F) {
+  const g = F.manipel, el = g.parent;
+  F.wurzel.updateMatrixWorld(true);
+  MX.set(0, -1, 0).transformDirection(el.matrixWorld);
+  const quer = Math.sqrt(MX.x * MX.x + MX.z * MX.z), w = weich((quer - 0.15) / 0.25);
+  MS.set(1, 0, 0).transformDirection(F.wurzel.matrixWorld);
+  MX.set(MX.x * w + MS.x * (1 - w), 0, MX.z * w + MS.z * (1 - w));
+  if (MX.lengthSq() < 1e-6) MX.copy(MS).setY(0);
+  MX.normalize();
+  MZ.crossVectors(MX, MY).normalize();
+  MM.makeBasis(MX, MY, MZ);
+  MQ.setFromRotationMatrix(MM);
+  el.getWorldQuaternion(QA);
+  g.quaternion.copy(QA.invert().multiply(MQ));
+  g.updateMatrixWorld(true);
 }
 
 // Gewand der mittleren Stufe: Lage der Beine in den Raum des Rumpfs (wie stoff.js aktualisiere)

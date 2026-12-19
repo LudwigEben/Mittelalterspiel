@@ -151,7 +151,8 @@ try {
     s.setzeFigur(D.mitte.x + 2, D.mitte.z + 4, 0); s.simuliere(1);
     aus.zahl = L.length; aus.rollen = [...new Set(L.map((b) => b.rolle))].sort().join();
     aus.frauen = L.filter((b) => b.daten.frau).length;
-    aus.rockGelenk = L.filter((b) => b.daten.frau).every((b) => b.modell.rock && b.modell.rock.oben && b.modell.rock.unten) && L.filter((b) => !b.daten.frau).every((b) => !b.modell.rock);
+    // (Mega-Auftrag N3: Der Pfarrer trägt ein knöchellanges Gewand mit demselben Rockgelenk wie das Kleid der Frauen)
+    aus.rockGelenk = L.filter((b) => b.daten.frau || b.daten.lang).every((b) => b.modell.rock && b.modell.rock.oben && b.modell.rock.unten) && L.filter((b) => !b.daten.frau && !b.daten.lang).every((b) => !b.modell.rock);
     aus.netze = L.map((b) => { let n = 0; b.modell.wurzel.traverse((o) => { if (o.isMesh) n++; }); return n; });
     aus.kopf = L.map((b) => b.daten.kopf || (b.daten.frau ? 'kopftuch' : 'ohne')).sort().join();
     aus.schurz = !!L.find((b) => b.rolle === 'schmied').daten.schurz;
@@ -181,10 +182,11 @@ try {
     s.tageslauf.setzeStunden(48 + 11); s.setzeUmweltSofort(); s.simuliere(0.5);
     return aus;
   });
-  pruefe('Acht Dorfbewohner in sechs Rollen, vier Frauen', dorf.zahl === 8 && dorf.rollen === 'alte,baeuerin,bauer,knecht,magd,schmied' && dorf.frauen === 4, dorf.rollen);
-  pruefe('Tracht: Bundhaube, Strohhut und Kapuze bei den Männern, Kopftuch bei den Frauen, Lederschurz beim Schmied', dorf.kopf === 'bundhaube,kapuze,kopftuch,kopftuch,kopftuch,kopftuch,ohne,strohhut' && dorf.schurz, dorf.kopf);
+  // (Mega-Auftrag N3: dazu der Pfarrer, ohne Kopfbedeckung mit Tonsur)
+  pruefe('Neun Dorfbewohner in sieben Rollen (mit dem Pfarrer), vier Frauen', dorf.zahl === 9 && dorf.rollen === 'alte,baeuerin,bauer,knecht,magd,pfarrer,schmied' && dorf.frauen === 4, dorf.rollen);
+  pruefe('Tracht: Bundhaube, Strohhut und Kapuze bei den Männern, Kopftuch bei den Frauen, Lederschurz beim Schmied', dorf.kopf === 'bundhaube,kapuze,kopftuch,kopftuch,kopftuch,kopftuch,ohne,ohne,strohhut' && dorf.schurz, dorf.kopf);
   pruefe('Zeichenaufrufe je Bewohner nicht mehr als zuvor (8, der Schmied mit Hammer und die Wasserträgerin mit Eimer 9); ein gemeinsames Shaderprogramm', dorf.netze.every((n) => n <= 9) && dorf.netze.filter((n) => n === 9).length <= 2 && dorf.material === 1, dorf.netze.join());
-  pruefe('Frauen im knöchellangen Kleid mit Rockgelenk: Beim Sitzen legt sich der Rock', dorf.rockGelenk && Math.abs(dorf.sitzt[0] + 1.5) < 0.01 && Math.abs(dorf.sitzt[1] - 1.45) < 0.01 && Math.abs(dorf.sitzt[2] + 1.5) < 0.01 && Math.abs(dorf.steht[0]) < 0.01 && Math.abs(dorf.steht[1]) < 0.01);
+  pruefe('Frauen im knöchellangen Kleid (und der Pfarrer) mit Rockgelenk: Beim Sitzen legt sich der Rock', dorf.rockGelenk && Math.abs(dorf.sitzt[0] + 1.5) < 0.01 && Math.abs(dorf.sitzt[1] - 1.45) < 0.01 && Math.abs(dorf.sitzt[2] + 1.5) < 0.01 && Math.abs(dorf.steht[0]) < 0.01 && Math.abs(dorf.steht[1]) < 0.01);
   pruefe('Drei Kinder spielen am Tag am Dorfplatz: Sie laufen, fangen sich und bleiben am Spielplatz', dorf.kinder === 3 && dorf.sichtbarTag === 3 && dorf.weg.filter((w) => w > 0.5).length >= 2 && dorf.schnell > 2 && dorf.wechsel >= 1 && dorf.weit < dorf.radius + 1.5 && dorf.boden, `Wege ${dorf.weg.map(f2).join(' / ')} m, weiteste Entfernung ${f2(dorf.weit)} m, Fängerwechsel ${dorf.wechsel}`);
   pruefe('Kinder: auf „einfach“ zwei, nachts keines; je Kind höchstens 8 Zeichenaufrufe', dorf.sichtbarEinfach === 2 && dorf.sichtbarNacht === 0 && dorf.kinderNetze.every((n) => n <= 8), `einfach ${dorf.sichtbarEinfach}, nachts ${dorf.sichtbarNacht}, Netze ${dorf.kinderNetze.join()}`);
   await z(seite, () => { const s = window.__spiel, D = s.DORF, C = s.CONFIG.figuren; s.setzeFigur(D.mitte.x + C.spielplatz.x + 6, D.mitte.z + C.spielplatz.z + 6, -2.4); s.kam.zustand.gier = -2.4; s.simuliere(0.4); });

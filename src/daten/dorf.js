@@ -128,6 +128,22 @@ export const DORF = {
         { art: 'kienspan', x: 0.9, z: -1.05 },
       ],
     },
+    // Pfarrhaus (Mega-Auftrag N3): Wohnung des Pfarrers südlich der Kirche, Tür nach Norden zur Kirche hin. Blockbau mit
+    // Schindeldach, etwas besser ausgestattet als die Bauernhäuser (Stuhl, Regal, Truhe); erfunden wie der Weiler
+    {
+      id: 'pfarrhaus', art: 'haus', name: 'Pfarrhaus', wand: 'holz', dach: 'schindel', x: 9, z: 31.2, dreh: P, b: 6, t: 4.5, wandH: 2.6, begehbar: true, tuer: { x: 1.2 },
+      laeden: [{ seite: 'hinten', pos: -1.2, stock: 0 }, { seite: 'links', pos: 0.6, stock: 0 }],
+      moebel: [
+        { art: 'herd', x: -0.4, z: 0.2 },
+        { art: 'hocker', x: -0.4, z: 1.3, dreh: P },
+        { art: 'bett', x: -2.2, z: -1.0, seite: 1 },
+        { art: 'tisch', x: 1.4, z: -1.35, b: 1.0, t: 0.6 },
+        { art: 'stuhl', x: 1.4, z: -0.72, dreh: P, tisch: true },
+        { art: 'truhe', x: -2.47, z: 1.35, dreh: P / 2 },
+        { art: 'regal', x: 0.7, z: -1.83, dreh: 0 },
+        { art: 'kienspan', x: 0.9, z: -1.05 },
+      ],
+    },
     // Kirche (Etappe M6, statt der kleinen Kapelle; die Kennung bleibt „kapelle“ wegen der Spielstände): romanische
     // Chorturmkirche, Saal 7,6 × 12 m mit 6 m Mauerhöhe, Turm 5,4 m im Geviert und 16 m hoch, Apsis im Osten
     {
@@ -232,6 +248,8 @@ export const DORF = {
     { id: 'zuweg-scheune', art: 'zuweg', glatt: true, punkte: [[-25.2, 109.6], [-21.5, 109.0], [-17.8, 109.6, 1.1], [-14.6, 110.8, 1.7]] },
     { id: 'zuweg-schmiede', art: 'zuweg', glatt: true, punkte: [[-27.1, 114.6], [-30.6, 116.6], [-33.8, 117.2, 1.6]] },
     { id: 'zuweg-wohnhaus4', art: 'zuweg', glatt: true, punkte: [[-26.9, 124.6], [-30.2, 123.6], [-33.2, 123.4, 1.15], [-35.0, 123.6, 1.7]] },
+    // (Mega-Auftrag N3: vom Platz vor der Kirche schräg an ihrer Südwand entlang zur Tür des Pfarrhauses)
+    { id: 'zuweg-pfarrhaus', art: 'zuweg', glatt: true, punkte: [[-26.6, 124.0], [-24.6, 126.4], [-22.0, 127.3], [-19.6, 127.4, 1.15], [-17.6, 127.3, 1.7]] },
   ],
 
   // Gegenstände zum Aufheben. haus: im Gebäude (Lage relativ zur Gebäudemitte, y über dem Boden des Geschosses),
@@ -271,6 +289,11 @@ export const DORF = {
     { id: 'magd', rolle: 'magd', frau: true, kleid: 0x8a5a3c, haar: 0xcfc8b4, routine: { art: 'geht', punkte: [[10, 9], [6.3, 6.8], [1.5, 5.5], [0.8, 0], [0.6, -13], [-4.5, -23.6], [-9.5, -24.6]] } },
     { id: 'bauer2', rolle: 'bauer', frau: false, kleid: 0x65553f, haar: 0x8a7a5c, kopf: 'kapuze', routine: { art: 'steht', x: -6.9, z: -21.3, gier: 2.6 } },
     { id: 'baeuerin2', rolle: 'baeuerin', frau: true, kleid: 0x7c4f4a, haar: 0xddd6c4, routine: { art: 'steht', x: 8.35, z: 12.5, gier: -P / 2 } },
+    // Pfarrer (Mega-Auftrag N3; Person erfunden, Daten in src/daten/kirche.js): knöchellange Kotte und darüber als
+    // Überkleid ein Mantel in gedeckten Farben, Tonsur; immer: auf jeder Grafikstufe im Dorf (er vergibt Aufträge); vorrang: in der Nähe zuerst als
+    // volle Figur mit Stoffbewegung. Sein Ablauf: Tagesplan der Erweiterung „alltag“, Messe in der Erweiterung „dorfkirche“
+    { id: 'pfarrer', rolle: 'pfarrer', frau: false, lang: true, tonsur: true, haarlaenge: 'kurz', kleid: 0x463c34, mantel: 0x2c2520, haar: 0x7a6a5a, beinling: 0x3a332c,
+      statur: 0.22, immer: true, vorrang: true, routine: { art: 'geht', punkte: [[1.2, 27.4], [-1, 16], [-2, 10], [0, 0], [8, -8], [0, -10], [-8, -8], [-6, 16]] } },
   ],
   // Kurze Sätze beim Ansprechen, je Rolle (frei erfunden, schlichtes Deutsch)
   saetze: {
@@ -280,6 +303,7 @@ export const DORF = {
     knecht: ['Ich muss weiter, der Stall macht sich nicht von selbst.', 'Auf dem Weg nach Norden liegt der Übungsplatz.', 'Viel los ist hier nie.'],
     magd: ['In der Scheune ist noch Vorrat, zum Glück.', 'Ich bin den ganzen Tag auf den Beinen.', 'Das Pferd dort drüben ist ein schönes Tier.'],
     alte: ['Die Kirche steht länger, als ich lebe.', 'Früher standen hier nur drei Höfe.', 'Abends wird es kalt. Das Feuer hilft.', 'Ich sehe den Leuten gern zu.'],
+    pfarrer: ['Gott zum Gruß. Die Kirche steht jedem offen.', 'Am Sonntag läutet die Glocke zur Messe. Kommt, wenn Ihr könnt.', 'Wer Sorgen hat, kann mit mir reden. Es bleibt unter uns.', 'Der Zehnt war mager in diesem Jahr. Wir kommen trotzdem durch.'],
     dank: ['Danke. Das kann ich gut brauchen.', 'Das ist freundlich. Danke.', 'Vergelt es Gott.'],
   },
 };

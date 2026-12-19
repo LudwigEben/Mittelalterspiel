@@ -11,12 +11,13 @@ import { erzeugeHand } from './hand.js';
 import { erzeugeStoff } from './stoff.js';
 import { CONFIG } from '../config.js';
 import { baueKopf, baueHaar } from './gesicht.js';
+import { kaselTextur } from './paramente.js';
 
 const mische = (a, b, t) => a + (b - a) * t;
 const weich = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 // Wert für dünn (0), kräftig (0,5) und korpulent (1)
 const nachStatur = (s, duenn, kraeftig, korpulent) => (s <= 0.5 ? mische(duenn, kraeftig, s * 2) : mische(kraeftig, korpulent, (s - 0.5) * 2));
-const METALL = 0x8b9198, HOLZ = 0x7a5a3a, EISEN = 0x6f757c, GAMBESON = 0xc9b896, BRONZE = 0xa88a52, AUGE = 0x2a221c;
+const METALL = 0x8b9198, HOLZ = 0x7a5a3a, EISEN = 0x6f757c, GAMBESON = 0xc9b896, BRONZE = 0xa88a52, AUGE = 0x2a221c, LEINEN_WEISS = 0xe8e3d4;
 // Gelenkformen (Etappe F), Halbmesser als Anteil der Körpergröße: Ellbogenspitze (x, y, z), Kniescheibe (x, y, z),
 // Sehnen der Kniekehle (quer, längs), Knochenvorsprung am Handgelenk und an den Knöcheln
 // (Höhe der Wölbung über der Oberfläche; Kniekehle: Höhe der beiden Sehnen, die Mitte liegt etwas tiefer)
@@ -95,7 +96,8 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   const KREUZ = 0x16130f;     // schwarzes Kreuz (Etappe F4)
   // Rumpf und Arme zeigen das oberste Gewand: Kettenhemd über Gambeson über Kotte
   const kette = hat('kettenhemd'), polster = hat('gambeson');
-  const neuesRumpfMat = () => (kette ? mat(METALL, 'kette', beidseitig) : polster ? mat(GAMBESON, 'steppung', beidseitig) : mat(farbeVon('kotte'), 'wolle', beidseitig));
+  // (Mega-Auftrag N3: die Albe des Pfarrers ist aus Leinen)
+  const neuesRumpfMat = () => (kette ? mat(METALL, 'kette', beidseitig) : polster ? mat(GAMBESON, 'steppung', beidseitig) : mat(farbeVon('kotte'), P && P.albe ? 'leinen' : 'wolle', beidseitig));
   // (der Rumpf mit dem Rock hat ein eigenes Material: Er verformt sich mit den Beinen, die Arme nicht; Etappe M3)
   const rumpfMat = neuesRumpfMat(), brustMat = neuesRumpfMat();
   const RUMPF = rumpfMat.color.getHex();
@@ -163,21 +165,25 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     const rx = (um ? um.rx : taille.rx * w) + 0.004 * H, rz = (um ? um.rz : taille.rz * w) + 0.004 * H, z0 = um ? um.z || 0 : wanst * 0.9;
     const band = rohr([{ y: 0.032 * H, rx: rx - 0.003 * H, rz: rz - 0.003 * H, z: z0 }, { y: 0.035 * H, rx, rz, z: z0 }, { y: 0.056 * H, rx, rz, z: z0 }, { y: 0.059 * H, rx: rx - 0.003 * H, rz: rz - 0.003 * H, z: z0 }], 14, { basis, kachelM: 0.2 });
     faerbe(band, GUERTEL, basis);
-    const schnalle = faerbe(new THREE.TorusGeometry(0.0105 * H, 0.003 * H, 4, 8).scale(1.15, 1, 0.6).translate(0, 0.0455 * H, z0 + rz + 0.002 * H), BRONZE, basis);
     const ende = faerbe(quader(0.013 * H, 0.075 * H, 0.004 * H).rotateZ(0.12).translate(0.028 * H, 0.006 * H, z0 + rz * 0.97 + 0.004 * H), GUERTEL, basis);
+    // (Mega-Auftrag N3: das Zingulum der Albe ist eine Schnur ohne Schnalle; unter der Kasel ist nur das Band zu sehen)
+    if (P && P.zingulum) return [band];
+    const schnalle = faerbe(new THREE.TorusGeometry(0.0105 * H, 0.003 * H, 4, 8).scale(1.15, 1, 0.6).translate(0, 0.0455 * H, z0 + rz + 0.002 * H), BRONZE, basis);
     return [band, schnalle, ende];
   }
 
   // Kotte (bzw. Gambeson oder Kettenhemd) mit Rock, Gürtel und Becken in einem Netz; das Kettenhemd reicht bis zum Knie
   // (Kleid der Frauen: bis zum Knöchel und unten weit wie eine Glocke)
-  const kleidLang = !!(P && P.gewand === 'kleid');
-  const rockLang = (kleidLang ? 0.475 : kette ? 0.26 : 0.2) * H, ueber = !!(kl.waffenrock || kl.ueberrock);       // (unter einem Obergewand fällt der Rock schmaler)
+  // (Mega-Auftrag N3: Der Pfarrer trägt ein knöchellanges, weniger weites Gewand: die lange Kotte im Alltag, die Albe
+  // zur Messe; gewand 'lang')
+  const kleidLang = !!(P && (P.gewand === 'kleid' || P.gewand === 'lang')), talar = !!(P && P.gewand === 'lang');
+  const rockLang = (kleidLang ? (talar ? 0.458 : 0.475) : kette ? 0.26 : 0.2) * H, ueber = !!(kl.waffenrock || kl.ueberrock);       // (unter einem Obergewand fällt der Rock schmaler)
   const rockRinge = [];   // Ringe der Röcke (für die Lage der Gürtelwaffen, Etappe F4)
   // Äußerster Rock für die Stoffsimulation des Saums (Etappe F6): Ecken des Gewands am Anfang des Netzes, Profil von der
   // Hüfte bis zum Saum
   let rockNetz = null;
   const brustTeile = [
-    gewand({ saumY: 0.04 * H - rockLang, saumR: (kleidLang ? 0.205 : ueber ? 0.118 : 0.14) * H * Math.max(breit, bauch * 0.9) * dick, falten: kleidLang ? 0.075 : 0.05, basis: RUMPF, deckel: HAUT }),
+    gewand({ saumY: 0.04 * H - rockLang, saumR: (talar ? 0.19 : kleidLang ? 0.205 : ueber ? 0.118 : 0.14) * H * Math.max(breit, bauch * 0.9) * dick, falten: talar ? 0.065 : kleidLang ? 0.075 : 0.05, basis: RUMPF, deckel: HAUT }),
     // (Becken als flache Füllung über dem Schritt; schmaler und höher als zuvor: Der Shader zieht alles unter der Hüfte mit
     // dem Oberschenkel mit, und der tiefere Teil der früheren Kugel trat beim Schleichen und Sprinten vor das Gewand,
     // Mega-Auftrag 3.2)
@@ -193,6 +199,17 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     if (P.schuerze) brustTeile.push(rohr([ueberRing(0.05 * H, g), ueberRing(-0.05 * H, g * 1.4), { ...ueberRing(-0.22 * H, g * 1.6), falten: 0.025 }, { ...ueberRing(-0.33 * H, g * 1.7), falten: 0.03, f: 0.9 }], 10, { bogen: [-0.95, 0.95], basis: RUMPF }));
     const farbe = P.schurz || P.schuerze;
     faerbe(brustTeile[brustTeile.length - 1], farbe, RUMPF);
+  }
+  // Stola des Pfarrers (Mega-Auftrag N3): Unter der Kasel um den Hals gelegt und auf der Brust gekreuzt (verdeckt); zu
+  // sehen sind die beiden Enden, die vorn über die Albe fallen, mit Borte und Fransen. Teil des Rumpfnetzes (folgt den
+  // Beinen wie die Albe), 3 mm über dem Stoff
+  if (P && P.stola) {
+    const r0 = brustTeile[0].userData.ringe, y1 = -0.07 * H, y0 = 0.04 * H - rockLang + 0.075 * H, b = 0.021 * H, a = 0.15;
+    const baender = aufnaeher(r0, 14, { faltenZahl: 9 }, [{ a0: -a, s0: -b, s1: b, y0, y1 }, { a0: a, s0: -b, s1: b, y0, y1 }], 0.003);
+    const borte = aufnaeher(r0, 14, { faltenZahl: 9 }, [{ a0: -a, s0: -b, s1: b, y0, y1: y0 + 0.02 * H }, { a0: a, s0: -b, s1: b, y0, y1: y0 + 0.02 * H }], 0.0045);
+    const fransen = aufnaeher(r0, 14, { faltenZahl: 9 }, [{ a0: -a, s0: -b * 0.9, s1: b * 0.9, y0: y0 - 0.014 * H, y1: y0 }, { a0: a, s0: -b * 0.9, s1: b * 0.9, y0: y0 - 0.014 * H, y1: y0 }], 0.0035);
+    brustTeile.push(...baender.map((g2) => faerbe(g2, P.stola, RUMPF)), ...borte.map((g2) => faerbe(g2, P.borte || 0xc8a24c, RUMPF)), ...fransen.map((g2) => faerbe(g2, P.borte || 0xc8a24c, RUMPF, 0.8)));
+    marke(rumpf, 'stola');
   }
   marke(rumpf, 'rock', 'guertel');
   if (bauch > 1.05) marke(rumpf, 'bauch');
@@ -232,6 +249,20 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     return gef ? { rx, rz, z: 0, falten: 0 } : null;
   };
   let kragenRinge = null, halsOben = null;
+  // Amikt (Schultertuch) des Pfarrers (Mega-Auftrag N3): Leinen um Hals und Schultern, oben mit gesticktem Streifen
+  // (Parura); liegt als Kragen unter der Kasel und hält wie der Kragen des Kettenhemds die Schichten darüber auf Abstand
+  if (P && P.amikt && !kette) {
+    const pa = P.borte || 0xc8a24c;
+    kragenRinge = [
+      { y: oberHoehe + 0.054 * H, rx: 0.047 * H, rz: 0.049 * H, z: -0.003 * H, farbe: pa },
+      { y: oberHoehe + 0.04 * H, rx: 0.058 * H * breit, rz: 0.06 * H * tief, z: -0.004 * H, farbe: pa },
+      { y: oberHoehe + 0.034 * H, rx: 0.064 * H * breit, rz: 0.066 * H * tief, z: -0.004 * H },
+      { y: oberHoehe + 0.016 * H, rx: sR * 0.72, rz: 0.08 * H * tief, z: -0.004 * H, falten: 0.012 },
+      { y: oberHoehe + 0.002 * H, rx: sR * 0.8, rz: 0.086 * H * tief, z: -0.004 * H, f: 0.85 },
+    ];
+    brustTeile.push(rohr(kragenRinge.map((r) => ({ ...r, farbe: r.farbe ?? LEINEN_WEISS })), 14, { faltenZahl: 7, kachelM: 0.07, basis: RUMPF }));
+    marke(rumpf, 'amikt');
+  }
   if (kette && !hat('kettenhaube')) {
     // Kragen: um den Hals und flach über die Schultern, unter Waffenrock und Mantelband
     kragenRinge = [
@@ -291,7 +322,8 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   let oberMat = null, kappeStoff = null;
   if (obergewand) {
     const waffen = !!kl.waffenrock, FARBE = farbeVon(waffen ? 'waffenrock' : 'ueberrock'), cr = gewandRinge;
-    const saumY = (waffen ? -0.27 : -0.26) * H, saumR = (waffen ? 0.155 : 0.15) * H * Math.max(breit, bauch * 0.9) * dick, sz = 0.8 * tief;
+    // (Mega-Auftrag N3: das Überkleid des Pfarrers reicht bis über die Waden, ueberSaum)
+    const saumY = (P && P.ueberSaum ? -P.ueberSaum : waffen ? -0.27 : -0.26) * H, saumR = (waffen ? 0.155 : P && P.ueberSaum ? 0.16 : 0.15) * H * Math.max(breit, bauch * 0.9) * dick, sz = 0.8 * tief;
     const tw = oberteil[0], my = mische(saumY, 0.03 * H, 0.5), fl = waffen ? 0.06 : 0.07;
     // Ringe der Bahnen vom Saum bis zur Taille; nie näher als gS am Gewand darunter (Falten mitgerechnet)
     const bahnRinge = [
@@ -442,6 +474,73 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     verformt.push([mantel, true]);
     marke(rumpf, 'fibel');
     if (mKreuz.length) { marke(mantel, 'mantel-kreuz'); mantel.userData.kreuz = { breite: 0.027 * H, hoehe: 0.039 * H }; }
+  }
+  // Kasel des Pfarrers (Mega-Auftrag N3): Glockenkasel über Albe und Amikt, ringsum geschlossen, vorn und hinten bis über
+  // die Waden, an den Seiten auf den Armen gerafft und daher kürzer. Für die Stoffsimulation ist sie ein Mantel ohne
+  // Öffnung (tuch.js: ring; hoehe und zurueck rechnen die Raffung an den Seiten). Stickerei und Seidengrund als Textur
+  // (paramente.js): u einmal um den Körper (0,5 vorn), v vom Hals bis zum Saum.
+  if (P && P.kasel && !kl.mantel) {
+    const K = P.kasel, unten = -(K.laenge ?? 0.5) * H, seite = K.seite ?? 0.56, y0 = -0.012 * H;
+    const armA = 0.0315 * H * glied + gS + 0.005 * H;
+    // (Ring um gS über allem darunter: Albe und Amikt im Höhenfenster)
+    const ring = (y, rx, rz, z = 0, extra = {}) => {
+      const u = huelle([gewandRinge, kragenRinge], y + oberHoehe);
+      if (u) { rx = Math.max(rx, u.rx + gS); rz = Math.max(rz, Math.abs(z) + u.rz + gS); }
+      return { y, rx, rz, z, ...extra };
+    };
+    // (über die Schulter in einem Bogen um die Kapsel des Oberarms der Stoffsimulation: Halbmesser 0,0315 H um das
+    // Schultergelenk 0,005 H über der Schulterlinie, dazu gS und 3 mm; drei Ringe auf diesem Bogen)
+    const R = 0.0315 * H * glied + gS + 0.003, bo = (t) => [0.005 * H + R * Math.cos(t), sR + R * Math.sin(t)];
+    const grund = [
+      ring(0.062 * H, 0.056 * H, 0.056 * H, -0.002 * H, { f: 0.82 }),
+      ring(0.056 * H, 0.088 * H * breit, 0.07 * H * tief, -0.003 * H),
+      ...[0, 0.7, 1.25].map((t, i) => { const [y, x] = bo(t); return ring(y, Math.max(x, 0.09 * H), (0.08 + 0.01 * i) * H * tief, -0.004 * H); }),
+      ring(-0.035 * H, sR + armA, 0.112 * H * tief, -0.006 * H, { falten: 0.015 }),
+      ring(-0.13 * H, sR + armA + 0.01 * H, 0.126 * H * tief, -0.008 * H, { falten: 0.04 }),
+      ring(-0.28 * H, Math.max(sR + armA + 0.02 * H, 0.195 * H * breit), 0.148 * H * tief, -0.01 * H, { falten: 0.07 }),
+      { y: unten + 0.012 * H, rx: 0.212 * H * breit, rz: 0.164 * H * tief, z: -0.012 * H, falten: 0.09 },
+      { y: unten, rx: 0.214 * H * breit, rz: 0.166 * H * tief, z: -0.012 * H, falten: 0.09, f: 0.8 },
+    ];
+    // (verdichtet in den Höhen der Ringe darunter, damit der Abstand auch zwischen zwei Ringen gilt)
+    const hoehen = [...new Set([...gewandRinge, ...(kragenRinge || [])].map((r) => Math.round((r.y - oberHoehe) * 1e5) / 1e5))];
+    const kaselRinge = [...grund];
+    for (const y of hoehen) for (let i = 0; i < 7; i++) {
+      const p = grund[i], q = grund[i + 1];
+      if (!(y < p.y - 1e-3 && y > q.y + 1e-3)) continue;
+      const t = (p.y - y) / (p.y - q.y);
+      kaselRinge.push(ring(y, mische(p.rx, q.rx, t), mische(p.rz, q.rz, t), mische(p.z, q.z, t), { falten: mische(p.falten || 0, q.falten || 0, t) }));
+    }
+    kaselRinge.sort((p, q) => q.y - p.y);
+    const L = (a) => 1 - (1 - seite) * Math.abs(Math.sin(a)) ** 1.5;
+    const hoehe = (a, y) => (y < y0 ? y0 + (y - y0) * L(a) : y), zurueck = (a, y) => (y < y0 ? y0 + (y - y0) / L(a) : y);
+    const n = SEG.mantel[stoffKlasse] + 8, geo = rohr(kaselRinge, n, { faltenZahl: 11, basis: 0xffffff });
+    const pos = geo.attributes.position, uv = geo.attributes.uv, yTop = kaselRinge[0].y;
+    for (let k = 0; k < pos.count; k++) {
+      const j = k % (n + 1), a = -Math.PI + (2 * Math.PI * j) / n, y = pos.getY(k);
+      uv.setXY(k, j / n, 1 - Math.min(1, Math.max(0, (yTop - y) / (yTop - unten))));
+      pos.setY(k, hoehe(a, y));
+    }
+    geo.computeVertexNormals();
+    faerbe(geo, 0xffffff, 0xffffff);
+    const ruhe = pos.array.slice();
+    const km = mat(0xffffff, null, beidseitig);
+    km.map = kaselTextur(K.farbe, K.gold, K.akzent); km.userData.mittelFarbe = K.farbe;
+    mantel = netz(geo, km, schultergurt, true, 'mantel');
+    mantel.position.y = oberHoehe;
+    mantel.userData.tuch = { ringe: kaselRinge, bogen: [-Math.PI, Math.PI], ring: true, hoehe, zurueck, anzahl: pos.count, ruhe, band: null, kasel: true };
+    mantelMat = km;
+    verformt.push([mantel, 'kasel']);
+    marke(rumpf, 'kasel');
+  }
+  // Manipel (Mega-Auftrag N3): Band über dem linken Unterarm nahe dem Handgelenk; die beiden Enden hängen (personfigur.js
+  // stellt es je Bild lotrecht)
+  let manipel = null;
+  if (P && P.manipel) {
+    manipel = new THREE.Group(); manipel.name = 'manipel';
+    const b = 0.034 * H, l = 0.105 * H, r = 0.0215 * H * glied + 0.004 * H, tafel = (s) => faerbe(quader(b, l + r, 0.004 * H).translate(0, (r - l) / 2, s * (r + 0.003 * H)), P.manipel, 0xffffff);
+    const borteM = (s) => faerbe(quader(b * 1.02, 0.012 * H, 0.0045 * H).translate(0, -l + 0.006 * H, s * (r + 0.0035 * H)), P.borte || 0xc8a24c, 0xffffff);
+    netz(fuege([tafel(1), tafel(-1), borteM(1), borteM(-1)]), mat(0xffffff, 'wolle', beidseitig), manipel, true, 'manipel');
+    manipel.userData.r = r; manipel.userData.l = l; manipel.userData.b = b;
   }
   // Kapuze mit Schulterkragen (hier zurückgeschlagen getragen)
   if (kl.kapuze) {
@@ -645,6 +744,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     geometrien.push(geo);
   }
 
+  if (manipel) { const li = arme.find((a) => a.seite === 1); li.ellbogen.add(manipel); manipel.position.set(0, -0.118 * H, 0); }
   // Beine: in Weltkoordinaten, werden von der Beinanimation ausgerichtet. Ober- und Unterschenkel sind um ihre Achse
   // gleichförmig (die Animation legt nur die Richtung fest); die Länge 1 wird über scale.y gestreckt.
   const beinGruppe = new THREE.Group();
@@ -816,8 +916,9 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   // nur nach hinten (vorn ist er offen) und mit seitlichem Schwingen des Saums
   const stoff = erzeugeStoff(beine, beinGruppe);
   for (const [n, istMantel] of verformt) {
-    const y0 = istMantel ? -oberHoehe : 0;
-    stoff.fuegeHinzu(n, { staerke: istMantel ? 0.95 : kleidLang ? 0.55 : 0.92, oben: y0 + 0.01 * H, voll: y0 - 0.075 * H, nurHinten: istMantel, breite: (0.5 * masse.hueftBreite) / (0.09 * H), rumpf: istMantel ? null : [0.06 * H, oberHoehe - 0.01 * H], biegen: !!P && !istMantel, dicke: 0.048 * H * glied * 1.1 });
+    // (Mega-Auftrag N3: die Kasel ist ringsum geschlossen und folgt den Beinen auch vorn)
+    const y0 = istMantel ? -oberHoehe : 0, kasel = istMantel === 'kasel';
+    stoff.fuegeHinzu(n, { staerke: kasel ? 0.85 : istMantel ? 0.95 : kleidLang ? 0.55 : 0.92, oben: y0 + 0.01 * H, voll: y0 - 0.075 * H, nurHinten: !!istMantel && !kasel, breite: (0.5 * masse.hueftBreite) / (0.09 * H), rumpf: istMantel ? null : [0.06 * H, oberHoehe - 0.01 * H], biegen: !!P && !istMantel, dicke: 0.048 * H * glied * 1.1 });
     if (istMantel) stoff.setzeSchwingen(n, true);
   }
   // Gelenkformen und Gliederstärken (Etappe F; für Tests und Anzeige): größte Halbmesser in Metern
@@ -856,5 +957,5 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
 
   // Atmen (Etappe F5): Hub von Brust und Schultern in Metern (setzt die Erweiterung „figuren“)
   const atmen = { hub: 0 };
-  return { stoffKlasse, wurzel, rumpf, schultergurt, atmen, rock: rockNetz, kopf, arme, beinGruppe, beine, masse, mantel, stoff, setzeEgo, hand, handLinks, armRechts: rechts, armLinks: links, greifeMit, wendeGriffAn, stelleHin, entsorge, teile, setzeStufe, setzeGesicht, lider, details, merkmale: m, kleidung: kl, ausruestung: [...ausruestung], person: P };
+  return { stoffKlasse, wurzel, rumpf, schultergurt, atmen, rock: rockNetz, kopf, arme, beinGruppe, beine, masse, mantel, manipel, stoff, setzeEgo, hand, handLinks, armRechts: rechts, armLinks: links, greifeMit, wendeGriffAn, stelleHin, entsorge, teile, setzeStufe, setzeGesicht, lider, details, merkmale: m, kleidung: kl, ausruestung: [...ausruestung], person: P };
 }

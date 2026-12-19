@@ -33,6 +33,8 @@ export default {
     // Sprung, nach dem das Tuch in Ruhe neu beginnt (m je Bild); höchstens drei Teilschritte je Bild decken bei 60 je
     // Sekunde die längste Bildzeit der Spielschleife (0,05 s)
     tuch: {
+      // (Mega-Auftrag N3: Abstand der Kasel über Albe und Stola zusätzlich zur Stoffstärke, m)
+      stolaAbstand: 0.011,
       // (Mega-Auftrag 3.4: Rock des Waffenrocks bzw. Überrocks aus zwei Bahnen, je ein Gitter [Spalten, Zeilen])
       // (ersterLauf: Ecken gleich nach dem Gitter auf Abstand; dreiecke: Schritte gegen Kanten und Flächen, 'arme' nur der
       // Mantel gegen die Arme; der Schlusslauf

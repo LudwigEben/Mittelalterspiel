@@ -89,12 +89,14 @@ export const SACHEN = {
   // Etappe M7: Axt (beim Schmied zu kaufen, für das Holzfällen im dichten Wald) und ein Silberring (wertvoll, verkäuflich)
   axt:        { name: 'Axt',        kg: 1.6 },
   silberring: { name: 'Silberring', kg: 0.01, wertvoll: true },
+  // Mega-Auftrag N3: Bienenwachs (für die Altarkerzen; Auftrag des Pfarrers, bei Mechthild zu haben)
+  wachs:      { name: 'Bienenwachs', kg: 0.3, reichbar: true },
 };
 // Symbol je Gegenstand in der Tasche (Namen aus src/oberflaeche/symbole.js; Etappe M1)
 export const SACHEN_SYMBOL = {
   brot: 'essen', krug: 'krug', apfel: 'apfel', holzscheit: 'holz', messer: 'messer', seil: 'zuegel', beutel: 'tasche',
   eimer: 'eimer', wassereimer: 'eimer', fundbeutel: 'tasche', angel: 'angel', fisch: 'fisch', bratfisch: 'fisch', becher: 'becher',
-  axt: 'axt', silberring: 'ruf',
+  axt: 'axt', silberring: 'ruf', wachs: 'essen',
 };
 
 // Ausstattung des Knappen zu Spielbeginn: einfache Kleidung und Übungswaffe; dazu der Becher (Etappe M1: wird von der

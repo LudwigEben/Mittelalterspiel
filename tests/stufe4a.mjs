@@ -392,7 +392,8 @@ try {
   pruefe('Annäherung: Der Bewohner wendet den Kopf und tritt zur Seite', leute.kopf > 0.2 && leute.weicht > 0.2 && leute.abstand > 0.75, `Kopf ${f2(leute.kopf)} rad, weicht ${f2(leute.weicht)} m, Abstand danach ${f2(leute.abstand)} m`);
   pruefe('„Ansprechen“: Der Bewohner wendet sich der Figur zu und sagt einen kurzen Satz in einer Sprechblase', leute.text === 'Ansprechen' && leute.kandidat === 'schmied' && leute.echt && leute.zugewandt > 0.9 && blase.sichtbar && blase.text === leute.satz && blase.imBild, `„${leute.satz}“`);
   pruefe('Einem angesprochenen Bewohner lässt sich ein Gegenstand reichen', reichen.zahl >= 1 && /^(Apfel|Brot|Krug|Holzscheit) reichen$/.test(reichen.text) && reichen.danach === reichen.zahl - 1 && reichen.dank, reichen.text);
-  pruefe('Leistung: auf niedriger Stufe 6 statt 8 Bewohner; fern vom Dorf ruhen Bewohner und Innenräume', reichen.niedrig === 6 && reichen.mittel === 8 && reichen.innenNah && reichen.fern === 0 && !reichen.innenFern, `niedrig ${reichen.niedrig}, mittel ${reichen.mittel}, fern ${reichen.fern}`);
+  // (Mega-Auftrag N3: Der Pfarrer kommt hinzu und ist auf jeder Stufe zu sehen, er vergibt Aufträge: 6 + 1 bzw. 8 + 1)
+  pruefe('Leistung: auf niedriger Stufe 6 statt 8 Bewohner (dazu der Pfarrer); fern vom Dorf ruhen Bewohner und Innenräume', reichen.niedrig === 7 && reichen.mittel === 9 && reichen.innenNah && reichen.fern === 0 && !reichen.innenFern, `niedrig ${reichen.niedrig}, mittel ${reichen.mittel}, fern ${reichen.fern}`);
   await warte(500);
   const last = await z(seite, () => { const i = window.__spiel.renderer.info.render; return { aufrufe: i.calls, dreiecke: i.triangles }; });
   console.log(`        Zeichenaufrufe im Dorf: ${last.aufrufe}, Dreiecke: ${last.dreiecke}`);

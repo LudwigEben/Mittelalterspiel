@@ -80,7 +80,8 @@ try {
     aus.schmiede = { drin: T.innen(), offen: !!g.offen };
     return aus;
   });
-  pruefe('Alle zehn Gebäude des Dorfs sind begehbar', begehbar.alle.length === 10 && begehbar.alle.every((a) => a.endsWith('ja')), begehbar.alle.join(' '));
+  // (Mega-Auftrag N3: dazu das Pfarrhaus)
+  pruefe('Alle elf Gebäude des Dorfs sind begehbar', begehbar.alle.length === 11 && begehbar.alle.every((a) => a.endsWith('ja')), begehbar.alle.join(' '));
   for (const [id, r] of Object.entries(begehbar.haeuser)) {
     pruefe(`${id}: vor der Tür „Tür öffnen“, die Tür geht auf, drinnen zählt als Innenraum`, r.vorher === null && r.text === 'Tür öffnen' && r.offen > 0.9 && r.drin === id, `${r.kandidat}; Tür ${f2(r.offen)}; drinnen: ${r.drin}`);
   }

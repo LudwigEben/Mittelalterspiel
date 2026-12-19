@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import './auftraege.css';
 import { SACHEN } from '../daten/gegenstaende.js';
-import { LEUTE, AUFTRAEGE, HANDEL, TEXTE } from '../daten/auftraege.js';
+import { LEUTE, AUFTRAEGE, HANDEL, TEXTE, GESPRAECHE } from '../daten/auftraege.js';
 import { hyp, hyp3 } from '../kern/mathe.js';
 
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -200,6 +200,8 @@ export default {
       // denen, die zu ihnen halten)
       const hw = hinweiseVon(wer);
       if (hw && o.length < 4) o.push({ text: TEXTE.neuigkeitFrage, tu: () => { sage(g.b, hw[(grussNr++) % hw.length]); zurueck(); } });
+      // (Mega-Auftrag N3: weitere Gesprächsfelder aus den Daten, etwa Segen und Rat des Pfarrers)
+      for (const x of GESPRAECHE[wer] || []) if (o.length < 6 && !stufeBis('verrufen')) o.push({ text: x.sage, tu: () => { const b = g.b; sage(b, x.antworten[(grussNr++) % x.antworten.length]); K.ereignisse.melde('gespraech', { wer, art: x.id }); zurueck(); } });
       const v = verfolgter(), vs = v && schrittVon(v);
       // (Etappe M8: Wer gesucht wird, ist nicht immer am selben Ort; die Nachbarn sagen, wo die Person gerade ist)
       const al = K.erweiterungen.alltag, wo = vs && vs.bei && al ? al.woIst(vs.bei) : null;

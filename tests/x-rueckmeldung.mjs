@@ -1271,9 +1271,11 @@ try {
     }
     return aus;
   }, { h: hilfe8 });
-  const frauen = bau8.filter((b) => b.frau && !b.kind), maenner = bau8.filter((b) => !b.frau && !b.kind), kinder = bau8.filter((b) => b.kind);
+  // (Mega-Auftrag N3.3: Der Pfarrer trägt nach Recherche die lange Kotte des Klerikers; er zählt hier nicht zu den
+  // Männern in knielanger Kotte, sein Gewand muss bis zum Knöchel reichen)
+  const geistlich = bau8.filter((b) => b.gewand === 'lang'), frauen = bau8.filter((b) => b.frau && !b.kind), maenner = bau8.filter((b) => !b.frau && !b.kind && b.gewand !== 'lang'), kinder = bau8.filter((b) => b.kind);
   pruefe(`9.2 Jede Person aus Daten gebaut (${bau8.length}: ${frauen.length} Frauen, ${maenner.length} Männer, ${kinder.length} Kinder)`, bau8.length >= 17 && bau8.every((b) => b.person) && frauen.length >= 4 && kinder.length >= 3, bau8.map((b) => b.id).join(', '));
-  pruefe('9.2 Frauen im Kleid bis zum Knöchel, Männer in knielanger Kotte', frauen.every((b) => b.gewand === 'kleid' && b.rock >= 0.4) && maenner.every((b) => b.gewand === 'kotte' && b.rock <= 0.3), `Rocklänge/H Frauen ${frauen.map((b) => b.rock).join(' ')}, Männer ${[...new Set(maenner.map((b) => b.rock))].join(' ')}`);
+  pruefe('9.2 Frauen im Kleid bis zum Knöchel, Männer in knielanger Kotte (der Pfarrer nach N3.3 in langer Kotte bis zum Knöchel)', frauen.every((b) => b.gewand === 'kleid' && b.rock >= 0.4) && maenner.every((b) => b.gewand === 'kotte' && b.rock <= 0.3) && geistlich.length === 1 && geistlich.every((b) => !b.frau && b.rock >= 0.4), `Rocklänge/H Frauen ${frauen.map((b) => b.rock).join(' ')}, Männer ${[...new Set(maenner.map((b) => b.rock))].join(' ')}, Pfarrer ${geistlich.map((b) => b.rock).join(' ')}`);
   pruefe('9.2 Frauen mit bedecktem Haar (Kopftuch, Rise), Mädchen mit Zöpfen, Kinder mit Kinderkopf', frauen.every((b) => ['kopftuch', 'rise', 'schleier', 'gebende', 'haube'].includes(b.kopf) && b.bueschel === 0) && kinder.every((b) => b.kopfMass >= 1.1 && b.H <= 1.3), `${frauen.map((b) => `${b.id}:${b.kopf}`).join(' ')}; Kinder ${kinder.map((b) => `${b.H} m, Kopf ×${b.kopfMass}`).join(' | ')}`);
   pruefe('9.2 Gerüst mit den Maßen der Figur (Hüfthöhe gleich, ±1 mm)', bau8.every((b) => Math.abs(b.huefteGeruest - b.huefteFigur) <= 0.001), bau8.map((b) => `${b.id} ${b.huefteFigur}`).slice(0, 6).join(', '));
   pruefe('9.5 Finger: je Hand vier Finger mit drei Gliedern und Daumen mit zwei', bau8.every((b) => b.finger.every((g) => g.finger === 12 && g.daumen === 2)), JSON.stringify(bau8[0].finger));
@@ -1314,7 +1316,9 @@ try {
     const S = window.__spiel, H8 = eval(h), fb = H8.fb(), aus = { nah: {}, mittel: { netze: 0, dreiecke: 0 }, fern: { netze: 0, dreiecke: 0 } };
     for (const st of ['hoch', 'mittel', 'niedrig', 'einfach']) {
       let netze = 0, dreiecke = 0;
-      for (const m of S.bewohner.alle) { const P = fb.baueTest(m, 'nah', st); let n = 0, d = 0; P.gruppe.traverse((o) => { if (o.isMesh) { n++; d += H8.dreiecke(o.geometry); } }); netze = Math.max(netze, n); dreiecke = Math.max(dreiecke, d); P.entsorge(); }
+      // (Mega-Auftrag N3.3: Mantel bzw. Kasel des Pfarrers sind Stoffsimulationen mit eigenem Netz (gezählt unter
+      // „höchstens vier Stoffsimulationen“), das Manipel hängt frei am Arm; diese Teile zählen gesondert, höchstens zwei)
+      for (const m of S.bewohner.alle) { const P = fb.baueTest(m, 'nah', st); let n = 0, d = 0, g = 0; P.gruppe.traverse((o) => { if (o.isMesh) { if (P.F.person && P.F.person.gewand === 'lang' && (o.userData.tuch || o.name === 'manipel')) g++; else n++; d += H8.dreiecke(o.geometry); } }); netze = Math.max(netze, n); dreiecke = Math.max(dreiecke, d); aus.geistlich = Math.max(aus.geistlich || 0, g); P.entsorge(); }
       aus.nah[st] = { netze, dreiecke };
     }
     for (const m of S.bewohner.alle) {
@@ -1324,7 +1328,7 @@ try {
     return aus;
   }, { h: hilfe8 });
   const GRENZE8 = { hoch: 14000, mittel: 12000, niedrig: 9000, einfach: 7000 };
-  pruefe('9.4 Grenzen je Person nah: höchstens 6 Netze (mit Schatten 12 Aufrufe) und die Dreiecke der Spielfigur je Stufe', ['hoch', 'mittel', 'niedrig', 'einfach'].every((st) => budget8.nah[st].netze <= 6 && budget8.nah[st].dreiecke <= GRENZE8[st]), ['hoch', 'mittel', 'niedrig', 'einfach'].map((st) => `${st} ${budget8.nah[st].netze}/${budget8.nah[st].dreiecke}`).join(', '));
+  pruefe('9.4 Grenzen je Person nah: höchstens 6 Netze (mit Schatten 12 Aufrufe) und die Dreiecke der Spielfigur je Stufe (Stoffteile des Pfarrers nach N3.3 gesondert, höchstens 2)', ['hoch', 'mittel', 'niedrig', 'einfach'].every((st) => budget8.nah[st].netze <= 6 && budget8.nah[st].dreiecke <= GRENZE8[st]) && (budget8.geistlich || 0) <= 2, ['hoch', 'mittel', 'niedrig', 'einfach'].map((st) => `${st} ${budget8.nah[st].netze}/${budget8.nah[st].dreiecke}`).join(', '));
   pruefe('9.4 Grenzen je Person mittel (1 Netz, ≤ 7000 Dreiecke) und fern (≤ 2 Netze, ≤ 3000 Dreiecke)', budget8.mittel.netze === 1 && budget8.mittel.dreiecke <= 7000 && budget8.fern.netze <= 2 && budget8.fern.dreiecke <= 3000, `mittel ${budget8.mittel.netze}/${budget8.mittel.dreiecke}, fern ${budget8.fern.netze}/${budget8.fern.dreiecke}`);
 
   // Gesamtsicht im Dorf (zwischen Kindern, Alter und Bäuerin): Zeichenaufrufe mit und ohne die neuen Figuren

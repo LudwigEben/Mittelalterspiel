@@ -76,8 +76,9 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
         haut(kugel(1, 0.02, 0.0045, 0.006, 6, 4).translate(s * 0.038, cy + 0.03, 0.093), d.frau && !d.kind ? dunkler(hautF, 0.6) : dunkler(haarF, 0.9)),
         haut(kugel(1, 0.008, 0.022, 0.014, 6, 5).translate(s * 0.101, cy, -0.005), hautF));
     }
-    const kappe = (r, bis, kipp, hex, dy = 0.01, dz = -0.008) => farbig(kachel(new THREE.SphereGeometry(r, 12, 7, 0, Math.PI * 2, 0, Math.PI * bis).rotateX(-kipp), 5, 2).translate(0, cy + dy, dz), hex);
-    const haar = () => kopfTeile.push(kappe(0.113, 0.57, 0.5, haarF));
+    // (Mega-Auftrag N3: Tonsur des Pfarrers als Öffnung der Haarkappe am Wirbel)
+    const kappe = (r, bis, kipp, hex, dy = 0.01, dz = -0.008, ab = 0) => farbig(kachel(new THREE.SphereGeometry(r, 12, 7, 0, Math.PI * 2, ab, Math.PI * bis - ab).rotateX(-kipp), 5, 2).translate(0, cy + dy, dz), hex);
+    const haar = () => kopfTeile.push(kappe(0.113, 0.57, 0.5, haarF, 0.01, -0.008, d.tonsur ? 0.42 : 0));
     if (d.bart) kopfTeile.push(farbig(kachel(forme(new THREE.SphereGeometry(R, 12, 4, Math.PI / 2 - 1.95, 3.9, Math.PI * 0.56, Math.PI * 0.38), (v) => { const u = weich(-v.y / R); v.x *= (1 - 0.24 * u) * 1.07; v.z *= v.z > 0 ? 1.08 : 1; v.y *= 1.12; }), 6, 2).translate(0, cy, 0.003), haarF));
     if (kopfArt === 'bundhaube') {
       // Bundhaube: anliegende Leinenhaube über Haar und Ohren, unter dem Kinn gebunden
@@ -121,7 +122,7 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
     const beine = [-1, 1].map((s) => {
       const ober = new THREE.Group(), unter = new THREE.Group();
       ober.position.set(s * 0.1, 0.92, 0); unter.position.y = -0.46;
-      if (!d.frau) {
+      if (!d.frau && !d.lang) {
         // Oberschenkel mit der Rockhälfte der Kotte (Saum über dem Knie)
         ober.add(netz([
           teil([{ y: 0.04, rx: 0.11, rz: 0.13, x: -s * 0.022 }, { y: -0.2, rx: 0.128, rz: 0.15, x: -s * 0.016, falten: 0.03 }, { y: -0.395, rx: 0.14, rz: 0.166, x: -s * 0.01, falten: 0.05 }, { y: -0.4, rx: 0.14, rz: 0.166, x: -s * 0.01, falten: 0.05, f: 0.78 }, { y: -0.415, rx: 0.141, rz: 0.167, x: -s * 0.01, falten: 0.05, f: 0.78 }, { y: -0.395, rx: 0.118, rz: 0.14, x: -s * 0.01, f: 0.45 }], 10, K0, { faltenZahl: 6 }),
@@ -134,7 +135,7 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
     });
     // Rock des Kleids mit Gelenk am Knie (legt sich beim Sitzen über die Oberschenkel)
     let rock = null;
-    if (d.frau) {
+    if (d.frau || d.lang) {
       const oben = new THREE.Group(), unten = new THREE.Group();
       oben.position.set(0, 0.92, 0); unten.position.y = -0.46;
       oben.add(netz([teil([{ y: 0.07, rx: 0.19, rz: 0.15 }, { y: -0.08, rx: 0.235, rz: 0.2, falten: 0.025 }, { y: -0.47, rx: 0.27, rz: 0.25, falten: 0.05 }], 12, K0, { faltenZahl: 9 })]));
@@ -148,7 +149,7 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
     wurzel.scale.setScalar(ms);
     wurzel.rotation.order = 'YXZ';     // (Etappe M8: erst Blickrichtung, dann zum Liegen nach hinten kippen)
     // schritt: Frauen gehen im langen Rock mit kürzeren Schritten
-    const m = { wurzel, koerper, kopf, arme, beine, rock, schritt: d.frau ? 0.55 : 1, wirft: true, daten: d, person: pd, figurMasse: fm, gelenkMasse: fg, material: matF, blende };
+    const m = { wurzel, koerper, kopf, arme, beine, rock, schritt: d.frau ? 0.55 : d.lang ? 0.75 : 1, wirft: true, daten: d, person: pd, figurMasse: fm, gelenkMasse: fg, material: matF, blende };
     matF = material;
     alle.push(m);
     return m;
@@ -252,7 +253,7 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
     if (sprech.rest > 0) { sprech.rest -= dt; if (sprech.rest <= 0) sprech.bewohner = null; }
     const fern = hyp(kamera.x - M.x, kamera.z - M.z) > CONFIG.dorf.aktivRadius;
     for (const b of liste) {
-      const m = b.modell, ab = hyp(kamera.x - b.pos.x, kamera.z - b.pos.z), an = !fern && b.nr < anzahl && ab < sicht;
+      const m = b.modell, ab = hyp(kamera.x - b.pos.x, kamera.z - b.pos.z), an = !fern && (b.nr < anzahl || !!b.daten.immer) && ab < sicht;
       b.ziel.aktiv = an;
       if (an !== b.sichtbar) { b.sichtbar = an; m.wurzel.visible = an; }
       if (!an) continue;
@@ -318,7 +319,8 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
       else if (!gefuehrt && b.art === 'wasser' && b.zustand === 'ruhe' && b.haelt <= 0) art = b.schoepft ? 'schoepfen' : 'giessen';
       stelle(b);
       if (b.zange) b.zange.visible = !b.werkzeug || b.werkzeug.visible;
-      bewegung.stelle(b, m, dt, { geht, phase: b.phase, sitzt, liegt, isst: pose === 'isst', art, artT: schlagen ? b.schlag : b.arbeitT, zeigt, traegt: !!(b.eimer && b.eimer.visible), geste: !!b.geste, kopfGier: b.kopfGier });
+      // (Mega-Auftrag N3: kniet beim Gebet, solange niemand mit ihm spricht)
+      bewegung.stelle(b, m, dt, { geht, phase: b.phase, sitzt, liegt, isst: pose === 'isst', kniet: pose === 'kniet' && !geht && b.haelt <= 0, art, artT: schlagen ? b.schlag : b.arbeitT, zeigt, traegt: !!(b.eimer && b.eimer.visible), geste: !!b.geste, kopfGier: b.kopfGier });
       // Experiment (Etappe M1): Eine Geste (Hand schütteln, umarmen …) stellt Arme und Haltung, solange sie läuft;
       // gibt sie false zurück, ist sie vorbei
       if (b.geste) { let weiter = false; try { weiter = b.geste(b, m, dt) !== false; } catch (e) { console.error('Geste:', e); } if (!weiter) b.geste = null; }

@@ -99,6 +99,8 @@ export default {
     return {
       zustand, ziel, seil: gruppe, ton, blickfehler, stand, unten,
       get zug() { return zug; },
+      // (Mega-Auftrag N3: Der Pfarrer zieht am Seil; k: 0 … 1 wie beim Zug der Figur)
+      setzeZug(k) { zug = klemme(k, 0, 1); legeSeil(); },
       schritt, bild,
       neu() { zustand.gelaeutet = 0; zustand.blick = 0; },
       lies: () => ({ v: 1, gelaeutet: zustand.gelaeutet }),

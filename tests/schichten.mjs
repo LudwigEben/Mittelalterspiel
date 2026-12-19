@@ -10,7 +10,9 @@
 
 export function messeSchichtenImBrowser(opt = {}) {
   const grenze = opt.grenze ?? 0.01, such = opt.such ?? 0.05, zelle = 0.04;
-  const s = window.__spiel, fi = s.figur;
+  // (Mega-Auftrag N3: opt.figur misst an einer anderen Figur, etwa der vollen Gestalt eines Bewohners; deren Glieder sind
+  // zu einem Netz mit Knochen verschmolzen, siehe skin unten)
+  const s = window.__spiel, fi = opt.figur || s.figur;
   if (!fi) return null;
   const eintraege = new Map(fi.stoff.eintraege.map((e) => [e.netz, e.u]));
   fi.wurzel.updateWorldMatrix(true, true);
@@ -47,12 +49,17 @@ export function messeSchichtenImBrowser(opt = {}) {
     return aus;
   }
   // gezeichnete Lage aller Ecken eines Netzes im Weltraum; Normalen (ohne Shader-Drehung, genügt für das Vorzeichen)
+  const SV = new s.f.pos.constructor();
   function welt(netz) {
     const g = netz.geometry, p = g.attributes.position, n = g.attributes.normal, u = eintraege.get(netz), e = netz.matrixWorld.elements;
     const W = new Float32Array(p.count * 3), N = new Float32Array(p.count * 3), Lk = new Float32Array(p.count * 3), t = [0, 0, 0];
+    if (netz.isSkinnedMesh) netz.skeleton.update();
     for (let i = 0; i < p.count; i++) {
       let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       if (u) { shader(u, x, y, z, t); x = t[0]; y = t[1]; z = t[2]; }
+      // (Netz mit Knochen: Lage nach den Knochen; Normalen ohne Knochen genügen für das Vorzeichen nicht, sie werden
+      // grob mitgedreht)
+      if (netz.isSkinnedMesh) { SV.set(x, y, z); netz.applyBoneTransform(i, SV); x = SV.x; y = SV.y; z = SV.z; }
       Lk[i * 3] = x; Lk[i * 3 + 1] = y; Lk[i * 3 + 2] = z;
       W[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; W[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; W[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
       if (n) { const nx = n.getX(i), ny = n.getY(i), nz = n.getZ(i); N[i * 3] = e[0] * nx + e[4] * ny + e[8] * nz; N[i * 3 + 1] = e[1] * nx + e[5] * ny + e[9] * nz; N[i * 3 + 2] = e[2] * nx + e[6] * ny + e[10] * nz; }
@@ -66,12 +73,19 @@ export function messeSchichtenImBrowser(opt = {}) {
   // das übrige Netz als Oberarm)
   const stoffe = [], hindernisse = [];
   const oberarme = new Set(fi.arme.map((a) => a.schulter.children.find((o) => o.isMesh)).filter(Boolean));
-  fi.wurzel.traverse((o) => {
+  const schultern = new Set(fi.arme.map((a) => a.schulter));
+  const knochenKlasse = (o, i) => { const k = o.skeleton.bones[o.geometry.attributes.skinIndex.getX(i)]; return !k ? 'kopf' : /^bein-/.test(k.name) ? 'bein' : schultern.has(k) ? 'oberarm' : 'kopf'; };
+  // (bei einer Person liegen die Beine neben der Wurzel in ihrer Gruppe; die Sichtbarkeit zählt bis zu dieser Gruppe)
+  const stopp = opt.figur ? fi.wurzel.parent : null;
+  const wurzeln = [fi.wurzel, ...(opt.figur && fi.beinGruppe && fi.beinGruppe.parent === stopp ? [fi.beinGruppe] : [])];
+  for (const w0 of wurzeln) w0.traverse((o) => {
     if (!o.isMesh || !o.visible) return;
     let sichtbar = true;
-    for (let q = o; q; q = q.parent) if (!q.visible) { sichtbar = false; break; }
+    for (let q = o; q && q !== stopp; q = q.parent) if (!q.visible) { sichtbar = false; break; }
     if (!sichtbar) return;
     const d = o.userData;
+    // (Glieder einer Person: Beine, Oberarme und Kopfbedeckung in einem Netz mit Knochen, je Klasse ein Hindernis)
+    if (o.isSkinnedMesh && o.name === 'person-glieder') { for (const kl of ['bein', 'oberarm', 'kopf']) hindernisse.push({ name: kl, netz: o, klasse: kl, klasseVon: knochenKlasse }); return; }
     if (o.name === 'mantel' && d.tuch) stoffe.push({ name: 'mantel', netz: o, von: 0, bis: d.tuch.anzahl + (d.tuch.band ? d.tuch.band.anzahl : 0) });
     else if ((o.name === 'waffenrock' || o.name === 'ueberrock') && d.rock) stoffe.push({ name: o.name, netz: o, von: 0, bis: d.rock.anzahl, oberteil: d.rock.oberteil ? d.rock.oberteil.start : Infinity });
     else if (oberarme.has(o)) {
@@ -108,6 +122,7 @@ export function messeSchichtenImBrowser(opt = {}) {
       const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, c = idx ? idx.getX(t + 2) : t + 2;
       // (Oberarm ohne Kappe; Kappe nur ihre Dreiecke)
       if (h.unter !== undefined && (a >= h.unter || b >= h.unter || c >= h.unter)) continue;
+      if (h.klasse && h.klasseVon(h.netz, a) !== h.klasse) continue;
       if (h.stoff && h.name === 'schulterkappe' && (a < h.von || b < h.von || c < h.von)) continue;
       // (eine Stoffschicht ist für sich selbst kein Hindernis; ihre eigenen Dreiecke dienen den darüber liegenden)
       const id = dreiecke.length;

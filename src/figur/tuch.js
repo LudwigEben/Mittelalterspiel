@@ -69,6 +69,7 @@ function baueGitter({ nx, ny, fest, quelle, anker }) {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const u = ring ? (i + 0.5) / nx : i / (nx - 1), a = mische(quelle.a0, quelle.a1, u), y = mische(quelle.yOben, quelle.yUnten, j / (ny - 1));
     roehre(quelle.ringe, a, y, v);
+    if (quelle.hoehe) v.y = quelle.hoehe(a, v.y);
     const k = (j * nx + i) * 3; R[k] = v.x; R[k + 1] = v.y; R[k + 2] = v.z;
   }
   // Federn: [a, b, Ruhelänge, Steifigkeit, nur Zug, über den Schlitz]. Beim offenen Tuch wehrt die Querbiegung (über
@@ -111,8 +112,10 @@ export function erzeugeTuch(figur, stufe) {
   function mantelGitter() {
     const m = figur.mantel, d = m && m.userData.tuch;
     if (!d) return null;
-    const [nx, ny] = werte.mantel;
-    const g = baueGitter({ nx, ny, fest: 2, anker: m, quelle: { ringe: d.ringe, a0: d.bogen[0], a1: d.bogen[1], yOben: d.ringe[0].y, yUnten: d.ringe[d.ringe.length - 1].y } });
+    // (Mega-Auftrag N3: die Kasel ist ein geschlossener Ring, an den Seiten gerafft: hoehe/zurueck; mehr Spalten, da sie
+    // ganz um den Körper reicht)
+    const nx = d.ring ? Math.round(werte.mantel[0] * 1.7) : werte.mantel[0], ny = werte.mantel[1];
+    const g = baueGitter({ nx, ny, fest: 2, anker: m, quelle: { ringe: d.ringe, a0: d.bogen[0], a1: d.bogen[1], yOben: d.ringe[0].y, yUnten: d.ringe[d.ringe.length - 1].y, ring: !!d.ring, hoehe: d.hoehe || null, zurueck: d.zurueck || null } });
     g.art = 'mantel'; g.ziel = { start: 0, anzahl: d.anzahl, ruhe: d.ruhe };
     return g;
   }
@@ -120,7 +123,9 @@ export function erzeugeTuch(figur, stufe) {
   function bahnGitter() {
     const netz = figur.rock, d = netz && netz.userData.bahnen;
     if (!d) return [];
-    const [nx, ny] = werte.bahn;
+    // (Mega-Auftrag N3: lange Bahnen, etwa das Überkleid des Pfarrers, bekommen mehr Zeilen; Maß ist die Bahn des
+    // Waffenrocks von der Hüfte bis 0,27 H unter ihr)
+    const nx = werte.bahn[0], ny = Math.max(werte.bahn[1], Math.round((werte.bahn[1] * (d[0].yOben - d[0].yUnten)) / (0.3 * H)));
     const liste = d.map((b, i) => {
       const g = baueGitter({ nx, ny, fest: 1, anker: netz, quelle: { ringe: b.profil, a0: b.a0, a1: b.a1, yOben: b.yOben, yUnten: b.yUnten } });
       g.art = 'bahn'; g.nr = i; g.innen = !!b.innen; g.ziel = { start: b.start, anzahl: b.anzahl, ruhe: b.ruhe };
@@ -142,6 +147,8 @@ export function erzeugeTuch(figur, stufe) {
   // Lage jeder sichtbaren Ecke im Gitter (einmal aus der Ruhelage): Spalten, Zeile und Anteile
   function zuordnung(g) {
     const z = g.ziel, q = g.quelle, ru = z.ruhe, nx = g.nx, ny = g.ny, cx = q.ringe[0].x || 0, cz = q.ringe[0].z || 0, n = z.anzahl;
+    // (gerafftes Tuch: Höhe vor der Raffung; Winkel des Rings aus dem Winkel der Lage, Verhältnis der Halbachsen am Saum)
+    const qr = q.ringe[q.ringe.length - 1], ellipse = (qr.rz ?? qr.rx) / qr.rx;
     const m = { ia: new Uint16Array(n), i1: new Uint16Array(n), j0: new Uint16Array(n), fu: new Float32Array(n), fv: new Float32Array(n), u: new Float32Array(n), v: new Float32Array(n) };
     const spanne = q.a1 - q.a0;
     for (let k = 0; k < n; k++) {
@@ -153,7 +160,8 @@ export function erzeugeTuch(figur, stufe) {
         if (d > spanne + (PI2 - spanne) / 2) d -= PI2;     // (knapp vor dem Anfang des Bogens: zur ersten Spalte)
         u = klemme(d / spanne, 0, 1) * (nx - 1);
       }
-      const v = klemme((q.yOben - ru[k * 3 + 1]) / (q.yOben - q.yUnten), 0, 1) * (ny - 1);
+      const yR = q.zurueck ? q.zurueck(Math.atan2((ru[k * 3] - cx) * ellipse, ru[k * 3 + 2] - cz), ru[k * 3 + 1]) : ru[k * 3 + 1];
+      const v = klemme((q.yOben - yR) / (q.yOben - q.yUnten), 0, 1) * (ny - 1);
       const i0 = Math.floor(u), j0 = Math.min(ny - 2, Math.floor(v));
       m.ia[k] = g.ring ? i0 % nx : Math.min(nx - 1, i0); m.i1[k] = g.ring ? (i0 + 1) % nx : Math.min(nx - 1, i0 + 1);
       m.j0[k] = j0; m.fu[k] = u - i0; m.fv[k] = v - j0; m.u[k] = u; m.v[k] = v;
@@ -318,6 +326,14 @@ export function erzeugeTuch(figur, stufe) {
       // (am Ellbogen samt Spitze, die sich beim Beugen nach hinten wölbt)
       T.set(0, -0.142 * H, 0); a.ellbogen.localToWorld(T); setze(P1, T, 0.0300 * H * ad, 0.0195 * H * ad);
       T2.set(0, -0.215 * H, 0); a.ellbogen.localToWorld(T2); setze(T, T2, 0.029 * H, 0.025 * H);
+    }
+    // (Mega-Auftrag N3: Manipel am linken Unterarm, seine hängenden Enden als eine Kapsel)
+    if (figur.manipel) {
+      const mg = figur.manipel, u = mg.userData;
+      mg.updateWorldMatrix(true, false);
+      T.set(0, 0, 0).applyMatrix4(mg.matrixWorld); T2.set(0, -u.l, 0).applyMatrix4(mg.matrixWorld);
+      const rr = hyp(u.b / 2, u.r + 0.005 * H);
+      setze(T, T2, rr, rr);
     }
     artJetzt = WAFFE; ersteWaffe = zahlKapseln;
     for (const w of waffen) { T.copy(w.a).applyMatrix4(w.gr.matrixWorld); T2.copy(w.b).applyMatrix4(w.gr.matrixWorld); setze(T, T2, w.r, w.r); kapseln[zahlKapseln - 1].dicke = w.dicke; }
@@ -612,8 +628,11 @@ export function erzeugeTuch(figur, stufe) {
     return soll - d;
   }
   // Mantel über dem Gewand: mit Obergewand dessen Stärke dazu, in Höhe der Taille der Gürtel
+  // (Mega-Auftrag N3: über der Albe mit der Stola des Pfarrers hält die Kasel mehr Abstand (CONFIG.figurdetail.tuch.
+  // stolaAbstand); die Albe bewegt sich im Stehen mit dem Gewicht von Bein zu Bein, die Kasel folgt mit Verzögerung)
+  const stola = figur.person && figur.person.stola ? C.stolaAbstand : 0;
   function mantelAbstand(p) {
-    let a = gS + (obergewand ? gS : 0);
+    let a = gS + (obergewand ? gS : 0) + stola;
     if (brust) { L.copy(p).applyMatrix4(BI); if (L.y > taille[0] && L.y < taille[1]) a += 0.006 * H; }
     return a;
   }

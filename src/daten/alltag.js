@@ -19,6 +19,12 @@
 //   scheune  dreschen auf der Tenne
 //   backofen am Backofen
 //   feuer    am Dorffeuer sitzen (nur wenn es brennt)
+// Mega-Auftrag N3, nur der Pfarrer (Plätze in der Kirche, src/daten/kirche.js; Ablauf der Messe in der Erweiterung
+// „dorfkirche“):
+//   gebet      kniet im Chor vor dem Altar
+//   laeuten    zieht im Chor am Glockenseil (am Sonntag und an Festen ruft die Glocke die Gemeinde)
+//   ankleiden  legt an der Truhe im Chor die Messgewänder an; auskleiden: legt sie wieder ab
+//   messe      steht am Altar und hält die Messe
 
 // Wohnung je Bewohner (Kennung des Hauses)
 export const WOHNUNG = {
@@ -28,6 +34,7 @@ export const WOHNUNG = {
   magd: 'wohnhaus2',
   knecht: 'wohnhaus3',
   alte: 'wohnhaus4',
+  pfarrer: 'pfarrhaus',
 };
 
 // Plätze im Haus (relativ zur Gebäudemitte): herd/tisch: Kennung eines Sitzes (daten/dorf.js) oder Standplatz
@@ -39,6 +46,7 @@ export const HAUS = {
   wohnhaus2: { herd: { sitz: 'wohnhaus2-hocker-1' }, tisch: { sitz: 'wohnhaus2-bank-6' }, arbeit: { stand: [1.45, -1.25, 3.14], arbeit: 'weben' } },
   wohnhaus3: { herd: { sitz: 'wohnhaus3-hocker-8' }, tisch: { sitz: 'wohnhaus3-hocker-8' }, arbeit: { stand: [-1.45, -1.15, 3.14], arbeit: 'beil' } },
   wohnhaus4: { herd: { sitz: 'wohnhaus4-hocker-1' }, tisch: { sitz: 'wohnhaus4-hocker-4' }, arbeit: { stand: [1.6, 0.0, 1.57], arbeit: 'ruehren' } },
+  pfarrhaus: { herd: { sitz: 'pfarrhaus-hocker-1' }, tisch: { sitz: 'pfarrhaus-stuhl-4' } },
 };
 
 // Plätze im Freien (relativ zur Dorfmitte, Feld in Weltkoordinaten): [x, z, Blick]
@@ -81,6 +89,9 @@ export const PLAENE = {
   knecht: [[5, 'herd'], [6, 'routine'], [10, 'feld', { winter: 'holz' }], [11.5, 'tisch'], [12.5, 'routine'], [15, 'scheune'], [17.5, 'tisch'], [18.5, 'arbeit'], [20, 'feuer', { nurWenn: 'feuer' }], [21.5, 'bett']],
   // Mechthild: steht gern bei der Kirche und sieht den Leuten zu; daheim Kräuter und Mörser
   alte: [[6, 'herd'], [7.5, 'arbeit'], [9, 'routine'], [11.5, 'tisch'], [13, 'routine'], [16, 'arbeit'], [18, 'tisch'], [19, 'feuer', { nurWenn: 'feuer' }], [20.5, 'bett']],
+  // Pfarrer (Mega-Auftrag N3): Gebet am Morgen, am Nachmittag und zur Vesper, Messe am Vormittag (die Gemeinde kommt am
+  // Sonntag und an Festen), dazwischen Gang durchs Dorf und daheim
+  pfarrer: [[5, 'gebet'], [6, 'tisch'], [6.5, 'routine'], [8.4, 'laeuten'], [8.55, 'ankleiden'], [8.7, 'messe'], [9.65, 'auskleiden'], [9.8, 'herd'], [11.5, 'tisch'], [12.5, 'routine'], [15, 'gebet'], [16, 'herd'], [17.8, 'gebet'], [18.8, 'tisch'], [19.5, 'herd'], [21, 'bett']],
 };
 
 // Wo jemand gerade ist: Satz für „Ich suche den Weg.“ und für Nachbarn ({n}: Name)
@@ -96,6 +107,11 @@ export const WO = {
   backofen: '{n} steht am Backofen im Osten.',
   feuer: '{n} sitzt am Feuer.',
   kirche: '{n} ist in der Kirche.',
+  gebet: '{n} betet in der Kirche.',
+  laeuten: '{n} läutet in der Kirche die Glocke.',
+  ankleiden: '{n} ist in der Kirche und bereitet die Messe vor.',
+  messe: '{n} hält in der Kirche die Messe.',
+  auskleiden: '{n} ist in der Kirche, die Messe ist gerade vorbei.',
   herde: '{n} ist bei den Tieren, zwischen Weide und Stall.',
   routine: {
     baeuerin1: '{n} holt Wasser, zwischen Brunnen und Wohnhaus.',
@@ -106,6 +122,7 @@ export const WO = {
     magd: '{n} läuft im Dorf herum, mal hier, mal da.',
     knecht: '{n} läuft zwischen Stall und Kirche hin und her.',
     alte: '{n} steht vor der Kirche.',
+    pfarrer: '{n} geht durchs Dorf und sieht nach den Leuten.',
   },
 };
 

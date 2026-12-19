@@ -90,7 +90,8 @@ try {
       ueberBlase: r.bottom <= b.top + 2 || r.left >= b.right - 2 || r.right <= b.left + 2, kopf: f.querySelector('.kopf').textContent };
   });
   await seite.screenshot({ path: `${AUFNAHMEN}/x8-01-gespraech.png` });
-  pruefe('Es gibt 6 bis 8 Aufträge im Dorf mit zwei bis vier Schritten; Beginn mit wenigen Pfennigen und als „unbekannt“ (Ruf 0)', start.zahl >= 6 && start.zahl <= 8 && start.schritte && start.pf0 === 2 && start.ruf0 === 0 && start.stufe0 === 'fremd', `${start.zahl} Aufträge, ${start.pf0} Pfennige`);
+  // (Mega-Auftrag N3: dazu ein bis zwei Aufträge des Pfarrers, also bis zu zehn)
+  pruefe('Es gibt 6 bis 10 Aufträge im Dorf mit zwei bis vier Schritten; Beginn mit wenigen Pfennigen und als „unbekannt“ (Ruf 0)', start.zahl >= 6 && start.zahl <= 10 && start.schritte && start.pf0 === 2 && start.ruf0 === 0 && start.stufe0 === 'fremd', `${start.zahl} Aufträge, ${start.pf0} Pfennige`);
   pruefe('Nach dem „Ansprechen“ sagt der Bewohner seinen Satz, darüber erscheint ein Auswahlfeld mit zwei bis vier Antworten', start.optionen && start.optionen.length >= 2 && start.optionen.length <= 4 && start.gruss && start.offen && feld.sichtbar && feld.knoepfe === start.optionen.length && /Wernher/.test(feld.kopf), (start.optionen || []).join(' | '));
   pruefe('Auswahlfelder sind groß genug (mindestens 44 Bildpunkte hoch), liegen im Bild, verdecken weder Sprechblase noch Stick und Knöpfe', feld.hoehe >= 44 && feld.breite >= 180 && feld.imBild && feld.frei && feld.ueberBlase, `${Math.round(feld.breite)} × ${Math.round(feld.hoehe)}; Feld ${feld.r}, Blase ${feld.b}, im Bild ${feld.imBild}, frei ${feld.frei}`);
 

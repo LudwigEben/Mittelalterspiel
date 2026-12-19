@@ -18,6 +18,7 @@ export const PREISE = {
   beutel:     { kauf: 4,  verkauf: 2 },
   angel:      { kauf: 3,  verkauf: 1 },
   silberring: { kauf: 30, verkauf: 14 },
+  wachs:      { kauf: 3,  verkauf: 1 },
 };
 const kauf = (...arten) => Object.fromEntries(arten.map((a) => [a, PREISE[a].kauf]));
 const verkauf = (...arten) => Object.fromEntries(arten.map((a) => [a, PREISE[a].verkauf]));
@@ -27,7 +28,8 @@ const hehler = (...arten) => Object.fromEntries(arten.map((a) => [a, Math.max(1,
 // Händler (Kennung der Person): frage (Antwort des Spielers, die den Handel öffnet), gruss, kauf (was der Händler
 // anbietet), verkauf (was er annimmt), seite 'raeuber' (handelt nur mit Verrufenen)
 export const HANDEL = {
-  alte: { frage: 'Habt Ihr etwas zu verkaufen?', gruss: 'Brot von heute und Äpfel aus dem Keller. Fisch nehme ich auch.', kauf: kauf('brot', 'apfel'), verkauf: verkauf('fisch', 'bratfisch', 'apfel') },
+  // (Mega-Auftrag N3: Mechthild hält Bienen und verkauft auch Wachs)
+  alte: { frage: 'Habt Ihr etwas zu verkaufen?', gruss: 'Brot von heute, Äpfel aus dem Keller und Wachs von meinen Bienen. Fisch nehme ich auch.', kauf: kauf('brot', 'apfel', 'wachs'), verkauf: verkauf('fisch', 'bratfisch', 'apfel') },
   schmied: { frage: 'Ich möchte handeln.', gruss: 'Messer und Äxte mache ich selbst, das Seil ist vom letzten Markt. Holz nehme ich immer, Silber nach Gewicht.',
     kauf: kauf('seil', 'messer', 'axt'), verkauf: verkauf('holzscheit', 'messer', 'axt', 'silberring') },
   ruprecht: { frage: 'Habt Ihr etwas, das ich brauchen kann?', gruss: 'Woher es kommt, frage ich nicht. Viel zahle ich nicht.', seite: 'raeuber',

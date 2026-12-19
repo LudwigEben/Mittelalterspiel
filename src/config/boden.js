@@ -19,7 +19,8 @@ export default {
     felsVoll: 0.27,         // … und ab der nur noch Fels zu sehen ist (etwa 95 %)
     schneeHang: 0.3,        // an Felshängen bleibt der Schnee später liegen
     nassDunkel: [0.15, 0.42], // Abdunklung bei voller Nässe: Bewuchs, Erde (Mega-Auftrag N2.6: vorher 0,12 und 0,34)
-    nassBraun: [1.04, 0.95, 0.8],   // Farbverschiebung nasser Erde zum Braun (N2.6), Faktor je Farbkanal bei voller Nässe
+    nassBraun: [1.04, 0.95, 0.8],
+    bettDunkel: [0.12, 0.34], // Abdunklung des Grunds unter Wasser (wie vor N2.6; Nässe und Braun des Matschs gelten dort nicht)   // Farbverschiebung nasser Erde zum Braun (N2.6), Faktor je Farbkanal bei voller Nässe
     matschTon: [1.12, 0.94, 0.72],  // Farbwelt des Matschs (N2.6): feuchtes, warmes Braun auf der Matschtextur
     pfuetzeNass: [0.4, 0.85], // Bodennässe, ab der Pfützen entstehen, und bei der sie voll sind
     streiflicht: 0.8,       // tief stehende Sonne: so viel Licht fangen Gras und rauer Boden zusätzlich (0 = keins)

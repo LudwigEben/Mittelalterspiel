@@ -3,6 +3,7 @@
 // Leistung: Die festen Teile liegen in einem einzigen Netz, jeder Innenraum in einem eigenen, das nur in der
 // Nähe sichtbar ist; Feuer, Rauch und bewegliche Teile werden nur in der Nähe des Dorfs berechnet.
 import * as THREE from 'three';
+import { stattleKircheAus } from './kirche.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
 import { SACHEN } from '../daten/gegenstaende.js';
@@ -670,6 +671,9 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     const so = welt(g, -1.25, zO - 0.65), st = welt(g, -0.6, zO - 0.65);
     g.seil = { x: so.x, z: so.z, oben: g.y0 + chorDecke - 0.05, boden: g.y0 + chorY, stand: { x: st.x, z: st.z }, gier: Math.atan2(so.x - st.x, so.z - st.z) };
 
+    // Mega-Auftrag N3: Ausstattung (Malerei, Ornamentbänder, Chorschranke, Altarvorsatz, Leuchter, Öllampe, Nische,
+    // Reliquienkasten, Votivgaben, Truhe der Messgewänder), src/dorf/kirche.js
+    g.ausstattung = stattleKircheAus({ g, liste, beweglich, teil, box, walze, halbrund, koerper, rund, innenSeite, welt, FARBE, m: { W, H, zO, zA, ti, chorY, chorDecke, az, ay, ri, fenster } });
     const netzI = new THREE.Mesh(mergeGeometries(liste), matInnen);
     netzI.receiveShadow = true; netzI.name = 'dorf-innen';
     beweglich.add(netzI);
@@ -1009,6 +1013,8 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     // Etappe M7: Axt (liegend) und Silberring
     axt: () => mergeGeometries([faerbe(new THREE.CylinderGeometry(0.016, 0.018, 0.68, 6).rotateZ(P / 2).translate(0, 0.02, 0), 0x6b4f34), faerbe(box(0.12, 0.03, 0.15, 0.3, 0.02, 0.04), FARBE.eisen)]),
     silberring: () => faerbe(new THREE.TorusGeometry(0.012, 0.003, 5, 12).rotateX(P / 2).translate(0, 0.004, 0), 0xc8ccd2),
+    // Mega-Auftrag N3: Klumpen Bienenwachs
+    wachs: () => faerbe(new THREE.SphereGeometry(0.055, 7, 5).scale(1.2, 0.6, 0.9).translate(0, 0.033, 0), 0xd8b35c),
   };
   const sachFormen = {}, sachen = [], sachGruppe = new THREE.Group();
   gruppe.add(sachGruppe);
@@ -1119,6 +1125,9 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
 
   // --- Licht der Feuer (fester Vorrat, damit keine Shader neu übersetzt werden) und Rauch ---
   const lichter = [];
+  // (Mega-Auftrag N3: weitere Lichtstellen ohne Wärme und Rauch, etwa die Kerzen der Kirche: { x, y, z, haus, kraft,
+  // flackern, aus }; y + 0,75 ist die Höhe des Lichts wie bei den Feuern)
+  const lichtquellen = [];
   for (let i = 0; i < K.lichterMax; i++) { const l = new THREE.PointLight(K.feuer.farbe, 0, K.feuer.reichweite, K.feuer.abfall); l.userData.f = null; l.userData.w = 0; lichter.push(l); gruppe.add(l); }
   const RJ = K.rauchJeFeuerMax, rauch = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.2, 1), new THREE.MeshLambertMaterial({ color: 0xb8b3aa, emissive: 0x2a2826, transparent: true, opacity: 0.26, depthWrite: false }), (feuer.length + rauchloecher.length) * RJ);
   rauch.frustumCulled = false; rauch.count = (feuer.length + rauchloecher.length) * RJ;
@@ -1140,7 +1149,8 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       lichtUhr = LW.wahlTakt;
       const imHaus = aktiv ? innen(o.figur.x, o.figur.z) : null;
       wunsch.length = 0;
-      if (aktiv) for (const q of feuer) {
+      if (aktiv) for (const q of feuer.concat(lichtquellen)) {
+        if (q.aus && lichtquellen.includes(q)) continue;
         if (q.haus && q.haus !== imHaus) continue;
         const d2 = (q.x - o.kamera.x) ** 2 + (q.z - o.kamera.z) ** 2;
         if (d2 > LW.ausBei * LW.ausBei) continue;
@@ -1151,7 +1161,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       if (wunsch.length > stufe.lichter) wunsch.length = stufe.lichter;
     }
     for (const l of lichter) {
-      const u = l.userData, soll = !!u.f && wunsch.includes(u.f) && feuer.includes(u.f);
+      const u = l.userData, soll = !!u.f && wunsch.includes(u.f) && (feuer.includes(u.f) || (lichtquellen.includes(u.f) && !u.f.aus));
       u.w = soll ? Math.min(1, u.w + dt / LW.blende) : Math.max(0, u.w - dt / LW.blende);
       if (!soll && u.w === 0) u.f = null;
     }
@@ -1241,7 +1251,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
 
   const ankunft = { x: M.x + D.ankunft.x, z: M.z + D.ankunft.z, gier: D.ankunft.gier };
   return {
-    gruppe, daten: D, gebaeude, ziele, feuer, rauchloecher, materialien: { aussen: matAussen, innen: matInnen }, netz, schein: scheinNetz, objekte, sachen, sitze, brunnen, ankunft, welt, lokal,
+    gruppe, daten: D, gebaeude, ziele, feuer, rauchloecher, lichtquellen, materialien: { aussen: matAussen, innen: matInnen }, netz, schein: scheinNetz, objekte, sachen, sitze, brunnen, ankunft, welt, lokal,
     innen, registriereInnen, trogWasser, trogNah, feuerBei, aktualisiere, setzeOffen, setzeEimer, setzeEimerFrei, kurbelGriff, henkelPunkt, brunnenPunkt, haengeKelle, nimmKelle, nimmSache, legeSache, lies, wende,
     setzeQualitaet(name) { stufe = K.stufen[name] || K.stufen.mittel; },
     get stufe() { return stufe; },

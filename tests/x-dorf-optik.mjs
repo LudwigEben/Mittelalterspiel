@@ -16,8 +16,10 @@ const z = (seite, fn, arg) => seite.evaluate(fn, arg);
 // Zeichenaufrufe der Dorfgruppe vor der Etappe (Stufe „mittel“, Standort vor dem Dorf, Innenräume außer Sicht)
 const AUFRUFE_VORHER = 32;
 // (Zuwachs durch spätere Etappen: M5 die Kurbel des Brunnens; M6 die gemeinsamen Netze der Läden und der üblichen
-// Türen, drei Tore mit je zwei Flügeln, das Portal der Kirche und der Zaun der Flur, Innenräume nur bei offener Tür)
-const ZUWACHS = 1 + 7;
+// Türen, drei Tore mit je zwei Flügeln, das Portal der Kirche und der Zaun der Flur, Innenräume nur bei offener Tür;
+// Mega-Auftrag N3: Am Messpunkt stehen das neue Pfarrhaus und die Kirche dicht bei der Figur, ihre Innenräume sind zu
+// sehen: Innenraum und Truhe des Pfarrhauses, Malerei, Ornamentbänder und Kerzenflammen der Kirche)
+const ZUWACHS = 1 + 7 + 5;
 
 const server = await starteServer();
 let abbruch = null;
@@ -74,12 +76,13 @@ try {
   // (Etappe M6: Alle Gebäude sind begehbar; Türblätter und Läden liegen in eigenen gemeinsamen Netzen)
   pruefe('Lagen: Lehm, Bohlen, Balken, Stein, Stroh, Schindeln, Flechtwerk kommen vor; Türen und Läden in je einem Netz', [0, 1, 2, 3, 4, 5, 7].every((l) => netz.lagen.includes(l)) && netz.lagen.includes(-1) && netz.tueren >= 6 && netz.laeden >= 12, `${netz.lagen.join(' ')}; ${netz.tueren} Türen, ${netz.laeden} Läden`);
   pruefe('Teile unter Dach sind vor Wetter geschützt, der Rest nicht', netz.geschuetzt > 100 && netz.geschuetzt < netz.ecken * 0.6, `${netz.geschuetzt} von ${netz.ecken}`);
-  pruefe('Rauchloch im First der Wohnhäuser und der Schmiede (kein Schornstein)', netz.loecher === 7 && netz.feuer === 9, `${netz.loecher} Rauchlöcher, ${netz.feuer} Feuer`);
+  // (Mega-Auftrag N3: dazu das Pfarrhaus mit Herd und Rauchloch)
+  pruefe('Rauchloch im First der Wohnhäuser und der Schmiede (kein Schornstein)', netz.loecher === 8 && netz.feuer === 10, `${netz.loecher} Rauchlöcher, ${netz.feuer} Feuer`);
   pruefe('Dächer mit Firsthöhe; der First der Kirche läuft längs', netz.first.every((h) => h > 1.5 && h < 4.2) && netz.kapelleLaengs === true, netz.first.join(' '));
   pruefe('Außen- und Innennetze haben getrennte Materialien (Wetter nur außen)', netz.materialien.every(Boolean));
   // (feste Ziele des Dorfs; lose Gegenstände kommen mit späteren Etappen hinzu, seit E9 zwei Angeln)
   // (Etappe M6: zehn begehbare Gebäude mit ihren Türen, Läden, Truhen, Betten, Sitzen und Herdfeuern)
-  pruefe('Ziele der Interaktion wie erwartet', netz.zieleArt.tuer === 9 && netz.zieleArt.laden === 12 && netz.zieleArt.truhe === 7 && netz.zieleArt.leiter === 2 && netz.zieleArt.sitz === 32 && netz.zieleArt.bett === 6 && netz.zieleArt.brunnen === 1 && netz.zieleArt.feuer === 9 && netz.zieleArt.sache >= 16, JSON.stringify(netz.zieleArt));
+  pruefe('Ziele der Interaktion wie erwartet', netz.zieleArt.tuer === 10 && netz.zieleArt.laden === 14 && netz.zieleArt.truhe === 8 && netz.zieleArt.leiter === 2 && netz.zieleArt.sitz === 34 && netz.zieleArt.bett === 7 && netz.zieleArt.brunnen === 1 && netz.zieleArt.feuer === 10 && netz.zieleArt.sache >= 16, JSON.stringify(netz.zieleArt));
 
   // --- Grafikstufen ---------------------------------------------------------------------------------------
   await z(seite, () => window.T.blick(-22, 131, -25, 100, -0.08));
@@ -181,7 +184,7 @@ try {
     return { arten, netze, tags };
   });
   // (Etappe M6: alle Wohnhäuser, Scheune, Stall und Kirche mit Innenraum; nur die offene Schmiede nicht)
-  pruefe('Innenräume: Regalbrett, Kienspanhalter und Kräuter in den Wohnhäusern, je Gebäude ein Netz', innen.arten.regal >= 6 && innen.arten.kienspan >= 6 && innen.arten.kraeuter >= 6 && innen.netze.length === 9 && innen.netze.every((n) => n > 1000), `${JSON.stringify(innen.arten)}; ${innen.netze}`);
+  pruefe('Innenräume: Regalbrett, Kienspanhalter und Kräuter in den Wohnhäusern, je Gebäude ein Netz', innen.arten.regal >= 6 && innen.arten.kienspan >= 6 && innen.arten.kraeuter >= 6 && innen.netze.length === 10 && innen.netze.every((n) => n > 1000), `${JSON.stringify(innen.arten)}; ${innen.netze}`);
   await bilder(3);
   const nacht = await z(seite, () => ({ ...window.T.optik(), aufrufe: window.T.aufrufe() }));
   pruefe('Nachts scheint es aus Türritzen und Rauchlöchern, am Tag nicht', !innen.tags.scheinSichtbar && innen.tags.schein === 0 && nacht.scheinSichtbar && nacht.schein > 0.9, `Tag ${innen.tags.schein}, Nacht ${nacht.schein}`);

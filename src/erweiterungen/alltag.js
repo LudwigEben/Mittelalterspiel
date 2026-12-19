@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WOHNUNG, HAUS, ORTE, NETZ, PLAENE, WO, SCHLAF } from '../daten/alltag.js';
+import { PLAETZE as KIRCHE_PLAETZE } from '../daten/kirche.js';
 import { LEUTE } from '../daten/auftraege.js';
 import { hyp } from '../kern/mathe.js';
 import { werkzeugLage } from '../figur/gelenke.js';
@@ -148,7 +149,7 @@ export default {
     const kirche = geb('kapelle');
     function planArt(P) {
       // (Andacht; springt die Uhr zurück, etwa im Testmenü, verfällt sie)
-      if (P.kirche > stunden() + C.kirche.dauer * 1.5) P.kirche = -1;
+      if (P.kirche > stunden() + (P.kircheDauer || C.kirche.dauer) * 1.5) P.kirche = -1;
       if (P.kirche > stunden()) return 'kirche';
       if (P.herde) return 'herde';
       const u = uhr(), plan = P.plan;
@@ -185,6 +186,15 @@ export default {
         const zweiter = leute.some((Q) => Q !== P && Q.haus === P.haus && Q.art === 'bett' && Q.bettSeite === -1);
         P.bettSeite = zweiter ? 1 : -1;
         return { art: 'bett', bett, x: a.x, z: a.z, haus: P.haus, oben };
+      }
+      // Mega-Auftrag N3: Plätze des Pfarrers in der Kirche (Gebet kniend vor dem Altar, Glockenseil, Truhe, Altar)
+      if (art === 'gebet' || art === 'ankleiden' || art === 'auskleiden' || art === 'messe') {
+        const q = KIRCHE_PLAETZE[art === 'gebet' ? 'gebet' : art === 'messe' ? 'messe' : 'truhe'], p = D.welt(kirche, q[0], q[1]);
+        return { art: 'stand', x: p.x, z: p.z, gier: q[2] + kirche.dreh, haus: kirche, kniet: art === 'gebet' };
+      }
+      if (art === 'laeuten') {
+        const S = kirche.seil;
+        return { art: 'stand', x: S.stand.x, z: S.stand.z, gier: S.gier, haus: kirche };
       }
       if (art === 'kirche') {
         for (const s of D.sitze.values()) if (s.id && s.id.startsWith('kirche-bank') && sitzFrei(s, P)) return { art: 'sitz', s, pose: 'sitzt' };
@@ -240,7 +250,7 @@ export default {
         if (b.eimer) b.eimer.visible = true;
         if (b.werkzeug) b.werkzeug.visible = true;
       } else {
-        b.zielGier = p.gier ?? b.gier; b.pose = p.arbeit ? 'arbeitet' : null; b.arbeit = p.arbeit || null;
+        b.zielGier = p.gier ?? b.gier; b.pose = p.arbeit ? 'arbeitet' : p.kniet ? 'kniet' : null; b.arbeit = p.arbeit || null;
         werkzeug(P, p.arbeit === 'ruehren' || p.arbeit === 'weben' ? null : p.arbeit);
       }
       K.ereignisse.melde('alltag', { art: 'da', wer: P.id, was: P.art });
@@ -362,7 +372,10 @@ export default {
       let n = 0;
       for (const P of leute) {
         if (P.art === 'bett' || P.herde || hyp(P.b.pos.x - kx, P.b.pos.z - kz) > C.kirche.weite) continue;
-        P.kirche = stunden() + C.kirche.dauer * (0.85 + 0.3 * ((nr++ * 0.37) % 1)); n++;
+        // (Mega-Auftrag N3: Läutet der Pfarrer zur Messe, bleiben die Leute bis zu ihrem Ende: d.dauer)
+        if (P.id === 'pfarrer') continue;
+        P.kircheDauer = d.dauer ?? C.kirche.dauer;
+        P.kirche = stunden() + P.kircheDauer * (d.dauer ? 1 : 0.85 + 0.3 * ((nr++ * 0.37) % 1)); n++;
       }
       K.ereignisse.melde('alltag', { art: 'andacht', zahl: n });
     });
@@ -400,6 +413,8 @@ export default {
     return {
       leute, nach, woIst, weg, planArt, platz, feuerSoll, dorfFeuer, frei, herdenBedarf,
       get erlaubt() { return erlaubt; },
+      // (Mega-Auftrag N3: Tagesplan abgeschaltet, etwa in Tests mit den festen Abläufen der Stufe 4a)
+      get aus() { return aus; },
       get netz() { if (!netz) baueNetz(); return netz; },
       get brennt() { return brennt; },
       schritt,

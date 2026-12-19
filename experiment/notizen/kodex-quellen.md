@@ -156,3 +156,14 @@ Niederwald“ (beide in M9 zuerst „gesichert“), „Ein Tag im Weiler“, „
 | axt | Beile im mittelalterlichen Werkzeugkasten neben Sägen, Hobeln, Dechseln und Bohrern | Universitätsbibliothek Heidelberg, Propylaeum: `https://books.ub.uni-heidelberg.de/propylaeum/catalog/view/492/751/85875` (Trefferauszug, 18.12.2026) | ungeprüft (Seite nicht geöffnet) |
 | axt | Beile als Werkzeug, Waffe und Hoheitssymbol | res montanarum (Trefferauszug): `https://opac.geologie.ac.at/ais312/dokumente/res-montanarum-Band-60_63_69.pdf` (18.12.2026) | ungeprüft (Seite nicht geöffnet) |
 | axt | Sträucher fällen statt Bäume | – | Spielregel (Abweichung im Kodex) |
+
+## Mega-Auftrag N3: Dorfkirche, Pfarrer, Messgewänder
+
+Fundstellen und Status je Gegenstand: `experiment/notizen/kirche-recherche.md` (Websuche 19.12.2026, nur Trefferauszüge).
+
+| Eintrag | Angabe im Kodex | Fundstelle | Stand |
+| --- | --- | --- | --- |
+| dorfkirche | Wandmalerei in Apsis, Chor und Langhaus; Reliquien im Altar (Sepulcrum); Weihekreuze | Dissertation zur Dorfkirche (Inhaltsverzeichnis): `https://macau.uni-kiel.de/servlets/MCRFileNodeServlet/dissertation_derivate_00003690//Dissertation_Brugmann.pdf`; Sepulcrum: `https://cistopedia.org/fileadmin/user_upload/lexicon/S/Sepulcrum/Definition-Sepulcrum-1.pdf` | Gattung belegt (Trefferauszug), Bildprogramm erfunden; Nische, Schranke, Leuchter, Becken, Wachsgaben ungeprüft |
+| pfarrer | Person erfunden; Rolle eines Dorfpfarrers (Zehnt, Pfarracker, Einsetzung durch den Grundherrn) | keine Fundstelle in dieser Suche | erfunden (Person), Rolle allgemein bekannt, Einzelheiten ungeprüft |
+| messgewaender | Albe, Amikt, Zingulum, Stola, Manipel, Kasel; Glockenkasel | Merkblatt Paramente (Kanton Aargau): `https://www.ag.ch/media/kanton-aargau/bks/kultur/denkmalpflege/bksdp-merkblatt-paramente1-babs.pdf`; Willigiskasel: `https://rlp.museum-digital.de/pdf/object/221.pdf?lang=en`; Manipel: `https://digital.ub.uni-paderborn.de/download/pdf/7338722.pdf` | Bestand belegt (Trefferauszug), Schnitt Rekonstruktion |
+| messgewaender | Farben Weiß, Rot, Schwarz, Grün nach dem Kirchenjahr (Innozenz III., um 1195–1198) | `https://www.newadvent.org/cathen/04134a.htm`, `https://www.liturgicalartsjournal.com/2024/05/a-brief-history-of-liturgical-colours.html` | für Rom belegt, für ein Dorf im Reich ungeprüft |

@@ -44,12 +44,13 @@ function mischeIn(ziel, h, w) {
 
 export function erzeugeBewegung() {
   const B = CONFIG.bewohner, KG = {}, RG = {}, BG = {}, ZIEL = new THREE.Vector3(), hilf = new THREE.Vector3();
-  const teile = { stehen: haltung(), gehen: haltung(), arbeit: haltung(), sitzen: haltung(), aus: haltung() };
+  const teile = { stehen: haltung(), gehen: haltung(), arbeit: haltung(), sitzen: haltung(), knien: haltung(), aus: haltung() };
 
   // Gangart der Person aus Alter, Statur und Geschlecht
   function gangart(b) {
     if (b.gangart) return b.gangart;
-    const p = PERSONEN[b.id] || {}, A = GANGART.alter[p.alter || 'mittel'], S = GANGART.statur[p.statur || 'mittel'], F = b.daten.frau ? GANGART.frau : { schritt: 1, arm: 1 };
+    // (Mega-Auftrag N3: im knöchellangen Gewand, wie der Pfarrer, mit den kürzeren Schritten des langen Kleids)
+    const p = PERSONEN[b.id] || {}, A = GANGART.alter[p.alter || 'mittel'], S = GANGART.statur[p.statur || 'mittel'], F = b.daten.frau ? GANGART.frau : b.daten.lang ? { schritt: GANGART.frau.schritt, arm: 1 } : { schritt: 1, arm: 1 };
     b.gangart = { schritt: A.schritt * S.schritt * F.schritt, arm: A.arm * F.arm, neigung: A.neigung, takt: A.takt, nick: A.nick, abspreizen: S.abspreizen + (F.abspreizen || 0), alt: p.alter === 'alt' };
     return b.gangart;
   }
@@ -117,9 +118,19 @@ export function erzeugeBewegung() {
     }
   }
 
+  // Knien (Mega-Auftrag N3, Gebet): auf beiden Knien, Oberschenkel fast lotrecht, Unterschenkel liegen nach hinten; das
+  // Becken sinkt um die Länge des Unterschenkels; die Hände sind vor der Brust gefaltet, der Kopf geneigt
+  function knien(h, b, t) {
+    const R = RUHE.kniet;
+    h.hub = R.hub; h.huefte[0] = h.huefte[1] = R.huefte; h.knie[0] = h.knie[1] = R.knie;
+    h.ober[0] = R.ober + R.atmen * Math.sin(t * 0.9 + b.nr);
+    for (let k = 0; k < 3; k++) { h.r[k] = R.arm[k]; h.l[k] = R.arm[k]; }
+    h.kopf = R.kopf; h.rock = 0;
+  }
+
   // Zustand je Bewohner: Gewichte der Teile (weich), Werte der Gelenke
   function zustand(b) {
-    if (!b.bw) b.bw = { w: { gehen: 0, arbeit: 0, sitzen: 0 }, art: null, artAlt: null, u: 0, t: Math.random() * 10, zeigt: 0, ruhe: 0, liegt: 0 };
+    if (!b.bw) b.bw = { w: { gehen: 0, arbeit: 0, sitzen: 0, knien: 0 }, art: null, artAlt: null, u: 0, t: Math.random() * 10, zeigt: 0, ruhe: 0, liegt: 0 };
     return b.bw;
   }
 
@@ -133,10 +144,11 @@ export function erzeugeBewegung() {
     W.gehen += ((lage.geht ? 1 : 0) - W.gehen) * (1 - Math.exp(-dt * 7));
     W.arbeit += ((art && !lage.geht && !lage.sitzt ? 1 : 0) - W.arbeit) * rate;
     W.sitzen += ((lage.sitzt ? 1 : 0) - W.sitzen) * (1 - Math.exp(-dt * 6));
+    W.knien += ((lage.kniet ? 1 : 0) - W.knien) * (1 - Math.exp(-dt * 3.5));
     z.zeigt += ((lage.zeigt ? 1 : 0) - z.zeigt) * rate;
 
     const T = teile, aus = T.aus;
-    for (const h of [T.stehen, T.gehen, T.arbeit, T.sitzen, aus]) Object.assign(h, haltung());
+    for (const h of [T.stehen, T.gehen, T.arbeit, T.sitzen, T.knien, aus]) Object.assign(h, haltung());
     stehen(T.stehen, b, z.t, g);
     if (W.gehen > 0.001) gehen(T.gehen, b, lage.phase, g, lage.traegt);
     const A = ARBEITEN[z.art || z.artAlt];
@@ -146,9 +158,10 @@ export function erzeugeBewegung() {
       arbeit(T.arbeit, A, z.u);
     }
     if (W.sitzen > 0.001) sitzen(T.sitzen, b, z.t, lage.isst);
-    // Mischen: Sitzen und Gehen vor der Arbeit, der Rest ist Stehen
-    const ws = W.sitzen, wg = W.gehen * (1 - ws), wa = W.arbeit * (1 - ws) * (1 - wg), wst = Math.max(0, 1 - ws - wg - wa);
-    mischeIn(aus, T.stehen, wst); mischeIn(aus, T.gehen, wg); mischeIn(aus, T.arbeit, wa); mischeIn(aus, T.sitzen, ws);
+    if (W.knien > 0.001) knien(T.knien, b, z.t);
+    // Mischen: Sitzen und Gehen vor der Arbeit, der Rest ist Stehen; Knien wie Sitzen
+    const wk = W.knien * (1 - W.sitzen), ws = W.sitzen, wg = W.gehen * (1 - ws - wk), wa = W.arbeit * (1 - ws - wk) * (1 - wg), wst = Math.max(0, 1 - ws - wk - wg - wa);
+    mischeIn(aus, T.stehen, wst); mischeIn(aus, T.gehen, wg); mischeIn(aus, T.arbeit, wa); mischeIn(aus, T.sitzen, ws); mischeIn(aus, T.knien, wk);
     // Mit dem Eimer in der Hand auch im Stehen: Arm gestreckt, Rumpf ein wenig zur anderen Seite
     if (lage.traegt && !lage.sitzt && wa < 0.5) {
       const k = (1 - wg) * (1 - wa * 2);

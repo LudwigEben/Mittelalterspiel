@@ -293,9 +293,10 @@ export function erzeugeBodenMaterial(medien, C, o, teiche = []) {
         float bNass = max(bNassL, smoothstep(-0.75, -0.25, bTiefe));
         // (Etappe M5: Schmelzwasser, wo um ein Feuer der Schnee weggetaut ist)
         if (uSchnee > 0.001) bNass = max(bNass, schmelzeBei(bXZ) * min(1.0, uSchnee * 2.0) * 0.8);
-        bFarbe *= 1.0 - bNass * (${f(C.nassDunkel[0])} + ${f(C.nassDunkel[1] - C.nassDunkel[0])} * (1.0 - bGruen));
+        // (Grund unter Wasser wie vor N2.6: Die stärkere Abdunklung und das Braun gelten für Wege und Erde an Land)
+        bFarbe *= 1.0 - bNass * mix(${f(C.nassDunkel[0])} + ${f(C.nassDunkel[1] - C.nassDunkel[0])} * (1.0 - bGruen), ${f(C.bettDunkel[0])} + ${f(C.bettDunkel[1] - C.bettDunkel[0])} * (1.0 - bGruen), aBett);
         // (Mega-Auftrag N2.6: nasse Erde wird auch brauner)
-        bFarbe *= mix(vec3(1.0), vec3(${C.nassBraun.map(f).join(', ')}), bNass * (1.0 - bGruen));
+        bFarbe *= mix(vec3(1.0), vec3(${C.nassBraun.map(f).join(', ')}), bNass * (1.0 - bGruen) * (1.0 - aBett));
         // Tiefe: im Teich trüber und bräunlicher als im klaren Bach
         bFarbe = mix(bFarbe, mix(vec3(0.035, 0.06, 0.05), vec3(${C.teichTiefe.map(f).join(', ')}), bTeich), smoothstep(0.15, 2.2, bTiefe) * mix(0.75, ${f(C.teichTrueb)}, bTeich));
         // Pfützen (Mega-Auftrag N2): wo das Pfützenfeld des Geländes (Mulden, ebener fester Boden, Flecken) über der Schwelle

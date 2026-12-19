@@ -3,6 +3,8 @@
 // Schnee deckt, Austrieb, Obergrenzen, Rascheln, Bildserie über ein Jahr).
 // N2 Regen, Pfützen, Matsch und Ton (Nässe im Lauf von Regen und Trocknen, Weg, Mulde, Kuppe; Matsch und Farbe des Wegs;
 // Pfützenfläche; Tempo und Spuren nach Nässe; Schmatzen, Platschen, Klatschen; Innenraum; Traufe; Stufen; Bildreihe).
+// N3 Dorfkirche und Pfarrer (Kopffreiheit, Raum, Pfarrer aus Daten, Gewandwechsel ohne Sprung, Durchdringung je Haltung,
+// Messe mit Ablauf, Abbruch und regulärem Ende, Gespräch mit Segen, Aufträge, Kodex).
 // Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4186 node tests/x-umwelt.mjs   (einzelne Teile: TEIL=N1)
 import { starteServer, oeffne } from './hilfe.mjs';
 import { EINTRAEGE } from '../src/daten/kodex.js';
@@ -425,6 +427,246 @@ try {
   const ordner2 = `${process.env.BILDER_ROH || (await import('node:os')).tmpdir() + '/mega-n2'}/`;
   fs2.mkdirSync(ordner2, { recursive: true });
   bilder2.forEach(([n, u], i) => fs2.writeFileSync(`${ordner2}regen-${i}-${n}.jpg`, Buffer.from(u.split(',')[1], 'base64')));
+  }
+  // =============================================================== N3 Dorfkirche und Pfarrer
+  if (teil('N3')) {
+  console.log('\n— N3 Dorfkirche und Pfarrer —');
+  const fs3 = await import('node:fs');
+  const { messeSchichtenImBrowser } = await import('./schichten.mjs');
+  const { messeKopffreiheitImBrowser } = await import('./kopffreiheit.mjs');
+  const { AUFTRAEGE } = await import('../src/daten/auftraege.js');
+  const r3 = await oeffne({ breite: 900, hoehe: 900, ausstattung: 'standard' });
+  const s3 = r3.seite;
+  await s3.click('#s-neu'); await s3.click('#b-start');
+  await s3.waitForFunction(() => window.__spiel.spiel.laeuft, null, { timeout: 60000 });
+  await s3.evaluate(`window.__messe = ${messeSchichtenImBrowser.toString()}; window.__kopf = ${messeKopffreiheitImBrowser.toString()};`);
+  await z(s3, () => { const s = window.__spiel; s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.qualitaet.setzeModus('mittel'); s.tageslauf.setzeStunden(11); s.wetter.halteFest('sonne'); });
+  // Hilfen im Browser: Pfarrer an einen Platz stellen, Kamera davor, Bilder der Personen, Haltungen
+  const hilfe3 = `({
+    s: () => window.__spiel, fb: () => window.__spiel.erweiterungen.figurbau, E: () => window.__spiel.erweiterungen.dorfkirche,
+    b: () => window.__spiel.bewohner.liste.find((q) => q.id === 'pfarrer'),
+    zu: () => window.__spiel.erweiterungen.figurbau.personen.find((q) => q.m.daten.id === 'pfarrer'),
+    // Pfarrer still an einen Punkt (Welt) stellen, Blick gier; Spielfigur und Kamera d Meter davor
+    stelle(x, zz, gier, d = 3.2) {
+      const S = this.s(), b = this.b();
+      b.art = 'steht'; b.heim = { x, z: zz, gier }; b.pos.set(x, S.bewohner.boden(x, zz), zz); b.gier = b.zielGier = gier; b.fuehrung = null; b.geste = null; b.pose = null;
+      const fx = x + Math.sin(gier) * (d + 0.6), fz = zz + Math.cos(gier) * (d + 0.6);
+      S.setzeFigur(fx, fz, gier + Math.PI, S.bewohner.boden(fx, fz) + 0.05);
+      this.kamera(d);
+    },
+    kamera(d = 3.2, h = 1.6) { const S = this.s(), b = this.b(), g = b.gier; S.kam.kamera.position.set(b.pos.x + Math.sin(g) * d, b.pos.y + h, b.pos.z + Math.cos(g) * d); S.kam.kamera.lookAt(b.pos.x, b.pos.y + 1, b.pos.z); S.kam.kamera.updateMatrixWorld(true); },
+    bilder(n, dt = 1 / 30, sim = true, jeBild = null) { const S = this.s(), fb = this.fb(), b = this.b(); for (let i = 0; i < n; i++) { if (sim) S.simuliere(dt, {}, null, dt); if (b.art === 'geht') { this.kamera(3.0); S.setzeFigur(S.kam.kamera.position.x, S.kam.kamera.position.z, b.gier + Math.PI); } else this.kamera(3.0); fb.bild(dt, { aktiv: true }); if (jeBild) jeBild(i); } },
+    haltung(name) { const b = this.b(), H = this.E().haltungen[name], st = this.E().haltungen.stehen; b.geste = (bb, m) => { const h = H || st; m.arme[0].rotation.set(h.r[0], 0, -h.r[1]); m.arme[1].rotation.set(h.l[0], 0, h.l[1]); m.ellbogen[0].rotation.set(-h.r[2], 0, 0); m.ellbogen[1].rotation.set(-h.l[2], 0, 0); m.ober.rotation.x = h.ober || 0; return true; }; },
+    knien(an) { const b = this.b(); b.fuehrung = an ? (bb) => { bb.pose = 'kniet'; bb.tempo = 0; bb.zielGier = bb.heim.gier; return true; } : null; },
+    gehen(an, l = 6) { const b = this.b(); if (an) { const g = b.gier, p = b.pos; b.art = 'geht'; b.weg = [{ x: p.x, z: p.z }, { x: p.x + Math.sin(g) * l, z: p.z + Math.cos(g) * l }]; b.wegNr = 1; b.wegRichtung = 1; b.zustand = 'geht'; b.uhr = 0; } else b.art = 'steht'; },
+    // Gewand des Gewands der vollen Figur: Ecken tiefer als 5 mm in Bein oder Arm (wie Prüfung 9.5 des Teils R)
+    gewandTief() {
+      const S = this.s(), z = this.zu(); if (!z || !z.nah) return null;
+      const F = z.nah.F, V = S.f.pos.constructor, R = F.masse.radien, Hg = F.masse.groesse;
+      F.wurzel.updateMatrixWorld(true); F.beinGruppe.updateMatrixWorld(true);
+      // (das Gewand ist die Röhre am Anfang des Netzes „brust“; mit Überkleid ist F.rock dessen Netz)
+      const brust = F.rumpf.getObjectByName('brust'), pos = brust.geometry.attributes.position, n = brust.userData.rock.anzahl, e = F.stoff.eintraege.find((q) => q.netz === brust), u = e && e.u;
+      const sst = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
+      const shader = (x, y, zz) => {
+        if (!u || (u.uStoffB && u.uStoffB.value > 0)) return [x, y, zz];
+        const P = u.uStoffP.value, Q = u.uStoffQ.value, Hh = u.uStoffH.value, K = u.uStoffK.value, A = u.uStoffA.value, tief = 1 - sst(P.z, P.y, y);
+        if (tief <= 0) return [x, y, zz];
+        const links = sst(-Q.x, Q.x, x / Math.max(Math.sqrt(x * x + zz * zz), 1e-3)); let dx = 0, dz = 0;
+        for (let i = 0; i < 2; i++) { const hh = Hh[i], kk = K[i], an = A[i]; let bx, bz; if (y >= kk.y) { const t = Math.max(0, Math.min(1, (hh.y - y) / Math.max(hh.y - kk.y, 1e-3))); bx = mix(hh.x, kk.x, t); bz = mix(hh.z, kk.z, t); } else { const t = Math.max(0, Math.min(1, (kk.y - y) / Math.max(kk.y - an.y, 1e-3))); bx = mix(kk.x, an.x, t); bz = mix(kk.z, an.z, t); } const g = i === 0 ? links : 1 - links; dx += (bx - hh.x) * g; dz += (bz - hh.z) * g; }
+        if (P.w > 0.5) dz = Math.min(dz, 0); dx += Q.y * tief * tief;
+        return [x + dx * tief * P.x, y, zz + dz * tief * P.x];
+      };
+      const strecke = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / Math.max(ab.lengthSq(), 1e-9))); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
+      const kaps = [];
+      for (const b of F.beine) { const hp = b.ober.getWorldPosition(new V()), kp = b.unter.getWorldPosition(new V()), ap = b.fuss.getWorldPosition(new V()); kaps.push([hp.clone().lerp(kp, 0.15), kp, R.oberschenkel * 0.85], [kp, ap, R.unterschenkel * 0.85]); }
+      for (const a of F.arme) { const sp = a.schulter.getWorldPosition(new V()), ep = a.ellbogen.getWorldPosition(new V()), hp = a.ellbogen.localToWorld(new V(0, -0.142 * Hg, 0)); kaps.push([sp.clone().lerp(ep, 0.4), ep, R.oberarm * 0.85], [ep, hp, R.unterarm * 0.85]); }
+      let zahl = 0, tief = 0;
+      for (let i = 0; i < n; i++) { const [x, y, zz] = shader(pos.getX(i), pos.getY(i), pos.getZ(i)); const w = brust.localToWorld(new V(x, y, zz)); for (const [A, B, r] of kaps) { const d = strecke(w, A, B); if (d < r - 0.005) { zahl++; tief = Math.max(tief, r - d); break; } } }
+      return { zahl, tief };
+    },
+  })`;
+
+  // ---------------------------------------------------------------- Kopffreiheit und Raum
+  const kf = await z(s3, () => window.__kopf({ grenze: 2.15 }));
+  for (const id of ['kapelle', 'pfarrhaus']) {
+    const k = kf[id] || {};
+    pruefe(`Kopffreiheit ${id}: kleinste freie Höhe über allen begehbaren Punkten über 2,15 m`, k.min > 2.15 && (k.unter || []).length === 0 && k.punkte > (id === 'kapelle' ? 300 : 40), `kleinste ${f2(k.min)} m, ${k.punkte} Punkte, ${(k.unter || []).length} darunter`);
+  }
+  const raum = await z(s3, () => {
+    const s = window.__spiel, g = s.dorf.gebaeude.find((q) => q.id === 'kapelle'), aus = {};
+    // von draußen durch die Tür bis vor den Altar gehen (Tür offen)
+    const tuer = [...s.dorf.objekte.values()].find((o) => o.art === 'tuer' && o.g === g); s.dorf.setzeOffen(tuer.id, 1, true);
+    const a = s.dorf.welt(g, 0, g.t / 2 + 2.5); s.setzeFigur(a.x, a.z, g.dreh + Math.PI); s.kam.zustand.gier = s.f.gier; s.simuliere(0.5);
+    for (let t = 0; t < 14 && !(s.dorf.innen(s.f.pos.x, s.f.pos.z) === g && s.dorf.lokal(g, s.f.pos.x, s.f.pos.z).z < -7.4); t += 0.1) s.simuliere(0.1, { y: 1, tempoMax: 2.2 });
+    const l = s.dorf.lokal(g, s.f.pos.x, s.f.pos.z);
+    aus.drin = s.dorf.innen(s.f.pos.x, s.f.pos.z) === g; aus.lz = +l.z.toFixed(2); aus.lx = +l.x.toFixed(2);
+    aus.ausstattung = g.ausstattung ? g.ausstattung.netze.map((n) => n.name) : [];
+    aus.flammen = !!s.erweiterungen.dorfkirche.flammen;
+    return aus;
+  });
+  pruefe('Raum betretbar: von der Tür durch die Chorschranke bis in den Chor vor den Altar', raum.drin && raum.lz < -7.4, `lokal x ${raum.lx}, z ${raum.lz}`);
+  pruefe('Ausstattung gebaut: Malerei und Ornamentbänder als Netze, Kerzenflammen', raum.ausstattung.includes('kirche-malerei') && raum.ausstattung.includes('kirche-baender') && raum.flammen, raum.ausstattung.join(','));
+
+  // ---------------------------------------------------------------- Pfarrer aus Daten
+  const daten3 = await z(s3, ({ h }) => {
+    const S = window.__spiel, H3 = eval(h), b = H3.b(), m = b.modell, d = S.DORF.bewohner.find((q) => q.id === 'pfarrer'), fb = H3.fb(), E = H3.E();
+    const P = fb.baueTest(m, 'nah', 'mittel'), F = P.F, aus = {};
+    aus.alltag = { teile: F.teile().filter((n) => /tonsur|mantel|kasel|stola|amikt|manipel/.test(n)), gewand: F.person.gewand, kotte: F.kleidung.kotte === d.kleid, ueber: F.kleidung.mantel === d.mantel, finger: F.arme.map((a) => a.hand.glieder), groesse: +F.masse.groesse.toFixed(3) };
+    P.entsorge();
+    E.setzeTracht('messe', 'gruen');
+    const Q = fb.baueTest(m, 'nah', 'mittel'), G = Q.F;
+    aus.messe = { teile: G.teile().filter((n) => /tonsur|ueberrock|kasel|stola|amikt|manipel/.test(n)), mantelAlltag: !!G.kleidung.mantel, albe: G.person.albe, ring: !!(G.mantel && G.mantel.userData.tuch.ring), karte: !!(G.mantel && G.mantel.material.map), farbe: G.mantel && G.mantel.material.userData.mittelFarbe };
+    Q.entsorge();
+    E.setzeTracht('alltag');
+    aus.immer = !!d.immer; aus.rolle = m.person.person.rolle;
+    return aus;
+  }, { h: hilfe3 });
+  pruefe('Pfarrer entsteht aus Daten: Alltag mit Tonsur, langer Kotte und Mantel als Überkleid in den Farben der Daten, Hände mit Fingern', daten3.alltag.teile.includes('tonsur') && daten3.alltag.teile.includes('mantel') && !daten3.alltag.teile.includes('kasel') && daten3.alltag.gewand === 'lang' && daten3.alltag.kotte && daten3.alltag.ueber && daten3.alltag.finger.every((q) => q.finger === 12 && q.daumen >= 2) && daten3.rolle === 'pfarrer', JSON.stringify(daten3.alltag));
+  pruefe('Messgewand aus Daten: Albe, Amikt, Stola, Manipel, Kasel (geschlossener Ring, Stickerei als Textur, Farbe des Kirchenjahrs)', ['kasel', 'stola', 'amikt', 'manipel', 'tonsur'].every((n) => daten3.messe.teile.includes(n)) && daten3.messe.albe && !daten3.messe.mantelAlltag && daten3.messe.ring && daten3.messe.karte && daten3.messe.farbe === 0x2f6b3a, JSON.stringify(daten3.messe));
+
+  // ---------------------------------------------------------------- Gewandwechsel ohne Sprung
+  const wechsel3 = await z(s3, ({ h }) => {
+    const S = window.__spiel, H3 = eval(h), b = H3.b(), E = H3.E(), D = S.DORF.mitte;
+    H3.stelle(D.x + 2, D.z + 14, Math.PI / 2, 3.0);
+    H3.bilder(30);
+    const z0 = H3.zu(), aus = { vorher: z0.zeigt, laeufe: [] };
+    for (const [art, farbe] of [['messe', 'rot'], ['alltag', null]]) {
+      E.setzeTracht(art, farbe);
+      const lauf = { bilder: 0, schlimmT: 0, posMax: 0, blendeOk: true, sichtbarOk: true, sprungB: 0 };
+      let tAlt = 0, p0 = b.pos.clone();
+      for (let i = 0; i < 40; i++) {
+        H3.bilder(1);
+        const zz = H3.zu(), w = zz.gw;
+        lauf.sprungB = Math.max(lauf.sprungB, b.pos.distanceTo(p0)); p0 = b.pos.clone();
+        if (!w) { if (lauf.bilder) break; continue; }
+        lauf.bilder++;
+        lauf.schlimmT = Math.max(lauf.schlimmT, w.t - tAlt); tAlt = w.t;
+        const neu = zz[w.art], alt = w.alt;
+        lauf.blendeOk = lauf.blendeOk && Math.abs(neu.blende.value.x - alt.blende.value.x) < 1e-6 && neu.blende.value.y === 1 && alt.blende.value.y === -1;
+        lauf.sichtbarOk = lauf.sichtbarOk && neu.gruppe.visible && alt.gruppe.visible;
+        lauf.posMax = Math.max(lauf.posMax, neu.F.wurzel.position.distanceTo(alt.F.wurzel.position), neu.F.rumpf.position.distanceTo(alt.F.rumpf.position));
+      }
+      lauf.danach = H3.zu().nah ? H3.zu().nah.F.teile().includes('kasel') : null;
+      aus.laeufe.push(lauf);
+    }
+    return aus;
+  }, { h: hilfe3 });
+  for (const [i, l] of wechsel3.laeufe.entries()) {
+    pruefe(`Gewandwechsel ${i ? 'Messe → Alltag' : 'Alltag → Messe'} ohne Sprung: weiche Überblendung über mehrere Bilder, beide Gestalten in gleicher Haltung und Lage, Muster ergänzen sich`, wechsel3.vorher === 'nah' && l.bilder >= 8 && l.schlimmT <= 0.12 && l.blendeOk && l.sichtbarOk && l.posMax < 0.001 && l.sprungB < 0.05 && l.danach === (i === 0), `${l.bilder} Bilder, größter Schritt ${f2(l.schlimmT)}, Lage ${f2(l.posMax)} m, Bewegung ${f2(l.sprungB)} m, Muster ${l.blendeOk}, beide sichtbar ${l.sichtbarOk}, Kasel danach ${l.danach}, vorher ${wechsel3.vorher}`);
+  }
+
+  // ---------------------------------------------------------------- Durchdringung je Haltung
+  const durch3 = await z(s3, ({ h }) => {
+    const S = window.__spiel, H3 = eval(h), E = H3.E(), D = S.DORF.mitte, aus = {};
+    const probe = (name, vor, n = 12) => {
+      vor(); H3.bilder(45);
+      const w = { zahl: 0, min: 9, tiefZahl: 0, tief: 0, gemessen: 0, je: {} };
+      for (let k = 0; k < n; k++) {
+        H3.bilder(3);
+        const zz = H3.zu(); if (!zz || zz.zeigt !== 'nah' || !zz.nah || !zz.tuch) continue;
+        const m = window.__messe({ grenze: 0.01, figur: zz.nah.F, liste: 1 }), g = H3.gewandTief();
+        w.gemessen++; w.zahl = Math.max(w.zahl, m.zahl); w.min = Math.min(w.min, m.min ?? 9); if (g) { w.tiefZahl = Math.max(w.tiefZahl, g.zahl); w.tief = Math.max(w.tief, g.tief); }
+        if (m.liste.length && !w.beispiel) w.beispiel = m.liste[0];
+        for (const [q, v] of Object.entries(m.je)) w.je[q] = Math.max(w.je[q] || 0, v);
+      }
+      aus[name] = w;
+    };
+    const platz = () => H3.stelle(D.x + 2, D.z + 14, Math.PI / 2, 3.0);
+    for (const tracht of ['alltag', 'messe']) {
+      E.setzeTracht(tracht, tracht === 'messe' ? 'weiss' : null); platz(); H3.bilder(20);
+      probe(`${tracht}: Stehen`, () => { platz(); H3.haltung('stehen'); });
+      // (Gehen auf der freien Gasse in der Dorfmitte, 30 m geradeaus nach Norden, ohne Hindernis und Umkehr)
+      probe(`${tracht}: Gehen`, () => { H3.stelle(D.x + 0.5, D.z + 8, Math.PI, 3.0); H3.gehen(true, 30); });
+      H3.gehen(false);
+      if (tracht === 'alltag') probe('alltag: Knien', () => { platz(); H3.b().geste = null; H3.knien(true); });
+      H3.knien(false);
+      if (tracht === 'messe') { probe('messe: Arme gehoben (Gebet)', () => { platz(); H3.haltung('gebet'); }); probe('messe: Arme hoch (Wandlung)', () => { platz(); H3.haltung('wandlung'); }); probe('messe: Weihrauch', () => { platz(); H3.haltung('weihrauch'); }); }
+      H3.b().geste = null;
+    }
+    E.setzeTracht('alltag');
+    return aus;
+  }, { h: hilfe3 });
+  for (const [name, w] of Object.entries(durch3)) pruefe(`Durchdringung ${name}: keine Ecke von Kasel oder Überkleid näher als 1 cm an dem, was darunter liegt; Gewand höchstens 5 mm in Bein oder Arm`, w.gemessen >= 6 && w.zahl === 0 && w.tiefZahl === 0, `${w.gemessen} Bilder; ${w.zahl} Ecken unter 1 cm, kleinster Abstand ${f2(w.min)} m${w.zahl ? ' ' + JSON.stringify(w.je) + ' ' + JSON.stringify(w.beispiel) : ''}; Gewand: ${w.tiefZahl} Ecken, ${(w.tief * 1000).toFixed(1)} mm`);
+  pruefe('Keine Konsolenfehler (N3, Gestalt)', r3.fehler.length === 0, r3.fehler.slice(0, 3).join(' | '));
+  await r3.browser.close();
+
+  // ---------------------------------------------------------------- Messe mit Tagesplan: Ablauf und Abbruch
+  const r4 = await oeffne({ breite: 900, hoehe: 900, ausstattung: 'standard', alltag: true });
+  const s4 = r4.seite;
+  await s4.click('#s-neu'); await s4.click('#b-start');
+  await s4.waitForFunction(() => window.__spiel.spiel.laeuft, null, { timeout: 60000 });
+  const messe3 = await z(s4, () => {
+    const s = window.__spiel, g = s.dorf.gebaeude.find((q) => q.id === 'kapelle'), E = s.erweiterungen.dorfkirche, al = s.erweiterungen.alltag, Q = al.nach.pfarrer, b = Q.b, aus = {};
+    s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.wetter.halteFest('sonne');
+    const p = s.dorf.welt(g, 0.8, -4.0); s.setzeFigur(p.x, p.z, g.dreh + Math.PI, g.y0 + 0.05);
+    s.kam.kamera.position.set(p.x, g.y0 + 1.7, p.z);
+    // Tag 1 ist ein Sonntag: Läuten ruft die Gemeinde
+    s.tageslauf.setzeStunden(8.38); s.simuliere(0.3);
+    const kirche0 = al.leute.filter((P) => P.art === 'kirche').length;
+    for (let i = 0; i < 1200 && !(Q.art === 'laeuten' && Q.modus === 'da' && E.zustand.laeutet > 0); i++) s.simuliere(0.1);
+    s.simuliere(1);
+    aus.gemeinde = { kalender: E.kalender(), laeutet: E.zustand.laeutet, gemeinde: E.zustand.gemeinde, kirche: al.leute.filter((P) => P.art === 'kirche').length - kirche0 };
+    // in die Messe (Ankleiden, dann am Altar)
+    s.tageslauf.setzeStunden(8.69); s.simuliere(0.2);
+    const ph = new Set(), stamm = { wolken: 0, fass: false, hostie: false, drehung: 0, kerzen: false, licht: false };
+    const gier0 = () => Q.platz && Q.platz.gier;
+    let gA = null;
+    for (let i = 0; i < 1400; i++) {
+      s.simuliere(0.05);
+      if (i % 3 === 0) E.bild(0.15);
+      const z0 = E.zustand.phase; if (z0) ph.add(z0);
+      if (z0 === 'weihrauch') { stamm.fass = stamm.fass || E.fass.visible; stamm.wolken = Math.max(stamm.wolken, E.zustand.wolken); }
+      if (z0 === 'wandlung') stamm.hostie = stamm.hostie || E.hostie.visible;
+      if (z0 === 'verneigung' && gA === null) gA = gier0();
+      if (z0 === 'segen' && gA !== null) stamm.drehung = Math.max(stamm.drehung, Math.abs(Math.atan2(Math.sin(gier0() - gA), Math.cos(gier0() - gA))));
+      stamm.kerzen = stamm.kerzen || E.zustand.kerzen; stamm.licht = stamm.licht || !E.lichter.altar.aus;
+      if (ph.has('segen') && z0 === 'gebet') break;
+    }
+    aus.ablauf = { phasen: E.zustand.phasen.slice(), ...stamm, tracht: E.zustand.tracht, farbe: E.zustand.farbe, wechsel: E.zustand.wechsel };
+    // Abbruch mitten in der Messe: Sprung der Uhr
+    const ab0 = E.zustand.abbrueche, gSoll = gA;
+    s.tageslauf.setzeStunden(12.2); for (let i = 0; i < 40; i++) s.simuliere(0.05);
+    aus.abbruch = { abbrueche: E.zustand.abbrueche - ab0, lauf: !!E.lauf, phase: E.zustand.phase, fass: E.fass.visible, hostie: E.hostie.visible, tracht: E.zustand.tracht, geste: !!b.geste, seil: s.erweiterungen.gelaeut.zug, gier: Q.platz && gSoll !== null ? Math.abs(Math.atan2(Math.sin(Q.platz.gier - gSoll), Math.cos(Q.platz.gier - gSoll))) : null, art: Q.art };
+    // reguläres Ende: Auskleiden nach der Messe
+    s.tageslauf.setzeStunden(9.2 + 24); for (let i = 0; i < 400 && !(Q.art === 'messe' && E.zustand.phase); i++) s.simuliere(0.1);
+    const ab1 = E.zustand.abbrueche;
+    s.tageslauf.setzeStunden(9.64 + 24); for (let i = 0; i < 600 && !(Q.art !== 'auskleiden' && Q.art !== 'messe' && E.zustand.tracht === 'alltag'); i++) s.simuliere(0.1);
+    aus.ende = { abbrueche: E.zustand.abbrueche - ab1, tracht: E.zustand.tracht, art: Q.art, geste: !!b.geste };
+    return aus;
+  });
+  pruefe('Sonntag: Der Pfarrer läutet, die Glocke ruft die Gemeinde (Leute kommen in die Kirche)', messe3.gemeinde.kalender.sonntag && messe3.gemeinde.laeutet >= 1 && messe3.gemeinde.gemeinde >= 1 && messe3.gemeinde.kirche >= 3, JSON.stringify(messe3.gemeinde));
+  const soll3 = ['laeuten', 'ankleiden', 'verneigung', 'weihrauch', 'gebet', 'wandlung', 'segen'];
+  pruefe('Messe läuft: Ankleiden, Verneigung, Weihrauch (Rauchfass, Wolken), Gebet mit erhobenen Händen, Wandlung (Hostie), Segen zur Gemeinde gewandt; Kerzen brennen', soll3.slice(1).every((q) => messe3.ablauf.phasen.includes(q)) && messe3.ablauf.fass && messe3.ablauf.wolken >= 3 && messe3.ablauf.hostie && messe3.ablauf.drehung > 2.8 && messe3.ablauf.kerzen && messe3.ablauf.licht && messe3.ablauf.tracht === 'messe', JSON.stringify(messe3.ablauf));
+  pruefe('Messe bricht sauber ab (Sprung der Uhr): Ablauf beendet, Rauchfass und Hostie weg, Gewand Alltag, Haltung frei, Seil oben, Blickrichtung zurück', messe3.abbruch.abbrueche === 1 && !messe3.abbruch.lauf && messe3.abbruch.phase === null && !messe3.abbruch.fass && !messe3.abbruch.hostie && messe3.abbruch.tracht === 'alltag' && !messe3.abbruch.geste && messe3.abbruch.seil === 0, JSON.stringify(messe3.abbruch));
+  pruefe('Messe endet regulär: Auskleiden nach der Messe, kein Abbruch, Gewand Alltag', messe3.ende.abbrueche === 0 && messe3.ende.tracht === 'alltag' && !messe3.ende.geste, JSON.stringify(messe3.ende));
+
+  // ---------------------------------------------------------------- Gespräch: Aufträge, Segen und Rat
+  const gespr3 = await z(s4, () => {
+    const s = window.__spiel, e = s.erweiterungen.auftraege, E = s.erweiterungen.dorfkirche, b = s.bewohner.liste.find((q) => q.id === 'pfarrer'), aus = {};
+    s.tageslauf.setzeStunden(13 + 48); s.simuliere(0.5);
+    for (let k = 0; k < 6 && !(s.interaktion.zustand.kandidat && s.interaktion.zustand.kandidat.id === 'pfarrer'); k++) {
+      const w = k * 1.05 + 0.4, x = b.pos.x + Math.sin(w) * 1.3, zz = b.pos.z + Math.cos(w) * 1.3;
+      if (s.physik.blockiert(x, zz, s.gelaende.hoehe(x, zz), 0.3)) continue;
+      s.setzeFigur(x, zz, Math.atan2(b.pos.x - x, b.pos.z - zz), b.pos.y); s.kam.zustand.gier = s.f.gier;
+      for (let t = 0; t < 3 && !(s.interaktion.zustand.kandidat && s.interaktion.zustand.kandidat.id === 'pfarrer'); t += 0.25) s.simuliere(0.25);
+    }
+    s.aktion('aktion'); for (let t = 0; t < 3 && s.interaktion.aktiv; t += 1 / 60) s.simuliere(1 / 60); s.simuliere(0.1);
+    aus.optionen = e.gespraech.optionen.map((o) => o.text);
+    const n0 = E.zustand.segen, i = e.gespraech.optionen.findIndex((o) => /Segen/.test(o.text));
+    if (i >= 0) { e.waehle(i); s.simuliere(0.2); }
+    aus.segen = E.zustand.segen - n0; aus.satz = s.bewohner.sprech.text;
+    return aus;
+  });
+  pruefe('Gespräch mit dem Pfarrer: Auftrag, Segen und Rat im Auswahlfeld; der Segen wird gesprochen und gegeben', gespr3.optionen.includes('Kann ich helfen?') && gespr3.optionen.includes('Gebt Ihr mir Euren Segen?') && gespr3.optionen.includes('Habt Ihr einen Rat für mich?') && gespr3.segen === 1 && /Segen|segne|Gott/.test(gespr3.satz), `${gespr3.optionen.join(' | ')}; Satz: ${gespr3.satz}`);
+  const auf3 = AUFTRAEGE.filter((a) => a.geber === 'pfarrer').map((a) => ({ id: a.id, wege: (a.hilfen || []).length + 1 + a.schritte.reduce((n, q) => n + Math.max(0, ((q.wahl || []).length) - 1), 0) }));
+  pruefe('Ein bis zwei Aufträge des Pfarrers in Daten, je mit mehreren Lösungswegen', auf3.length >= 1 && auf3.length <= 2 && auf3.every((a) => a.wege >= 2), JSON.stringify(auf3));
+  pruefe('Keine Konsolenfehler (N3, Messe)', r4.fehler.length === 0, r4.fehler.slice(0, 3).join(' | '));
+  await r4.browser.close();
+  // Kodex
+  const ids3 = ['dorfkirche', 'pfarrer', 'messgewaender'], st3 = ['gesichert', 'umstritten', 'rekonstruktion', 'erfunden', 'ungeprueft'];
+  const ko3 = ids3.map((id) => EINTRAEGE.find((e) => e.id === id)).filter(Boolean);
+  pruefe('Kodex: Einträge „Dorfkirche“, „Pfarrer“, „Messgewänder“ mit Quellenstatus, je höchstens 60 Wörter', ko3.length === 3 && ko3.every((e) => st3.includes(e.status) && `${e.text} ${e.abweichung || ''}`.trim().split(/\s+/).length <= 60), ko3.map((e) => `${e.id}:${e.status}`).join(', '));
+  void fs3;
   }
 } catch (f) {
   abbruch = f;

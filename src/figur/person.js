@@ -28,6 +28,8 @@ function hashe(text, k) {
 
 // d: Angaben wie in DORF.bewohner (frau, kind, alt, rolle, kleid, haar, haarfarbe, haut, kopf, kapuze, rise, bart, schurz,
 // schuerze, aermel, massstab, groesse, statur, gesicht); Alter und Statur auch aus PERSONEN (src/daten/bewegungen.js).
+// Mega-Auftrag N3 (Pfarrer): lang (knöchellanges Gewand), tonsur, ueberkleid (Farbe), ueberSaum (Länge als Anteil der
+// Größe), und für die Messe albe, amikt, stola, manipel (Farben), kasel ({ farbe, gold, akzent }), borte (Farbe der Borten).
 // Liefert { merkmale, kleidung, person } für erzeugeFigur.
 export function personAusDaten(d, id = '') {
   const kennung = String(id || d.id || `${d.rolle || ''}-${d.kleid || 0}-${d.haar || 0}`);
@@ -51,12 +53,14 @@ export function personAusDaten(d, id = '') {
     gesicht: d.gesicht && GESICHTER[d.gesicht] ? d.gesicht : wahl(Object.keys(GESICHTER), 5),
     haarfarbe,
     // (Mädchen tragen das Haar in Zöpfen: dann ohne offenen Vorhang)
-    haarlaenge: frau && kind ? 'kurz' : frau ? 'lang' : kind ? 'mittel' : wahl(['kurz', 'kurz', 'mittel'], 6),
+    haarlaenge: d.haarlaenge ?? (frau && kind ? 'kurz' : frau ? 'lang' : kind ? 'mittel' : wahl(['kurz', 'kurz', 'mittel'], 6)),
     haarstil: wahl(['glatt', 'gewellt', 'glatt'], 7),
     bart: d.bart && !frau && !kind ? (alt ? 'vollbart' : wahl(['vollbart', 'vollbart', 'kinnbart', 'schnurrbart'], 8)) : 'ohne',
   };
   // Kleidung: Gewand in der Farbe der Daten (Zahl statt Name einer Stofffarbe), dazu Beinlinge, Schuhe, Gürtel
-  const kleidung = { kotte: d.kleid ?? 0x7a6248, beinlinge: d.beinling ?? 0x4a4034, schuhe: 'leder', guertel: 'leder', ueberrock: null, waffenrock: null, kapuze: null, mantel: null };
+  const ALBE = 0xe9e4d6;
+  const kleidung = { kotte: d.albe ? ALBE : d.kleid ?? 0x7a6248, beinlinge: d.beinling ?? 0x4a4034, schuhe: 'leder', guertel: d.albe ? 0xe4dece : 'leder', ueberrock: d.ueberkleid ?? null, waffenrock: null, kapuze: null, mantel: d.mantel ?? null };
+  if (d.tonsur) merkmale.tonsur = true;
   // (Kapuze aufgesetzt: der Kragen liegt auf den Schultern wie bei der Spielfigur, die Haube sitzt auf dem Kopf)
   const dunkel = (hex, f) => { const r = Math.round(((hex >> 16) & 255) * f), g = Math.round(((hex >> 8) & 255) * f), b = Math.round((hex & 255) * f); return (r << 16) | (g << 8) | b; };
   // (rise: Tuch auch um Kinn und Hals, wie es ältere Frauen tragen)
@@ -64,7 +68,10 @@ export function personAusDaten(d, id = '') {
   if (kopf === 'kapuze') kleidung.kapuze = d.kapuze ?? dunkel(kleidung.kotte, 0.62);
   const person = {
     frau, kind, alt, rolle: d.rolle || null,
-    gewand: frau ? 'kleid' : 'kotte',
+    gewand: frau ? 'kleid' : d.lang ? 'lang' : 'kotte',
+    // (Mega-Auftrag N3: Kleidung des Pfarrers)
+    albe: !!d.albe, zingulum: !!d.albe, amikt: !!d.amikt, stola: d.stola ?? null, manipel: d.manipel ?? null, kasel: d.kasel ?? null,
+    borte: d.borte ?? null, ueberSaum: d.ueberSaum ?? null,
     kopf,
     // Farbe der Kopfbedeckung: Kopftuch und Schleier aus den Daten, Kapuze eigen oder dunkler als das Gewand
     tuch: kopf === 'kapuze' ? kleidung.kapuze : frau ? (d.haar ?? 0xd9d2c0) : null,

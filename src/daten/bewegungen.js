@@ -132,4 +132,6 @@ export const RUHE = {
   isst: { ober: 0.12, r: [-0.75, 0.1, 0.8], l: [-0.7, 0.1, 0.85], mund: { arm: [-0.95, 0.15, 2.05], alle: 4.5, dauer: 0.9 } },
   steht: { arm: [0.05, 0.08, 0.12], atmen: [0.012, 1.6], verlagern: [0.022, 0.45] },
   spricht: { arm: [-0.6, 0.25, 0.8], schwung: [0.15, 3.0], nicken: [0.05, 2.4] },
+  // Mega-Auftrag N3: Knien beim Gebet (Becken um die Länge des Unterschenkels tiefer, Maß des Gerüsts; gefaltete Hände)
+  kniet: { hub: -0.43, huefte: 0.06, knie: 1.48, ober: 0.1, atmen: 0.012, arm: [-0.5, -0.16, 2.05], kopf: 0.14 },
 };

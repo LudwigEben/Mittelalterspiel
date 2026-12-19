@@ -482,7 +482,10 @@ export function baueHaar(o) {
   // Kappe: nach hinten gekippt, damit die Stirn frei bleibt und der Nacken bedeckt ist
   const sk = [0.95 * hx * voll, ((1.1 * kh) / 1.12) * voll, 1.04 * kt * voll], rk = 0.066 * H, ty = 0.008 * H, tz = -0.005 * H;
   const welle = (x, y, z) => (gewellt ? 1 + 0.04 * Math.sin(7 * Math.atan2(x, z)) * Math.sin(y / (0.0105 * H)) : 1);
-  const kappeGeo = new THREE.SphereGeometry(rk, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.57).rotateX(-0.52).scale(sk[0], sk[1], sk[2]).translate(0, ty, tz);
+  // (Mega-Auftrag N3: Tonsur des Pfarrers: kreisrund geschoren am Wirbel, Winkel thT vom Wirbel)
+  const thT = m.tonsur ? 0.36 : 0;
+  const kappeGeo = new THREE.SphereGeometry(rk, 16, 8, 0, Math.PI * 2, thT, Math.PI * 0.57 - thT).rotateX(-0.52).scale(sk[0], sk[1], sk[2]).translate(0, ty, tz);
+  if (thT) marken.push('tonsur');
   if (gewellt) forme(kappeGeo, (v) => { v.multiplyScalar(welle(v.x, v.y, v.z)); });
   const teile = [kachel(kappeGeo, 7, 2)];
   const ck = Math.cos(0.52), sn = Math.sin(0.52);
@@ -535,7 +538,9 @@ export function baueHaar(o) {
   const T = new THREE.Vector3(), N = new THREE.Vector3(), Q = new THREE.Vector3();
   for (let i = 0; i < nMax; i++) {
     const zz = 1 - ((i + 0.5) / nMax) * (1 - Math.cos(thR));
-    const th0 = Math.acos(zz) * (0.9 + 0.1 * r()), ph0 = i * 2.39996 + (r() - 0.5) * 0.3;
+    let th0 = Math.acos(zz) * (0.9 + 0.1 * r());
+    if (thT) th0 = thT + 0.05 + th0 * (1 - (thT + 0.05) / thMax);
+    const ph0 = i * 2.39996 + (r() - 0.5) * 0.3;
     const breit = breite0 * (0.8 + 0.4 * r()), ab0 = (helm ? 0.45 : 1) * (0.0007 * H + 0.0022 * H * r());
     const drift = (r() - 0.5) * 0.22, hell = 0.84 + 0.3 * r(), phase = r() * 6.3;
     const phW = Math.atan2(Math.sin(ph0), Math.cos(ph0));

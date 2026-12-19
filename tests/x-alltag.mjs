@@ -81,12 +81,13 @@ try {
     T.jahreszeit('sommer'); T.zeit(9); T.lauf(1);
     return aus;
   });
-  pruefe('Wegenetz im Dorf mit allen Haustüren (beim ersten Gebrauch gebaut), kein Punkt ohne Verbindung', tag.netz[0] >= 40 && tag.netz[1] === 0 && tag.netz[2] === 9, tag.netz.join('/'));
+  pruefe('Wegenetz im Dorf mit allen Haustüren (beim ersten Gebrauch gebaut), kein Punkt ohne Verbindung', tag.netz[0] >= 40 && tag.netz[1] === 0 && tag.netz[2] === 10, tag.netz.join('/'));   // (Mega-Auftrag N3: dazu die Tür des Pfarrhauses)
   pruefe('Morgens gehen die Bewohner ihrem Tagesplan nach; Berthold arbeitet auf seinem Feldstreifen (mit Hacke)', /bauer1:feld/.test(tag.h7) && tag.feld[0] === 'feld' && tag.feld[1] === 'da' && tag.feld[2] > 180 && tag.feld[3] === 'arbeitet', `${tag.feld.join(', ')}`);
   pruefe('Mittags sitzen sie daheim beim Essen; die Haustüren sind danach wieder zu', tag.h12 >= 6 && tag.sitzen >= 6 && tag.tueren12, `${tag.h12} beim Essen, ${tag.sitzen} sitzen`);
   pruefe('Bewohner erscheinen in den Häusern: Irmgard webt am Nachmittag daheim', tag.weben[0] === 'arbeit' && tag.weben[1] === 'da' && tag.weben[2] === 'arbeitet' && tag.weben[3] === 'weben' && tag.weben[4] === 'wohnhaus2', tag.weben.join(', '));
   pruefe('Das Dorffeuer brennt nicht am Sommertag; abends sitzt Berthold am Feuer, das dann brennt', tag.feuer7.join() === 'false,false,false' && tag.abend[0] === 'routine' && tag.abend[1] === 'eigen' && tag.abend[2] && tag.abend[3], `${tag.feuer7} / ${tag.abend}`);
-  pruefe('Nachts liegen alle in ihren Betten; im Winter brennt das Feuer auch am Tag', tag.nacht === 8 && tag.winter.join() === 'true,true', `${tag.nacht} schlafen`);
+  // (Mega-Auftrag N3: neun Bewohner mit Tagesplan, der Pfarrer schläft im Pfarrhaus)
+  pruefe('Nachts liegen alle in ihren Betten; im Winter brennt das Feuer auch am Tag', tag.nacht === 9 && tag.winter.join() === 'true,true', `${tag.nacht} schlafen`);
   pruefe('Wo jemand gerade ist: Berthold „auf der Flur“; Gertrud schläft und antwortet nur kurz, ohne Auswahl', /Flur/.test(tag.wo7) && /schläft/.test(tag.wo22) && tag.schlaf[0] === 0 && /Nacht|schlafen|Morgen/.test(tag.schlaf[1]), `„${tag.wo7}“ / „${tag.schlaf[1]}“`);
 
   // ----- Aufträge blockieren nicht: Nachbarn sagen, wo die Person ist -----

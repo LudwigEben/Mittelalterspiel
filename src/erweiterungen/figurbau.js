@@ -35,6 +35,8 @@ export default {
   id: 'figurbau', reihenfolge: 95,
   erzeuge(K) {
     const C = K.CONFIG.figurbau, B = K.bewohner;
+    // Gewicht des Kniens eines Bewohners (src/dorf/bewegung.js), über sein Modell
+    const kniet = (m) => { const b = B.liste.find((q) => q.modell === m); return (b && b.bw && b.bw.w && b.bw.w.knien) || 0; };
     if (!B || !B.alle) return {};
     const gruppe = new THREE.Group();
     // (der Name beginnt wie der der Bewohnergruppe: Was die Bewohner ausblendet, etwa Messungen ohne Menschen im Bild,
@@ -43,7 +45,7 @@ export default {
     K.szene.add(gruppe);
     let stufeName = 'mittel', nahMax = C.nahHoechstens.mittel, mittelMax = C.mittelHoechstens.mittel, an = true, zeit = 0;
     const zustaende = new Map();
-    const mess = { bauMs: { nah: [], mittel: [] }, gebaut: { nah: 0, mittel: 0 }, entsorgt: { nah: 0, mittel: 0 }, tuch: 0, tuchJetzt: 0, tuchHoechst: 0 };
+    const mess = { bauMs: { nah: [], mittel: [] }, gebaut: { nah: 0, mittel: 0 }, entsorgt: { nah: 0, mittel: 0 }, tuch: 0, tuchJetzt: 0, tuchHoechst: 0, wechsel: 0 };
     const innenlicht = (mat) => {
       const alt = mat.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey ? mat.customProgramCacheKey() : '';
       mitInnenlicht(mat, `person-innen|${alt}`);
@@ -54,7 +56,9 @@ export default {
       let z = zustaende.get(m);
       if (!z) {
         z = {
-          m, nah: null, mittel: null, zeigt: 'fern', neu: null, t: 1, ziel: 'fern', abstand: Infinity, sichtbar: false, weg: 0, tuch: null,
+          m, nah: null, mittel: null, zeigt: 'fern', neu: null, t: 1, ziel: 'fern', abstand: Infinity, rang: Infinity, sichtbar: false, weg: 0, tuch: null,
+          // (Mega-Auftrag N3: Gewandwechsel; m.personVersion zählt jeden Wechsel der Kleidung, gw: laufende Überblendung)
+          version: m.personVersion || 0, gw: null,
           koerper: null, koerperZeit: 0,
           lid: { in: 1 + Math.random() * 4, t: -1 },
           mimik: { mund: 0, brauen: 0, freude: 0, satz: null, satzT: 0, silben: 0, miene: null, geste: null, gesteT: 0, gesteSeite: 0, neigen: 0, nick: 0, nickIn: 2 + Math.random() * 2, nickT: -1, freudeRest: 0, gesteW: 0 },
@@ -238,9 +242,11 @@ export default {
         z.sichtbar = an && sichtbar(m.wurzel);
         const p = m.wurzel.position;
         z.abstand = z.sichtbar ? hyp3(p.x - kam.x, p.y - kam.y, p.z - kam.z) : Infinity;
+        // (Mega-Auftrag N3: Wer Vorrang hat, gilt für die Wahl der vollen Figuren und der Stoffbewegung als näher)
+        z.rang = z.abstand - (m.daten && m.daten.vorrang ? C.vorrangM : 0);
         liste.push(z);
       }
-      liste.sort((a, b) => a.abstand - b.abstand);
+      liste.sort((a, b) => a.rang - b.rang);
       // Zielstufe je Person (mit Spielraum an den Grenzen; höchstens nahMax volle und mittelMax mittlere Figuren)
       let nNah = 0, nMittel = 0;
       for (const z of liste) {
@@ -251,6 +257,24 @@ export default {
           else if (z.abstand < C.mittel + (warMittel ? C.spiel : 0) && nMittel < mittelMax) { ziel = 'mittel'; nMittel++; }
         }
         z.ziel = ziel;
+      }
+      // Gewandwechsel (Mega-Auftrag N3): Die gezeigte Stufe wird mit der neuen Kleidung neu gebaut und weich überblendet
+      // (dasselbe Muster wie zwischen den Stufen: alte und neue Figur decken zusammen jeden Bildpunkt genau einmal); was
+      // nicht gezeigt wird, wird verworfen und bei Bedarf neu gebaut. Während eines Stufenwechsels wartet der Wechsel.
+      for (const z of liste) {
+        const v = z.m.personVersion || 0;
+        if (v === z.version || z.neu !== null || z.gw) continue;
+        z.version = v;
+        const art = z.zeigt;
+        for (const a of ['nah', 'mittel']) if (a !== art || !z.sichtbar) entsorge(z, a);
+        if ((art === 'nah' || art === 'mittel') && z[art] && z.sichtbar) {
+          const alt = z[art];
+          z[art] = null;
+          baue(z, art);
+          if (art === 'nah') { z.tuch = null; z.saumRuht = false; }
+          z.gw = { alt, art, t: 0 };
+          mess.wechsel++;
+        }
       }
       // Bauen: die nächsten zuerst, höchstens bauJeBild je Bild
       let gebaut = 0;
@@ -268,6 +292,8 @@ export default {
         }
         if (z.neu !== null) { z.t += dt / C.blendeSek; if (z.t >= 1 || !z.sichtbar) { z.zeigt = z.neu; z.neu = null; z.t = 1; } }
       }
+      // (Gewandwechsel: Anteil der Überblendung für beide Gestalten in diesem Bild)
+      for (const z of liste) if (z.gw) z.gw.t = Math.min(1, z.gw.t + dt / C.blendeSek);
       // Darstellung
       let tuche = 0;
       for (const z of liste) {
@@ -284,6 +310,7 @@ export default {
           P.gruppe.visible = !!b;
           if (!b) continue;
           P.blende.value.set(b[0], b[1]);
+          if (z.gw && z.gw.art === art) P.blende.value.set(z.gw.t, 1);
           stellePerson(P, m, boden);
           P.schatten(z.abstand < C.schatten && (b[1] > 0 ? b[0] >= 0.5 : b[0] < 0.5));
           if (art === 'mittel') { stoffMittel(P); continue; }
@@ -301,8 +328,11 @@ export default {
           const e = F.stoff.eintraege.find((x) => x.netz === F.rock), sitzt = !!(e && e.u.uStoffB && e.u.uStoffB.value > 0.02);
           if (sitzt && !z.saumRuht) { ruheSaum(F); z.saumRuht = true; }
           if (tuche < C.tuchHoechstens && !sitzt) {
-            if (!z.tuch) { z.tuch = erzeugeTuch(F, stufeName); mess.tuch++; }
+            if (!z.tuch) { z.tuch = erzeugeTuch(F, stufeName); mess.tuch++; z.tuchKnie = kniet(z.m); }
             z.tuch.setzeStufe(stufeName);
+            // (Mega-Auftrag N3: Entsteht der Stoff beim Knien oder Aufstehen, etwa die Kasel nach dem Gebet, legt er sich
+            // nach dem Aufstehen einmal neu um die Figur; sonst kann er vorn im Gewand hängen bleiben)
+            if (z.tuchKnie > 0.02) { const k = kniet(z.m); if (k < 0.02) { z.tuch.zuruecksetzen(); z.tuchKnie = 0; mess.tuchNeu = (mess.tuchNeu || 0) + 1; } }
             if (z.saumRuht) { z.tuch.zuruecksetzen(); z.saumRuht = false; }
             if (z.tuch.zustand.an) {
               const wz = K.wetter.zustand, drinnen = !!(K.dorf && K.dorf.innen && K.dorf.innen(m.wurzel.position.x, m.wurzel.position.z));
@@ -311,6 +341,17 @@ export default {
             }
           }
         }
+      }
+      // alte Gestalt beim Gewandwechsel: dieselbe Haltung, ausgeblendet im Gegenmuster
+      for (const z of liste) {
+        const w = z.gw;
+        if (!w) continue;
+        if (w.t >= 1 || !z.sichtbar || z.zeigt !== w.art) { w.alt.entsorge(); z.gw = null; continue; }
+        w.alt.gruppe.visible = true;
+        w.alt.blende.value.set(w.t, -1);
+        stellePerson(w.alt, z.m, boden);
+        if (w.art === 'mittel') stoffMittel(w.alt);
+        w.alt.schatten(false);
       }
       mess.tuchJetzt = tuche; mess.tuchHoechst = Math.max(mess.tuchHoechst, tuche);
       // Aufräumen: Figuren, die lange nicht gebraucht werden
@@ -331,14 +372,14 @@ export default {
     return {
       bild, qualitaet, silben, deute,
       // An- und Abschalten (für Tests und Vergleichsbilder: aus = nur die einfache Gestalt wie vor Mega-Auftrag 9)
-      setzeAn(x) { an = !!x; if (!an) for (const z of zustaende.values()) { entsorge(z, 'nah'); entsorge(z, 'mittel'); z.zeigt = 'fern'; z.neu = null; z.ziel = 'fern'; for (const o of koerperNetze(z, 0)) o.visible = true; } },
+      setzeAn(x) { an = !!x; if (!an) for (const z of zustaende.values()) { entsorge(z, 'nah'); entsorge(z, 'mittel'); if (z.gw) { z.gw.alt.entsorge(); z.gw = null; } z.zeigt = 'fern'; z.neu = null; z.ziel = 'fern'; for (const o of koerperNetze(z, 0)) o.visible = true; } },
       // Für Tests: Figur einer Person in einer Stufe bauen (ohne sie anzuzeigen); entsorge() gibt sie frei
       baueTest(m, art, stufe = stufeName) { return bauePerson(m, art, stufe, m.innenlicht ? innenlicht : null); },
       get personen() { return liste; },
       get zustand() {
         return {
           an, stufe: stufeName, nahMax, mittelMax, mess,
-          personen: liste.map((z) => ({ id: z.m.daten.id || z.m.daten.rolle || 'person', rolle: z.m.daten.rolle || (z.m.daten.kind ? 'kind' : null), abstand: z.abstand, ziel: z.ziel, zeigt: z.zeigt, neu: z.neu, t: z.t, nah: !!z.nah, mittel: !!z.mittel, tuch: !!z.tuch && z.tuch.zustand.an, mund: z.mimik.mund, brauen: z.mimik.brauen, freude: z.mimik.freude, geste: z.mimik.geste, gesteW: z.mimik.gesteW, neigen: z.mimik.neigen, nick: z.mimik.nick })),
+          personen: liste.map((z) => ({ id: z.m.daten.id || z.m.daten.rolle || 'person', rolle: z.m.daten.rolle || (z.m.daten.kind ? 'kind' : null), abstand: z.abstand, ziel: z.ziel, zeigt: z.zeigt, neu: z.neu, t: z.t, nah: !!z.nah, mittel: !!z.mittel, tuch: !!z.tuch && z.tuch.zustand.an, mund: z.mimik.mund, brauen: z.mimik.brauen, freude: z.mimik.freude, geste: z.mimik.geste, gesteW: z.mimik.gesteW, neigen: z.mimik.neigen, nick: z.mimik.nick, version: z.version, wechsel: z.gw ? z.gw.t : null })),
         };
       },
     };

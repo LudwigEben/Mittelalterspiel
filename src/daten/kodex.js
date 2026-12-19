@@ -502,6 +502,25 @@ export const EINTRAEGE = [
     abweichung: 'Gefällt werden im Spiel nur Sträucher im Dickicht.',
     ausloeser: { art: 'ereignis', name: 'dickicht', wenn: { art: 'start' } },
   },
+  // Mega-Auftrag N3: Dorfkirche, Pfarrer und Messgewänder (Fundstellen: experiment/notizen/kirche-recherche.md)
+  {
+    id: 'dorfkirche', titel: 'Dorfkirche', rubrik: 'orte', status: 'rekonstruktion',
+    text: 'Kalkweiße Wände voller Bilder: Heilige in Feldern, unter der Decke ein Mäanderband, im Chor die Apostel, in der Apsis die thronende Gestalt. Davor die geschnitzte Chorschranke, am Altar Kerzen und Messbuch, an der Tür das Weihwasser.',
+    abweichung: 'Wandmalerei und Reliquien im Altar sind für Dorfkirchen belegt, das Bildprogramm ist erfunden; Nische, Schranke, Leuchter, Becken und Wachsgaben sind ungeprüft.',
+    ausloeser: { art: 'ort', haus: 'kapelle' },
+  },
+  {
+    id: 'pfarrer', titel: 'Der Pfarrer', rubrik: 'alltag', status: 'erfunden',
+    text: 'Folkmar, vierundfünfzig, ist ein Bauernsohn aus dem Nachbardorf. Lesen und die Messe hat er bei Mönchen gelernt, der Grundherr hat ihn eingesetzt. Er lebt vom Zehnt und vom Pfarracker, trägt die Tonsur, betet, hält die Messe und hört zu.',
+    abweichung: 'Die Person ist erfunden, die Rolle eines Dorfpfarrers ist es nicht. Die tägliche Messe ist vereinfacht.',
+    ausloeser: { art: 'gesprochen', wer: 'pfarrer' },
+  },
+  {
+    id: 'messgewaender', titel: 'Messgewänder', rubrik: 'kleidung', status: 'rekonstruktion',
+    text: 'Zur Messe legt der Pfarrer die weiße Albe mit Gürtel an, dazu Schultertuch, Stola und Manipel am linken Arm, darüber die Glockenkasel mit gestickten Borten. Die Farbe folgt dem Kirchenjahr: Weiß, Rot, Schwarz oder Grün.',
+    abweichung: 'Die Farbregel stammt aus Rom um 1200, für ein Dorf im Reich ist sie ungeprüft. Die seitlich geraffte Kasel ist eine feste Spielform.',
+    ausloeser: [{ art: 'ereignis', name: 'pfarrer', wenn: { art: 'messe' } }, { art: 'ereignis', name: 'pfarrer', wenn: { tracht: 'messe' } }],
+  },
   // Gasthaus (Nebenzweig gasthaus, eingebaut in Etappe M6): neun Einträge, Daten in src/daten/gasthaus-kodex.js
   ...GASTHAUS_KODEX,
 ];

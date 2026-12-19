@@ -5,7 +5,8 @@ export default {
     nah: 12,                // m: bis hier die volle Figur (Finger, Gesicht, Haarbüschel, Stoffsimulation)
     mittel: 40,             // m: bis hier die Figur der Stufe „einfach“ in einem Netz (Handformen, Haarkappe, Stoff im Shader)
     spiel: 2,               // m: Spielraum an den Grenzen (kein Hin und Her)
-    blendeSek: 0.45,        // s: Dauer der Überblendung zwischen zwei Stufen
+    blendeSek: 0.45,        // s: Dauer der Überblendung zwischen zwei Stufen (auch beim Gewandwechsel, Mega-Auftrag N3)
+    vorrangM: 8,            // m: Personen mit Vorrang (Pfarrer) gelten bei der Wahl der vollen Figuren als so viel näher
     // höchstens so viele volle Figuren und Stoffsimulationen zugleich (die nächsten zur Kamera)
     nahHoechstens: { einfach: 2, niedrig: 3, mittel: 4, hoch: 4 },
     tuchHoechstens: 4,

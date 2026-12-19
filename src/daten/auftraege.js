@@ -14,6 +14,8 @@
 // 'ereignis' (warte: Name eines Ereignisses der Erweiterung). ziel: nächster Schritt in einem Satz (Journal),
 // weg: Wegweisung, die jeder Bewohner auf Nachfrage gibt, ort: Kennung für die wahlweise Richtungsangabe.
 
+import { SEGEN, RAT } from './kirche.js';
+
 export const LEUTE = {
   schmied:   { name: 'Wernher',   rolle: 'Schmied' },
   baeuerin1: { name: 'Gertrud',   rolle: 'Bäuerin' },
@@ -24,6 +26,8 @@ export const LEUTE = {
   bauer2:    { name: 'Konrad',    rolle: 'Bauer' },
   baeuerin2: { name: 'Adelheid',  rolle: 'Bäuerin' },
   hirte:     { name: 'Ulrich',    rolle: 'Hirte' },
+  // Mega-Auftrag N3: der Pfarrer (src/daten/kirche.js)
+  pfarrer:   { name: 'Folkmar',   rolle: 'Pfarrer' },
   // Etappe M7: Räuber in zwei Lagern und die Wache an der Ostfurt (erfunden; daten/raeuber.js)
   ruprecht:  { name: 'Ruprecht',  rolle: 'Hauptmann der Räuber im Westwald', seite: 'raeuber' },
   kuno:      { name: 'Kuno',      rolle: 'Räuber', seite: 'raeuber' },
@@ -147,6 +151,41 @@ export const AUFTRAEGE = [
         ziel: 'Dietrich Bescheid sagen. Er ist auf den Wegen im Dorf unterwegs oder bei der Arbeit.', weg: 'Dietrich läuft oft zwischen Stall und Kirche hin und her.', ort: 'knecht' },
     ],
   },
+  // ----- Mega-Auftrag N3: Aufträge des Pfarrers -----
+  {
+    id: 'wachs', titel: 'Wachs für die Altarkerzen', geber: 'pfarrer',
+    frage: 'Kann ich helfen?',
+    angebot: 'Die Kerzen am Altar sind fast herunter, und der Sonntag kommt. Ich brauche einen Klumpen Bienenwachs.',
+    lohnText: 'Drei Pfennige aus dem Opferstock. Mehr hat die Kirche nicht.',
+    annahme: 'Mechthild hält Bienen hinter ihrem Haus. Sie gibt Wachs ab oder verkauft es, wenn sie welches übrig hat.',
+    lohn: { pf: 3, ruf: 0.75 },
+    schritte: [
+      { art: 'besitz', sache: 'wachs', zahl: 1, ziel: 'Einen Klumpen Bienenwachs besorgen: Mechthild darum bitten oder es ihr abkaufen.',
+        weg: 'Mechthild steht meist vor der Kirche, im Süden des Dorfs.', ort: 'alte' },
+      { art: 'rede', bei: 'pfarrer', ziel: 'Das Wachs zu Folkmar bringen.', weg: 'Folkmar betet morgens und nachmittags in der Kirche; sonst ist er im Pfarrhaus südlich davon oder im Dorf unterwegs.', ort: 'pfarrer',
+        wahl: [
+          { sage: 'Hier ist das Wachs.', nimmt: { wachs: 1 }, antwort: 'Gutes Wachs, das reicht für viele Messen. Danke. Hier, wie versprochen.', ende: 'Wachs gebracht' },
+          { sage: 'Das Wachs schenke ich der Kirche.', nimmt: { wachs: 1 }, antwort: 'Vergelt es Gott. Das vergisst Euch im Dorf keiner.', lohn: { pf: 0, ruf: 1.5 }, ende: 'Wachs geschenkt' },
+        ] },
+    ],
+    hilfen: [{ bei: 'alte', schritt: 0, sage: 'Der Pfarrer braucht Wachs für die Kerzen.', antwort: 'Für die Kirche gebe ich gern. Nehmt den Klumpen, er ist vom Sommer.', gibt: { wachs: 1 } }],
+  },
+  {
+    id: 'taufwasser', titel: 'Wasser für den Taufstein', geber: 'pfarrer',
+    frage: 'Gibt es noch etwas zu tun?',
+    angebot: 'Im Taufstein steht nur noch eine Handbreit Wasser. Bringt mir einen Eimer frisches Wasser, dann segne ich es.',
+    lohnText: 'Einen Pfennig und meinen Segen.',
+    annahme: 'Hier ist ein Eimer. Am Brunnen in der Dorfmitte ist das Wasser klar.',
+    lohn: { pf: 1, ruf: 1 }, gibt: { eimer: 1 }, sachen: ['eimer', 'wassereimer'],
+    schritte: [
+      { art: 'besitz', sache: 'wassereimer', zahl: 1, ziel: 'Einen vollen Eimer Wasser besorgen: am Brunnen in der Dorfmitte füllen oder Gertrud fragen.',
+        weg: 'Der Brunnen steht mitten im Dorf, an der Gasse. Gertrud trägt Wasser zwischen Brunnen und ihrem Haus.', ort: 'brunnen' },
+      { art: 'rede', bei: 'pfarrer', sage: 'Hier ist das Wasser für den Taufstein.', nimmt: { wassereimer: 1 }, fehlt: 'Der Eimer ist ja leer.',
+        antwort: 'Klar und kalt, so soll es sein. Gott segne Euch dafür. Hier, für den Weg.',
+        ziel: 'Den vollen Eimer zu Folkmar bringen.', weg: 'Folkmar betet morgens und nachmittags in der Kirche; sonst ist er im Pfarrhaus südlich davon oder im Dorf unterwegs.', ort: 'pfarrer' },
+    ],
+    hilfen: [{ bei: 'baeuerin1', schritt: 0, sage: 'Der Pfarrer braucht Wasser für den Taufstein.', antwort: 'Dann nehmt diesen Eimer, er ist gerade voll. Ich hole mir neues.', gibt: { wassereimer: 1 } }],
+  },
   // ----- Aufträge der Räuber (Etappe M7): nur für Figuren mit schlechtem Ruf im Dorf; sie senken ihn weiter -----
   {
     id: 'vorraete', titel: 'Vorräte für das Lager', geber: 'ruprecht', seite: 'raeuber',
@@ -190,6 +229,12 @@ export const AUFTRAEGE = [
     ],
   },
 ];
+
+// Mega-Auftrag N3: weitere Gesprächsfelder je Person (Segen und Rat des Pfarrers); die Erweiterung „dorfkirche“ hört auf
+// das Ereignis „gespraech“ ({ wer, art }) und lässt den Pfarrer segnen
+export const GESPRAECHE = {
+  pfarrer: [{ id: 'segen', sage: 'Gebt Ihr mir Euren Segen?', antworten: SEGEN }, { id: 'rat', sage: 'Habt Ihr einen Rat für mich?', antworten: RAT }],
+};
 
 // Handel: Preise und Händler stehen seit Etappe M7 in src/daten/preise.js
 export { HANDEL } from './preise.js';

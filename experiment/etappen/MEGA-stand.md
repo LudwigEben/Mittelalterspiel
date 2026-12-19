@@ -362,9 +362,71 @@ fortgeschrieben, damit der Lauf nach einem Sitzungsende ohne Verlust weitergehen
   Nach den Änderungen bestanden: `stufe2` 44/44 (nach der Haftung nach der Oberfläche ohne Teständerung), `stufe1b` 84/84,
   `x-gelaende` 18/18, `x-himmel` 23/23, `x-klang` 44/44, `x-wasser` 22/22, `x-uebergaenge` 16/16, `x-tiere` 28/28.
 
+- N3 Dorfkirche und Pfarrer (Mega-Auftrag N3.1 bis N3.4). Befund: Die Kirche (Kennung `kapelle`, Name „Kirche“,
+  Chorturmkirche der Etappe M6) hatte Kalkputz, gemalten Vorhangsockel, ein Ockerband, Weihekreuze, Wandbank, Taufstein,
+  Triumphkreuz und Blockaltar mit Tuch, Kreuz und zwei Leuchtern; einen Pfarrer gab es nicht.
+  Recherche mit Websuche: `experiment/notizen/kirche-recherche.md` (Fundstelle, Aussage, Verwendung, Status je Stück).
+  Innenraum (`src/dorf/kirche.js`, Malerei `src/dorf/kirchenmalerei.js`, aufgerufen aus `baueKirche`): Bildatlas
+  1024 × 1024 und Bandatlas 256 × 64, prozedural gemalt in der Palette romanischer Wandmalerei (Ocker, Rotocker, Grüne
+  Erde, Kalkweiß, Schwarz, wenig Blau): je Langhauswand vier Bildfelder zwischen den Weihekreuzen (Figuren mit Nimbus,
+  Gesten, Bauwerk, Rahmen), über dem Triumphbogen Kreuz im Medaillon mit zwei Engeln, über dem Portal eine thronende
+  Gestalt in der Mandorla zwischen zwei Reihen, im Chor Apostel unter Bögen, in der Apsis Apostelreihe und Mandorla in der
+  Halbkuppel; Mäanderfries unter der Decke, Zickzackbänder um Triumphbogen, Apsisbogen und Fenster. Chorschranke aus Holz
+  mit geschnitzten und bemalten Bögen (Durchgang 2 m), geschnitzter Vorsatz am Altar (fünf Bögen mit Gestalten),
+  Messbuch auf Kissen, zwei eiserne Standleuchter, Öllampe an der Kette (Unterkante 2,62 m), Weihwasserbecken an der Tür,
+  Sakramentsnische mit Holztür und Eisenbändern, Reliquienkasten in Hausform auf einer Konsole, Wachsgaben an einer
+  Stange, Truhe der Messgewänder. Kerzen und Öllampe flackern (ein Netz), Licht aus dem Vorrat der Feuerlichter (neu:
+  `dorf.lichtquellen`, ohne Wärme und Rauch; nur für wen in der Kirche ist). Weihrauch: Wölkchen je Stufe 6/10/16/22,
+  steigen bis unter die Decke, ziehen bei offener Tür mit 12 % des Winds.
+  Pfarrer (`src/daten/kirche.js`, Bewohner `pfarrer` in `src/daten/dorf.js`, erfunden: Folkmar, 54, Bauernsohn, bei
+  Mönchen gelernt, vom Grundherrn eingesetzt): aus dem Figurbau R8 mit Tonsur (Haarkappe und Büschel am Wirbel offen),
+  knöchellanger Kotte (`gewand: 'lang'`) und Mantel als Überkleid in gedeckten Farben; zur Messe Albe (Leinen),
+  Zingulum, Amikt mit Parura, Stola (Enden mit Borte und Fransen auf der Albe), Manipel (hängt lotrecht am linken
+  Unterarm) und Glockenkasel mit Stab vorn, Gabelkreuz hinten, Hals- und Saumborte als Textur (`src/figur/paramente.js`).
+  Die Kasel ist für die Stoffsimulation ein geschlossener, an den Seiten geraffter Mantel (`tuch.js`: Ring, Höhe je
+  Winkel). Farbe nach dem Kirchenjahr (Weiß, Rot, Schwarz, Grün). Gewandwechsel als weiche Überblendung der Gestalt
+  (`figurbau`: `m.personVersion`), Vorrang für volle Figur und Stoffbewegung. Neues Pfarrhaus südlich der Kirche (begehbar).
+  Tagesplan (`alltag`): Gebet kniend vor dem Altar (5, 15, 17.8 Uhr), Gang durchs Dorf, Läuten 8.4, Ankleiden, Messe
+  8.7 bis 9.65, Auskleiden, daheim, Bett. Messe (`src/erweiterungen/dorfkirche.js`): Verneigung, Weihrauch mit Rauchfass,
+  Gebet mit erhobenen Händen, Wandlung mit Hostie, Segen zur Gemeinde gewandt, dann wieder Gebet; Abbruch bei Sprung der
+  Uhr, Zeitraffer oder Laden. Am Sonntag (jeder siebte Spieltag ab Tag 1) und an Festen ruft das Läuten die Gemeinde
+  bis zum Ende der Messe. Gespräch: drei bis vier Sätze, dazu „Segen“ und „Rat“ (Daten `GESPRAECHE`); zwei Aufträge
+  („Wachs für die Altarkerzen“: Mechthild bitten oder Wachs kaufen, Ende mit Lohn oder als Gabe; „Wasser für den
+  Taufstein“: Brunnen oder Gertrud). Kodex „Dorfkirche“ (Rekonstruktion), „Der Pfarrer“ (erfunden), „Messgewänder“
+  (Rekonstruktion).
+  Ergebnis `tests/x-umwelt.mjs` (N3): 25 von 25, zweimal hintereinander. Kopffreiheit Kirche kleinste 2,31 m (997 Punkte),
+  Pfarrhaus 2,16 m (156 Punkte); von der Tür bis vor den Altar begehbar. Gewandwechsel in beide Richtungen über 13 Bilder
+  (größter Schritt 0,074 der Überblendung, gleiche Lage beider Gestalten, Muster ergänzen sich). Durchdringung (Maß wie
+  R 3.2 an den gezeichneten Ecken, dazu Gewand gegen Bein und Arm wie R 9.5): Alltag Stehen, Gehen, Knien; Messe Stehen,
+  Gehen, Gebet, Wandlung, Weihrauch je 0 Ecken unter 1 cm (kleinster Abstand 1,0 bis 1,9 cm). Messe am Sonntag: Läuten,
+  Gemeinde kommt, alle Abschnitte, 16 Weihrauchwölkchen, Rauchfass, Hostie, Drehung zum Segen 180°, Kerzen und Licht;
+  Abbruch sauber, reguläres Ende ohne Abbruch. Gespräch mit Auftrag, Segen und Rat. Kontaktbogen
+  `experiment/notizen/mega-bilder/n3-kirche.jpg`.
+  Nachbesserungen aus den älteren Tests: Rauchfass in einem Netz (der Pfarrer zählte drei Netze zu viel); Zuweg
+  `zuweg-pfarrhaus` vom Platz vor der Kirche an ihrer Südwand entlang zur Pfarrhaustür (8.3: Weg zu jeder Tür, Aufweitung
+  1,91 m); Grund unter Wasser wieder mit der Abdunklung von vor N2.6 (`CONFIG.boden.bettDunkel`, ohne Braun): N2 hatte
+  das Bachbett mit abgedunkelt, Streuung Bach 21,4 → 18,9 (8.1 knapp rot), danach Teich 12,6 / Bach 21,4 wie nach R7.
+  Angepasste ältere Prüfungen (Anforderung durch N3 geändert): `x-rueckmeldung` 9.2 (der Pfarrer trägt nach N3.3 die
+  knöchellange Kotte des Klerikers; geprüft: Männer knielang, Pfarrer ab 0,4 der Größe) und 9.4 (Mantel bzw. Kasel sind
+  Stoffsimulationen, das Manipel hängt frei; diese Teile des Pfarrers zählen gesondert, höchstens zwei; die übrigen
+  Netze wie bisher höchstens 6); Zahlen der Häuser, Türen, Betten, Sitze, Truhen, Läden, Innenräume, Bewohner, Rollen
+  und Aufträge um das Pfarrhaus und den Pfarrer erhöht in `stufe4a`, `x-alltag`, `x-dorf-optik` (dazu die Zeichenaufrufe
+  „einfach“ am Messort am Kirchplatz um die Innenräume von Kirche und Pfarrhaus: ZUWACHS + 5), `x-figuren` (neun
+  Bewohner, sieben Rollen, Kopf „ohne“, langer Rock mit Kniegelenk), `x-haeuser` (11 Gebäude), `x-auftraege` (6 bis 10
+  Aufträge). Nach den Änderungen bestanden: `stufe4a` 44/44, `x-alltag` 24/24, `x-dorf-optik` 31/31, `x-figuren` 21/21,
+  `x-haeuser` 27/27, `x-auftraege` 42/42, `x-kodex` 43/43, `x-taetigkeiten` 47/47; `x-rueckmeldung` 161 von 162 (Teile
+  R4, R7, R8 nach den Nachbesserungen 49 von 50): rot bleibt 8.2 „Sprünge bei Gras im Galopp“ mit 0,172 (Grenze 0,158),
+  die bekannte Schwankung dieser Messung (schon bei R8 0,144 bis 0,172 im selben Stand; N3 ändert keine Pflanzen).
+  Im Endlauf schwankte „Durchdringung Messe: Stehen“ (9 mm, dann 0 mm statt mindestens 10 mm). Nachgestellt: Wechselt der
+  Pfarrer gleich nach dem Knien ins Messgewand, entsteht die Kasel, während er noch aufsteht, und bleibt vorn in Kniehöhe
+  bis 2 cm im Gewand hängen. Behoben: Ein Stoff, der beim Knien oder Aufstehen entsteht, legt sich nach dem Aufstehen
+  einmal neu um die Figur (`figurbau`); Abstand der Kasel über Albe und Stola jetzt `CONFIG.figurdetail.tuch.stolaAbstand`
+  11 mm (vorher 8). Nachgestellte Folge danach dreimal ohne Befund (kleinster Abstand 18,1 mm); `x-umwelt` N3 danach
+  zweimal 25 von 25.
+
 ## Offen (Reihenfolge nach 0.4)
 
-N3 Dorfkirche und Pfarrer · N4 Getreide mit Schneise ·
+N4 Getreide mit Schneise ·
 N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
 
 ## Entscheidungen
@@ -460,6 +522,24 @@ N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stad
 - N2 Wegfarbe nach N2.6 bei bedecktem Himmel und mit der Sonne im Rücken gemessen: Sonst liegt der Spiegelpunkt der Sonne
   auf dem nassen Weg in der Messfläche.
 
+- N3 Pfarrhaus: Der Pfarrer braucht für seinen Tagesablauf ein Haus (Herd, Tisch, Bett). Neu ist ein begehbares Pfarrhaus
+  südlich der Kirche (Blockbau, Schindeldach, Tür zur Kirche), erfunden wie der Weiler. Ältere Tests zählen Gebäude,
+  Türen, Läden, Sitze, Betten, Feuer und Rauchlöcher ausdrücklich; diese Zahlen sind angepasst (siehe Ergebnis).
+- N3 Überkleid: Zuerst der Überrock des Spiels (vorn und hinten geschlitzt) über der langen Kotte. Beim Gehen treten
+  die Knie vorn durch das lange Gewand (es folgt den Beinen wie das Kleid der Frauen nur zur Hälfte) und trafen die
+  Bahnen (bis 3,7 cm unter 1 cm). Der Pfarrer trägt darum als Überkleid den Mantel (vorn offen, in R2 geprüft), in
+  Schwarzbraun. Kodex und Recherche nennen „Kotte und Mantel“.
+- N3 Kasel: geschlossene Glocke, vorn und hinten bis über die Waden, an den Seiten fest gerafft (Spielform statt des
+  Raffens auf den Armen in Bewegung); über der Albe mit Stola hält sie 8 mm mehr Abstand als ein Mantel. Die Wandlung
+  hebt die Hände bis etwa in Kopfhöhe (Oberarme 60° nach vorn): Höher gestreckte Arme stießen durch die feste
+  Schulterpartie der Kasel.
+- N3 Messe und Kalender (vorläufig, bis der Kirchenkalender entschieden ist): Messe jeden Tag um 8.7 Uhr; am Sonntag
+  (jeder siebte Spieltag, Tag 1 ist ein Sonntag) und an Festen (Zeitfenster von ±4 Tagen im gerafften Jahr) läutet der
+  Pfarrer länger, und die Gemeinde bleibt bis zum Ende der Messe. Farbe der Gewänder nach dem Anteil des Jahres:
+  Weihnachts- und Osterzeit Weiß, Advent und Fastenzeit Schwarz, Pfingsten Rot, sonst Grün (Feste mit eigener Farbe).
+  Ostern steht im gerafften Jahr fest auf dem 9. April.
+- N3 Kerzen: Die Altarkerzen der Etappe M6 brannten immer; jetzt brennen Altarkerzen und Standleuchter, solange der
+  Pfarrer betet, läutet oder die Messe hält, die Öllampe vor dem Altar immer.
 ## Offene Fragen
 
 - S1 (aus der Recherche, `experiment/notizen/stadt-recherche.md`): Wäscheleinen zwischen den Häusern (ST2.1) sind für
