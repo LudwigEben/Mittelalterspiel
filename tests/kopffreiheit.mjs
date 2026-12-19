@@ -8,11 +8,13 @@
 // Ergebnis je Gebäude: kleinste freie Höhe, Zahl der Stellen und die Stellen unter der Grenze (2,15 m).
 //
 // Aufruf im Test: const m = await messeKopffreiheit(seite, { grenze: 2.15 }); → { [id]: { min, punkte, ebenen, unter } }
+// (Mega-Auftrag S2: quelle 'stadt' misst die begehbaren Häuser der Stadt, die der Bau des Dorfs als eigene Instanz
+// errichtet: s.erweiterungen.stadt.innen; ohne Gasthaus)
 
 export function messeKopffreiheitImBrowser(opt = {}) {
   const grenze = opt.grenze ?? 2.15, S = opt.schritt ?? 0.25, rand = opt.rand ?? 0.27, kopf = opt.kopf ?? 0.08, ab = opt.ab ?? 1.0;
-  const s = window.__spiel, D = s.dorf, P = s.physik, C = s.CONFIG, ST = C.bewegung.stufenhoehe;
-  const G = s.erweiterungen && s.erweiterungen.gasthaus;
+  const s = window.__spiel, stadt = opt.quelle === 'stadt', D = stadt ? s.erweiterungen.stadt.innen : s.dorf, P = s.physik, C = s.CONFIG, ST = C.bewegung.stufenhoehe;
+  const G = stadt ? null : s.erweiterungen && s.erweiterungen.gasthaus;
   // Sichtbare Teile der Gebäude als Dreiecke in Weltkoordinaten, in einem Raster von 0,5 m (senkrechte Strahlen)
   const ZELLE = 0.5, raster = new Map(), V = s.f.pos.constructor, M4 = new D.gruppe.matrixWorld.constructor();
   const a = new V(), b = new V(), c = new V();

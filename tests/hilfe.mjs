@@ -13,8 +13,13 @@ export const AUFNAHMEN = path.join(WURZEL, 'tests', 'aufnahmen');
 export const PORT = process.env.TEST_PORT || '4173';
 export const ADRESSE = `http://localhost:${PORT}/Mittelalterspiel/experiment/`;
 
+// (Mega-Auftrag S2: TEST_STATISCH=<Ordner> startet statt der Vite-Vorschau einen einfachen Dateiserver auf diesen Ordner,
+// der die gebaute Seite unter /Mittelalterspiel/experiment/ enthält; Vite erlaubt nur eine Vorschau je Projekt, so laufen
+// mehrere Testdateien nebeneinander)
 export async function starteServer() {
-  const prozess = spawn(process.execPath, [path.join(WURZEL, 'node_modules/vite/bin/vite.js'), 'preview', '--port', PORT, '--strictPort'], { cwd: WURZEL, stdio: 'ignore' });
+  const prozess = process.env.TEST_STATISCH
+    ? spawn('python3', ['-m', 'http.server', PORT, '--directory', process.env.TEST_STATISCH], { stdio: 'ignore' })
+    : spawn(process.execPath, [path.join(WURZEL, 'node_modules/vite/bin/vite.js'), 'preview', '--port', PORT, '--strictPort'], { cwd: WURZEL, stdio: 'ignore' });
   // (bis zu einer Minute: Läuft daneben ein anderer Test, startet der Server auf diesem Rechner sehr langsam)
   for (let i = 0; i < 240; i++) {
     try { const a = await fetch(ADRESSE); if (a.ok) return prozess; } catch { /* noch nicht bereit */ }

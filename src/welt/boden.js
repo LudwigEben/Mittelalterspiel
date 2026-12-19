@@ -344,8 +344,10 @@ export function erzeugeBodenMaterial(medien, C, o, teiche = []) {
 
 // Material der Wege (aufliegende Bänder): Erde mit Fahrspuren, Bewuchs in der Mitte und am Rand, bei Regen
 // Matsch und Pfützen in den Spuren. Attribut weg = (Abstand von der Mitte, Strecke, halbe Breite) in Metern.
-export function erzeugeWegMaterial(medien, C) {
-  const V = medien.verzeichnis, sk = (n) => f(1 / V[`boden_${n}`].meter);
+// (Mega-Auftrag S2: o.stadt = Gassen der Stadt: festgetretener Kies und Lehm statt Fahrspuren und Grasnarbe, auf breiteren
+// Gassen eine offene Rinne in der Mitte, dunkler, matschiger und nässer)
+export function erzeugeWegMaterial(medien, C, o = {}) {
+  const V = medien.verzeichnis, sk = (n) => f(1 / V[`boden_${n}`].meter), basis = o.stadt ? 'hof' : 'weg';
   const material = new THREE.MeshLambertMaterial({
     color: 0xffffff, transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -354,12 +356,12 @@ export function erzeugeWegMaterial(medien, C) {
   material.onBeforeCompile = (shader) => {
     for (const k of ['uTon', 'uSchnee', 'uNass', 'uHerbst', 'uZeit']) shader.uniforms[k] = NATUR[k];
     Object.assign(shader.uniforms, BODEN, SCHMELZE);
-    texturUniformen(medien, ['weg', 'wiese', 'matsch'], shader);
+    texturUniformen(medien, [basis, 'wiese', 'matsch'], shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec3 weg; attribute float wegNass; attribute vec2 nassFeld; varying vec3 vWeg; varying float vWegNass; varying vec2 vNassFeld;${KOPF_V}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vWeg = weg; vWegNass = wegNass; vNassFeld = nassFeld;${WELT_V}\n vBodenGrob.z = bodenRausch(vec2(weg.y * 0.06, weg.z * 7.0));`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform sampler2D tWeg, tWiese, tMatsch; varying vec3 vWeg; varying float vWegNass;${kopfF(C)}`)
+      .replace('#include <common>', `#include <common>\nuniform sampler2D t${gross(basis)}, tWiese, tMatsch; varying vec3 vWeg; varying float vWegNass;${kopfF(C)}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 bXZ = vBodenWelt.xz, bDx = dFdx(bXZ), bDy = dFdy(bXZ);
         float bQuer = vWeg.x, bHalb = vWeg.z, bRand = abs(bQuer) - bHalb;
@@ -371,23 +373,29 @@ export function erzeugeWegMaterial(medien, C) {
         bDeck *= 1.0 - smoothstep(-0.06, 0.06, vWegNass + (bR2 - 0.5) * 0.06);
         // Fahrspuren (Karrenspur) auf breiten Wegen, eine Trittspur auf schmalen Pfaden
         float bBreit = smoothstep(0.85, 1.15, bHalb);
-        float bSpurMitte = min(${f(C.spurweite / 2)}, bHalb * 0.55) * bBreit;
         float bEntlang = vBodenGrob.z;
+        ${o.stadt ? `
+        // Gasse: Rinne in der Mitte (ab 3 m Breite), kein Bewuchs
+        float bSpur = (1.0 - smoothstep(0.16, 0.34, abs(bQuer) + (bR2 - 0.5) * 0.08)) * smoothstep(1.4, 1.7, bHalb) * (0.8 + 0.2 * smoothstep(0.25, 0.6, bEntlang));
+        float bGras = 0.0;` : `
+        float bSpurMitte = min(${f(C.spurweite / 2)}, bHalb * 0.55) * bBreit;
         float bSpur = (1.0 - smoothstep(0.1, 0.34, abs(abs(bQuer) - bSpurMitte) + (bR2 - 0.5) * 0.12)) * (0.45 + 0.55 * smoothstep(0.25, 0.6, bEntlang));
         // Bewuchs: Grasnarbe zwischen den Spuren und zum Rand hin
         float bGras = max(bBreit * (1.0 - smoothstep(0.08, 0.36, abs(bQuer))) * smoothstep(0.38, 0.62, bR4 * 0.6 + bEntlang * 0.4),
-          smoothstep(-0.55, 0.05, bRand) * smoothstep(0.3, 0.7, bR2 * 0.5 + bR4 * 0.5)) * ${f(C.wegGras)};
+          smoothstep(-0.55, 0.05, bRand) * smoothstep(0.3, 0.7, bR2 * 0.5 + bR4 * 0.5)) * ${f(C.wegGras)};`}
         // (Mega-Auftrag N2) Nässe und Matsch des Wegs an dieser Stelle (Mulde); bei voller Nässe überwiegend Matsch, in den
         // Spuren zuerst
         float bNassL = naesseLokal(NASS_WEG, vNassFeld.x), bMatschL = matschLokal(MATSCH_WEG, vNassFeld.x);
         float bMatschA = min(0.92, smoothstep(0.1, 0.78, bMatschL * (0.85 + 0.45 * bSpur) + (bR1 - 0.5) * 0.3 * min(1.0, bMatschL * 4.0)));
-        vec3 bFarbe = ${abruf('weg')};
+        vec3 bFarbe = ${abruf(basis)};
+        ${o.stadt ? `// (die Rinne führt immer etwas Schlamm und ist feuchter als die Gasse)
+        bMatschA = max(bMatschA, 0.6 * bSpur);` : ''}
         if (bMatschA > 0.02) bFarbe = mix(bFarbe, ${abruf('matsch')} * vec3(${C.matschTon.map(f).join(', ')}), bMatschA);
         bFarbe *= (1.0 - ${f(C.spurDunkel)} * bSpur) * (0.9 + 0.2 * bR1);
         if (bGras > 0.02) bFarbe = mix(bFarbe, ${abruf('wiese')}, bGras * (1.0 - bMatschA * 0.6));
         float bGruen = clamp((bFarbe.g - max(bFarbe.r, bFarbe.b)) * 9.0, 0.0, 1.0);
         bFarbe = mix(bFarbe, bFarbe * uTon, bGruen);
-        float bNass = bNassL;
+        float bNass = ${o.stadt ? 'max(bNassL, 0.45 * bSpur)' : 'bNassL'};
         bFarbe *= 1.0 - bNass * (${f(C.nassDunkel[0])} + ${f(C.nassDunkel[1] - C.nassDunkel[0])} * (1.0 - bGruen));
         // (Mega-Auftrag N2.6: nasse Erde wird auch brauner)
         bFarbe *= mix(vec3(1.0), vec3(${C.nassBraun.map(f).join(', ')}), bNass * (1.0 - bGruen));
@@ -419,7 +427,7 @@ export function erzeugeWegMaterial(medien, C) {
       .replace('#include <opaque_fragment>', GLANZ_F);
   };
   material.defines = { BODEN_STREIF: f(C.streiflicht) };
-  material.customProgramCacheKey = () => 'boden-weg';
+  material.customProgramCacheKey = () => (o.stadt ? 'boden-gasse' : 'boden-weg');
   return material;
 }
 

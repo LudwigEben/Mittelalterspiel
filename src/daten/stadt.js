@@ -77,6 +77,17 @@ export const STADT = {
     { id: 'nordstrasse', breite: 3.5, punkte: [[206, -246], [203, -262], [199, -280], [196, -300]] },
   ],
 
+  // Begehbare Häuser (S2): Nutzung und bevorzugte Straßen; der Plan wählt dazu passende Vorderhäuser (eingeschossig,
+  // 5 bis 7,6 m breit, 6,5 bis 9,5 m tief). Gebaut werden sie mit Innenraum vom Bau des Dorfs (src/stadt/innenbau.js).
+  begehbar: [
+    { nutzung: 'baecker', strassen: ['hauptstrasse', 'suedostgasse'] },
+    { nutzung: 'wohnhaus', strassen: ['suedwestgasse', 'webergasse'] },
+    { nutzung: 'weber', strassen: ['webergasse', 'suedwestgasse'] },
+    { nutzung: 'boettcher', strassen: ['weststrasse', 'webergasse'] },
+    { nutzung: 'schreiner', strassen: ['baeckergasse', 'suedostgasse'] },
+    { nutzung: 'wohnhaus', strassen: ['ostgasse', 'baeckergasse'] },
+  ],
+
   // Ziehbrunnen (örtlich)
   brunnen: [{ x: 8.5, z: 31 }, { x: -12, z: -30 }, { x: -27, z: 22 }, { x: 31, z: 22 }],
   // Marktstände (Bänke für Brot, Fleisch, Tuch; abends abgebaut) und Marktkreuz

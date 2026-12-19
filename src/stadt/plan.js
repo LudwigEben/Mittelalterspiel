@@ -224,6 +224,15 @@ export function planeStadt(D, o = {}) {
       h.nutzung = g.id;
     }
   }
+  // Begehbare Häuser (S2): je Eintrag ein passendes Vorderhaus an den bevorzugten Straßen, sonst irgendwo
+  const passt = (h) => h.art !== 'hinterhaus' && !h.begehbar && h.geschosse === 1 && h.b >= 5 && h.b <= 7.6 && h.t >= 6.5 && h.t <= 9.5;
+  for (const e of D.begehbar || []) {
+    let k = haeuser.filter((h) => passt(h) && e.strassen.includes(h.strasse));
+    if (!k.length) k = haeuser.filter(passt);
+    if (!k.length) continue;
+    const h = k[Math.floor(rnd() * k.length)];
+    h.begehbar = e.nutzung; h.nutzung = e.nutzung;
+  }
   return {
     mitte: M, mauerDaten: D.mauer, ring, vieleck, abschnitte, tore, tuerme, strassen, plaetze, bauten, brunnen, staende, kreuz: { x: kx, z: kz },
     haeuser, innen, mauerAbstand, inStrasse: (x, z) => inStrasse(x, z, null, 0),

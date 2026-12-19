@@ -757,7 +757,9 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   }
 
   // --- Außenanlagen ---
+  // (Mega-Auftrag S2: mehrere Brunnen, etwa in der Stadt; die Funktionen unten arbeiten mit dem gewählten Brunnen)
   let brunnen = null;
+  const brunnenListe = [];
   function baueAussen(o) {
     const g = rahmen(o.x, o.z, o.dreh || 0);
     g.id = o.id || o.art; g.boden = 0;
@@ -860,46 +862,63 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       for (const s of [-1, 1]) teil(aussen, g, box(0.12, 2.0, 0.12, s * 0.85, 1.0, 0), 'balken', 0.85);
       teil(aussen, g, box(1.9, 0.12, 0.12, 0, 2.0, 0), 'balken', 0.85, { quer: true });
       rund(g, 0, 0, 0.82, 1.0);
-      // (Etappe M5) Welle mit Kurbel als eigenes, drehbares Teil, niedriger, damit die Figur die Kurbel dreht; das Seil
-      // läuft von der Mitte der Welle zum Henkel des Eimers. Die Kurbel sitzt außen am Pfosten auf der Seite +x.
-      const B = K.brunnen, WH = B.wellenHoehe, KA = B.kurbelArm;
-      const welle = new THREE.Group(), dreh = new THREE.Group(), w0 = welt(g, 0, 0);
-      welle.position.set(w0.x, g.y0 + WH, w0.z); welle.rotation.y = g.dreh; welle.add(dreh);
-      dreh.add(new THREE.Mesh(mergeGeometries([
-        faerbe(new THREE.CylinderGeometry(0.07, 0.07, 1.62, 8).rotateZ(P / 2), 'balken', 1.1, { eigen: [0.3, 1] }),
-        faerbe(new THREE.CylinderGeometry(0.088, 0.088, 0.34, 8).rotateZ(P / 2).translate(B.seil, 0, 0), FARBE.stoff, 0.9),
-        faerbe(box(0.05, KA + 0.06, 0.06, 0.95, -KA / 2, 0), 'balken', 0.9),
-        faerbe(new THREE.CylinderGeometry(0.024, 0.024, 0.2, 6).rotateZ(P / 2).translate(1.05, -KA, 0), 'balken', 1.05),
-      ]), matInnen));
-      gruppe.add(welle);
-      const eimer = new THREE.Group(), seil = new THREE.Mesh(faerbe(walze(0.012, 0.012, 1, 0, 0.5, 0, 4), FARBE.stoff), matInnen);
-      eimer.add(new THREE.Mesh(mergeGeometries([
-        faerbe(walze(0.15, 0.12, 0.26, 0, 0.13, 0, 8), 'bohlen', 1, { eigen: [1.5, 0.2] }),
-        faerbe(new THREE.TorusGeometry(0.15, 0.008, 4, 12, P).translate(0, 0.27, 0), FARBE.eisen, 0.8),
-      ]), matInnen));
-      const fuellung = new THREE.Mesh(faerbe(walze(0.135, 0.135, 0.01, 0, 0.22, 0, 8), FARBE.wasser, 1), matInnen);
-      fuellung.visible = false; eimer.add(fuellung);
-      // (Mega-Auftrag 6.1: Das Seil läuft nahe der Kurbel von der Welle, damit die Figur den Eimer mit einer Hand erreicht,
-      // während die andere die Kurbel hält; x, z: über dieser Stelle hängt der Eimer, mx, mz: Mitte des Brunnens)
-      const sp = welt(g, B.seil, 0);
-      eimer.position.set(sp.x, g.y0 + 0.86, sp.z); seil.position.copy(eimer.position);
-      gruppe.add(eimer, seil);
-      // Schöpfkelle aus Holz am Haken des Pfostens (für den, der keinen Becher dabei hat): Ursprung im Griff am Stielende,
-      // der Stiel hängt nach unten, die Schale darunter; in der Hand zeigt die Schale nach vorn
-      const kelle = new THREE.Mesh(mergeGeometries([
-        faerbe(new THREE.CylinderGeometry(0.06, 0.045, 0.06, 9, 1, true).translate(0, -0.105, 0.11), 'balken', 1.15),
-        faerbe(new THREE.CircleGeometry(0.045, 9).rotateX(-P / 2).translate(0, -0.135, 0.11), 'balken', 1.0),
-        faerbe(new THREE.CylinderGeometry(0.009, 0.011, 0.114, 5).rotateX(-0.586).translate(0, -0.0275, 0.0185), 'balken', 1.05),
-      ]), matInnen.clone());
-      kelle.material.side = THREE.DoubleSide; kelle.castShadow = true;
-      kelle.userData.schale = new THREE.Vector3(0, -0.105, 0.11);    // Mitte der Schale
-      gruppe.add(kelle);
-      brunnen = { eimer, seil, welle, dreh, fuellung, kelle, g, oben: g.y0 + WH, ruhe: g.y0 + 0.86, tief: g.y0 + 0.2, hoch: g.y0 + B.eimerHoch, x: sp.x, z: sp.z, mx: g.wx, mz: g.wz, y0: g.y0, winkel: 0, kurbelArm: KA, frei: false, kelleInHand: false };
-      setzeEimer(brunnen.ruhe); haengeKelle();
-      // Standplatz an der Kurbel: neben dem Rand auf der Seite der Kurbel, Blick quer zur Welle (lokal −z)
-      zielBei(g, 'brunnen', 'brunnen', 0, 0, 0, B.stand[0], B.stand[1], P, { r: 1.9, brunnen });
+      baueBrunnenTeile(g, 'brunnen');
     }
   }
+  // Bewegliche Teile eines Brunnens (Welle mit Kurbel, Eimer am Seil, Kelle am Haken) und sein Ziel; die festen Teile
+  // (Kranz, Pfosten, Querholz) baut der Aufrufer. g: Lage wie bei Gebäuden (wx, wz, y0, dreh, cos, sin)
+  function baueBrunnenTeile(g, id) {
+    const B = K.brunnen, WH = B.wellenHoehe, KA = B.kurbelArm;
+    // (Etappe M5) Welle mit Kurbel als eigenes, drehbares Teil, niedriger, damit die Figur die Kurbel dreht; das Seil
+    // läuft von der Mitte der Welle zum Henkel des Eimers. Die Kurbel sitzt außen am Pfosten auf der Seite +x.
+    const welle = new THREE.Group(), dreh = new THREE.Group(), w0 = welt(g, 0, 0);
+    welle.position.set(w0.x, g.y0 + WH, w0.z); welle.rotation.y = g.dreh; welle.add(dreh);
+    dreh.add(new THREE.Mesh(mergeGeometries([
+      faerbe(new THREE.CylinderGeometry(0.07, 0.07, 1.62, 8).rotateZ(P / 2), 'balken', 1.1, { eigen: [0.3, 1] }),
+      faerbe(new THREE.CylinderGeometry(0.088, 0.088, 0.34, 8).rotateZ(P / 2).translate(B.seil, 0, 0), FARBE.stoff, 0.9),
+      faerbe(box(0.05, KA + 0.06, 0.06, 0.95, -KA / 2, 0), 'balken', 0.9),
+      faerbe(new THREE.CylinderGeometry(0.024, 0.024, 0.2, 6).rotateZ(P / 2).translate(1.05, -KA, 0), 'balken', 1.05),
+    ]), matInnen));
+    gruppe.add(welle);
+    const eimer = new THREE.Group(), seil = new THREE.Mesh(faerbe(walze(0.012, 0.012, 1, 0, 0.5, 0, 4), FARBE.stoff), matInnen);
+    eimer.add(new THREE.Mesh(mergeGeometries([
+      faerbe(walze(0.15, 0.12, 0.26, 0, 0.13, 0, 8), 'bohlen', 1, { eigen: [1.5, 0.2] }),
+      faerbe(new THREE.TorusGeometry(0.15, 0.008, 4, 12, P).translate(0, 0.27, 0), FARBE.eisen, 0.8),
+    ]), matInnen));
+    const fuellung = new THREE.Mesh(faerbe(walze(0.135, 0.135, 0.01, 0, 0.22, 0, 8), FARBE.wasser, 1), matInnen);
+    fuellung.visible = false; eimer.add(fuellung);
+    // (Mega-Auftrag 6.1: Das Seil läuft nahe der Kurbel von der Welle, damit die Figur den Eimer mit einer Hand erreicht,
+    // während die andere die Kurbel hält; x, z: über dieser Stelle hängt der Eimer, mx, mz: Mitte des Brunnens)
+    const sp = welt(g, B.seil, 0);
+    eimer.position.set(sp.x, g.y0 + 0.86, sp.z); seil.position.copy(eimer.position);
+    gruppe.add(eimer, seil);
+    // Schöpfkelle aus Holz am Haken des Pfostens (für den, der keinen Becher dabei hat): Ursprung im Griff am Stielende,
+    // der Stiel hängt nach unten, die Schale darunter; in der Hand zeigt die Schale nach vorn
+    const kelle = new THREE.Mesh(mergeGeometries([
+      faerbe(new THREE.CylinderGeometry(0.06, 0.045, 0.06, 9, 1, true).translate(0, -0.105, 0.11), 'balken', 1.15),
+      faerbe(new THREE.CircleGeometry(0.045, 9).rotateX(-P / 2).translate(0, -0.135, 0.11), 'balken', 1.0),
+      faerbe(new THREE.CylinderGeometry(0.009, 0.011, 0.114, 5).rotateX(-0.586).translate(0, -0.0275, 0.0185), 'balken', 1.05),
+    ]), matInnen.clone());
+    kelle.material.side = THREE.DoubleSide; kelle.castShadow = true;
+    kelle.userData.schale = new THREE.Vector3(0, -0.105, 0.11);    // Mitte der Schale
+    gruppe.add(kelle);
+    const b = { id, eimer, seil, welle, dreh, fuellung, kelle, g, oben: g.y0 + WH, ruhe: g.y0 + 0.86, tief: g.y0 + 0.2, hoch: g.y0 + B.eimerHoch, x: sp.x, z: sp.z, mx: g.wx, mz: g.wz, y0: g.y0, winkel: 0, kurbelArm: KA, frei: false, kelleInHand: false };
+    brunnenListe.push(b);
+    const vorher = brunnen; brunnen = b; setzeEimer(b.ruhe); haengeKelle(); brunnen = vorher || b;
+    // Standplatz an der Kurbel: neben dem Rand auf der Seite der Kurbel, Blick quer zur Welle (lokal −z)
+    b.ziel = zielBei(g, 'brunnen', id, 0, 0, 0, B.stand[0], B.stand[1], P, { r: 1.9, brunnen: b });
+    return b;
+  }
+  // (Mega-Auftrag S2) Brunnen an einer Stelle der Welt (Stadt): bewegliche Teile und Ziel; der Ablauf wählt ihn beim Start.
+  // Das Ziel (b.ziel) gehört nicht zu den Zielen des Dorfs: Der Aufrufer meldet es beim Interaktionssystem an
+  // (fuegeZielHinzu), damit nichts im Dorf, etwa der Alltag der Bewohner, einen Brunnen der Stadt wählt.
+  function baueBrunnen(p) {
+    const b = baueBrunnenTeile({ wx: p.wx, wz: p.wz, y0: p.y0, dreh: p.dreh || 0, cos: Math.cos(p.dreh || 0), sin: Math.sin(p.dreh || 0) }, p.id || `brunnen-${brunnenListe.length + 1}`);
+    const i = ziele.indexOf(b.ziel);
+    if (i >= 0) ziele.splice(i, 1);
+    return b;
+  }
+  function waehleBrunnen(b) { if (b && brunnenListe.includes(b)) brunnen = b; }
   // Eimer am Seil über der Mitte (Höhe y) bzw. frei an einem Punkt (x, y, z; kipp: Neigung zum Trinken, rad); das Seil
   // läuft dann schräg von der Welle zum Henkel. Die Kurbel dreht sich mit dem Seil (abgewickelte Länge / Halbmesser).
   const seilOben = new THREE.Vector3(), seilUnten = new THREE.Vector3(), seilRichtung = new THREE.Vector3(), OBEN = new THREE.Vector3(0, 1, 0);
@@ -1183,7 +1202,8 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     zeit += dt;
     const fern = hyp(o.kamera.x - M.x, o.kamera.z - M.z);
     // (Experiment, Etappe E9: Ein Lagerfeuer in der Liste (fremd) hält Licht und Flackern auch fern des Dorfs in Gang)
-    const nah = fern < K.aktivRadius || feuer.some((q) => q.fremd);
+    // (Mega-Auftrag S2: nur Licht und Flackern, etwa für Fackeln und Herdfeuer der Stadt; Rauch und Innenräume des Dorfs nur nah)
+    const nahDorf = fern < K.aktivRadius, nah = nahDorf || feuer.some((q) => q.fremd);
     // Türen, Läden und Truhen bewegen sich immer zu Ende (auch für Tests ohne Kamera)
     for (const q of objekte.values()) {
       if (q.wert === q.soll) continue;
@@ -1197,10 +1217,11 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       if (warNah) { warNah = false; rauch.visible = false; for (const g of gebaeude) if (g.innenGruppe) g.innenGruppe.visible = false; }
       return;
     }
-    warNah = true; rauch.visible = true;
+    warNah = true; rauch.visible = nahDorf;
     // (Etappe M6: Von draußen ist ein Innenraum nur zu sehen, wenn Tür oder ein Laden offen ist oder die Figur dicht am
     // Haus steht, wo die Kamera durch die Wand blicken kann; das spart Zeichenaufrufe bei zehn begehbaren Gebäuden)
     for (const g of gebaeude) if (g.innenGruppe) {
+      if (!nahDorf) { g.innenGruppe.visible = false; continue; }
       const d = hyp(o.figur.x - g.wx, o.figur.z - g.wz);
       g.innenGruppe.visible = d < K.innenSicht && (d < K.innenNah + Math.max(g.b, g.t) / 2 || (g.oeffnungen || []).some((q) => Math.abs(q.wert) > 0.02));
     }
@@ -1212,6 +1233,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       f.kern.scale.y = 0.9 + 0.25 * Math.sin(t * 2.1 + 1);
     }
     lichtSchritt(dt, o, true);
+    if (!nahDorf) return;
     // Rauch: steigt auf und zieht mit dem Wind (im Haus nur bis unter die Decke)
     const wx = Math.sin(o.windRichtung) * o.windStaerke, wz = Math.cos(o.windRichtung) * o.windStaerke;
     rauchstellen.forEach((f, fi) => {
@@ -1253,6 +1275,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   return {
     gruppe, daten: D, gebaeude, ziele, feuer, rauchloecher, lichtquellen, materialien: { aussen: matAussen, innen: matInnen }, netz, schein: scheinNetz, objekte, sachen, sitze, brunnen, ankunft, welt, lokal,
     innen, registriereInnen, trogWasser, trogNah, feuerBei, aktualisiere, setzeOffen, setzeEimer, setzeEimerFrei, kurbelGriff, henkelPunkt, brunnenPunkt, haengeKelle, nimmKelle, nimmSache, legeSache, lies, wende,
+    baueBrunnen, waehleBrunnen, get brunnenListe() { return brunnenListe; },
     setzeQualitaet(name) { stufe = K.stufen[name] || K.stufen.mittel; },
     get stufe() { return stufe; },
   };

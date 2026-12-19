@@ -570,9 +570,47 @@ fortgeschrieben, damit der Lauf nach einem Sitzungsende ohne Verlust weitergehen
   `x-himmel` 23/23, `stufe1` 161/161, `x-klang` 44/44, `x-robustheit` 31/31, `x-grundlage` 20/20; `x-figur-f` 44/46 mit
   den zwei Prüfungen aus R2 (Mantel 2,07 mm/s; Gitter Trab 16,6, Galopp 9,2, Abspringen 14,2 mm).
 
+- S2 Bau der Stadt (Mega-Auftrag ST5, ST8.1). Neu in `src/stadt/`: `mauer.js` (Wehrgang mit Treppen und Türmen),
+  `fern.js` (Umriss), `innen.js` und `innenbau.js` (begehbare Häuser über den Bau des Dorfs), `licht.js` (Fackeln,
+  Fensterschein), `waesche.js` (Leinen), `ton.js` (Geräusche); Erweiterung `stadt` mit eigenen Materialien (Auflösen nach
+  Muster für die Überblendung), Stellschrauben in `src/config/stadt.js`, Kodex „Gassen“, „Brunnen der Stadt“, „Wäsche“,
+  „Licht bei Nacht“. Einzelheiten und Begründungen: `experiment/etappen/S-stadt.md`, Abschnitt „S2 Bau“.
+  Geänderte bestehende Dateien (ST1.1): `src/dorf/dorf.js` (mehrere Brunnen: `baueBrunnen`, `waehleBrunnen`,
+  `brunnenListe`; fern vom Dorf halten fremde Feuer nur Licht und Flackern in Gang, nicht Rauch und Innenräume des
+  Dorfs), `src/dorf/interaktion.js` (Tür, Truhe und Laden schalten über `setzeOffen` des Objekts, wo es einen hat; der
+  Brunnenablauf wählt seinen Brunnen, auch beim Abbruch), `src/welt/gelaende.js` (Gassen der Stadt als eigenes Band
+  `stadtWegNetz`, Gärten abseits der Gassen), `src/welt/boden.js` (Wegmaterial mit `stadt`: Kies und Lehm, Rinne, kein
+  Gras), `src/erweiterungen/boden.js` (Material des Gassenbands je Stufe), `src/daten/welt.js` (`gaerten` der
+  Stadtfläche), `tests/kopffreiheit.mjs` (Quelle `stadt`), `tests/hilfe.mjs` (`TEST_STATISCH`: einfacher Dateiserver,
+  damit Testdateien nebeneinander laufen; Vite erlaubt nur eine Vorschau je Projekt).
+  Ergebnis `tests/x-stadt.mjs` S1 und S2: 26 von 26. S2 im Einzelnen: vier Treppen zu Fuß bis auf den Gang (29 bis 30
+  Stufen); Gang begehbar, Geländer und Brüstung halten (auch im Sprung); alle fünf Turmböden vom Gang erreichbar;
+  Kopffreiheit mindestens 2,15 m an 1574 Stellen des Gangs (kleinste 2,37 m), 215 der Treppen (8,24 m), 25 der Turmböden
+  (offen), 141 der Tordurchfahrten (3,76 m) und in allen sechs Häusern (2,16 bis 2,59 m, der Türsturz); Stadtbrunnen mit
+  dem Ablauf des Dorfbrunnens (Hände an der Kurbel höchstens 0,18 mm, getrunken, Dorfbrunnen unberührt); sechs Häuser:
+  Tür, drinnen, Truhe, Bett; Bohlen tragen die Figur; sechs Wäscheleinen in fünf Gassen (Leine mindestens 4,88 m, Wäsche
+  4,26 m über der Gasse); zwölf Fackeln nur nachts, nahe mit Punktlicht aus dem Vorrat des Dorfs (fünf Punktlichter in der
+  Szene wie vorher), Schein nachts; Fernansicht über 0,8 s ohne Umspringen; Kamera an 153 Stellen in allen 13 Gassen
+  (längs und zu beiden Seiten) ohne Verdecken, Ego-Sicht nie in einer Wand; Geräusche nach Tageszeit; Budget je Stufe im
+  Ziel des Entwurfs (Markt, Gasse, vor dem Tor; hoch höchstens 106 Aufrufe / 833 000 Dreiecke).
+  Bei den ersten Läufen fielen auf und wurden behoben: Brüstungslücken für die Türme am falschen Ende der Mauerstücke
+  (Loch etwa 4 m neben einem Turm, die Figur fiel 6 m; die örtliche x-Achse eines Stücks zeigt zu seinem Anfang) und
+  schräg an den Turm stoßende Stücke (Turmboden reicht jetzt als Körper bis zur Innenflucht); in den Stadthäusern 1,7
+  bis 1,9 m über Bett, Bank und Gerätebrett (Wandhöhe 3,1 statt 2,6 m, Gerät flach an der Wand) und am Hang in der
+  Türöffnung (Boden auf dem höchsten Eckpunkt, Sockel, Stufe); die Häuser der Stadt liefen nur je Bild statt je
+  Simulationsschritt (Türen bewegten sich in der Simulation nicht); der Innenhausbau brachte drei weitere Punktlichter
+  in jeden Shader (entfernt, Licht aus dem Vorrat des Dorfs); die Stadtbrunnen standen in der Zielliste des Dorfs (jetzt
+  eigene Ziele der Interaktion); bei Dauerraster im Überblendband (Startpunkt 285 m) ist die Überblendung nun zeitlich.
+  Kontaktbögen `s2-mauer.jpg` (Treppe, Wehrgang, Turm, Südtor nachts außen und innen, Fernansicht), `s2-gassen.jpg`
+  (Hauptstraße mit Rinne, Bohlen, Wäsche, Brunnen, Markt, Nacht), `s2-haeuser.jpg` (außen, fünf Innenräume).
+  Nach den Änderungen bestanden: `stufe4a` 44/44, `x-gelaende` 18/18, `x-haeuser` 27/27, `x-dorf-optik` 31/31,
+  `x-rueckmeldung` R3 und R5 36/36, `x-kodex` 43/43 (113 Einträge), `x-uebergaenge` 16/16, `x-robustheit` 31/31,
+  `x-alltag` 24/24, `stufe1` 161/161, `x-wasser` 22/22, `x-taetigkeiten` 47/47, `x-klang` 44/44, `x-umwelt` N1 und N2
+  27/27.
+
 ## Offen (Reihenfolge nach 0.4)
 
-S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
+S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
 
 ## Entscheidungen
 
@@ -710,14 +748,22 @@ S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
 - S1 Häuser aus dem Plan: Grundstücke an den Straßen (zwei Durchgänge, Front an der Straßenkante), Hinterhäuser; feste
   Bauten aus den Daten. Wäscheleinen zwischen Häusern und eine Schanktheke im Gasthaus sind gewünscht, aber für 1200
   nicht belegt: Abweichungen zugunsten des Spiels, im Kodex vermerkt (S2, S3).
+- S2 Gassenboden: kein Pflaster, auch nicht an Torstraße und Markt (dieselbe Kiesschüttung); Rinne in Gassen ab 3 m;
+  Bohlen auf Webergasse und Mauergasse West. Wäscheleinen über sechs Gassenstellen als im Kodex vermerkte Abweichung
+  (ST2.1 und ST5.5 wünschen sie), Mindesthöhe 4,8 m (Wäsche 4,2 m).
+- S2 Überblendung zur Fernansicht zeitlich (0,8 s beim Wechsel mit 15 m Spielraum um 280 m) statt über eine
+  Abstandszone: Wer dort stehen bleibt, sähe sonst dauerhaft ein Raster.
+- S2 Kein Graben, keine Vorstadt am Bach (Zufahrten und Brücken an drei Toren; offen für später).
+- S2 Licht der Stadt nur über den Vorrat des Dorfs (höchstens 1 bis 3 Punktlichter je Stufe für alle Feuer): keine
+  zusätzlichen Lichter, damit kein Shader der Szene teurer wird.
+
 ## Offene Fragen
 
 - S1 (aus der Recherche, `experiment/notizen/stadt-recherche.md`): Wäscheleinen zwischen den Häusern (ST2.1) sind für
-  1200 nicht belegt (nur Bach, Wiese, Hecke, Stangen). Annahme bis zur Antwort: Stangen und Hecken, Leinen nur als im
-  Kodex vermerkte Abweichung, falls das Bild sie braucht.
-- S1: Flächiges Pflaster (0.10 b, N2) ist für eine mittlere Stadt um 1200 nicht belegt. Annahme: Gassen aus Lehm, Kies
-  und Bohlen; Pflaster nur auf Torstraße und Markt als im Kodex vermerkte Abweichung (dort gilt das helle Klatschen
-  bei Regen).
+  1200 nicht belegt (nur Bach, Wiese, Hecke, Stangen). In S2 umgesetzt: sechs Leinen über Gassen (ST2.1 und ST5.5
+  wünschen sie), im Kodex als Abweichung vermerkt. Sollen es stattdessen Stangen aus den Fenstern sein?
+- S1: Flächiges Pflaster (0.10 b, N2) ist für eine mittlere Stadt um 1200 nicht belegt. Annahme (in S2 umgesetzt):
+  Gassen aus Lehm, Kies und Bohlen, auch Torstraße und Markt ohne Pflaster, also keine Abweichung im Kodex nötig.
 - R1: Soll die Kamera bei figurbezogener Steuerung beim Drehen auf der Stelle stehen bleiben statt mitzudrehen? (Gewählt:
   sie dreht gedämpft mit, siehe Entscheidungen.)
 

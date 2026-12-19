@@ -293,11 +293,13 @@ export function erzeugeGelaende(W) {
     }
     return false;
   }
-  function wegAbstand(x, z) {
+  function wegAbstand(x, z, liste = wege) {
     let d = Infinity;
-    for (const w of wege) { const a = abstandZuLinie(w.linie, x, z); d = Math.min(d, a.d - (w.breite / 2) * a.f); }
+    for (const w of liste) { const a = abstandZuLinie(w.linie, x, z); d = Math.min(d, a.d - (w.breite / 2) * a.f); }
     return d;
   }
+  // (Mega-Auftrag S2: Die Gassen der Stadt haben ein eigenes Band, src/welt/boden.js mit stadt; die übrigen Wege das der Dorfwege)
+  const landWege = wege.filter((w) => !w.stadt), stadtWege = wege.filter((w) => w.stadt);
   const flaechen = W.flaechen || [];
   function flaeche(x, z) {
     // (kreisförmig mit radius oder rechteckig mit halb: [halbe Breite in x, halbe Länge in z])
@@ -347,7 +349,7 @@ export function erzeugeGelaende(W) {
   const FARBEN = {
     gras: new THREE.Color(0x66883d), grasHell: new THREE.Color(0x86a04c),
     waldboden: new THREE.Color(0x4c5a2f), fels: new THREE.Color(0x85827a),
-    weg: new THREE.Color(0x86704e), hof: new THREE.Color(0x978460),
+    weg: new THREE.Color(0x86704e), hof: new THREE.Color(0x978460), gasse: new THREE.Color(0x7d6c52),
     ufer: new THREE.Color(0x857a5c), grund: new THREE.Color(0x4a5340), kies: new THREE.Color(0x7a7262),
     sand: new THREE.Color(0xcdb67c), matsch: new THREE.Color(0x5b4a36), schnee: new THREE.Color(0xe9edf0),
   };
@@ -377,10 +379,16 @@ export function erzeugeGelaende(W) {
       for (const e of ebenen) {
         // (Etappe M7: hof = eigener, unregelmäßiger Radius des festgetretenen Bodens, etwa in einem Lager)
         const rh = e.hof === undefined ? e.radius : e.hof * (0.8 + 0.4 * (R.fbm(x / 5 + e.x, z / 5 - e.z, 2) * 0.5 + 0.5));
-        const a = 1 - glattstufe(rh - 3, rh + 4, hyp(x - e.x, z - e.z));
+        let a = 1 - glattstufe(rh - 3, rh + 4, hyp(x - e.x, z - e.z));
+        // (Mega-Auftrag S2: gaerten = [Grundanteil, Schwankung]: Abseits der Gassen nur zum Teil festgetretener Boden, dazwischen
+        // Gras und Kräuter wie in Gärten und Höfen; die Gassen selbst zeichnet ihr Band)
+        if (e.gaerten && a > 0) {
+          const gasse = 1 - glattstufe(0.5, 3.5, wegAbstand(x, z, stadtWege));
+          a *= Math.max(gasse, klemme(e.gaerten[0] + e.gaerten[1] * R.fbm(x / 7 + 3.3, z / 7 - 1.9, 2), 0, 1));
+        }
         c.lerp(FARBEN.hof, a); aHof = Math.max(aHof, a);
       }
-      const aWeg = 1 - glattstufe(-0.4, 1.6, wegAbstand(x, z));
+      const aWeg = 1 - glattstufe(-0.4, 1.6, wegAbstand(x, z, landWege));
       c.lerp(FARBEN.weg, aWeg * 0.8);
       for (const fl of flaechen) {
         if (fl.halb) continue;      // rechteckige Flächen (Äcker) zeichnet ihr eigenes Netz
@@ -448,15 +456,18 @@ export function erzeugeGelaende(W) {
   gruppe.add(umland);
 
   // Wege als aufliegende Bänder mit weichem Rand
-  const wegMat = mitNatur(new THREE.MeshLambertMaterial({
+  const neuesWegMat = () => mitNatur(new THREE.MeshLambertMaterial({
     vertexColors: true, transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   }));
+  const wegMat = neuesWegMat();
   const pl = { x: 0, z: 0, rx: 0, rz: 0, f: 1 };
   // (alle Wege in einem Netz: ein Zeichenaufruf; weg = Abstand von der Mitte in m, Strecke in m, halbe Breite)
   // (Etappe M4: Unter Wasser endet der Weg; aNass = Wassertiefe am Eckpunkt in m, über dem Pegel negativ)
+  // (Mega-Auftrag S2: dasselbe für die Gassen der Stadt als zweites Netz mit eigener Farbe und eigenem Material)
+  function baueWegNetz(liste, farbe, material, name) {
   const p3 = [], c4 = [], ind = [], wq = [], wn = [], wf = [], nf = { mulde: 0, feld: 0 };
-  for (const w of wege) {
+  for (const w of liste) {
     // (Mega-Auftrag 8.3: Dorfwege dichter abgetastet, damit die Kurven rund bleiben; Breite je Stelle)
     const schritte = Math.ceil(w.linie.laenge / (w.glatt ? 0.75 : 1.5)), basis = p3.length / 3;
     const alpha = [0, 0.95, 0.95, 0.95, 0];
@@ -469,7 +480,7 @@ export function erzeugeGelaende(W) {
         const x = pl.x - pl.rz * quer[q], z = pl.z + pl.rx * quer[q];
         p3.push(x, hoehe(x, z) + 0.05, z);
         const pg = wasserpegel(x, z), nass = pg === -Infinity ? -1 : pg - grundhoehe(x, z);
-        c4.push(FARBEN.weg.r * ton, FARBEN.weg.g * ton, FARBEN.weg.b * ton, alpha[q] * (1 - glattstufe(-0.05, 0.08, nass)));
+        c4.push(farbe.r * ton, farbe.g * ton, farbe.b * ton, alpha[q] * (1 - glattstufe(-0.05, 0.08, nass)));
         wq.push(quer[q], strecke, hb);
         wn.push(nass);
         nassFeld(x, z, nf); wf.push(nf.mulde, nf.feld);    // (Mega-Auftrag N2: Mulde und Pfützenfeld wie das Gelände)
@@ -490,11 +501,15 @@ export function erzeugeGelaende(W) {
   wg.setAttribute('nassFeld', new THREE.Float32BufferAttribute(wf, 2));
   wg.setIndex(ind);
   wg.computeVertexNormals();
-  const wegNetz = new THREE.Mesh(wg, wegMat);
-  wegNetz.receiveShadow = true;
-  wegNetz.renderOrder = 1;
-  wegNetz.name = 'wege';
-  gruppe.add(wegNetz);
+  const netz = new THREE.Mesh(wg, material);
+  netz.receiveShadow = true;
+  netz.renderOrder = 1;
+  netz.name = name;
+  gruppe.add(netz);
+  return netz;
+  }
+  const wegNetz = baueWegNetz(landWege, FARBEN.weg, wegMat, 'wege');
+  const stadtWegNetz = stadtWege.length ? baueWegNetz(stadtWege, FARBEN.gasse, neuesWegMat(), 'gassen') : null;
 
   // Wasserflächen (einfache Fassung; ab dem Detailgrad 1 ersetzt sie die Erweiterung „wasser“)
   const wasserNetze = [];
@@ -544,7 +559,7 @@ export function erzeugeGelaende(W) {
   }
 
   return {
-    daten: W, gruppe, netz, wegNetz, umland, ebenen, teiche, wege, grundhoehe, setzeEis, gewaesser, wasserNetze, tiefeNeigung,
+    daten: W, gruppe, netz, wegNetz, stadtWegNetz, umland, ebenen, teiche, wege, grundhoehe, setzeEis, gewaesser, wasserNetze, tiefeNeigung,
     tiefeGlatt: (x, z) => tiefeRoh(x, z),     // Wassertiefe vor der Teilung in Dreiecke (null fern vom Wasser)
     setzeUeberzug(fn) { ueberzug = fn; },
     get eisTraegt() { return eisTraegt; }, get eis() { return eisAnteil; },

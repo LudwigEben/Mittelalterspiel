@@ -9,6 +9,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { belege, vierecke } from '../dorf/flaechen.js';
+import { baueMauer } from './mauer.js';
+import { masseVon } from './innen.js';
 
 const P = Math.PI;
 const ZIEGEL = 0xd27c5c;          // Tönung der Schindellage zu roten Hohlziegeln (Kirche, Steinhäuser, Türme)
@@ -19,6 +21,8 @@ const walze = (r0, r1, h, x = 0, y = 0, z = 0, n = 10, start = 0, laenge = 2 * P
 
 export function baueStadt(P0, { hoehe, C }) {
   const abschnitte = new Map(), kollision = [], gebaeude = [];
+  // (Mega-Auftrag S2) nächtlicher Schein aus Fenstern und Türritzen (Weltkoordinaten), Fackeln an den Toren
+  const schein = [], fackeln = [];
   let teile = 0;
   // Abschnitt eines Punkts (Weltkoordinaten)
   const kennung = (x, z) => `${Math.floor((x - P0.mitte.x + 200) / C.abschnitt)}:${Math.floor((z - P0.mitte.z + 200) / C.abschnitt)}`;
@@ -45,6 +49,16 @@ export function baueStadt(P0, { hoehe, C }) {
     return { wx: x, wz: z, y0: hoch + 0.05, sockel: hoch - tief + 0.35, dreh, ton, ablage: ablage(x, z) };
   }
   const welt = (g, lx, lz) => { const c = Math.cos(g.dreh), s = Math.sin(g.dreh); return { x: g.wx + lx * c + lz * s, z: g.wz - lx * s + lz * c }; };
+  // Leuchtende Fläche für den nächtlichen Schein (wie im Dorf: Ecken in Gebäudekoordinaten, Helligkeit je Ecke)
+  function leuchte(g, ecken, hell) {
+    const geo = vierecke([{ ecken, aus: [0, 0, 1] }]), c = new Float32Array(ecken.length * 3);
+    hell.forEach((h, i) => { c[i * 3] = h; c[i * 3 + 1] = h * 0.58; c[i * 3 + 2] = h * 0.22; });
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    geo.rotateY(g.dreh); geo.translate(g.wx, g.y0, g.wz);
+    schein.push(geo);
+  }
+  // fester Zufall je Gebäude (0 … 1)
+  const los = (x, z, k = 1) => { const r = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return r - Math.floor(r); };
   function quader(g, lx, lz, hx, hz, y0, y1, dreh = 0) {
     const w = welt(g, lx, lz);
     // (unten bis unter die tiefste Ecke: am Hang darf die Figur nicht unter dem Körper durchgehen)
@@ -104,15 +118,26 @@ export function baueStadt(P0, { hoehe, C }) {
     const tx = (b / 2 - 0.9) * (h.ton > 1 ? 1 : -1) * 0.6;
     teil(g, box(1.0, 2.0, 0.1, tx, 1.0, t / 2 + 0.06), 'tuer', 1, { voll: [tx - 0.5, 0, 1.0, 2.0] });
     const fy = gs === 2 ? [1.5, 4.0] : [1.5];
+    // (Mega-Auftrag S2: nachts scheint in manchen Häusern Herd- oder Kienspanlicht aus den Fenstern und durch die Türritzen)
+    const L = C.licht || {}, hellFenster = los(h.x, h.z) < (L.fensterAnteil ?? 0.5), hellTuer = los(h.x, h.z, 2) < (L.tuerAnteil ?? 0.35);
     for (const y of fy) for (const fx of (b > 6.2 ? [-b / 4, b / 4] : [-tx * 1.1])) {
       if (Math.abs(fx - tx) < 1.2 && y < 2.2) continue;
       teil(g, box(0.8, 0.7, 0.06, fx, y, t / 2 + 0.03), 0x2a2018, 1);
       teil(g, box(0.4, 0.74, 0.05, fx - 0.62, y, t / 2 + 0.07), 'bohlen', 0.9);
+      if (hellFenster && (y < 2.2 || los(h.x, h.z, 3) < 0.3)) {
+        const zs = t / 2 + 0.066, u = 0.34, o = 0.29;
+        leuchte(g, [[fx - u, y - o, zs], [fx + u, y - o, zs], [fx + u, y + o, zs], [fx - u, y + o, zs]], [0.62, 0.62, 0.3, 0.3]);
+      }
+    }
+    if (hellTuer) {
+      const zs = t / 2 + 0.115;
+      leuchte(g, [[tx - 0.47, 0.01, zs], [tx + 0.47, 0.01, zs], [tx + 0.47, 0.045, zs], [tx - 0.47, 0.045, zs]], [0.9, 0.9, 0.9, 0.9]);
+      leuchte(g, [[tx + 0.455, 0.045, zs], [tx + 0.485, 0.045, zs], [tx + 0.485, 1.95, zs], [tx + 0.455, 1.95, zs]], [0.8, 0.8, 0.45, 0.45]);
     }
     const dach = h.dach === 'ziegel' ? 'schindel' : h.dach;
     satteldach(g, b, t, H, h.dachNeigung || (dach === 'stroh' ? 0.95 : 0.85), dach, { toenung: h.dach === 'ziegel' ? ZIEGEL : null, giebelFarbe: wand === 'stein' ? 'stein' : wand });
     quader(g, 0, 0, b / 2, t / 2, -0.3, H + 1.5);
-    gebaeude.push({ id: h.id, art: h.nutzung || 'wohnhaus', x: h.x, z: h.z, b, t, dreh: h.dreh, y0: g.y0, hoehe: H });
+    gebaeude.push({ id: h.id, art: h.nutzung || 'wohnhaus', x: h.x, z: h.z, b, t, dreh: h.dreh, y0: g.y0, hoehe: H, dach: h.dach });
   }
 
   // --- Steinhaus, Wohnturm ---
@@ -226,75 +251,7 @@ export function baueStadt(P0, { hoehe, C }) {
     for (const sg of [-1, 1]) quader(g, sg * (b / 4 + 1), t / 2, b / 4 - 1, 0.3, -0.3, h);
   }
 
-  // --- Mauer ---
-  const MA = C.mauer || {};
-  const mauer = P0.mauerDaten;
-  function mauerstueck(ax, az, bx, bz, n2) {
-    const dx = bx - ax, dz = bz - az, L = hyp(dx, dz);
-    if (L < 0.3) return;
-    const mx = (ax + bx) / 2, mz = (az + bz) / 2, dreh = Math.atan2(dx, dz) + P / 2;   // örtlich x entlang der Mauer
-    let bodenMin = Infinity, summe = 0;
-    for (const u of [0, 0.5, 1]) for (const q of [-1, 1]) {
-      const h = hoehe(ax + dx * u + n2[0] * q * mauer.staerke / 2, az + dz * u + n2[1] * q * mauer.staerke / 2);
-      bodenMin = Math.min(bodenMin, h); summe += h;
-    }
-    const boden = summe / 6, krone = boden + mauer.wehrgang + 0.6, fuss = bodenMin - 0.8;
-    const g = { wx: mx, wz: mz, y0: 0, dreh, ton: 1, ablage: ablage(mx, mz) };
-    // örtlich: x entlang, z quer (+z nach außen)
-    const aussen = (n2[0] * Math.sin(dreh) + n2[1] * Math.cos(dreh)) < 0 ? 1 : -1;
-    teil(g, box(L + 0.05, krone - fuss, mauer.staerke, 0, (krone + fuss) / 2, 0), 'stein', 1);
-    // Brüstung außen und Zinnen
-    const zn = mauer.zinne, zA = aussen * (mauer.staerke / 2 - zn.tiefe / 2);
-    teil(g, box(L + 0.05, 0.55, zn.tiefe, 0, krone + 0.275, zA), 'stein', 0.97);
-    const schritt = zn.breite + zn.luecke, zahl = Math.max(1, Math.floor(L / schritt));
-    for (let i = 0; i < zahl; i++) teil(g, box(zn.breite, zn.hoehe, zn.tiefe, -L / 2 + (L - zahl * schritt) / 2 + schritt * (i + 0.5), krone + 0.55 + zn.hoehe / 2, zA), 'stein', 0.95);
-    // Wehrgang: Bohlen auf der Mauerkrone und auf Streben innen verbreitert
-    const zI = -aussen * (mauer.staerke / 2 + 0.45);
-    teil(g, box(L + 0.05, 0.12, 0.95, 0, krone - 0.06, zI), 'bohlen', 0.9, { quer: true });
-    for (let i = 0; i <= Math.floor(L / 2.2); i++) {
-      const x = -L / 2 + 0.3 + i * 2.2;
-      if (x > L / 2) break;
-      const q = box(0.14, 1.4, 0.14, 0, 0, 0).rotateX(aussen * 0.6).translate(x, krone - 0.75, -aussen * (mauer.staerke / 2 + 0.35));
-      teil(g, q, 'balken', 0.9);
-    }
-    // Geländer innen am Wehrgang (Absturzsicherung) und Pultdach über dem Wehrgang auf Pfosten
-    teil(g, box(L + 0.05, 0.1, 0.1, 0, krone + 1.0, zI - aussen * 0.42), 'balken', 0.9);
-    for (let i = 0; i <= Math.floor(L / 2.2); i++) {
-      const x = -L / 2 + 0.3 + i * 2.2;
-      if (x > L / 2) break;
-      teil(g, box(0.12, 2.6, 0.12, x, krone + 1.3, zI - aussen * 0.42), 'balken', 0.9);
-    }
-    const q = box(L + 0.05, 0.1, 2.2).rotateX(-aussen * 0.28).translate(0, krone + 2.75, -aussen * 0.2);
-    teil(g, q, 'schindel', 0.95, { quer: true });
-    // Kollision: Mauerkörper bis über die Zinnen; der Wehrgang folgt in S2 mit Boden und Treppen
-    kollision.push({ typ: 'quader', x: mx, z: mz, y0: fuss, y1: krone + 0.55 + zn.hoehe, hx: L / 2, hz: mauer.staerke / 2, dreh: dreh });
-  }
-  function mauerring() {
-    for (const a of P0.abschnitte) {
-      // Lücken an Toren und Türmen: das Mauerstück endet an der Außenkante des Turms
-      const tA = P0.tore.find((t) => t.x === a.a.x && t.z === a.a.z), tB = P0.tore.find((t) => t.x === a.b.x && t.z === a.b.z);
-      const v0 = tA ? tA.breite / 2 - 0.2 : 0, v1 = tB ? tB.breite / 2 - 0.2 : 0;
-      const L = a.laenge - v0 - v1, n = Math.max(1, Math.ceil(L / C.mauerStueck));
-      for (let i = 0; i < n; i++) {
-        const u0 = v0 + (L * i) / n, u1 = v0 + (L * (i + 1)) / n;
-        mauerstueck(a.a.x + a.rx * u0, a.a.z + a.rz * u0, a.a.x + a.rx * u1, a.a.z + a.rz * u1, [a.nx, a.nz]);
-      }
-    }
-  }
-  // Mauerturm (zur Stadt offen: drei Wände)
-  function turm(t) {
-    const g = lage(t.x, t.z, t.breite, t.tiefe, t.gier, 1), b = t.breite, d = t.tiefe, H = t.hoehe, w = 1.1;
-    const lz = -d / 2 + 1.2;          // ein Stück nach außen vor die Mauerflucht (Front +z zeigt nach außen)
-    g.y0 -= g.sockel;
-    const Hs = H + g.sockel;
-    teil(g, box(b, Hs, w, 0, Hs / 2, d / 2 + lz - w / 2), 'stein', 1);
-    for (const sg of [1, -1]) teil(g, box(w, Hs, d, sg * (b / 2 - w / 2), Hs / 2, lz), 'stein', 1);
-    for (let i = 0; i < 3; i++) teil(g, box(1.1, 1.3, 0.6, -b / 2 + 0.75 + i * ((b - 1.5) / 2), Hs + 0.65, d / 2 + lz - 0.3), 'stein', 0.95);
-    for (const sg of [1, -1]) teil(g, box(0.6, 1.3, 1.1, sg * (b / 2 - 0.3), Hs + 0.65, lz), 'stein', 0.95);
-    teil(g, box(b - 2 * w, 0.14, d - w, 0, Hs - 4.6, lz - w / 2), 'bohlen', 0.85, { quer: true });
-    quader(g, 0, d / 2 + lz - w / 2, b / 2, w / 2, -0.3, Hs + 1.3);
-    for (const sg of [1, -1]) quader(g, sg * (b / 2 - w / 2), lz, w / 2, d / 2, -0.3, Hs + 1.3);
-  }
+  // --- Mauer mit Wehrgang, Treppen und Mauertürmen: src/stadt/mauer.js ---
   // Torturm mit Durchfahrt (Front +z nach außen), Torflügel offen, Zeltdach
   function tor(t) {
     const g = lage(t.x, t.z, t.breite, t.tiefe, t.gier, 1), b = t.breite, d = t.tiefe, H = t.hoehe, [dw, dh] = t.durchfahrt;
@@ -312,19 +269,33 @@ export function baueStadt(P0, { hoehe, C }) {
     // Fenster und Zeltdach
     for (const sg of [1, -1]) teil(g, box(0.6, 1.0, 0.1, 0, H - 2.5, sg * (d / 2 + 0.03)), 0x1d1a18);
     zeltdach(g, b, d, H, 6.5, 'schindel', ZIEGEL);
+    // (Mega-Auftrag S2) Fackeln beiderseits der Durchfahrt, außen und innen: Halter aus Eisen, Fackel aus Holz mit Pechkopf
+    const F = C.licht && C.licht.fackel;
+    if (F) for (const seite of [1, -1]) for (const sg of [1, -1]) {
+      const lx = sg * (dw / 2 + F.seite), lz = seite * (d / 2 + F.abstand), y = F.hoehe;
+      teil(g, box(0.04, 0.04, F.abstand + 0.04, lx, y - 0.22, seite * (d / 2 + F.abstand / 2)), 0x2d2c2b, 1);
+      teil(g, walze(0.05, 0.05, 0.05, lx, y - 0.22, lz, 6), 0x2d2c2b, 1);
+      teil(g, walze(0.028, 0.022, 0.62, lx, y - 0.25, lz, 6), 'balken', 0.8);
+      teil(g, walze(0.05, 0.04, 0.15, lx, y + 0.1, lz, 7), 0x2a2420, 1);
+      const w = welt(g, lx, lz);
+      fackeln.push({ id: `fackel-${t.id}-${seite > 0 ? 'aussen' : 'innen'}-${sg > 0 ? 'r' : 'l'}`, x: w.x, y: g.y0 + y + 0.18, z: w.z, tor: t.id });
+    }
     gebaeude.push({ id: `tor-${t.id}`, art: 'tor', x: t.x, z: t.z, b, t: d, dreh: t.gier, y0: g.y0, hoehe: H });
   }
 
   // --- Brunnen, Marktstände, Marktkreuz ---
-  function brunnen(b) {
-    const g = lage(b.x, b.z, 3, 3, 0, 1);
-    teil(g, walze(1.15, 1.2, 0.9, 0, 0.45, 0, 12), 'stein', 0.95);
-    teil(g, walze(0.95, 0.95, 0.92, 0, 0.47, 0, 12), 0x14181c);
-    for (const sg of [1, -1]) teil(g, box(0.18, 2.6, 0.18, sg * 1.1, 1.3, 0), 'balken');
-    teil(g, box(2.6, 0.16, 0.16, 0, 2.5, 0), 'balken');
-    teil(g, walze(0.12, 0.12, 2.1, 0, 2.2, 0, 6).rotateZ(P / 2), 'balken', 0.9);
-    satteldach({ ...g }, 2.6, 1.6, 2.75, 0.6, 'schindel', { traufe: 0.2, giebel: 0.1, giebelFarbe: 'bohlen', dick: 0.08 });
-    kollision.push({ typ: 'zylinder', x: b.x, z: b.z, r: 1.2, y0: g.y0 - 0.3, y1: g.y0 + 1.0 });
+  // Ziehbrunnen mit den Maßen des Dorfbrunnens (Kranz, Pfosten, Querholz; Welle, Eimer und Kelle baut der Bau des Dorfs,
+  // damit der Ablauf am Brunnen derselbe ist), darüber ein kleines Satteldach auf verlängerten Pfosten
+  const brunnenLage = [];
+  function brunnen(b, i) {
+    const g = lage(b.x, b.z, 2, 2, 0, 1);
+    teil(g, walze(0.75, 0.8, 0.8, 0, 0.4, 0, 12), 'stein', 1);
+    teil(g, walze(0.58, 0.58, 0.02, 0, 0.81, 0, 12), 0x1d2b33, 1);
+    for (const sg of [-1, 1]) teil(g, box(0.12, 2.75, 0.12, sg * 0.85, 1.375, 0), 'balken', 0.85);
+    teil(g, box(1.9, 0.12, 0.12, 0, 2.0, 0), 'balken', 0.85, { quer: true });
+    satteldach(g, 2.0, 1.7, 2.75, 0.62, 'schindel', { traufe: 0.2, giebel: 0.15, giebelFarbe: 'bohlen', dick: 0.08 });
+    kollision.push({ typ: 'zylinder', x: b.x, z: b.z, r: 0.82, y0: g.y0 - 0.3, y1: g.y0 + 1.0 });
+    brunnenLage.push({ id: `stadt-brunnen-${i + 1}`, wx: b.x, wz: b.z, y0: g.y0, dreh: 0 });
   }
   function stand(s) {
     const g = lage(s.x, s.z, s.b, s.t, s.dreh, 1);
@@ -343,9 +314,32 @@ export function baueStadt(P0, { hoehe, C }) {
     quader(g, 0, 0, 1.1, 1.1, 0, 1.0);
   }
 
+  // --- Bohlenwege (Mega-Auftrag S2): quer verlegte Bohlen auf nassen Gassen, in Stücken dem Gelände folgend; ein niedriger
+  // Kollisionskörper je Stück trägt Figur und Pferd (unter der Stufenhöhe: Er sperrt nichts) ---
+  const bohlenInfo = { gassen: 0, stuecke: 0, laenge: 0 };
+  function bohlen(s) {
+    const B = C.bohlen, breite = s.breite - 2 * B.rand;
+    for (let i = 0; i < s.welt.length - 1; i++) {
+      const [ax, az] = s.welt[i], [bx, bz] = s.welt[i + 1], l = hyp(bx - ax, bz - az), n = Math.max(1, Math.round(l / B.stueck)), lk = l / n;
+      const dreh = Math.atan2(bx - ax, bz - az), qx = Math.cos(dreh), qz = -Math.sin(dreh);
+      for (let k = 0; k < n; k++) {
+        const u = (k + 0.5) / n, xm = ax + (bx - ax) * u, zm = az + (bz - az) * u;
+        // Oberkante über dem höchsten Punkt quer zur Gasse; Neigung entlang der Gasse wie das Gelände
+        let hq = -Infinity;
+        for (const q of [-0.5, 0, 0.5]) hq = Math.max(hq, hoehe(xm + qx * q * breite, zm + qz * q * breite));
+        const hv = hoehe(xm - Math.sin(dreh) * lk / 2, zm - Math.cos(dreh) * lk / 2), hh = hoehe(xm + Math.sin(dreh) * lk / 2, zm + Math.cos(dreh) * lk / 2);
+        const neig = Math.atan2(hh - hv, lk), oben = hq + B.ueber;
+        const g = { wx: xm, wz: zm, y0: oben, dreh, ton: 0.9 + 0.2 * los(xm, zm), ablage: ablage(xm, zm) };
+        teil(g, box(breite, B.dicke, lk + 0.02, 0, -B.dicke / 2, 0).rotateX(-neig), 'bohlen', 0.85 + 0.1 * los(xm, zm, 5), { quer: true });
+        kollision.push({ typ: 'quader', x: xm, z: zm, y0: oben - 0.6, y1: oben, hx: breite / 2, hz: lk / 2, dreh });
+        bohlenInfo.stuecke++; bohlenInfo.laenge += lk;
+      }
+    }
+    bohlenInfo.gassen++;
+  }
+
   // --- Alles bauen ---
-  mauerring();
-  for (const t of P0.tuerme) turm(t);
+  const mauer = baueMauer(P0, { teil, ablage, box, hoehe, kollision }, C);
   for (const t of P0.tore) tor(t);
   for (const bt of P0.bauten) {
     if (bt.art === 'kirche') kirche(bt);
@@ -354,8 +348,23 @@ export function baueStadt(P0, { hoehe, C }) {
     else if (bt.art === 'hof') hof(bt);
     else haus({ ...bt, geschosse: bt.art === 'spital' ? 2 : 1, wand: bt.art === 'schmiede' ? 'stein' : 'lehm', dach: bt.art === 'schmiede' ? 'schindel' : 'stroh', nutzung: bt.art, ton: 1 });
   }
-  for (const h of P0.haeuser) haus(h);
-  for (const b of P0.brunnen) brunnen(b);
+  // (begehbare Häuser baut der Bau des Dorfs mit Innenraum: src/stadt/innenbau.js; hier nur ihr Sockel bis zum Gelände und,
+  // wo die Tür am Hang tiefer liegt als der Boden, eine Stufe davor. Bodenhöhe: höchster Eckpunkt)
+  const begehbar = {};
+  for (const h of P0.haeuser) {
+    if (!h.begehbar) { haus(h); continue; }
+    const { b, t, tuerX } = masseVon(h), g = lage(h.x, h.z, b, t, h.dreh, h.ton);
+    teil(g, box(b + 0.1, g.sockel, t + 0.1, 0, -g.sockel / 2 + 0.01, 0), 'stein', 0.95, { aus: [0, 1] });
+    const vor = welt(g, tuerX, t / 2 + 0.45), unter = g.y0 - hoehe(vor.x, vor.z);
+    if (unter > 0.28) {
+      const oben = -unter / 2;
+      teil(g, box(1.3, unter / 2 + 0.3, 0.5, tuerX, oben - (unter / 2 + 0.3) / 2, t / 2 + 0.3), 'stein', 0.9);
+      quader(g, tuerX, t / 2 + 0.3, 0.65, 0.25, oben - unter / 2 - 0.3, oben);
+    }
+    begehbar[h.id] = { y0: g.y0, stufe: unter > 0.28 ? +unter.toFixed(2) : 0 };
+  }
+  P0.brunnen.forEach(brunnen);
+  if (C.bohlen) for (const s of P0.strassen) if (C.bohlen.gassen.includes(s.id)) bohlen(s);
   for (const s of P0.staende) stand(s);
   kreuz(P0.kreuz);
 
@@ -368,5 +377,10 @@ export function baueStadt(P0, { hoehe, C }) {
     geo.computeBoundingSphere();
     netze.push({ kennung: a.kennung, geo, x: a.x / a.n, z: a.z / a.n });
   }
-  return { netze, kollision, gebaeude, info: { teile, abschnitte: netze.length, dreiecke: netze.reduce((s, n) => s + (n.geo.index ? n.geo.index.count / 3 : n.geo.attributes.position.count / 3), 0) } };
+  const scheinGeo = schein.length ? mergeGeometries(schein) : null;
+  for (const q of schein) q.dispose();
+  return {
+    netze, kollision, gebaeude, mauer, brunnen: brunnenLage, schein: scheinGeo, fackeln, bohlen: bohlenInfo, begehbar,
+    info: { teile, abschnitte: netze.length, dreiecke: netze.reduce((s, n) => s + (n.geo.index ? n.geo.index.count / 3 : n.geo.attributes.position.count / 3), 0), schein: schein.length, kollision: kollision.length },
+  };
 }

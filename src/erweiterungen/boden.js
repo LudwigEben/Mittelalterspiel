@@ -10,9 +10,10 @@ export default {
   reihenfolge: 20,
   erzeuge(K) {
     const C = K.CONFIG.boden, G = K.gelaende, V = K.medien.verzeichnis;
-    const einfach = { netz: G.netz.material, weg: G.wegNetz.material, umland: G.umland.material.color.clone() };
+    // (Mega-Auftrag S2: die Gassen der Stadt als eigenes Band, G.stadtWegNetz, mit eigenem Material)
+    const einfach = { netz: G.netz.material, weg: G.wegNetz.material, gasse: G.stadtWegNetz ? G.stadtWegNetz.material : null, umland: G.umland.material.color.clone() };
     const materialien = new Map();    // je Variante (Lagen, Großabweichung, Normalen) ein Material
-    let wegMat = null, aktiv = null, laubDa = false;
+    let wegMat = null, gassenMat = null, aktiv = null, laubDa = false;
     // Die Fläche jenseits des Netzes in der mittleren Farbe von Wald und Wiese
     const fern = new THREE.Color().setRGB(...V.boden_wald.mittel, THREE.SRGBColorSpace)
       .lerp(new THREE.Color().setRGB(...V.boden_wiese.mittel, THREE.SRGBColorSpace), 0.35).multiplyScalar(0.92);
@@ -60,6 +61,7 @@ export default {
       if (!K.medien.zustand.texturenAn || !o.lagen) {
         if (aktiv) { for (const m of materialien.values()) for (const u of Object.values(m.userData.uniformen || {})) if (u.value && u.value.isTexture) u.value.dispose(); }
         G.netz.material = einfach.netz; G.wegNetz.material = einfach.weg; G.umland.material.color.copy(einfach.umland);
+        if (G.stadtWegNetz) G.stadtWegNetz.material = einfach.gasse;
         aktiv = null;
         return;
       }
@@ -72,10 +74,12 @@ export default {
         materialien.set(schluessel, m);
       }
       if (!wegMat) wegMat = erzeugeWegMaterial(K.medien, C);
+      if (!gassenMat && G.stadtWegNetz) gassenMat = erzeugeWegMaterial(K.medien, C, { stadt: true });
       if (aktiv && aktiv.userData.boden.normalen && !o.normalen) gibFrei(true);
       aktiv = materialien.get(schluessel);
       if (laubDa) aktiv.userData.boden.laub.value = K.medien.textur('boden_laub');
       G.netz.material = aktiv; G.wegNetz.material = wegMat; G.umland.material.color.copy(fern);
+      if (G.stadtWegNetz) G.stadtWegNetz.material = gassenMat;
       setzeFilter(name);
     }
     K.ereignisse.an('texturen', () => { if (K.stufe) wende(K.stufe, K.stufe.name); });

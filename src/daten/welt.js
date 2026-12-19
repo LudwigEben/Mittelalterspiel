@@ -37,7 +37,7 @@ export const WELT = {
     { id: 'lager-westwald', x: -240, z: -25, radius: 12, rand: 9, hof: 7.5 }, { id: 'lager-suedfurt', x: 84, z: 262, radius: 12, rand: 9, hof: 7.5 },
     { id: 'wachposten', x: 104, z: 6, radius: 6, rand: 6, hof: 4 },
     // (Mega-Auftrag S1: Fläche der Stadt als glatte Kuppe, 4 m Fall von der Mitte zum Rand; ohne Wald und Bewuchs)
-    { id: 'stadt', x: STADT.mitte.x, z: STADT.mitte.z, radius: 82, rand: 45, kuppe: 4 }],
+    { id: 'stadt', x: STADT.mitte.x, z: STADT.mitte.z, radius: 82, rand: 45, kuppe: 4, gaerten: [0.55, 0.5] }],
 
   // Flächen mit eigener Untergrundart (Widerstandswerte: CONFIG.untergrund)
   // (die Flur des Dorfs zählt als weiche Erde: keine Grashalme, Spuren wie am Ufer; ihr Aussehen: Erweiterung dorfflur)

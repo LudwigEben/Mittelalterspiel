@@ -260,6 +260,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     // (Etappe M5: Ein abgebrochener Gang zum Brunnen hängt den Eimer zurück und gibt den Becher in die Tasche; Mega-Auftrag
     // 6.1: Abgestelltes und Eingestecktes kommt in jeder Lage zurück in die Hände, die Kelle an den Haken)
     if (art === 'brunnen' && ziel && ziel.brunnen) {
+      if (dorf.waehleBrunnen) dorf.waehleBrunnen(ziel.brunnen);
       dorf.setzeEimer(ziel.brunnen.ruhe); ziel.brunnen.fuellung.visible = false; z.getrunken = false;
       const W = z.wb;
       if (W) {
@@ -389,6 +390,9 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
   }
 
   // --- Abläufe (nach dem Weg zum Anker); Rückgabe true: fertig ---
+  // Tür, Truhe oder Laden öffnen bzw. schließen: Objekte mit eigenem Schalter (Mega-Auftrag S2: etwa die Häuser der Stadt)
+  // stellt ihr Besitzer, die übrigen das Dorf
+  const oeffne = (o, wert) => (typeof o.setzeOffen === 'function' ? o.setzeOffen(wert) : dorf.setzeOffen(o.id, wert));
   const ABLAUF = {
     sache() {
       const s = z.ziel.sache, m = M(), h = klemme(s.y - f.pos.y, 0, 1.1), b = klemme(1 - h / 0.95, 0, 1);
@@ -432,7 +436,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
       if (z.phase === 'runter') {
         const k = weich(z.t / D.greifen);
         o.griff(S.hand[r]); S.handGewicht[r] = k; S.neigung = 0.12 * k;
-        if (z.t >= D.greifen) { dorf.setzeOffen(o.id, o.soll === 0 ? (anker.innen ? -1 : 1) : 0); weiter('schwingen'); }
+        if (z.t >= D.greifen) { oeffne(o, o.soll === 0 ? (anker.innen ? -1 : 1) : 0); weiter('schwingen'); }
       } else {
         o.griff(S.hand[r]); S.handGewicht[r] = 1 - weich(z.t / (T.dauer * 0.45)); S.neigung = 0.12 * S.handGewicht[r];
         if (z.t >= T.dauer) return true;
@@ -444,7 +448,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
       const o = z.ziel.obj, r = rechts(), m = o.mitte, dauer = D.buecken * 0.8;
       stehpose();
       let k;
-      if (z.phase === 'runter') { k = weich(z.t / dauer); if (z.t >= dauer) { dorf.setzeOffen(o.id, o.soll === 0 ? 1 : 0); weiter('schwingen'); } }
+      if (z.phase === 'runter') { k = weich(z.t / dauer); if (z.t >= dauer) { oeffne(o, o.soll === 0 ? 1 : 0); weiter('schwingen'); } }
       else { k = 1 - weich(z.t / KD.truheDauer); if (z.t >= KD.truheDauer) return true; }
       S.y -= 0.14 * k; S.neigung = 0.55 * k;
       S.hand[r].set(m.x + Math.sin(m.gier) * 0.22, m.y + 0.2 + 0.25 * o.wert, m.z + Math.cos(m.gier) * 0.22); S.handGewicht[r] = k;
@@ -457,14 +461,14 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
       const greife = (k) => { S.hand[r].set(t.x + Math.sin(t.gier) * 0.2, t.augen - 0.1, t.z + Math.cos(t.gier) * 0.2); S.handGewicht[r] = k; S.neigung = 0.1 * k; };
       if (z.phase === 'runter') {
         if (o.soll !== 0) weiter('hinaus');
-        else { greife(weich(z.t / D.greifen)); if (z.t >= D.greifen) { dorf.setzeOffen(o.id, 1); weiter('schwingen'); } }
+        else { greife(weich(z.t / D.greifen)); if (z.t >= D.greifen) { oeffne(o, 1); weiter('schwingen'); } }
       } else if (z.phase === 'schwingen') { greife(1 - weich(z.t / KD.ladenDauer)); if (z.t >= KD.ladenDauer) weiter('hinaus'); }
       else if (z.phase === 'hinaus') {
         // An der Öffnung: Die Kamera blickt hinaus (Ego-Sicht), bis der Spieler zurücktritt oder den Laden schließt
         if (!z.ego) { z.ego = true; rufe('ego', { an: true, gier: t.gier }); }
         z.text = 'Laden schließen';
         S.neigung = 0.08;
-        if (gedrueckt) { z.text = null; z.ego = false; rufe('ego', { an: false }); dorf.setzeOffen(o.id, 0); weiter('zu'); }
+        if (gedrueckt) { z.text = null; z.ego = false; rufe('ego', { an: false }); oeffne(o, 0); weiter('zu'); }
         else if (z.t > 0.4 && hyp(E.ex, E.ey) > 0.5) return true;
       } else { greife(Math.sin(Math.PI * klemme(z.t / KD.ladenDauer, 0, 1))); if (z.t >= KD.ladenDauer) return true; }
       return false;
@@ -588,6 +592,8 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     brunnen() {
       const b = z.ziel.brunnen, B = KD.brunnen, BD = B.dauer, r = rechts(), l = 1 - r, fig = figur();
       stehpose(); S.genau = true; S.direkt = true;
+      // (Mega-Auftrag S2: mehrere Brunnen; Eimer, Seil, Kurbel und Kelle gehören zu diesem)
+      if (dorf.waehleBrunnen) dorf.waehleBrunnen(b);
       if (z.phase === 'runter') {
         const fk = fackel();
         z.wb = {

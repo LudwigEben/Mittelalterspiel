@@ -105,3 +105,54 @@ Figurbau von R8; dahinter läuft nur der Tagesplan der Stadt.
 Gassenboden aus Lehm, Kies, Bohlen und Rinnen statt Grasflecken; Graben und Brücken; Vorstadt am Bach; Wehrgang und
 Türme begehbar mit Treppen; Innenräume; Läden und Werkstätten; Wäscheleinen; Licht und Fackeln bei Nacht; Geräusche;
 Raster der Kopffreiheit; Fernansicht.
+
+## S2 Bau (19.12.2026)
+
+Umgesetzt (neue Dateien in `src/stadt/`, Stellschrauben in `src/config/stadt.js`):
+
+- Mauer mit Wehrgang (`mauer.js`): Stücke folgen dem Gelände (Stufe im Gang höchstens 0,22 m), Gang aus Stein und
+  Bohlen auf Streben, Brüstung mit Zinnen außen, Geländer innen, Pultdach; alles mit Kollision (das Dach als Decke).
+  Vier Treppen (29 bis 30 Stufen zu 0,2 m) innen an der Mauer. Die fünf Mauertürme ragen nach außen vor, sind zur Stadt
+  offen und haben einen Boden auf Ganghöhe; man erreicht ihn durch eine Lücke in der Brüstung.
+- Begehbare Häuser (`innen.js`, `innenbau.js`): sechs Häuser des Plans (Bäckerei, Weberei, Böttcherei, Schreinerei, zwei
+  Wohnhäuser) baut der Bau des Dorfs als eigene Instanz mit Tür, Läden, Herd, Truhe, Bett und Hausrat nach Gewerbe;
+  Boden auf dem höchsten Eckpunkt, darunter ein Steinsockel, am Hang eine Stufe vor der Tür; Wandhöhe 3,1 m.
+- Brunnen: vier Ziehbrunnen mit dem Ablauf des Dorfbrunnens (R5), über die neue Schnittstelle des Dorfbaus
+  (`baueBrunnen`, `waehleBrunnen`); ihre Ziele meldet die Stadt beim Interaktionssystem an, nicht im Dorf.
+- Gassenboden: eigenes Band (Gelände, `gassen`) aus festgetretenem Lehm und Kies, auf Gassen ab 3 m eine Rinne in der
+  Mitte (dunkler, feuchter, mit Schlamm; Nässe und Pfützen aus N2 wirken), kein Gras; abseits der Gassen Höfe und Gärten
+  mit Gras und Kraut. Bohlenwege auf Webergasse und Mauergasse West (89 Stücke, 143 m) mit niedrigem Kollisionskörper.
+- Wäscheleinen (`waesche.js`): zwischen gegenüberliegenden Giebeln, sechs Leinen in fünf Gassen, Bewegung im Shader mit
+  dem Wind, sichtbar bis 45 m. Mindesthöhen: Leine 4,8 m (gemessen tiefster Punkt 4,88 m), Wäsche 4,2 m (gemessen
+  4,26 m) über der Gasse; ein Reiter reicht etwa 2,6 m hoch, die Schulterkamera zu Pferd etwa 3,3 m.
+- Licht bei Nacht (`licht.js`): zwölf Fackeln an den drei Toren, als fremde Feuer des Dorfs mit Flackern, Feuerschein und
+  Punktlicht aus dem Vorrat des Dorfs (keine zusätzlichen Lichter); Schein aus Fenstern (60 % der Häuser) und
+  Türritzen (40 %) mit dem Material des Dorfs.
+- Geräusche (`ton.js`): Stimmengewirr am Markt bei Tag (Gemurmel des Gasthauses), Hämmern an Schmiede und Werkstätten,
+  Hühner und Schweine in den Höfen, Tauben, Türen, Brunnenwinde, Hund; nach Tageszeit; nur in Hörweite der Stadt.
+- Fernansicht: ab 295 m (Rückweg 265 m) lösen sich Abschnitte und Umriss (1618 Dreiecke) in 0,8 s nach einem festen
+  Muster ineinander auf; danach steht eine Ansicht ohne Raster.
+- Kodex: Gassen, Brunnen der Stadt, Wäsche (umstritten, Abweichung), Licht bei Nacht.
+
+Entscheidungen in S2:
+
+- Wiederkehrende Teile (Läden, Türen, Zinnen, Bohlen) sind nicht als Instanzen gezeichnet, sondern je Abschnitt in einem
+  Netz mit dem Flächenatlas des Dorfs zusammengefasst (ein Zeichenaufruf je Abschnitt); das ist billiger als Instanzen je
+  Teil und erfüllt ST5.1 („Instanzen oder Atlanten“).
+- Überblenden zeitlich statt nach Abstand: Ein Übergang über eine Abstandszone ließe die Stadt dort dauerhaft gerastert
+  stehen (der Startpunkt liegt 285 m von der Mitte).
+- Kein Graben und keine Vorstadt in S2: Die Kuppe fällt zum Bach hin ab, ein Graben bräuchte Brücken an drei Toren und
+  änderte die Zufahrten. Offen für später.
+- Wäscheleinen trotz fehlender Belege (Kodex vermerkt die Abweichung); die Höhe ist so gewählt, dass Reiter und Kamera
+  nie hängen bleiben.
+- Gassenboden ohne Pflaster, auch an Torstraße und Markt (dieselbe Kiesschüttung; keine Abweichung nötig).
+
+Messwerte S2 (Testbrowser, `tests/x-stadt.mjs`):
+
+- Kopffreiheit (Raster 0,25 bis 0,5 m, nur Stellen, an denen die Figur stehen kann): Wehrgang 2,37 m (1574 Stellen),
+  Treppen 8,24 m (215), Turmböden offen (25), Tordurchfahrten 3,76 m (141), Häuser 2,16 bis 2,59 m (Türsturz 2,2 m über
+  dem Boden).
+- Budget (Zeichenaufrufe / Dreiecke, ganzes Bild): einfach Markt 60 / 425 000, Gasse 53 / 390 000, vor dem Tor 61 /
+  415 000; niedrig 43 / 390 000, 40 / 376 000, 47 / 400 000; mittel 99 / 590 000, 51 / 499 000, 59 / 525 000; hoch 106 /
+  833 000, 100 / 800 000, 104 / 821 000. Die Stadt allein: 15 Netze, etwa 46 000 Dreiecke, 958 Kollisionskörper, Bau beim
+  Start 0,3 s.
