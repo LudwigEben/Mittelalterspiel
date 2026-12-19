@@ -543,7 +543,7 @@ fortgeschrieben, damit der Lauf nach einem Sitzungsende ohne Verlust weitergehen
 
 ## Offen (Reihenfolge nach 0.4)
 
-Teil N Abschluss (Gesamtlauf, Messung nach 0.8) · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
+S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
 
 ## Entscheidungen
 
@@ -760,3 +760,26 @@ im Rahmen. „mittel“ und „hoch“ bleiben unverändert (siehe Offene Fragen
 `tests/x-robustheit.mjs` „niedrig zeichnet bei doppelter Pixeldichte feiner“ prüft jetzt 1,15 statt 1,25.
 Nach der Änderung erneut gelaufen (Prüfungen mit Bildern oder der Stufe „niedrig“): `x-robustheit` 31/31, `x-grundlage`
 20/20, `x-dorf-optik` 31/31, `x-gelaende` 18/18, `x-uebergaenge` 16/16; der vollständige Lauf folgt am Ende von Teil N.
+
+Nach Teil N (0.17.0), im Wechsel mit dem Stand nach Teil R (f3f4ba7) gemessen (je zwei Läufe beider Stände
+abwechselnd, Mittelwerte; Werkzeug wie oben). Bilder je Sekunde vorher → nachher (Änderung) / Zeichenaufrufe /
+Dreiecke nachher:
+
+| Ort | niedrig | mittel | hoch |
+| --- | --- | --- | --- |
+| Dorfmitte | 2,66 → 2,53 (−5 %) / 137 / 465 752 | 1,85 → 1,73 (−7 %) / 151 / 611 614 | 1,58 → 1,59 (+1 %) / 251 / 976 478 |
+| Wald | 2,80 → 2,50 (−11 %) / 50 / 341 922 | 1,94 → 1,76 (−10 %) / 57 / 479 078 | 1,58 → 1,38 (−13 %) / 114 / 781 981 |
+| Fluss | 3,03 → 3,00 (−1 %) / 88 / 359 114 | 1,96 → 1,85 (−5 %) / 94 / 474 036 | 1,56 → 1,55 (−1 %) / 158 / 771 264 |
+
+Kein Ort sinkt um mehr als 15 %; eine Vereinfachung nach 0.8 ist nicht nötig. Am meisten kostet der Wald (Laub aus
+N1: Krone, fallende Blätter, Laubschicht), dort −10 bis −13 %. Die Einzelläufe schwanken um bis zu 15 % (etwa Wald
+„niedrig“ vorher 2,65 und 2,96), die Mittel sind darum nur grob. Simulationen: wie nach R, dazu Laub (fallende
+Blätter in einem Vorrat je Stufe), Pfützen und Nässe (Felder, kein Simulationsschritt je Bild), Schneise des Getreides
+(Maske, Aktualisierung höchstens alle 0,15 s), Gesang im Worker (in der Spielschleife je Schritt höchstens 1,3 ms).
+Zeichenzeit im Getreide (Messort `flur`, N4): Büschel einfach +4 %, niedrig +9 bis 27 %, mittel etwa +25 %, hoch etwa
++30 % (dort ist es kein Messort nach 0.8).
+Gesamtlauf nach Teil N (`node tests/alle.mjs`: Nachweise und 32 Testdateien, Stand 0.17.0): 30 von 33 Läufen bestanden,
+darunter `x-umwelt` 76/76 (N1 bis N5). Rot blieben nur bekannte Fälle: `x-figur-f` 44/46 (die zwei Prüfungen aus R2,
+Werte unverändert: Mantel 2,05 mm/s; Gitter im Sattel Trab 20,8, Galopp 9,5, Abspringen 13,0 mm), `x-rueckmeldung`
+161/162 (8.2 Galopp 0,172, die bekannte Schwankung), `x-klang` 43/44 (das Rind rief in 150 s nicht; einzeln wiederholt
+44/44, Zufall).

@@ -379,6 +379,20 @@ Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichti
   Stufe „niedrig“ zeichnet etwas gröber (0,9 bzw. 1,15 auf Retina), damit sie im Dorf ihre Bildrate hält; „mittel“ und
   „hoch“ sind an der Dorfmitte im Testbrowser um etwa ein Fünftel langsamer als vorher (breitere Dorfwege), offen.
   Abweichungen von der `CLAUDE.md`: keine neuen. Einzelheiten: `experiment/etappen/MEGA-stand.md`.
+- **Umwelt, Kirchen, Getreide, Choräle (Mega-Auftrag, Teil N, Version 0.17.0):** Herbstlaub aus einem Laubmodell je
+  Baum: Krone, fallende Blätter und Laubschicht in den Farben der Art, kahl zum Ende des Herbsts, Knospen im Frühjahr,
+  Rascheln (N1). Regen macht den Boden nach Untergrund und Mulde nass; Pfützen wachsen mit der Regendauer, an Traufen
+  und Türen zuerst; Matsch mit eigener Farbe, Spuren und Geräuschen (N2). Die Dorfkirche hat einen ausgemalten
+  Innenraum mit Chorschranke, Altarvorsatz, Kerzen und Weihrauch; der Pfarrer (aus dem Figurbau, mit Tonsur) wohnt im
+  Pfarrhaus, hält jeden Morgen die Messe in Gewändern nach dem Kirchenjahr, sonntags und an Festen mit der Gemeinde,
+  spricht Segen und Rat und vergibt zwei Aufträge (N3). Getreide steht als geschlossener Bestand; wer hindurchgeht oder
+  reitet, tritt eine Schneise, die bis zur Ernte bleibt (Spielstand Version 7) (N4). Choräle: 18 gregorianische Gesänge
+  mit freier Lizenz; die Stimme singt die lateinischen Silben als Vokale mit angedeuteten Konsonanten, zur Sonntagsmesse
+  nach dem Kirchenjahr, nach der Messe und abends; ein Chor für die Stadtkirche ist vorbereitet; der Pfarrer singt mit
+  Mund und Kopf (N5). Leistung nach 0.8: kein Messort mehr als 15 % langsamer (Wald −10 bis −13 %). Abweichung von der
+  `CLAUDE.md`: Das Kirchenjahr ist vorläufig vereinfacht (Ostern fest am 9. April des gerafften Jahres, jeder siebte
+  Spieltag ein Sonntag) statt nach dem Spieljahr berechnet, bis über den Kalender entschieden ist. Einzelheiten:
+  `experiment/etappen/MEGA-stand.md`.
 
 ## Stand nach den Etappen M0 bis M10
 
