@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { kopfImGang, rumpfImGang, armImGang, beinImGang } from '../figur/gang.js';
-import { greifeArm, ARM_L1 } from '../figur/gelenke.js';
+import { greifeArm, werkzeugLage } from '../figur/gelenke.js';
 import { GANGART, PERSONEN, GEHEN, LAST, ARBEITEN, RUHE } from '../daten/bewegungen.js';
 
 const mische = (a, b, t) => a + (b - a) * t;
@@ -50,7 +50,7 @@ export function erzeugeBewegung() {
   function gangart(b) {
     if (b.gangart) return b.gangart;
     const p = PERSONEN[b.id] || {}, A = GANGART.alter[p.alter || 'mittel'], S = GANGART.statur[p.statur || 'mittel'], F = b.daten.frau ? GANGART.frau : { schritt: 1, arm: 1 };
-    b.gangart = { schritt: A.schritt * S.schritt * F.schritt, arm: A.arm * F.arm, neigung: A.neigung, takt: A.takt, nick: A.nick, abspreizen: S.abspreizen, alt: p.alter === 'alt' };
+    b.gangart = { schritt: A.schritt * S.schritt * F.schritt, arm: A.arm * F.arm, neigung: A.neigung, takt: A.takt, nick: A.nick, abspreizen: S.abspreizen + (F.abspreizen || 0), alt: p.alter === 'alt' };
     return b.gangart;
   }
 
@@ -192,7 +192,8 @@ export function erzeugeBewegung() {
     z.zweite = wz;
     if (wz > 0.01) {
       m.wurzel.updateMatrixWorld(true);
-      ZIEL.set(zh[0], zh[1] + ARM_L1, zh[2]); m.ellbogen[0].localToWorld(ZIEL);
+      const v = werkzeugLage(m.armGelenke[0]);
+      ZIEL.set(zh[0] + v.x, zh[1] + v.y, zh[2]); m.ellbogen[0].localToWorld(ZIEL);
       greifeArm(m.ober, m.armGelenke[1], ZIEL, wz, null, true);
     }
     // (die linke Schulter folgt höchstens mit 9 rad/s und der linke Ellbogen mit 7 rad/s: Endet der Griff an einem Stiel,

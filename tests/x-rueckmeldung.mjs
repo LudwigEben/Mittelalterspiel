@@ -7,7 +7,9 @@
 // (Phasenfolge, Handpunkte an Kurbel, Henkel und Gefäß, Abbruch in jeder Phase, Tragen des vollen Eimers) und Ablegen
 // bzw. Einstecken (Eimer, Spielstand, Obergrenze, Knopf bei gehaltenem Stick); R6 Pferd am Zügel (Lage neben der Figur,
 // Zügellänge, Hand, Haustür), Lenken (Wendung des Kopfes, Zügel der Lenkseite) und Rückwärtsrichten (Glätte, Fußfolge);
-// R7 Gewässerbett, Steine und Schaum, Überblenden von Wiese und Fernbäumen, Dorfwege, gepunktete Linie.
+// R7 Gewässerbett, Steine und Schaum, Überblenden von Wiese und Fernbäumen, Dorfwege, gepunktete Linie; R8 Bewohner
+// aus dem Figurbau (Bau aus Daten, Finger, Haarbüschel, Stufen nach Entfernung mit Überblendung, Grenzen, Durchdringung je
+// Haltung, Mund, Brauen, Lächeln, Gesten, Entsorgen, Konsole auf allen Stufen, Bildserien).
 // Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4186 node tests/x-rueckmeldung.mjs
 // (nur einzelne Teilschritte: TEIL=R3 oder TEIL=R2,R3)
 import { starteServer, oeffne } from './hilfe.mjs';
@@ -1230,6 +1232,284 @@ try {
   bilder7.gehen.forEach(([n, b], i) => schreib(`gehen-${i}`, b.url));
   bilder7.galopp.forEach(([n, b], i) => schreib(`galopp-${i}`, b.url));
   schreib('dorf', bilder7.dorf);
+  }
+  if (teil('R8')) {
+  console.log('\n— R8 Bewohner aus dem Figurbau —');
+  const fs8 = await import('node:fs');
+  const r8 = await oeffne({ breite: 900, hoehe: 600, umwelt: false, ausstattung: 'standard' });
+  const s8 = r8.seite;
+  await s8.click('#s-neu'); await s8.click('#b-start');
+  await s8.waitForFunction(() => window.__spiel.spiel.laeuft, null, { timeout: 60000 });
+  await z(s8, () => { const s = window.__spiel; s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.wetter.halteFest('sonne'); s.qualitaet.setzeModus('mittel'); s.tageslauf.setzeStunden(11); });
+  await s8.waitForTimeout(1500);
+  // Hilfen im Browser: Bilder der Erweiterung von Hand weiterschalten (Kamera an einer festen Stelle), Bild aufnehmen
+  const hilfe8 = `({
+    fb: () => window.__spiel.erweiterungen.figurbau,
+    rig: (id) => { const S = window.__spiel, b = S.bewohner.liste.find((x) => x.id === id); return b ? b.modell : S.bewohner.alle.find((m) => (m.daten.id || m.daten.rolle) === id); },
+    zu: (m) => window.__spiel.erweiterungen.figurbau.personen.find((q) => q.m === m),
+    // Kamera d Meter vor der Person (in ihrer Blickrichtung, Höhe h), n Bilder zu dt Sekunden; sim: Spiel mitlaufen lassen
+    // (die Spielfigur steht unter der Kamera: Die Bewohner richten ihre Sichtbarkeit nach ihr)
+    vor: (m, d, h = 1.6) => { const S = window.__spiel, w = m.wurzel.position, g = m.wurzel.rotation.y, x = w.x + Math.sin(g) * (d + 0.4), zz = w.z + Math.cos(g) * (d + 0.4); S.setzeFigur(x, zz, g + Math.PI); S.kam.kamera.position.set(w.x + Math.sin(g) * d, w.y + h, w.z + Math.cos(g) * d); S.kam.kamera.lookAt(w.x, w.y + 1, w.z); S.kam.kamera.updateMatrixWorld(true); },
+    bilder: (n, dt = 0.05, sim = true, jeBild = null) => { const S = window.__spiel, fb = S.erweiterungen.figurbau; const k = S.kam.kamera.position.clone(); for (let i = 0; i < n; i++) { if (sim) S.simuliere(dt, {}, null, dt); S.kam.kamera.position.copy(k); fb.bild(dt, { aktiv: true }); if (jeBild) jeBild(i); } },
+    dreiecke: (g) => (g.index ? g.index.count : g.attributes.position.count) / 3,
+  })`;
+
+  // ---------------------------------------------------------------- 9.2 Jede Person aus Daten, Finger, Haar
+  const bau8 = await z(s8, ({ h }) => {
+    const S = window.__spiel, H8 = eval(h), fb = H8.fb(), aus = [];
+    for (const m of S.bewohner.alle) {
+      const d = m.daten, p = m.person;
+      const P = fb.baueTest(m, 'nah', 'mittel'), Q = fb.baueTest(m, 'mittel');
+      const F = P.F, H = F.masse.groesse, pos = F.rock.geometry.attributes.position;
+      let minY = 0; for (let i = 0; i < F.rock.userData.rock.anzahl; i++) minY = Math.min(minY, pos.getY(i));
+      aus.push({
+        id: d.id || d.rolle || 'person', frau: !!d.frau, kind: !!d.kind, person: !!F.person, kopf: p.person.kopf, gewand: p.person.gewand, H: +H.toFixed(3), rock: +(-minY / H).toFixed(3),
+        kopfMass: +F.kopf.scale.x.toFixed(2), huefteGeruest: +(m.wurzel.scale.x * 0.92).toFixed(4), huefteFigur: +F.masse.huefte.toFixed(4),
+        finger: F.arme.map((a) => a.hand.glieder), bueschel: F.details.bueschel, bueschelMittel: Q.F.details.bueschel, nah: P.netze.length, mittel: Q.netze.length,
+      });
+      P.entsorge(); Q.entsorge();
+    }
+    return aus;
+  }, { h: hilfe8 });
+  const frauen = bau8.filter((b) => b.frau && !b.kind), maenner = bau8.filter((b) => !b.frau && !b.kind), kinder = bau8.filter((b) => b.kind);
+  pruefe(`9.2 Jede Person aus Daten gebaut (${bau8.length}: ${frauen.length} Frauen, ${maenner.length} Männer, ${kinder.length} Kinder)`, bau8.length >= 17 && bau8.every((b) => b.person) && frauen.length >= 4 && kinder.length >= 3, bau8.map((b) => b.id).join(', '));
+  pruefe('9.2 Frauen im Kleid bis zum Knöchel, Männer in knielanger Kotte', frauen.every((b) => b.gewand === 'kleid' && b.rock >= 0.4) && maenner.every((b) => b.gewand === 'kotte' && b.rock <= 0.3), `Rocklänge/H Frauen ${frauen.map((b) => b.rock).join(' ')}, Männer ${[...new Set(maenner.map((b) => b.rock))].join(' ')}`);
+  pruefe('9.2 Frauen mit bedecktem Haar (Kopftuch, Rise), Mädchen mit Zöpfen, Kinder mit Kinderkopf', frauen.every((b) => ['kopftuch', 'rise', 'schleier', 'gebende', 'haube'].includes(b.kopf) && b.bueschel === 0) && kinder.every((b) => b.kopfMass >= 1.1 && b.H <= 1.3), `${frauen.map((b) => `${b.id}:${b.kopf}`).join(' ')}; Kinder ${kinder.map((b) => `${b.H} m, Kopf ×${b.kopfMass}`).join(' | ')}`);
+  pruefe('9.2 Gerüst mit den Maßen der Figur (Hüfthöhe gleich, ±1 mm)', bau8.every((b) => Math.abs(b.huefteGeruest - b.huefteFigur) <= 0.001), bau8.map((b) => `${b.id} ${b.huefteFigur}`).slice(0, 6).join(', '));
+  pruefe('9.5 Finger: je Hand vier Finger mit drei Gliedern und Daumen mit zwei', bau8.every((b) => b.finger.every((g) => g.finger === 12 && g.daumen === 2)), JSON.stringify(bau8[0].finger));
+  const haar8 = await z(s8, ({ h }) => {
+    const S = window.__spiel, H8 = eval(h), fb = H8.fb(), m = H8.rig('schmied'), aus = {};
+    for (const st of ['hoch', 'mittel', 'niedrig', 'einfach']) { const P = fb.baueTest(m, 'nah', st); aus[st] = P.F.details.bueschel; P.entsorge(); }
+    const Q = fb.baueTest(m, 'mittel'); aus.mittelStufe = Q.F.details.bueschel; Q.entsorge();
+    aus.soll = S.CONFIG.figurdetail.bueschel;
+    return aus;
+  }, { h: hilfe8 });
+  pruefe('9.5 Haarbüschel je Stufe wie bei der Spielfigur, mittlere Entfernung nur Kappe', ['hoch', 'mittel', 'niedrig', 'einfach'].every((st) => haar8[st] === haar8.soll[st]) && haar8.mittelStufe === 0, `hoch ${haar8.hoch}, mittel ${haar8.mittel}, niedrig ${haar8.niedrig}, einfach ${haar8.einfach}; 12–40 m: ${haar8.mittelStufe}`);
+
+  // ---------------------------------------------------------------- 9.4 Stufen nach Entfernung, Überblendung, Grenzen
+  const stufen8 = await z(s8, ({ h }) => {
+    const S = window.__spiel, H8 = eval(h), m = H8.rig('alte'), aus = { folge: [], luecken: 0, uebergaenge: [] };
+    let neuSeit = null, t = 0;
+    const beobachte = () => {
+      const zz = H8.zu(m), rigSichtbar = zz.koerper && zz.koerper.some((o) => o.visible), nah = zz.nah && zz.nah.gruppe.visible, mit = zz.mittel && zz.mittel.gruppe.visible;
+      if (!rigSichtbar && !nah && !mit) aus.luecken++;
+      if (zz.neu && neuSeit === null) neuSeit = t;
+      if (!zz.neu && neuSeit !== null) { aus.uebergaenge.push(+(t - neuSeit).toFixed(2)); neuSeit = null; }
+      t += 0.05;
+      return zz;
+    };
+    for (const d of [70, 30, 6, 30, 70]) {
+      H8.vor(m, d);
+      H8.bilder(40, 0.05, true, () => beobachte());
+      const zz = H8.zu(m);
+      aus.folge.push(`${d} m: ${zz.zeigt}`);
+    }
+    return aus;
+  }, { h: hilfe8 });
+  pruefe('9.4 Stufen nach Entfernung (70 m einfach, 30 m mittel, 6 m voll und zurück)', stufen8.folge.join('|') === '70 m: fern|30 m: mittel|6 m: nah|30 m: mittel|70 m: fern', stufen8.folge.join(', '));
+  pruefe('9.4 Überblendung ohne Sprung: in keinem Bild fehlt die Person, jeder Wechsel dauert ≥ 0,3 s', stufen8.luecken === 0 && stufen8.uebergaenge.length >= 4 && stufen8.uebergaenge.every((d) => d >= 0.3), `Lücken ${stufen8.luecken}, Übergänge ${stufen8.uebergaenge.join(' ')} s`);
+
+  // Grenzen je Person (Zeichenaufrufe ohne Schatten = Netze; Dreiecke) und höchstens vier Stoffsimulationen
+  const budget8 = await z(s8, ({ h }) => {
+    const S = window.__spiel, H8 = eval(h), fb = H8.fb(), aus = { nah: {}, mittel: { netze: 0, dreiecke: 0 }, fern: { netze: 0, dreiecke: 0 } };
+    for (const st of ['hoch', 'mittel', 'niedrig', 'einfach']) {
+      let netze = 0, dreiecke = 0;
+      for (const m of S.bewohner.alle) { const P = fb.baueTest(m, 'nah', st); let n = 0, d = 0; P.gruppe.traverse((o) => { if (o.isMesh) { n++; d += H8.dreiecke(o.geometry); } }); netze = Math.max(netze, n); dreiecke = Math.max(dreiecke, d); P.entsorge(); }
+      aus.nah[st] = { netze, dreiecke };
+    }
+    for (const m of S.bewohner.alle) {
+      const Q = fb.baueTest(m, 'mittel'); let n = 0, d = 0; Q.gruppe.traverse((o) => { if (o.isMesh) { n++; d += H8.dreiecke(o.geometry); } }); aus.mittel.netze = Math.max(aus.mittel.netze, n); aus.mittel.dreiecke = Math.max(aus.mittel.dreiecke, d); Q.entsorge();
+      let n2 = 0, d2 = 0; m.wurzel.traverse((o) => { if (o.isMesh && o.userData.koerper) { n2++; d2 += H8.dreiecke(o.geometry); } }); aus.fern.netze = Math.max(aus.fern.netze, n2); aus.fern.dreiecke = Math.max(aus.fern.dreiecke, d2);
+    }
+    return aus;
+  }, { h: hilfe8 });
+  const GRENZE8 = { hoch: 14000, mittel: 12000, niedrig: 9000, einfach: 7000 };
+  pruefe('9.4 Grenzen je Person nah: höchstens 6 Netze (mit Schatten 12 Aufrufe) und die Dreiecke der Spielfigur je Stufe', ['hoch', 'mittel', 'niedrig', 'einfach'].every((st) => budget8.nah[st].netze <= 6 && budget8.nah[st].dreiecke <= GRENZE8[st]), ['hoch', 'mittel', 'niedrig', 'einfach'].map((st) => `${st} ${budget8.nah[st].netze}/${budget8.nah[st].dreiecke}`).join(', '));
+  pruefe('9.4 Grenzen je Person mittel (1 Netz, ≤ 7000 Dreiecke) und fern (≤ 2 Netze, ≤ 3000 Dreiecke)', budget8.mittel.netze === 1 && budget8.mittel.dreiecke <= 7000 && budget8.fern.netze <= 2 && budget8.fern.dreiecke <= 3000, `mittel ${budget8.mittel.netze}/${budget8.mittel.dreiecke}, fern ${budget8.fern.netze}/${budget8.fern.dreiecke}`);
+
+  // Gesamtsicht im Dorf (zwischen Kindern, Alter und Bäuerin): Zeichenaufrufe mit und ohne die neuen Figuren
+  const sicht8 = await z(s8, ({ h }) => {
+    const S = window.__spiel, H8 = eval(h), fb = H8.fb(), aus = {};
+    for (const st of ['mittel', 'hoch']) {
+      S.qualitaet.setzeModus(st);
+      for (const an of [false, true]) {
+        fb.setzeAn(an);
+        S.setzeFigur(-26, 105, 0); S.kam.zustand.gier = 0; S.kam.zustand.neigung = -0.08;
+        S.simuliere(0.5, {}, null, 1 / 30);
+        S.kam.aktualisiere(0.5, S.f, S.figur.masse.groesse, S.figur.masse.augen, null);
+        const k = S.kam.kamera.position.clone();
+        H8.bilder(60, 0.05, true);
+        S.kam.kamera.position.copy(k);
+        S.renderer.render(S.szene, S.kam.kamera);
+        const r = S.renderer.info.render;
+        aus[`${st}/${an ? 'an' : 'aus'}`] = { aufrufe: r.calls, dreiecke: r.triangles, nah: fb.zustand.personen.filter((p) => p.zeigt === 'nah').length, mittel: fb.zustand.personen.filter((p) => p.zeigt === 'mittel').length, tuch: fb.zustand.mess.tuchJetzt };
+      }
+    }
+    S.qualitaet.setzeModus('mittel');
+    return aus;
+  }, { h: hilfe8 });
+  const mehr8 = (st) => sicht8[`${st}/an`].aufrufe - sicht8[`${st}/aus`].aufrufe;
+  pruefe('9.4 Gesamtsicht Dorf: höchstens 70 Zeichenaufrufe mehr als mit den alten Gestalten (Schatten eingerechnet)', mehr8('mittel') <= 70 && mehr8('hoch') <= 70, ['mittel', 'hoch'].map((st) => `${st}: ${sicht8[`${st}/aus`].aufrufe} → ${sicht8[`${st}/an`].aufrufe} Aufrufe, ${sicht8[`${st}/aus`].dreiecke} → ${sicht8[`${st}/an`].dreiecke} Dreiecke, ${sicht8[`${st}/an`].nah} voll, ${sicht8[`${st}/an`].mittel} mittel`).join('; '));
+  const tuch8 = await z(s8, () => window.__spiel.erweiterungen.figurbau.zustand.mess);
+  pruefe('9.4 Höchstens vier Stoffsimulationen der Bewohner zugleich', tuch8.tuchHoechst <= 4 && tuch8.tuchHoechst >= 1, `höchstens ${tuch8.tuchHoechst} je Bild`);
+
+  // ---------------------------------------------------------------- 9.5 Durchdringung je Haltung (Gehen, Arbeiten, Sitzen)
+  // Ecken des Gewands (mit der Verformung des Shaders, wie tests/schichten.mjs) in Ober- und Unterschenkeln oder Armen
+  const durch8 = await z(s8, ({ h }) => {
+    const S = window.__spiel, H8 = eval(h), V = S.f.pos.constructor;
+    const sst = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const mix = (a, b, t) => a + (b - a) * t;
+    function shader(u, x, y, z) {
+      const R = u.uStoffR.value, P = u.uStoffP.value, Q = u.uStoffQ.value, Hh = u.uStoffH.value, K = u.uStoffK.value, A = u.uStoffA.value;
+      let k = sst(R.y, R.z, y);
+      if (k > 0) { const a = R.x * k, c = Math.cos(a), sn = Math.sin(a); const qx = c * x + sn * z, qy = y + R.w * k; let qz = -sn * x + c * z; qz += R.w * 0.5 * k * sst(0, 0.08, qz); x = qx; y = qy; z = qz; }
+      const tief = 1 - sst(P.z, P.y, y), links = sst(-Q.x, Q.x, x / Math.max(Math.sqrt(x * x + z * z), 1e-3));
+      const bein = (i) => { const hh = Hh[i], kk = K[i], an = A[i]; if (y >= kk.y) { const t = Math.max(0, Math.min(1, (hh.y - y) / Math.max(hh.y - kk.y, 1e-3))); return [mix(hh.x, kk.x, t), mix(hh.z, kk.z, t)]; } const t = Math.max(0, Math.min(1, (kk.y - y) / Math.max(kk.y - an.y, 1e-3))); return [mix(kk.x, an.x, t), mix(kk.z, an.z, t)]; };
+      const B = u.uStoffB ? u.uStoffB.value : 0;
+      if (B > 0) {
+        // (Sitzen, stoff.js stoffSitzen: Verschiebung, Biegung um Hüfte und Knie, aus den Oberschenkeln gedrückt)
+        const p0 = new V(x, y, z), d = new V();
+        if (tief > 0) {
+          for (let i = 0; i < 2; i++) { const [bx, bz] = bein(i), g = i === 0 ? links : 1 - links; d.x += (bx - Hh[i].x) * g; d.z += (bz - Hh[i].z) * g; }
+          d.multiplyScalar(tief * P.x);
+          const q = new V();
+          for (let i = 0; i < 2; i++) {
+            const hh = Hh[i], kk = K[i], lo = hh.distanceTo(kk), s = hh.y - y, wk = sst(lo - 0.04, lo + 0.04, s);
+            const k0 = hh.clone(); k0.y -= lo;
+            const vo = p0.clone().sub(hh), vu = p0.clone().sub(k0); vo.z *= 0.45; vu.z *= 0.45;
+            const qo = vo.applyMatrix3(u.uStoffM.value[i]).add(hh), qu = vu.applyMatrix3(u.uStoffN.value[i]).add(kk);
+            q.addScaledVector(qo.lerp(qu, wk), i === 0 ? links : 1 - links);
+          }
+          d.lerp(q.sub(p0).multiplyScalar(tief), B * sst(-0.3, 0.45, z / Math.max(Math.sqrt(x * x + z * z), 1e-3)));
+        }
+        const aussen = (p, i) => { const hh = Hh[i], ab = K[i].clone().sub(hh), t = Math.max(0, Math.min(1, p.clone().sub(hh).dot(ab) / Math.max(ab.lengthSq(), 1e-6))), c = hh.clone().addScaledVector(ab, t), dd = p.clone().sub(c), l = dd.length(), r = u.uStoffT.value; return l >= r || l < 1e-5 ? p : c.add(dd.multiplyScalar(r / l)); };
+        const a = aussen(aussen(p0.clone().add(d), 0), 1);
+        const e = d.clone().lerp(a.sub(p0), B);
+        return [x + e.x, y + e.y, z + e.z];
+      }
+      if (tief > 0) {
+        let dx = 0, dz = 0;
+        for (let i = 0; i < 2; i++) { const [bx, bz] = bein(i), g = i === 0 ? links : 1 - links; dx += (bx - Hh[i].x) * g; dz += (bz - Hh[i].z) * g; }
+        if (P.w > 0.5) dz = Math.min(dz, 0);
+        dx += Q.y * tief * tief;
+        x += dx * tief * P.x; z += dz * tief * P.x;
+      }
+      return [x, y, z];
+    }
+    const strecke = (p, a, b) => { const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / Math.max(ab.lengthSq(), 1e-9))); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
+    function miss(P) {
+      const F = P.F, Hg = F.masse.groesse, R = F.masse.radien;
+      P.gruppe.updateMatrixWorld(true); F.stoff.aktualisiere(0);
+      const u = F.stoff.eintraege.find((e) => e.netz === F.rock).u, pos = F.rock.geometry.attributes.position, n = F.rock.userData.rock.anzahl;
+      const kaps = [];
+      // (Glieder als Kapseln mit 85 % ihres größten Halbmessers; ohne die Gelenkkugeln an Hüfte und Schulter, wo Bein und Arm im
+      // Rumpf bzw. in der Schulternaht des Gewands beginnen)
+      for (const b of F.beine) { const hp = b.ober.getWorldPosition(new V()), kp = b.unter.getWorldPosition(new V()), ap = b.fuss.getWorldPosition(new V()); kaps.push([hp.clone().lerp(kp, 0.15), kp, R.oberschenkel * 0.85], [kp, ap, R.unterschenkel * 0.85]); }
+      for (const a of F.arme) { const sp = a.schulter.getWorldPosition(new V()), ep = a.ellbogen.getWorldPosition(new V()), hp = a.ellbogen.localToWorld(new V(0, -0.142 * Hg, 0)); kaps.push([sp.clone().lerp(ep, 0.4), ep, R.oberarm * 0.85], [ep, hp, R.unterarm * 0.85]); }
+      let zahl = 0, tief = 0;
+      for (let i = 0; i < n; i++) {
+        const [x, y, zz] = shader(u, pos.getX(i), pos.getY(i), pos.getZ(i));
+        const w = F.rock.localToWorld(new V(x, y, zz));
+        for (const [A, B, r] of kaps) { const d = strecke(w, A, B); if (d < r - 0.005) { zahl++; tief = Math.max(tief, r - d); break; } }
+      }
+      return { zahl, tief };
+    }
+    const aus = {};
+    for (const [name, id, bed] of [['Gehen (Kotte)', 'knecht', (b) => b.tempo > 0.1], ['Gehen (Kleid)', 'magd', (b) => b.tempo > 0.1], ['Arbeiten', 'schmied', () => true], ['Sitzen', 'bauer1', () => true], ['Stehen (Kleid)', 'baeuerin2', () => true]]) {
+      const m = H8.rig(id), b = S.bewohner.liste.find((x) => x.id === id);
+      let schlimm = { zahl: 0, tief: 0 }, gemessen = 0;
+      for (let k = 0; k < 40 && gemessen < 14; k++) {
+        H8.vor(m, 5);
+        H8.bilder(2, 0.05, true);
+        const zz = H8.zu(m);
+        if (zz.zeigt !== 'nah' || !zz.nah || !bed(b)) continue;
+        const r = miss(zz.nah); gemessen++;
+        if (r.zahl > schlimm.zahl || (r.zahl === schlimm.zahl && r.tief > schlimm.tief)) schlimm = r;
+      }
+      aus[name] = { ...schlimm, gemessen };
+    }
+    return aus;
+  }, { h: hilfe8 });
+  pruefe('9.5 Durchdringung je Haltung: keine Ecke des Gewands steckt mehr als 5 mm in Bein oder Arm', Object.values(durch8).every((r) => r.gemessen >= 5 && r.zahl === 0), Object.entries(durch8).map(([n, r]) => `${n}: ${r.zahl} Ecken, ${(r.tief * 1000).toFixed(1)} mm (${r.gemessen} Bilder)`).join('; '));
+
+  // ---------------------------------------------------------------- 9.3 Mimik und Gesten
+  const mimik8 = await z(s8, ({ h }) => {
+    const S = window.__spiel, H8 = eval(h), fb = H8.fb(), m = H8.rig('alte'), b = S.bewohner.liste.find((x) => x.id === 'alte');
+    H8.vor(m, 3, 1.5); H8.bilder(40, 0.05, false);
+    const aus = { zeigt: H8.zu(m).zeigt };
+    const satz = (text, n = 70) => {
+      S.bewohner.sage(b, text);
+      const reihe = [];
+      H8.vor(m, 3, 1.5);
+      H8.bilder(n, 0.04, true, () => { const zz = H8.zu(m), mi = zz.mimik, F = zz.nah && zz.nah.F; reihe.push({ mund: mi.mund, brauen: mi.brauen, freude: mi.freude, gesteW: mi.gesteW, neigen: mi.neigen, uni: zz.nah ? zz.nah.mimik.value.toArray() : null, rechts: F ? F.arme.find((a) => a.seite === -1).schulter.rotation.x : 0 }); });
+      return reihe;
+    };
+    const zaehle = (r) => { let n = 0, auf = false; for (const q of r) { if (!auf && q.mund > 0.25) { n++; auf = true; } else if (auf && q.mund < 0.1) auf = false; } return n; };
+    const t1 = 'Die Kirche steht länger, als ich lebe.';
+    const r1 = satz(t1, 120);
+    aus.silben = fb.silben(t1); aus.oeffnungen = zaehle(r1); aus.mundMax = Math.max(...r1.map((q) => q.mund)); aus.mundEnde = r1[r1.length - 1].mund;
+    aus.uniGleich = r1.every((q) => !q.uni || Math.abs(q.uni[0] - q.mund) < 1e-9);
+    aus.neigen = Math.max(...r1.map((q) => Math.abs(q.neigen)));
+    const r2 = satz('Wohin führt Euch der Weg?');
+    aus.brauen = Math.max(...r2.map((q) => q.brauen));
+    const r3 = satz('Danke. Das kann ich gut brauchen.');
+    aus.freude = Math.max(...r3.map((q) => q.freude)); aus.brauenOhneFrage = Math.max(...r3.slice(30).map((q) => q.brauen));
+    const r4 = satz('Das Holz dort ist für den Herd gedacht.');
+    aus.geste = fb.deute('Das Holz dort ist für den Herd gedacht.', 'bauer').geste; aus.gesteW = Math.max(...r4.map((q) => q.gesteW)); aus.armVor = Math.min(...r4.map((q) => q.rechts));
+    aus.gesten = ['Vorsicht an der Esse, die Glut ist heiß.', 'Am Feuer ist noch Platz.', 'Viel los ist hier nie.'].map((t) => fb.deute(t, null).geste);
+    // Zuhören: hält an, ohne zu sprechen; nickt gelegentlich
+    H8.bilder(80, 0.05, true);
+    b.haelt = 8;
+    let nick = 0;
+    H8.bilder(120, 0.05, true, () => { b.haelt = Math.max(b.haelt, 2); nick = Math.max(nick, H8.zu(m).mimik.nick); });
+    aus.nick = nick;
+    return aus;
+  }, { h: hilfe8 });
+  pruefe('9.3 Mund bewegt sich mit den Silben der Sprechblase und schließt danach', mimik8.zeigt === 'nah' && Math.abs(mimik8.oeffnungen - mimik8.silben) <= 2 && mimik8.mundMax > 0.6 && mimik8.mundEnde < 0.02 && mimik8.uniGleich, `${mimik8.silben} Silben, ${mimik8.oeffnungen} Öffnungen, größte ${mimik8.mundMax.toFixed(2)}, am Ende ${mimik8.mundEnde.toFixed(3)}`);
+  pruefe('9.3 Brauen heben sich bei Fragen, Lächeln bei Dank', mimik8.brauen > 0.6 && mimik8.freude > 0.6 && mimik8.brauenOhneFrage < 0.1, `Brauen ${mimik8.brauen.toFixed(2)} (ohne Frage ${mimik8.brauenOhneFrage.toFixed(2)}), Lächeln ${mimik8.freude.toFixed(2)}`);
+  pruefe('9.3 Gesten nach Satz (zeigen, abwehren, einladen, Achselzucken), Kopf zum Zuhörer geneigt, Nicken beim Zuhören', mimik8.geste === 'zeigen' && mimik8.gesteW > 0.6 && mimik8.armVor < -0.8 && mimik8.gesten.join(',') === 'abwehren,einladen,achselzucken' && mimik8.neigen > 0.05 && mimik8.nick > 0.05, `Zeigen ${mimik8.gesteW.toFixed(2)} (Schulter ${grad(mimik8.armVor)}°), ${mimik8.gesten.join(', ')}, Neigung ${grad(mimik8.neigen)}°, Nicken ${grad(mimik8.nick)}°`);
+
+  // ---------------------------------------------------------------- 9.5 Entsorgen ohne Wachstum, Konsole auf allen Stufen
+  const speicher8 = await z(s8, ({ h }) => {
+    const S = window.__spiel, H8 = eval(h), fb = H8.fb(), m = H8.rig('baeuerin2'), werte = [];
+    for (let i = 0; i < 6; i++) {
+      H8.vor(m, 5); H8.bilder(20, 0.05, false); S.renderer.render(S.szene, S.kam.kamera);
+      H8.vor(m, 90); H8.bilder(30, 0.05, false); S.renderer.render(S.szene, S.kam.kamera);
+      const mem = S.renderer.info.memory; werte.push({ geo: mem.geometries, tex: mem.textures, gebaut: fb.zustand.mess.gebaut.nah, entsorgt: fb.zustand.mess.entsorgt.nah });
+    }
+    return werte;
+  }, { h: hilfe8 });
+  const s0 = speicher8[1], s1 = speicher8[speicher8.length - 1];
+  pruefe('9.5 entsorge(): nach wiederholtem Neubau kein Wachstum (Geometrien, Texturen)', s1.geo - s0.geo <= 2 && s1.tex - s0.tex <= 0 && s1.gebaut - s0.gebaut >= 4 && s1.entsorgt - s0.entsorgt >= 4, `Geometrien ${speicher8.map((q) => q.geo).join(' ')}, Texturen ${s0.tex} → ${s1.tex}, gebaut/entsorgt ${s1.gebaut}/${s1.entsorgt}`);
+  for (const st of ['einfach', 'niedrig', 'hoch', 'mittel']) {
+    await z(s8, ({ h, st }) => { const S = window.__spiel, H8 = eval(h); S.qualitaet.setzeModus(st); for (const id of ['schmied', 'alte', 'kind2']) { H8.vor(H8.rig(id), 4); H8.bilder(25, 0.05, true); S.renderer.render(S.szene, S.kam.kamera); } }, { h: hilfe8, st });
+  }
+  pruefe('9.5 Keine Konsolenfehler auf allen Grafikstufen (R8)', r8.fehler.length === 0, r8.fehler.slice(0, 3).join(' | '));
+
+  // ---------------------------------------------------------------- Bildserien (Rohbilder; Kontaktbögen im Aufrufer)
+  const bild8 = `(S, m, d, h, w, fov, zh) => { const p = m.wurzel.position, g = m.wurzel.rotation.y + w; const c = S.kam.kamera.clone(); c.near = 0.05; c.fov = fov; c.aspect = 1.5; c.updateProjectionMatrix(); c.position.set(p.x + Math.sin(g) * d, p.y + h, p.z + Math.cos(g) * d); c.lookAt(p.x, p.y + zh, p.z); c.updateMatrixWorld(true); S.himmel.aktualisiere(c, S.f.pos); S.renderer.render(S.szene, c); return S.renderer.domElement.toDataURL('image/jpeg', 0.88); }`;
+  const roh8 = await z(s8, ({ h, k }) => {
+    const S = window.__spiel, H8 = eval(h), aufn = eval(k), aus = [];
+    S.qualitaet.setzeModus('hoch');
+    for (const [id, d, hh, w, zh] of [['schmied', 2.2, 1.5, 0.3, 1.0], ['alte', 1.8, 1.45, 0.2, 1.05], ['baeuerin2', 2.0, 1.4, 0.5, 0.95], ['bauer1', 2.4, 1.2, 0.3, 0.75], ['bauer2', 2.0, 1.55, 0.4, 1.05], ['knecht', 2.4, 1.5, 0.5, 1.0], ['kind2', 1.8, 1.0, 2.8, 0.7], ['kind1', 1.8, 1.0, 0.2, 0.7], ['magd', 2.0, 1.45, 0.4, 0.95]]) {
+      const m = H8.rig(id);
+      H8.vor(m, 4); H8.bilder(40, 0.05, false);
+      aus.push([`nah-${id}`, aufn(S, m, d, hh, w, 40, zh)]);
+    }
+    // dieselbe Person in vier Entfernungen (volle, mittlere, einfache Gestalt), schmaler Bildwinkel
+    const m = H8.rig('baeuerin2');
+    for (const d of [6, 20, 32, 60]) { H8.vor(m, d); H8.bilder(40, 0.05, false); aus.push([`stufe-${d}`, aufn(S, m, d, 1.6, 0, Math.max(1.5, 2 * Math.atan(1.25 / d) * 180 / Math.PI), 0.9)]); }
+    // Mimik: neutral, Mund offen, Brauen, Lächeln (Werte von Hand gesetzt, Bild der vollen Figur)
+    const a = H8.rig('alte'); H8.vor(a, 3); H8.bilder(40, 0.05, false);
+    const P = H8.zu(a).nah;
+    for (const [n, v] of [['neutral', [0, 0, 0]], ['mund', [0.9, 0, 0]], ['brauen', [0, 1, 0]], ['laecheln', [0, 0, 1]]]) { P.mimik.value.set(...v); aus.push([`mimik-${n}`, aufn(S, a, 0.75, 1.5, 0, 30, 1.45)]); }
+    S.qualitaet.setzeModus('mittel');
+    return aus;
+  }, { h: hilfe8, k: bild8 });
+  await r8.browser.close();
+  const ordner8 = `${process.env.BILDER_ROH || (await import('node:os')).tmpdir() + '/mega-r8'}/`;
+  fs8.mkdirSync(ordner8, { recursive: true });
+  for (const [n, url] of roh8) fs8.writeFileSync(ordner8 + n + '.jpg', Buffer.from(url.split(',')[1], 'base64'));
   }
 } catch (f) {
   abbruch = f;

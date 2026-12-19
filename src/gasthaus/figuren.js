@@ -48,6 +48,9 @@ export function erzeugeLeute(K, haus, daten) {
     const arme = m.arme.map((a, i) => baueArmGemeinsam(a, i === 0 ? -1 : 1, d, mat, 'gasthaus-leute'));
     // (gehaltene Dinge: dinge.js; links ist der Arm mit seite +1, also arme[1])
     const p = { id: d.id, daten: d, modell: m, ober, arme, halten: [null, null], gier: 0 };
+    // (Mega-Auftrag 9.2: Figur der Person im Innenlicht; was sie in den Händen hält, bestimmt die Handform)
+    m.innenlicht = true;
+    Object.defineProperty(m, 'halten', { get: () => p.halten, configurable: true });
     gruppe.add(m.wurzel);
     liste.push(p);
   }

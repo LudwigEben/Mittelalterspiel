@@ -266,6 +266,13 @@ export const EINTRAEGE = [
     text: 'Männer tragen die Kotte knielang, Frauen ein Kleid bis zum Knöchel und das Haar unter einem Tuch. Dazu Bundhaube, Strohhut oder Kapuze, der Schmied einen Schurz aus Leder. Die Kopfbedeckungen sind für diese Zeit nur zum Teil geprüft.',
     ausloeser: { art: 'gesprochen', wer: ['baeuerin1', 'alte', 'magd', 'baeuerin2', 'knecht'] },
   },
+  {
+    // (Mega-Auftrag 9.2: Kopfbedeckungen der Frauen und Zöpfe der Mädchen, wie sie die Figuren im Weiler tragen)
+    id: 'kopftuch', titel: 'Tuch, Rise und Zöpfe', rubrik: 'kleidung', status: 'ungeprueft',
+    text: 'Verheiratete Frauen tragen das Haar bedeckt: Ein Leinentuch liegt über Scheitel, Ohren und Nacken. Ältere schlagen es auch um Kinn und Hals, die Rise. Vornehmere binden das Gebende, ein Band um Kinn und Wangen. Mädchen flechten Zöpfe; Kinder tragen dieselbe Kleidung wie die Großen.',
+    abweichung: 'Schnitt und Farbe der Tücher sind angenommen.',
+    ausloeser: { art: 'gesprochen', wer: ['alte', 'baeuerin2', 'kind2'] },
+  },
 
   // ------------------------------------------------------------------ Pferd und Reiten
   {

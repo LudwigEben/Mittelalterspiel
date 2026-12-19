@@ -38,9 +38,44 @@ let figurStufe = 'mittel';
 export function setzeFigurStufe(name) { figurStufe = name; }
 export const stoffKlasseVon = (name) => (name === 'einfach' ? 2 : name === 'niedrig' ? 1 : 0);
 
+// Maße einer Figur, ohne sie zu bauen (dieselben Werte wie masse in erzeugeFigur; Mega-Auftrag 9.2: Das Gerüst der
+// Bewohner bekommt die Maße ihrer Figur). merkmale: wie bei erzeugeFigur; person: optionen.person oder null
+export function figurMasse(merkmale = AUSSEHEN_STANDARD, person = null) {
+  const m = typeof merkmale === 'number' ? { ...AUSSEHEN_STANDARD, groesse: merkmale } : { ...AUSSEHEN_STANDARD, ...merkmale };
+  const H = m.groesse, st = Math.max(0, Math.min(1, m.statur)), frau = !!(person && person.frau);
+  const breit = nachStatur(st, 0.88, 1.08, 1.16) * (frau ? 0.9 : 1);
+  const masse = {
+    groesse: H,
+    knoechel: 0.04 * H,
+    oberschenkel: 0.245 * H,
+    unterschenkel: 0.245 * H,
+    hueftBreite: 0.05 * H * nachStatur(st, 0.94, 1.0, 1.12) * (frau ? 1.1 : 1),
+    augen: 0.935 * H,
+    zehe: 0.105 * H,        // Fußspitze vor dem Knöchel
+    ferse: 0.035 * H,       // Ferse hinter dem Knöchel
+    fussMitte: 0.035 * H,   // Mitte des Fußes vor dem Knöchel
+    // (Etappe F: Schultern 8 % breiter als vorher 0,118 H; mit dem breiteren Brustkorb eine V-Form, Taille wie bisher)
+    schulterBreite: 0.128 * H * breit,
+  };
+  masse.bein = masse.oberschenkel + masse.unterschenkel;
+  masse.breit = breit;      // (Statur, für die Kollision des Stoffs, Etappe F6)
+  masse.huefte = masse.knoechel + masse.bein * 0.985; // Hüfthöhe im Stand
+  return masse;
+}
+// Lage der Gelenke einer Figur ohne Rüstung (Mega-Auftrag 9.2), in Metern: Schultergelenk (seitlich der Mitte, über der
+// Hüfte), Oberarm (Schulter bis Ellbogen), Unterarm bis zur Mitte der Faust (samt Versatz zur Körpermitte), Kopf
+export function figurGelenke(masse) {
+  const H = masse.groesse, oberHoehe = 0.29 * H;
+  return { schulterX: masse.schulterBreite, schulterY: oberHoehe + 0.005 * H, oberarm: 0.17 * H, unterarm: 0.171 * H, faustX: 0.0125 * H, kopfY: oberHoehe + 0.135 * H };
+}
+
 // optionen: { stufe } (Grafikstufe für Gesicht und Haar; sonst die zuletzt mit setzeFigurStufe gesetzte)
+// optionen.person (Mega-Auftrag 9.2, src/figur/person.js): Personen statt der Spielfigur: { frau, kind, alt, gewand ('kotte' |
+// 'kleid'), kopf (Kopfbedeckung), tuch (ihre Farbe), schurz, schuerze, aermel ('kurz'), zoepfe, kopfMass, buckel }. Ohne
+// diese Angabe entsteht die Spielfigur unverändert.
 export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUNG_KNAPPE.kleidung, ausruestung = [], optionen = {}) {
   const stufe = optionen.stufe || figurStufe;
+  const P = optionen.person || null, frau = !!(P && P.frau);
   // Feinheit der Stoffnetze (Mantel, Waffenrock bzw. Überrock) je Grafikstufe: 0 hoch und mittel, 1 niedrig, 2 einfach.
   // Sie steht beim Bau fest; wechselt die Klasse, baut das Spiel die Figur neu (Budget der Dreiecke, Etappe F)
   const stoffKlasse = stoffKlasseVon(stufe), SEG = { mantel: [28, 14, 10], bahn: [12, 7, 5], ober: [14, 9, 7] };
@@ -48,11 +83,12 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   const kl = { ...AUSSTATTUNG_KNAPPE.kleidung, ...kleidung };
   const hat = (id) => ausruestung.includes(id);
   const H = m.groesse, st = Math.max(0, Math.min(1, m.statur));
-  const breit = nachStatur(st, 0.88, 1.08, 1.16), tief = nachStatur(st, 0.9, 1.0, 1.36), bauch = nachStatur(st, 0.9, 1.0, 1.55), glied = nachStatur(st, 0.86, 1.1, 1.2);
+  // (Frauen: schmalere Schultern und Brust, breitere Hüfte; Mega-Auftrag 9.2)
+  const breit = nachStatur(st, 0.88, 1.08, 1.16) * (frau ? 0.9 : 1), tief = nachStatur(st, 0.9, 1.0, 1.36), bauch = nachStatur(st, 0.9, 1.0, 1.55), glied = nachStatur(st, 0.86, 1.1, 1.2);
   const gesicht = GESICHTER[m.gesicht] || GESICHTER.oval;
   const materialien = [], geometrien = [];
   const mat = (hex, stoff = null, extra = {}) => { const x = stoffMaterial(hex, stoff, extra); materialien.push(x); return x; };
-  const farbeVon = (id) => { const k = KLEIDUNG[id], f = kl[id] && k.farben[kl[id]] ? kl[id] : k.standard; return f ? k.farben[f].farbe : 0x808080; };
+  const farbeVon = (id) => { if (typeof kl[id] === 'number') return kl[id]; const k = KLEIDUNG[id], f = kl[id] && k.farben[kl[id]] ? kl[id] : k.standard; return f ? k.farben[f].farbe : 0x808080; };
   const HAUT = (HAUTTOENE[m.haut] || HAUTTOENE.mittel).farbe, HAAR = (HAARFARBEN[m.haarfarbe] || HAARFARBEN.braun).farbe;
   const GUERTEL = farbeVon('guertel'), BEINLING = farbeVon('beinlinge');
   const beidseitig = { side: THREE.DoubleSide };
@@ -65,22 +101,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   const RUMPF = rumpfMat.color.getHex();
   const dick = kette ? 1.07 : polster ? 1.1 : 1;       // Rüstung trägt auf
 
-  const masse = {
-    groesse: H,
-    knoechel: 0.04 * H,
-    oberschenkel: 0.245 * H,
-    unterschenkel: 0.245 * H,
-    hueftBreite: 0.05 * H * nachStatur(st, 0.94, 1.0, 1.12),
-    augen: 0.935 * H,
-    zehe: 0.105 * H,        // Fußspitze vor dem Knöchel
-    ferse: 0.035 * H,       // Ferse hinter dem Knöchel
-    fussMitte: 0.035 * H,   // Mitte des Fußes vor dem Knöchel
-    // (Etappe F: Schultern 8 % breiter als vorher 0,118 H; mit dem breiteren Brustkorb eine V-Form, Taille wie bisher)
-    schulterBreite: 0.128 * H * breit,
-  };
-  masse.bein = masse.oberschenkel + masse.unterschenkel;
-  masse.breit = breit;      // (Statur, für die Kollision des Stoffs, Etappe F6)
-  masse.huefte = masse.knoechel + masse.bein * 0.985; // Hüfthöhe im Stand
+  const masse = figurMasse(m, P);
 
   const netz = (geo, material, eltern, schatten = true, name = '') => {
     const x = new THREE.Mesh(geo, material);
@@ -148,19 +169,31 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   }
 
   // Kotte (bzw. Gambeson oder Kettenhemd) mit Rock, Gürtel und Becken in einem Netz; das Kettenhemd reicht bis zum Knie
-  const rockLang = (kette ? 0.26 : 0.2) * H, ueber = !!(kl.waffenrock || kl.ueberrock);       // (unter einem Obergewand fällt der Rock schmaler)
+  // (Kleid der Frauen: bis zum Knöchel und unten weit wie eine Glocke)
+  const kleidLang = !!(P && P.gewand === 'kleid');
+  const rockLang = (kleidLang ? 0.475 : kette ? 0.26 : 0.2) * H, ueber = !!(kl.waffenrock || kl.ueberrock);       // (unter einem Obergewand fällt der Rock schmaler)
   const rockRinge = [];   // Ringe der Röcke (für die Lage der Gürtelwaffen, Etappe F4)
   // Äußerster Rock für die Stoffsimulation des Saums (Etappe F6): Ecken des Gewands am Anfang des Netzes, Profil von der
   // Hüfte bis zum Saum
   let rockNetz = null;
   const brustTeile = [
-    gewand({ saumY: 0.04 * H - rockLang, saumR: (ueber ? 0.118 : 0.14) * H * Math.max(breit, bauch * 0.9) * dick, basis: RUMPF, deckel: HAUT }),
+    gewand({ saumY: 0.04 * H - rockLang, saumR: (kleidLang ? 0.205 : ueber ? 0.118 : 0.14) * H * Math.max(breit, bauch * 0.9) * dick, falten: kleidLang ? 0.075 : 0.05, basis: RUMPF, deckel: HAUT }),
     // (Becken als flache Füllung über dem Schritt; schmaler und höher als zuvor: Der Shader zieht alles unter der Hüfte mit
     // dem Oberschenkel mit, und der tiefere Teil der früheren Kugel trat beim Schleichen und Sprinten vor das Gewand,
     // Mega-Auftrag 3.2)
     faerbe(kugel(1, 0.082 * H * breit, 0.032 * H, 0.042 * H * tief).translate(0, 0.004 * H, 0), BEINLING, RUMPF),
   ];
     if (!ueber) brustTeile.push(...guertel(1, RUMPF));
+  // Schurz und Schürze der Personen (Mega-Auftrag 9.2): vorn über dem Gewand, Teil des Rumpfnetzes (folgt den Beinen
+  // wie der Rock); Lederschurz des Schmieds von der Brust bis zum Knie, Schürze der Frauen von der Taille abwärts
+  if (P && (P.schurz || P.schuerze)) {
+    const r0 = brustTeile[0].userData.ringe, ueberRing = (y, d) => { const q = r0.reduce((a, b) => (Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a)); return { y, rx: q.rx + d, rz: q.rz + d, z: (q.z || 0) + d * 0.5 }; };
+    const g = 0.006 * H;
+    if (P.schurz) brustTeile.push(rohr([ueberRing(0.235 * H, g), ueberRing(0.12 * H, g), ueberRing(0.045 * H, g * 1.3), ueberRing(-0.06 * H, g * 1.5), { ...ueberRing(-0.2 * H, g * 1.6), falten: 0.02, f: 0.85 }], 10, { bogen: [-1.05, 1.05], basis: RUMPF }).translate(0, 0, 0));
+    if (P.schuerze) brustTeile.push(rohr([ueberRing(0.05 * H, g), ueberRing(-0.05 * H, g * 1.4), { ...ueberRing(-0.22 * H, g * 1.6), falten: 0.025 }, { ...ueberRing(-0.33 * H, g * 1.7), falten: 0.03, f: 0.9 }], 10, { bogen: [-0.95, 0.95], basis: RUMPF }));
+    const farbe = P.schurz || P.schuerze;
+    faerbe(brustTeile[brustTeile.length - 1], farbe, RUMPF);
+  }
   marke(rumpf, 'rock', 'guertel');
   if (bauch > 1.05) marke(rumpf, 'bauch');
   rockRinge.push(brustTeile[0].userData.ringe);
@@ -420,19 +453,23 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
       { y: oberHoehe - 0.062 * H, rx: sR + 0.044 * H + ex, rz: 0.12 * H * tief * dick + ex, falten: 0.035, f: 0.76 },
       { y: oberHoehe - 0.05 * H, rx: sR + 0.03 * H + ex, rz: 0.106 * H * tief * dick + ex, f: 0.5 },
     ], 14, { basis: KF, faltenZahl: 6 });
-    // zurückgeschlagene Haube: liegt als Wulst im Nacken
-    const haube = forme(kachel(kugel(0.06 * H, 1, 0.8, 0.72, 12, 8), 5, 3), (v) => { if (v.y > 0.01 * H && v.z > -0.01 * H) v.y -= 0.02 * H; }).translate(0, oberHoehe + 0.036 * H, -0.066 * H);
+    // zurückgeschlagene Haube: liegt als Wulst im Nacken (Personen mit aufgesetzter Kapuze: die Haube sitzt auf dem Kopf)
+    const auf = !!(P && P.kopf === 'kapuze');
+    const haube = auf ? null : forme(kachel(kugel(0.06 * H, 1, 0.8, 0.72, 12, 8), 5, 3), (v) => { if (v.y > 0.01 * H && v.z > -0.01 * H) v.y -= 0.02 * H; }).translate(0, oberHoehe + 0.036 * H, -0.066 * H);
     netz(fuege([kragen, haube]), mat(KF, 'wolle', beidseitig), schultergurt, true, 'kapuze');
-    marke(rumpf, 'kapuze-haube');
+    if (!auf) marke(rumpf, 'kapuze-haube');
   }
 
   // Kopf mit Gesicht (Etappe F2: Augen mit Lidern, Brauen, Nase, Lippen, Ohren als feine Gitter, siehe gesicht.js)
   const kopf = new THREE.Group();
   kopf.position.y = oberHoehe + 0.135 * H;
   kopf.userData.y0 = kopf.position.y;      // (Mega-Auftrag 5.1: Grundlage für das Wippen des Kopfes)
+  if (P && P.kopfMass && P.kopfMass !== 1) kopf.scale.setScalar(P.kopfMass);     // (Kinder: größerer Kopf, Mega-Auftrag 9.2)
   schultergurt.add(kopf);
   const [kb, kh, kt] = gesicht.kopf;
   const haube = hat('kettenhaube'), helm = hat('helm');
+  // (Mega-Auftrag 9.2: unter Kopftuch, Schleier, Gebende, Haube und Kapuze ist das Haar verdeckt)
+  const bedeckt = !!(P && ['kopftuch', 'schleier', 'rise', 'gebende', 'haube', 'bundhaube', 'kapuze'].includes(P.kopf));
   let detail = stufe;
   const kopfDaten = (s) => baueKopf({ H, gesicht, m, HAUT, HAAR, auge: AUGE, stufe: s });
   let kd = kopfDaten(detail);
@@ -444,8 +481,8 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   const haar = new THREE.Group(); haar.name = 'haar';
   kopf.add(haar);
   let haarNetz = null, hd = null;
-  const haarDaten = (s) => baueHaar({ H, gesicht, m, HAAR, stufe: s, helm, flaeche: kd.flaeche });
-  if (!haube) {
+  const haarDaten = (s) => baueHaar({ H, gesicht, m, HAAR, stufe: s, helm, flaeche: kd.flaeche, ohneBueschel: !!optionen.ohneBueschel });
+  if (!haube && !bedeckt) {
     hd = haarDaten(detail);
     haarNetz = netz(hd.geo, mat(HAAR, 'haar', beidseitig), haar, true, 'haar-kappe');
     marke(haar, ...hd.marken);
@@ -470,6 +507,75 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     marke(kopf, 'helm-rand', 'helm-nasal');
   }
 
+  // Kopfbedeckungen der Personen (Mega-Auftrag 9.2; Formen nach verbreiteten Darstellungen, im Einzelnen ungeprüft):
+  // Kopftuch (deckt Haar und Ohren, fällt auf Nacken und Schultern), Schleier (länger), Rise (dazu um Kinn und Hals),
+  // Gebende (Leinenband um Kinn und Wangen, darüber ein niedriges Band um den Kopf), Haube und Bundhaube (anliegend,
+  // unter dem Kinn gebunden), Strohhut, Kapuze (aufgesetzt, mit Schulterkragen); Zöpfe der Mädchen
+  if (P && P.kopf && P.kopf !== 'ohne') {
+    const art = P.kopf, LEIN = 0xdcd4c2, tuchF = P.tuch ?? (art === 'kapuze' ? new THREE.Color(farbeVon('kotte')).multiplyScalar(0.62).getHex() : LEIN);
+    const hx = kb / 0.92, hy = kh / 1.1, hz = kt * 1.03, kr = 0.069 * H;
+    const schale = (r, phi0, phiL, th0, thL, sx = 1, sy = 1, sz = 1, dy = 0.004 * H, dz = 0) => kachel(new THREE.SphereGeometry(r, 16, 10, phi0, phiL, th0, thL).scale(hx * sx, hy * sy, hz * sz).translate(0, dy, dz), 10, 6);
+    // Band unter dem Kinn hindurch an den Wangen hinauf (senkrecht in der Ebene des Gesichts; untere Hälfte eines Rings,
+    // breit in der Tiefe wie ein Leinenband)
+    const kinnBand = (rx, ry, y, z, dicke, breite) => { const t = dicke / Math.max(rx, ry); return new THREE.TorusGeometry(1, t, 4, 16, Math.PI).rotateZ(Math.PI).scale(rx, ry, breite / (2 * t)).translate(0, y, z); };
+    const teile = [];
+    let stoffArt = 'leinen', farbe = tuchF;
+    if (art === 'kopftuch' || art === 'schleier' || art === 'rise') {
+      // Haube des Tuchs über Stirn, Scheitel, Ohren und Hinterkopf; vorn bleibt das Gesicht frei (Stirn bis über die Brauen
+      // bedeckt). Darunter fällt das Tuch weit über Nacken und Schultern (Schleier und Rise bis über die Schulterblätter).
+      const offen = 0.3 * Math.PI, sch = sR * 0.98;
+      teile.push(schale(kr * 1.1, Math.PI / 2 + offen, Math.PI * 2 - 2 * offen, 0, Math.PI * 0.64, 1, 1.02, 1.04, 0.004 * H, -0.004 * H), schale(kr * 1.1, 0, Math.PI * 2, 0, Math.PI * 0.36, 1, 1.02, 1.04, 0.004 * H, -0.004 * H));
+      const unten = art === 'kopftuch' ? -0.158 * H : -0.2 * H;
+      const fall = rohr([
+        { y: -0.012 * H, rx: kr * hx * 1.1, rz: kr * hz * 1.12, z: -0.006 * H },
+        { y: -0.06 * H, rx: kr * hx * 1.16, rz: kr * hz * 1.18, z: -0.014 * H, falten: 0.015 },
+        { y: -0.115 * H, rx: sch * 0.8, rz: kr * 1.5, z: -0.022 * H, falten: 0.03 },
+        { y: unten + 0.012 * H, rx: sch * 1.0, rz: kr * 1.7, z: -0.028 * H, falten: 0.045 },
+        { y: unten, rx: sch * 1.02, rz: kr * 1.72, z: -0.028 * H, falten: 0.05, f: 0.86 },
+      ], 16, { bogen: [offen * 1.12, Math.PI * 2 - offen * 1.12], faltenZahl: 6, basis: farbe });
+      // (die Kanten des Tuchs am Gesicht etwas dunkler: Saum und Schatten des eingeschlagenen Stoffs)
+      { const c = fall.attributes.color; for (let i = 0; i < c.count; i++) { const j = i % 17; if (j <= 1 || j >= 15) c.setXYZ(i, c.getX(i) * 0.8, c.getY(i) * 0.8, c.getZ(i) * 0.8); } }
+      teile.push(fall);
+      // (Rise: das Tuch liegt auch um Kinn und Hals)
+      if (art === 'rise') teile.push(rohr([{ y: -0.06 * H, rx: kr * 0.8, rz: kr * 0.78, z: -0.004 * H }, { y: -0.09 * H, rx: kr * 0.72, rz: kr * 0.76, z: -0.006 * H }, { y: -0.125 * H, rx: kr * 1.1, rz: kr * 1.0, z: -0.012 * H, falten: 0.02 }], 12, { basis: farbe }));
+    } else if (art === 'gebende') {
+      // Band unter dem Kinn über die Wangen zum Scheitel, darüber ein niedriges steifes Band um den Kopf; darunter das Haar im Netz
+      teile.push(kinnBand(kr * hx * 1.04, kr * hy * 1.2, -0.004 * H, 0.008 * H, 0.0035 * H, 0.016 * H));
+      teile.push(rohr([{ y: 0.03 * H, rx: kr * hx * 1.04, rz: kr * hz * 1.05 }, { y: 0.058 * H, rx: kr * hx * 1.0, rz: kr * hz * 1.01, f: 0.95 }], 16, { deckelE: true, basis: farbe }));
+      teile.push(schale(kr * 1.04, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.42, 1, 1, 1, 0.004 * H, -0.006 * H));
+    } else if (art === 'haube' || art === 'bundhaube') {
+      const offen = 0.3 * Math.PI;
+      teile.push(schale(kr * 1.06, Math.PI / 2 + offen, Math.PI * 2 - 2 * offen, 0, Math.PI * 0.66, 1, 1, 1, 0.004 * H, -0.004 * H), schale(kr * 1.06, 0, Math.PI * 2, 0, Math.PI * 0.32, 1, 1, 1, 0.004 * H, -0.004 * H));
+      // (unter dem Kinn gebunden)
+      teile.push(kinnBand(kr * hx * 1.0, kr * hy * 1.16, -0.004 * H, 0.004 * H, 0.0025 * H, 0.006 * H));
+    } else if (art === 'strohhut') {
+      stoffArt = null; farbe = 0xc9ad68;
+      teile.push(rohr([{ y: 0.035 * H, rx: kr * 2.45, rz: kr * 2.5, f: 0.82 }, { y: 0.043 * H, rx: kr * 1.2, rz: kr * 1.26 }, { y: 0.1 * H, rx: kr * 1.05, rz: kr * 1.1 }, { y: 0.118 * H, rx: kr * 0.6, rz: kr * 0.62 }], 16, { deckelE: true, kachelM: 0.03 * H, basis: farbe }));
+    } else if (art === 'kapuze') {
+      // aufgesetzte Kapuze: weit um den Kopf, hinten in einen kurzen Zipfel auslaufend, vorn um das Gesicht offen; der
+      // Kragen auf den Schultern gehört zum Rumpf (wie bei der Spielfigur)
+      stoffArt = 'wolle';
+      const offen = 0.31 * Math.PI;
+      const zipfel = (v) => { const hinten = Math.max(0, -v.z / (kr * hz)), oben = Math.max(0, v.y / (kr * hy)); v.z -= 0.02 * H * hinten * oben * oben; v.y += 0.012 * H * hinten * oben; };
+      teile.push(forme(schale(kr * 1.2, Math.PI / 2 + offen, Math.PI * 2 - 2 * offen, 0, Math.PI * 0.7, 1, 1.05, 1.05, 0.01 * H, -0.01 * H), zipfel), forme(schale(kr * 1.2, 0, Math.PI * 2, 0, Math.PI * 0.34, 1, 1.05, 1.05, 0.01 * H, -0.01 * H), zipfel));
+      teile.push(rohr([{ y: -0.02 * H, rx: kr * hx * 1.2, rz: kr * hz * 1.22, z: -0.01 * H }, { y: -0.075 * H, rx: kr * hx * 1.14, rz: kr * hz * 1.18, z: -0.012 * H, falten: 0.02 }, { y: -0.115 * H, rx: kr * 1.3, rz: kr * 1.3, z: -0.014 * H, falten: 0.03, f: 0.85 }], 14, { bogen: [offen * 1.05, Math.PI * 2 - offen * 1.05], faltenZahl: 5, basis: farbe }));
+    }
+    if (teile.length) {
+      for (const g of teile) if (!g.attributes.color) faerbe(g, farbe, farbe);
+      netz(fuege(teile), mat(farbe, stoffArt, beidseitig), kopf, true, `kopf-${art}`);
+    }
+  }
+  if (P && P.zoepfe && hd) {
+    // Zwei Zöpfe hinter den Schultern (Glieder als leicht abwechselnde Wülste)
+    const zoepfe = [];
+    for (const s of [1, -1]) {
+      const r = [];
+      for (let i = 0; i <= 10; i++) { const t = i / 10; r.push({ y: -0.035 * H - t * 0.16 * H, x: s * (0.042 + 0.012 * t) * H, z: -0.05 * H + t * 0.004 * H, rx: (0.0105 - 0.004 * t) * H * (i % 2 ? 0.82 : 1) }); }
+      zoepfe.push(rohr(r, 8, { deckelE: true, basis: HAAR }));
+    }
+    netz(fuege(zoepfe), mat(HAAR, 'haar', beidseitig), kopf, true, 'zoepfe');
+  }
+
   // Arme: Schultergelenk, Oberarm, Ellbogen, Unterarm mit Hand (beide Seiten teilen sich die Geometrie)
   const arme = [];
   const ad = glied * dick;
@@ -481,11 +587,11 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   ], 10, { deckelA: true, deckelE: true, basis: RUMPF });
   const unterarmBasis = fuege([
     // (Etappe F: Ellbogenspitze als Wölbung hinten am oberen Ende; beim Beugen bildet sie die Spitze)
-    forme(rohr([
+    ((g) => (P && P.aermel === 'kurz' ? hautUV(faerbe(g, HAUT, RUMPF)) : g))(forme(rohr([
       { y: 0.015 * H, rx: 0.009 * H * ad }, { y: 0.006 * H, rx: 0.02 * H * ad }, { y: -0.012 * H, rx: ARM.unten * H * ad },
       { y: -0.024 * H, rx: 0.0235 * H * ad }, { y: -0.05 * H, rx: 0.023 * H * ad },
       { y: -0.118 * H, rx: 0.0182 * H * ad }, { y: -0.1185 * H, rx: 0.0182 * H * ad, f: 0.76 }, { y: -0.136 * H, rx: 0.0176 * H * ad, f: 0.76 }, { y: -0.134 * H, rx: 0.012 * H, f: 0.45 },
-    ], 10, { deckelA: true, basis: RUMPF }), (v) => woelbe(v, -0.013 * H, 0.0085 * H, Math.PI, 0.95, GELENK.ellbogen * H * ad)),
+    ], 10, { deckelA: true, basis: RUMPF }), (v) => woelbe(v, -0.013 * H, 0.0085 * H, Math.PI, 0.95, GELENK.ellbogen * H * ad))),  // (Mega-Auftrag 9.2: kurze Ärmel)
     // Handgelenk mit dem Knochenvorsprung auf der Seite des kleinen Fingers (hinten); Haut ohne Stoffstruktur (HAUT_UV)
     hautUV(faerbe(walze(0.0125 * H, 0.0135 * H, 0.03 * H, 8).scale(0.85, 1, 1).translate(0, -0.142 * H, 0), HAUT, RUMPF)),
     hautUV(faerbe(kugel(1, GELENK.handgelenk * H, GELENK.handgelenk * H, GELENK.handgelenk * H * 0.8, 6, 5).translate(0, -0.141 * H, -0.0105 * H), HAUT, RUMPF)),
@@ -711,7 +817,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   const stoff = erzeugeStoff(beine, beinGruppe);
   for (const [n, istMantel] of verformt) {
     const y0 = istMantel ? -oberHoehe : 0;
-    stoff.fuegeHinzu(n, { staerke: istMantel ? 0.95 : 0.92, oben: y0 + 0.01 * H, voll: y0 - 0.075 * H, nurHinten: istMantel, breite: (0.5 * masse.hueftBreite) / (0.09 * H), rumpf: istMantel ? null : [0.06 * H, oberHoehe - 0.01 * H] });
+    stoff.fuegeHinzu(n, { staerke: istMantel ? 0.95 : kleidLang ? 0.55 : 0.92, oben: y0 + 0.01 * H, voll: y0 - 0.075 * H, nurHinten: istMantel, breite: (0.5 * masse.hueftBreite) / (0.09 * H), rumpf: istMantel ? null : [0.06 * H, oberHoehe - 0.01 * H], biegen: !!P && !istMantel, dicke: 0.048 * H * glied * 1.1 });
     if (istMantel) stoff.setzeSchwingen(n, true);
   }
   // Gelenkformen und Gliederstärken (Etappe F; für Tests und Anzeige): größte Halbmesser in Metern
@@ -750,5 +856,5 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
 
   // Atmen (Etappe F5): Hub von Brust und Schultern in Metern (setzt die Erweiterung „figuren“)
   const atmen = { hub: 0 };
-  return { stoffKlasse, wurzel, rumpf, schultergurt, atmen, rock: rockNetz, kopf, arme, beinGruppe, beine, masse, mantel, stoff, setzeEgo, hand, handLinks, armRechts: rechts, armLinks: links, greifeMit, wendeGriffAn, stelleHin, entsorge, teile, setzeStufe, setzeGesicht, lider, details, merkmale: m, kleidung: kl, ausruestung: [...ausruestung] };
+  return { stoffKlasse, wurzel, rumpf, schultergurt, atmen, rock: rockNetz, kopf, arme, beinGruppe, beine, masse, mantel, stoff, setzeEgo, hand, handLinks, armRechts: rechts, armLinks: links, greifeMit, wendeGriffAn, stelleHin, entsorge, teile, setzeStufe, setzeGesicht, lider, details, merkmale: m, kleidung: kl, ausruestung: [...ausruestung], person: P };
 }

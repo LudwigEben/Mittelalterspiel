@@ -43,7 +43,7 @@ export function erzeugeBewegung({ K, haus, leute, dinge, C, hoerbar = () => true
       x: d.x, z: d.z, gier: d.gier || 0, sitzt: d.haltung === 'sitzt', geht: 0, phase: Math.random() * 6, neigung: d.neigung || 0,
       kopfGier: 0, nicken: 0, kopfRoll: 0, hoehe: 0, hand: [V(), V()], gewicht: [1, 1], ellbogen: [0, 0],
     };
-    const q = { ...p, s, pose, sitzH: d.sitz || 0.46, dt: 0, uhr: 0, lauf: null, blick: null, blickGewicht: 0, blase: { pos: V(), haelt: 0, angesprochen: 0 },
+    const q = { ...p, s, pose, sitzH: d.sitz || 0.46, dt: 0, uhr: 0, lauf: null, blick: null, blickGewicht: 0, blase: { pos: V(), haelt: 0, angesprochen: 0, modell: p.modell },
       haendeRuhe: d.haende, halten: [null, null], spricht: 0, lacht: 0, atem: Math.random() * 6, fehlweite: [0, 0] };
     Object.assign(p, q);
     for (let i = 0; i < 2; i++) pose.hand[i].copy(ruhe(p, i));
@@ -53,9 +53,10 @@ export function erzeugeBewegung({ K, haus, leute, dinge, C, hoerbar = () => true
   function ruhe(p, i, aus = V()) {
     const l = i === 0 ? 1 : -1, s = p.s;
     if (p.pose.sitzt) return aus.set(l * 0.15, p.sitzH + 0.2, 0.3);
-    // (die Arme der Leute reichen 0,535 m weit: hängende Hände liegen knapp darunter)
-    if (p.pose.geht > 0.3) return aus.set(l * 0.25 * s, 0.97 * s, 0.05 + 0.13 * Math.sin(p.pose.phase + (i ? 0 : P)) * p.pose.geht);
-    return aus.set(l * 0.255 * s, 0.955 * s, 0.06);
+    // (hängende Hände liegen knapp unter der Reichweite des Arms; Mega-Auftrag 9.2: Schulter und Armlänge der Figur)
+    const A = p.modell.arme[0], L = A.userData.arm, tief = L ? 0.92 + A.position.y - L.l1 - L.l2 + 0.07 : 0.955;
+    if (p.pose.geht > 0.3) return aus.set(l * 0.25 * s, (tief + 0.015) * s, 0.05 + 0.13 * Math.sin(p.pose.phase + (i ? 0 : P)) * p.pose.geht);
+    return aus.set(l * 0.255 * s, tief * s, 0.06);
   }
   // Hand der Person in der Welt (für gehaltene Dinge): Mitte der Hand am Unterarm
   function handHalter(p, i) {

@@ -24,8 +24,9 @@ export const GANGART = {
     mittel: { abspreizen: 0, schritt: 1.0 },
     kraeftig: { abspreizen: 0.08, schritt: 0.95 },
   },
-  // Frauen im langen Kleid: kürzere Schritte, etwas weniger Armschwung
-  frau: { schritt: 0.62, arm: 0.85 },
+  // Frauen im langen Kleid: kürzere Schritte, etwas weniger Armschwung; die Arme etwas weiter vom Körper (Mega-Auftrag 9.5:
+  // sonst streifen die Oberarme der schmaleren Figur das Kleid)
+  frau: { schritt: 0.62, arm: 0.85, abspreizen: 0.05 },
 };
 
 // Personen des Dorfs (Ergänzung zu src/daten/dorf.js, bewohner): Alter und Statur für die Gangart

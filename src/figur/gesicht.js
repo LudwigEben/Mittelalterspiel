@@ -473,7 +473,8 @@ export function baueKopf(o) {
 // flaeche (Gesichtsfläche aus baueKopf) }. Rückgabe: { geo, bueschel, marken }
 export function baueHaar(o) {
   const { H, gesicht: G, m } = o;
-  const C = CONFIG.figurdetail, nMax = C.bueschel[o.stufe] ?? C.bueschel.mittel, L = C.bueschelGlieder[o.stufe] ?? 3;
+  // (ohneBueschel: nur Kappe und Vorhang, für die mittlere Entfernung der Bewohner; Mega-Auftrag 9.4)
+  const C = CONFIG.figurdetail, nMax = o.ohneBueschel ? 0 : C.bueschel[o.stufe] ?? C.bueschel.mittel, L = C.bueschelGlieder[o.stufe] ?? 3;
   const [kb, kh, kt] = G.kopf;
   const gewellt = m.haarstil === 'gewellt', pony = m.haarstil === 'pony', helm = !!o.helm;
   const hx = kb / 0.92, voll = helm ? 1 : 1.05;

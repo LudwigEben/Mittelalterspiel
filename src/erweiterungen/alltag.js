@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WOHNUNG, HAUS, ORTE, NETZ, PLAENE, WO, SCHLAF } from '../daten/alltag.js';
 import { LEUTE } from '../daten/auftraege.js';
 import { hyp } from '../kern/mathe.js';
-import { ARM_L1 } from '../figur/gelenke.js';
+import { werkzeugLage } from '../figur/gelenke.js';
 
 export default {
   id: 'alltag',
@@ -129,7 +129,7 @@ export default {
       const m = new THREE.Mesh(WERKZEUG[art](), matWerk);
       // (Mega-Auftrag 5.2: am rechten Unterarm; der Versatz hält die Form an der bisherigen Stelle der Hand)
       m.castShadow = true;
-      if (b.modell.ellbogen) { b.modell.ellbogen[0].add(m); m.position.y = ARM_L1; } else b.modell.arme[0].add(m);
+      if (b.modell.ellbogen) { const v = werkzeugLage(b.modell.armGelenke[0]); b.modell.ellbogen[0].add(m); m.position.set(v.x, v.y, 0); } else b.modell.arme[0].add(m);
       P.werk[art] = m;
     }
 

@@ -16,7 +16,7 @@ import { rohr, kugel, fuege, forme, HAUT_UV } from './gestalt.js';
 
 const weich = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
-export const HANDFORMEN = ['offen', 'faust', 'hohl', 'zuegel'];
+export const HANDFORMEN = ['offen', 'faust', 'hohl', 'zuegel', 'zeigen'];
 // Finger: Querlage z, Länge der Handfläche bis zum Grundgelenk, Länge ab Grundgelenk, Halbmesser, Spreizung (offen),
 // Beugung der entspannten Hand
 const FINGER = [
@@ -123,6 +123,8 @@ export function erzeugeHand({ H, m, stufe, haut, nagel, griff }) {
     return w;
   }
   function loese(form, mass) {
+    // Zeigen (Mega-Auftrag 9.3, Gesten der Bewohner): Faust um einen dünnen Griff, der Zeigefinger gestreckt
+    if (form === 'zeigen') { const p = loese('faust', { d: 0.02 }); p[1] = 0.05; p[2] = 0.06; p[3] = 0.04; p[13] = 0.03; return p; }
     if (form === 'offen' || !mass) return offen();
     const r = mass.d / 2, gx = GX + (mass.x || 0), gy = GY;
     // Handgelenk: Die Innenseite der Handfläche liegt am Griff an

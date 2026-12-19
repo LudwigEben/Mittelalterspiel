@@ -5,7 +5,10 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { rohr, fuege, faerbe, kachel, forme, kugel, walze, stoffMaterial } from '../figur/gestalt.js';
 import { hyp } from '../kern/mathe.js';
-import { oberkoerper, baueArm, verschmelze, ARM_L1 } from '../figur/gelenke.js';
+import { oberkoerper, baueArm, verschmelze, werkzeugLage, HUEFTE_Y } from '../figur/gelenke.js';
+import { personAusDaten } from '../figur/person.js';
+import { figurMasse, figurGelenke } from '../figur/figur.js';
+import { mitBlende } from '../figur/personfigur.js';
 import { erzeugeBewegung } from './bewegung.js';
 
 const HAUT = 0xd8a888, WEISS = 0xffffff, LEINEN = 0xd9d2c0, STROH = 0xc9ad68;
@@ -23,7 +26,11 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
   const glatt = (geo) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.27, 0.27); return geo; };
   const haut = (geo, hex = HAUT, hell = 1) => farbig(glatt(geo), hex, hell);
   const teil = (ringe, n, hex, opt = {}) => rohr(ringe.map((r) => ({ ...r, farbe: r.farbe ?? hex })), n, { basis: WEISS, ...opt });
-  const netz = (teile) => { const m = new THREE.Mesh(fuege(teile), material); m.castShadow = true; return m; };
+  // (Mega-Auftrag 9.4: jede Figur hat ein eigenes Material mit Überblendung, sonst wie das gemeinsame)
+  let matF = material;
+  const netz = (teile) => { const m = new THREE.Mesh(fuege(teile), matF); m.castShadow = true; m.userData.koerper = true; return m; };
+  // Alle gebauten Gerüste (auch die der Kinder, Räuber, Leute im Gasthaus und des Hirten), für den Figurbau der Personen
+  const alle = [];
   const dunkler = (hex, f) => new THREE.Color(hex).multiplyScalar(f).getHex();
   const weich = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 
@@ -32,6 +39,12 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
   // Männer tragen die knielange Kotte: Der Rock hängt in zwei Hälften an den Oberschenkeln und legt sich beim
   // Sitzen mit. Frauen tragen das knöchellange Kleid: Der Rock hat ein Gelenk am Knie (rock.oben, rock.unten).
   function baue(d) {
+    // Mega-Auftrag 9.2: Die Person erscheint mit dem Figurbau der Spielfigur (src/figur/person.js, Erweiterung
+    // „figurbau“); dieses Gerüst bewegt sie und ist ihre Gestalt in großer Entfernung. Es bekommt die Maße ihrer Figur:
+    // Hüfthöhe (Maßstab), Lage der Schultern und Länge der Arme, damit Hände, Werkzeuge und Becher an derselben Stelle sind.
+    const pd = personAusDaten(d, d.id), fm = figurMasse(pd.merkmale, pd.person), fg = figurGelenke(fm), ms = fm.huefte / HUEFTE_Y;
+    const blende = { value: new THREE.Vector2(1, 1) };
+    matF = mitBlende(stoffMaterial(WEISS, 'wolle', { side: THREE.DoubleSide }), blende);
     const K0 = d.kleid, sch = dunkler(K0, 0.72), aermel = dunkler(K0, 0.9), bein = 0x4a4034, hautF = d.haut || HAUT;
     const kopfArt = d.kopf || (d.frau && !d.kind ? 'kopftuch' : 'ohne'), haarF = d.frau && !d.kind ? (d.haarfarbe || 0x5a4130) : d.haar;
     const wurzel = new THREE.Group(), koerper = new THREE.Group();
@@ -91,7 +104,9 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
     // Arme: Ärmel (beim Schmied aufgekrempelt) und Hand
     const arme = [-1, 1].map((s) => {
       const a = new THREE.Group();
-      a.position.set(s * 0.235, 1.42, 0);
+      // (Schultergelenk und Armlängen der Figur, im Maß des Gerüsts; s = −1 ist der rechte Arm, die Faust liegt zur Mitte)
+      a.position.set((s * fg.schulterX) / ms, HUEFTE_Y + fg.schulterY / ms, 0);
+      a.userData.arm = { l1: fg.oberarm / ms, l2: fg.unterarm / ms, mx: (-s * fg.faustX) / ms };
       const unten = d.aermel === 'kurz' ? hautF : aermel;
       a.add(netz([
         teil([{ y: 0.026, rx: 0.018 }, { y: 0.012, rx: 0.04 }, { y: -0.03, rx: 0.056 }, { y: -0.24, rx: 0.048 }, { y: -0.245, rx: 0.048, farbe: unten }, { y: -0.45, rx: 0.039, farbe: unten }, { y: -0.47, rx: 0.028, farbe: unten, f: 0.7 }], 8, aermel, { deckelA: true }),
@@ -130,10 +145,13 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
       oben.add(unten); koerper.add(oben);
       rock = { oben, unten };
     }
-    wurzel.scale.setScalar(d.massstab || (d.frau ? 0.95 : 1.02));
+    wurzel.scale.setScalar(ms);
     wurzel.rotation.order = 'YXZ';     // (Etappe M8: erst Blickrichtung, dann zum Liegen nach hinten kippen)
     // schritt: Frauen gehen im langen Rock mit kürzeren Schritten
-    return { wurzel, koerper, kopf, arme, beine, rock, schritt: d.frau ? 0.55 : 1, wirft: true };
+    const m = { wurzel, koerper, kopf, arme, beine, rock, schritt: d.frau ? 0.55 : 1, wirft: true, daten: d, person: pd, figurMasse: fm, gelenkMasse: fg, material: matF, blende };
+    matF = material;
+    alle.push(m);
+    return m;
   }
   // Beine und Rock je nach Gang und Sitzen stellen
   function stelleBeine(m, phase, geht, sitzt) {
@@ -157,10 +175,10 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
     // (Mega-Auftrag 5.2: Hüftgelenk und Ellbogen wie die Leute im Gasthaus, src/figur/gelenke.js; danach alle Teile des
     // Körpers als ein Netz mit Knochen, damit die Gelenke keine weiteren Zeichenaufrufe kosten)
     m.ober = oberkoerper(m);
-    m.armGelenke = m.arme.map((a, i) => baueArm(a, i === 0 ? -1 : 1, d, material, 'bewohner'));
+    m.armGelenke = m.arme.map((a, i) => baueArm(a, i === 0 ? -1 : 1, d, m.material, 'bewohner'));
     m.ellbogen = m.armGelenke.map((a) => a.ellbogen);
     m.kopf.userData.y0 = m.kopf.position.y;
-    verschmelze(m, material, 'bewohner');
+    verschmelze(m, m.material, 'bewohner');
     const b = {
       id: d.id, rolle: d.rolle, daten: d, modell: m, nr, pos: new THREE.Vector3(), gier: 0, zielGier: 0, tempo: 0, phase: nr * 1.7,
       art: r.art, zustand: 'ruhe', uhr: 1 + nr, weg: null, wegNr: 0, wegRichtung: 1, heim: null, ausweich: 0,
@@ -177,14 +195,15 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
       // (beim Schlag liegen Unterarm und Stiel fast in einer Linie; der Kopf steht quer dazu)
       const hammer = new THREE.Mesh(fuege([farbig(glatt(new THREE.BoxGeometry(0.035, 0.3, 0.035).translate(0, -0.66, 0)), 0x5a432e), farbig(glatt(new THREE.BoxGeometry(0.07, 0.08, 0.16).translate(0, -0.8, 0)), 0x36363a)]), material);
       // (am Unterarm; der Versatz ARM_L1 hält die Form an der bisherigen Stelle der Hand)
-      m.ellbogen[0].add(hammer); hammer.position.y = ARM_L1;
+      { const v = werkzeugLage(m.armGelenke[0]); m.ellbogen[0].add(hammer); hammer.position.set(v.x, v.y, 0); }
       hammer.name = 'hammer'; b.werkzeug = hammer;     // (Etappe M1: bei Gesten weggelegt)
       // Zange in der linken Hand (Mega-Auftrag 5.2: der Schmied hält das Werkstück mit der Zange, schlägt rechts)
       const zange = new THREE.Mesh(fuege([-1, 1].map((s) => farbig(glatt(new THREE.BoxGeometry(0.014, 0.3, 0.016).rotateX(-0.2).translate(s * 0.011, -0.66, 0.03)), 0x303034))), material);
-      m.ellbogen[1].add(zange); zange.name = 'zange'; b.zange = zange;
+      { const v = werkzeugLage(m.armGelenke[1], 0); m.ellbogen[1].add(zange); zange.position.set(v.x, v.y, 0); }
+      zange.name = 'zange'; b.zange = zange;
     } else if (r.art === 'wasser') {
       m.ellbogen[1].add(b.eimer = new THREE.Mesh(fuege([farbig(glatt(new THREE.CylinderGeometry(0.13, 0.1, 0.22, 9, 1, true).translate(0, -0.72, 0)), 0x7a5a3a), farbig(glatt(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 9).translate(0, -0.82, 0)), 0x5a4230), farbig(glatt(new THREE.TorusGeometry(0.12, 0.008, 4, 10, Math.PI).translate(0, -0.61, 0)), 0x5a4230)]), material));
-      b.eimer.position.y = ARM_L1;
+      { const v = werkzeugLage(m.armGelenke[1]); b.eimer.position.set(v.x, v.y, 0); }
     }
     b.ziel = { art: 'bewohner', id: d.id, x: b.pos.x, y: b.pos.y, z: b.pos.z, r: B.ansprechWeite, bewohner: b, aktiv: true };
     gruppe.add(m.wurzel);
@@ -325,7 +344,7 @@ export function erzeugeBewohner(D, dorf, gelaende, physik, ereignis = () => {}) 
 
   for (const b of liste) stelle(b);
   return {
-    gruppe, liste, ziele, sprech, aktualisiere, stosse, halte, sprich, danke, boden,
+    gruppe, liste, ziele, sprech, aktualisiere, stosse, halte, sprich, danke, boden, alle,
     // Experiment (Etappe E8): eigener Satz in der Sprechblase; Platzhalterfigur für weitere Leute (Hirte an der Furt)
     sage, baueFigur: baue,
     // Experiment (Etappe E10): Beine und Rock einer Figur stellen (für weitere Leute, etwa die Kinder)

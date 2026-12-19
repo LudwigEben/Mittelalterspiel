@@ -8,7 +8,9 @@ import { starteServer, oeffne } from '../tests/hilfe.mjs';
 
 const [aus = '', stufenArg = 'niedrig,mittel,hoch', orteArg = ''] = process.argv.slice(2);
 // [x, z, Blickrichtung] je Messort (Schulterkamera, Blick leicht nach unten)
-const ORTE = { dorfmitte: [-25, 86, 0], wald: [-40, -88, Math.PI], fluss: [108, 20, Math.PI / 2], stadt: null };
+const ORTE = { dorfmitte: [-25, 86, 0], wald: [-40, -88, Math.PI], fluss: [108, 20, Math.PI / 2], stadt: null,
+  // (Mega-Auftrag 9.4: zwischen Kindern, Alter und Bäuerin, mehrere Personen unter 12 m)
+  dorfleute: [-26, 105, 0] };
 const orte = (orteArg ? orteArg.split(',') : ['dorfmitte', 'wald', 'fluss']).filter((o) => ORTE[o]);
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 const server = await starteServer();

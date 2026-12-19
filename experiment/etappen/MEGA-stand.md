@@ -223,11 +223,58 @@ fortgeschrieben, damit der Lauf nach einem Sitzungsende ohne Verlust weitergehen
   Ältere Tests nach R7 grün: stufe1 161/161, stufe1b 84/84, stufe1c 38/38, stufe2 44/44, stufe3b 32/32, stufe4a 44/44,
   x-auftraege 42/42, x-dorf-optik 31/31, x-uebergaenge 16/16, x-wald 20/20.
   Ergebnis `tests/x-rueckmeldung.mjs` (R7): 17 von 17.
+- R8 Bewohner aus dem Figurbau (Mega-Auftrag 9.1 bis 9.5), in drei Teilen gebaut: R8a Figurbau aus Daten und
+  Übertragung der Haltung, R8b Stufen nach Entfernung und Grenzen, R8c Mimik und Gesten.
+  9.1/9.2 Alle 30 Personen (acht Dorfbewohner, drei Kinder, sechs Leute im Gasthaus, Hirte und die Räuber) entstehen mit
+  dem Figurbau der Spielfigur (`erzeugeFigur` mit `optionen.person`, Übersetzung der Daten in `src/figur/person.js`):
+  Körper mit Gelenken, Hände mit vier Fingern zu drei Gliedern und Daumen, Gesicht mit Brauen, Lidern und Lidschlag,
+  Haarbüschel, Kleidung mit Falten, Stoff im Shader und Stoffsimulation des Saums. Aus den Daten: Geschlecht, Alter und
+  Statur (auch aus `PERSONEN`), Größe (Frauen 1,53 bis 1,63 m, Männer 1,64 bis 1,76 m, ein Maßstab in den Daten gilt
+  weiter: Kinder 0,95 bis 1,12 m, Wirt 1,79 m), Hautton, Gesicht und Regler (fest aus der Kennung), Haar und Bart,
+  Kopfbedeckung, Gewand je Rolle (Lederschurz des Schmieds, kurze Ärmel). Frauen tragen das Kleid bis zum Knöchel
+  (0,435 H unter der Hüfte, Männer 0,16 H) und das Haar unter Kopftuch oder Rise (Tuch auch um Kinn und Hals), Mädchen
+  Zöpfe, Kinder einen größeren Kopf (1,16-fach); dazu stehen Schleier, Gebende, Haube, Bundhaube, Strohhut und
+  aufgesetzte Kapuze mit Kragen bereit. Das Gerüst, das die Personen bewegt (`src/dorf/bewohner.js`, alle Abläufe
+  bleiben), bekommt die Maße der Figur: Hüfthöhe (Maßstab), Schultern, Armlängen und Lage der Faust; Werkzeuge,
+  Eimer und Becher sitzen damit in der Faust der Figur (`werkzeugLage`). Die Personen sind dadurch 5 bis 8 % kleiner als
+  die bisherigen Gestalten (Maßstab 1,02 bzw. 0,95). Frauen halten die Arme 0,05 rad weiter vom Körper (sonst streifen
+  die Oberarme das Kleid).
+  9.3 Mimik und Gesten (`src/daten/mimik.js`, Shader des Kopfes): Der Mund öffnet und schließt sich je Silbe der
+  Sprechblase (Satz mit 10 Silben: 10 Öffnungen, größter Ausschlag 0,95, danach geschlossen), bei Fragen heben sich die
+  Brauen, bei Dank und Lob lächeln die Personen (auch 1,5 s nach dem Satz), der Kopf neigt sich zum Zuhörer (5,7°),
+  beim Zuhören nicken sie gelegentlich (7,4°). Gesten nach Satz und Rolle: zeigen (neue Handform mit gestrecktem
+  Zeigefinger), abwehren, einladen, Achselzucken; mit Werkzeug in der Hand gestikuliert die andere Hand.
+  9.4 Stufen: bis 12 m die volle Figur (bis sechs Netze: Kopf, zwei Unterarme mit Fingern, Rumpf mit Gewand, Haar, ein
+  Netz mit Knochen für Beine, Oberarme und Kopfbedeckung), 12 bis 40 m dieselbe Figur auf der Stufe „einfach“ in einem
+  Netz (Hände in fester Form, Haar als Kappe, Gewand nur im Shader), darüber die bisherige Gestalt (jetzt auch bei
+  Kindern, Räubern, Hirte und Gasthaus ein Netz). Übergang 0,45 s als Bildpunktmuster, das beide Stufen zusammen genau
+  einmal deckt, 2 m Spielraum an den Grenzen; höchstens vier volle Figuren und vier Stoffsimulationen (einfach: zwei,
+  niedrig: drei), höchstens 8 bis 14 mittlere. Zahl der Bewohner und Sichtweiten unverändert.
+  Grenzen je Person (Netze = Zeichenaufrufe ohne Schatten; Schatten nur bis 15 m): nah höchstens 6 Netze und auf
+  hoch / mittel / niedrig / einfach höchstens 11 834 / 9 878 / 7 804 / 6 114 Dreiecke (Grenze der Spielfigur 14 000 /
+  12 000 / 9 000 / 7 000), mittel 1 Netz und 6 114, fern 1 Netz und 2 468 Dreiecke. Gesamtsicht im Dorf (zwischen Kindern,
+  Alter und Bäuerin, vier volle und sieben mittlere Figuren): mittel 108 → 103 Zeichenaufrufe, 578 000 → 584 000 Dreiecke;
+  hoch 124 → 129, 834 000 → 881 000. Bildrate im Wechsel mit und ohne die neuen Figuren an derselben Stelle (je 3 × 5 s):
+  niedrig −1,5 %, mittel −4,9 %, hoch −0,6 % (Grenze 15 %). Bau einer Figur im Testbrowser 5 bis 12 ms (nah) bzw. 10
+  bis 25 ms (mittel), höchstens eine je Bild; ob das auf dem iPad als Ruck spürbar ist: ungeprüft.
+  9.5 Durchdringung je Haltung (Ecken des Gewands mit der Verformung des Shaders gegen Ober- und Unterschenkel und Arme,
+  Kapseln mit 85 % des Halbmessers, ohne die Gelenkkugeln an Hüfte und Schulter): Gehen in Kotte und im Kleid,
+  Arbeiten (Schmied), Sitzen, Stehen je 0 Ecken tiefer als 5 mm (je 14 Bilder). Für das Sitzen biegt sich das Gewand
+  der Personen jetzt mit Ober- und Unterschenkel (vorn über den Schoß, die Rückseite hängt am Sitz) und drückt sich aus
+  den Oberschenkeln heraus (Shader `stoffSitzen`; vorher lagen die Oberschenkel bloß auf dem Rock); die Simulation des
+  Saums ruht im Sitzen. Bei der Spielfigur bleibt dieser Anteil 0. Entsorgen: sechs Wechsel nah/fern, 49 Figuren
+  gebaut und entsorgt, Geometrien gleichbleibend 211, Texturen 46. Konsole auf allen Stufen ohne Fehler.
+  Spielfigur unverändert: Prüfsummen aller Netze (Ecken, Farben, UV, Materialien) vor und nach R8 gleich, 19 bzw. 17
+  Netze in Standard- und Knappenausstattung auf hoch, mittel und einfach; Bildvergleich in der Ruhehaltung innerhalb
+  der Abweichung zweier Läufe des alten Stands (Wind, Stoffsimulation). Bild `r8-spielfigur.jpg` (je vorher, nachher).
+  Bilder `r8-nah.jpg` (neun Personen nah), `r8-stufen.jpg` (eine Person in 6, 20, 32 und 60 m), `r8-mimik.jpg`
+  (neutral, Mund, Brauen, Lächeln).
+  Kodex: „Tuch, Rise und Zöpfe“ (ungeprüft); „Tracht im Weiler“ bleibt.
+  Ergebnis `tests/x-rueckmeldung.mjs` (R8): 18 von 18.
 
 ## Offen (Reihenfolge nach 0.4)
 
-R8 Bewohner aus dem
-Figurbau · N1 Herbstlaub · N2 Regen, Pfützen, Matsch, Ton · N3 Dorfkirche und Pfarrer · N4 Getreide mit Schneise ·
+N1 Herbstlaub · N2 Regen, Pfützen, Matsch, Ton · N3 Dorfkirche und Pfarrer · N4 Getreide mit Schneise ·
 N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
 
 ## Entscheidungen
@@ -300,6 +347,15 @@ N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stad
   lösen sich die Pflanzen über ein Bildpunktmuster auf und sinken nur um ein Viertel bis drei Zehntel.
 - R7 Dorfwege: Der Teil der Dorfstraße außerhalb des Dorfs behält seine Stützpunkte; die Glättung rundet dort nur die
   Ecken. Die Breite schwankt hinzugezählt (±25 % der Grundbreite), damit die Aufweitungen vor den Türen weit bleiben.
+- R8 Gerüst und Figur: Die Personen behalten ihr Bewegungsgerüst (alle Abläufe, Gesten, Tagesplan und Spiele bleiben);
+  die Figur übernimmt dessen Gelenkwinkel Bild für Bild. Damit Hände, Werkzeuge und Becher zusammenpassen, hat das
+  Gerüst die Maße der Figur (Hüfthöhe, Schultern, Armlängen); die Personen sind dadurch etwas kleiner als vorher.
+- R8 Sitzen: Das Biegen des Gewands mit den Beinen gilt nur für Personen; bei der Spielfigur bleibt es aus (9.2: sie
+  darf sich nicht verändern), ihr Rock verhält sich im Sitzen wie bisher.
+- R8 Leute im Gasthaus: Ihre einfache Gestalt hat das gemeinsame Innenlicht-Material und blendet darum nicht über; sie
+  wechselt am Ende des Übergangs (0,45 s), während die Figur sich einblendet. Im Haus ist sie kaum je zu sehen.
+- R8 Hände in mittlerer Entfernung behalten die Form, die sie beim Bau hatten (Faust bei Werkzeug, sonst offen);
+  Gesten, Mund und Lidschlag zeigen nur die vollen Figuren (bis 12 m).
 
 ## Offene Fragen
 

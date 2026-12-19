@@ -155,7 +155,9 @@ try {
     aus.netze = L.map((b) => { let n = 0; b.modell.wurzel.traverse((o) => { if (o.isMesh) n++; }); return n; });
     aus.kopf = L.map((b) => b.daten.kopf || (b.daten.frau ? 'kopftuch' : 'ohne')).sort().join();
     aus.schurz = !!L.find((b) => b.rolle === 'schmied').daten.schurz;
-    aus.material = new Set(L.map((b) => { let m = null; b.modell.wurzel.traverse((o) => { if (o.isMesh) m = o.material; }); return m.uuid; })).size;
+    // (Mega-Auftrag 9.4: jede Person hat für die Überblendung ein eigenes Material; geprüft wird, dass alle Körper dasselbe
+    // Shaderprogramm nutzen, also keine zusätzlichen Programme entstehen)
+    aus.material = new Set(L.map((b) => { let m = null; b.modell.wurzel.traverse((o) => { if (o.isMesh && o.userData.koerper) m = o.material; }); return `${m.type}|${m.customProgramCacheKey()}`; })).size;
     // Sitzende Frau: Der Rock legt sich über die Oberschenkel und fällt vom Knie herab
     const frau = L.find((b) => b.daten.frau).modell;
     s.bewohner.stelleBeine(frau, 0, false, true);
@@ -181,7 +183,7 @@ try {
   });
   pruefe('Acht Dorfbewohner in sechs Rollen, vier Frauen', dorf.zahl === 8 && dorf.rollen === 'alte,baeuerin,bauer,knecht,magd,schmied' && dorf.frauen === 4, dorf.rollen);
   pruefe('Tracht: Bundhaube, Strohhut und Kapuze bei den Männern, Kopftuch bei den Frauen, Lederschurz beim Schmied', dorf.kopf === 'bundhaube,kapuze,kopftuch,kopftuch,kopftuch,kopftuch,ohne,strohhut' && dorf.schurz, dorf.kopf);
-  pruefe('Zeichenaufrufe je Bewohner nicht mehr als zuvor (8, der Schmied mit Hammer und die Wasserträgerin mit Eimer 9); ein gemeinsames Material', dorf.netze.every((n) => n <= 9) && dorf.netze.filter((n) => n === 9).length <= 2 && dorf.material === 1, dorf.netze.join());
+  pruefe('Zeichenaufrufe je Bewohner nicht mehr als zuvor (8, der Schmied mit Hammer und die Wasserträgerin mit Eimer 9); ein gemeinsames Shaderprogramm', dorf.netze.every((n) => n <= 9) && dorf.netze.filter((n) => n === 9).length <= 2 && dorf.material === 1, dorf.netze.join());
   pruefe('Frauen im knöchellangen Kleid mit Rockgelenk: Beim Sitzen legt sich der Rock', dorf.rockGelenk && Math.abs(dorf.sitzt[0] + 1.5) < 0.01 && Math.abs(dorf.sitzt[1] - 1.45) < 0.01 && Math.abs(dorf.sitzt[2] + 1.5) < 0.01 && Math.abs(dorf.steht[0]) < 0.01 && Math.abs(dorf.steht[1]) < 0.01);
   pruefe('Drei Kinder spielen am Tag am Dorfplatz: Sie laufen, fangen sich und bleiben am Spielplatz', dorf.kinder === 3 && dorf.sichtbarTag === 3 && dorf.weg.filter((w) => w > 0.5).length >= 2 && dorf.schnell > 2 && dorf.wechsel >= 1 && dorf.weit < dorf.radius + 1.5 && dorf.boden, `Wege ${dorf.weg.map(f2).join(' / ')} m, weiteste Entfernung ${f2(dorf.weit)} m, Fängerwechsel ${dorf.wechsel}`);
   pruefe('Kinder: auf „einfach“ zwei, nachts keines; je Kind höchstens 8 Zeichenaufrufe', dorf.sichtbarEinfach === 2 && dorf.sichtbarNacht === 0 && dorf.kinderNetze.every((n) => n <= 8), `einfach ${dorf.sichtbarEinfach}, nachts ${dorf.sichtbarNacht}, Netze ${dorf.kinderNetze.join()}`);
