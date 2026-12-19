@@ -1,7 +1,7 @@
 // Zentrale Konfiguration: alle Stellschrauben des Spiels an einer Stelle.
 // Spielinhalte (Orte, Hindernisse, Texte) stehen in src/daten/.
 
-export const VERSION = '0.15.1';
+export const VERSION = '0.16.0';
 export const STUFE = '4a';
 export const SPIELSTAND_VERSION = 6;
 // Experiment (getrennte Fassung neben dem Hauptspiel): eigene Kennung, eigenes Format der Spielstand-Codes
@@ -741,7 +741,9 @@ export const CONFIG = {
       einfach: { name: 'einfach', sichtweite: 150, schatten: 0,    schattenRadius: 0,  pixel: 0.85, pflanzen: 700,  partikel: 250,  texturen: 0,    anisotropie: 1, nachbearbeitung: 0, schattenTakt: 1, wasser: 0, vegetation: 0 },
       // (pixelRetina, Etappe M2: auf Bildschirmen mit doppelter Pixeldichte etwas feiner, damit die Kanten nicht grob wirken;
       // echte Kantenglättung ließe sich nur beim Anlegen der Grafik wählen und gälte dann für alle Stufen)
-      niedrig: { name: 'niedrig', sichtweite: 190, schatten: 0,    schattenRadius: 0,  pixel: 1.0,  pixelRetina: 1.25, pflanzen: 2400, partikel: 500,  texturen: 512,  anisotropie: 2, nachbearbeitung: 0, schattenTakt: 1, wasser: 1, vegetation: 1 },
+      // (Mega-Auftrag 0.8, nach Teil R: „niedrig“ 0,9 statt 1,0 und auf Retina 1,15 statt 1,25; die breiteren Dorfwege aus R7
+      // und die Bewohner aus R8 kosten an der Dorfmitte mehr als 15 Prozent, vereinfacht wird zuerst die niedrigere Stufe)
+      niedrig: { name: 'niedrig', sichtweite: 190, schatten: 0,    schattenRadius: 0,  pixel: 0.9,  pixelRetina: 1.15, pflanzen: 2400, partikel: 500,  texturen: 512,  anisotropie: 2, nachbearbeitung: 0, schattenTakt: 1, wasser: 1, vegetation: 1 },
       mittel:  { name: 'mittel',  sichtweite: 300, schatten: 1024, schattenRadius: 36, pixel: 1.5,  pflanzen: 12000, partikel: 1200, texturen: 1024, anisotropie: 4, nachbearbeitung: 0, schattenTakt: 2, wasser: 1, vegetation: 1 },
       hoch:    { name: 'hoch',    sichtweite: 430, schatten: 2048, schattenRadius: 60, pixel: 2.0,  pflanzen: 33000, partikel: 2200, texturen: 1024, anisotropie: 8, nachbearbeitung: 1, schattenTakt: 1, wasser: 2, vegetation: 2 },
     },

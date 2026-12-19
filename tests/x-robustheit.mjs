@@ -273,7 +273,8 @@ try {
       return aus;
     });
     pruefe('Stromsparmodus (auf 30 Bilder gedrosselt): kein Ab- oder Hochstufen; danach bei 60 Bildern hoch', touch.ziel === 30 && touch.gedrosselt === 'mittel' && touch.flott === 'hoch', JSON.stringify(touch));
-    pruefe('„niedrig“ zeichnet bei doppelter Pixeldichte feiner (1,25 statt 1), „einfach“ und „mittel“ unverändert', touch.niedrig === 1.25 && touch.einfach === 0.85 && touch.mittel === 1.5, JSON.stringify(touch));
+    // (Mega-Auftrag 0.8 nach Teil R: „niedrig“ 1,15 statt 1,25 auf Retina, ohne 0,9 statt 1; weiter feiner als ohne Retina)
+    pruefe('„niedrig“ zeichnet bei doppelter Pixeldichte feiner (1,15 statt 0,9), „einfach“ und „mittel“ unverändert', touch.niedrig === 1.15 && touch.einfach === 0.85 && touch.mittel === 1.5, JSON.stringify(touch));
     await warte(500);
     await seite.screenshot({ path: `${AUFNAHMEN}/m2-05-tablet.png` });
     await z(seite, () => window.__spiel.ui.zeigeMenue('einstellungen'));

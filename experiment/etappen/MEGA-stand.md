@@ -271,6 +271,21 @@ fortgeschrieben, damit der Lauf nach einem Sitzungsende ohne Verlust weitergehen
   (neutral, Mund, Brauen, Lächeln).
   Kodex: „Tuch, Rise und Zöpfe“ (ungeprüft); „Tracht im Weiler“ bleibt.
   Ergebnis `tests/x-rueckmeldung.mjs` (R8): 18 von 18.
+  Gesamtlauf nach R8 (`tests/alle.mjs`: Nachweise und 31 Testdateien, 4 von 32 Läufen rot): rot waren (1) `x-kodex`: der neue Eintrag hatte 73 statt
+  höchstens 60 Wörter (gekürzt auf 51, danach 43 von 43); (2) `x-rueckmeldung` R4 „Zweite Hand am Stiel“: 20,7 mm statt
+  höchstens 20 mm, weil die Faust der neuen Figuren seitlich am Unterarm sitzt; das Greifen der Bewohner verschiebt das
+  Ziel jetzt um diesen Versatz und rechnet den Arm zweimal nach (danach 0,0 mm; über 400 zufällige Ziele im Median
+  0,0 mm, 99 % unter 1,4 mm); (3) `x-rueckmeldung` R7 „Sprünge bei Gras, Kräutern und Büschen“ im Galopp 0,172 statt
+  höchstens 0,158: Die Messung schwankt zwischen Läufen; der Stand vor R8 (9a31c54) ergab in Wiederholungen 0,144 und
+  0,161, der Stand nach R8 0,172, 0,172, 0,156 und allein gemessen 0,144. Die gezählten Flecken liegen am Ort (20, 55)
+  am Schattenrand eines Baums im Übergang zur Bildtafel und hängen von der Windstärke des Laufs ab; R8 ändert weder
+  Pflanzen noch Bäume noch Licht. Der Test bleibt unverändert (zeitabhängig wie die Kehrtwende in `stufe3b`, siehe
+  Etappe F). Die Gestalten der Bewohner liegen jetzt in der Gruppe `bewohner-personen`, damit Messungen ohne Menschen
+  im Bild sie wie die Bewohner ausblenden; (4) `x-tiere` „Schafe streicheln“: ein Rind stand näher (bei Wiederholung
+  28 von 28; trat schon vor dem Mega-Auftrag gelegentlich auf); (5) die zwei bekannten Prüfungen aus R2 (siehe Offene
+  Fragen, Werte unverändert). Alle übrigen Dateien bestanden. Angepasster Test: `tests/x-figuren.mjs` „ein gemeinsames
+  Material“ heißt jetzt „ein gemeinsames Shaderprogramm“ (9.4 verlangt je Person eine eigene Überblendung und damit ein
+  eigenes Material; geprüft wird, dass alle Körpernetze ein Programm teilen).
 
 ## Offen (Reihenfolge nach 0.4)
 
@@ -377,6 +392,13 @@ N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stad
 - R2 Rechenzeit: Die Stoffkorrektur kostet im Testbrowser 1,2 bis 4 ms je Bild statt 0,2 ms (Richtwert der Etappe F:
   0,3 ms). Ob das auf dem iPad trägt, zeigt nur Ihre Messung; „niedrig“ und „einfach“ sind deutlich billiger.
 
+- R-Ende (0.8): An der Dorfmitte liegen „mittel“ (−25 %) und „hoch“ (−21 %) nach der Vereinfachung von „niedrig“ weiter
+  unter dem Stand vor R; Wald und Fluss sind im Rahmen. Die Kosten machen dort vor allem die breiteren Dorfwege aus R7
+  (doppelte Fläche mitten im Bild). Weiter sparen ließe sich mit geringerer Auflösung auf „mittel“ (auf dem iPad 1,5) oder
+  mit schmaleren Wegen (gegen 8.3). Annahme bis zur Antwort: „mittel“ und „hoch“ bleiben, die Automatik stuft bei Bedarf
+  auf „niedrig“ ab. Mit N2, das Weg- und Bodenshader ohnehin umbaut, prüfe ich, ob sich der Boden unter dem deckenden
+  Kern der Wege einsparen lässt, ohne Fußspuren und Laub auf den Wegen zu verdecken.
+
 ## Netzfreigaben (0.11 f)
 
 Gesperrt beim Abruf am 18.12.2026 (Proxy: „host not allowed“, HTTP 403). Nichts davon ist für den Lauf zwingend; ohne
@@ -405,3 +427,32 @@ Ausgangsstand vor Teil R (Commit cd9be9a; Bilder je Sekunde / Zeichenaufrufe / D
 | Dorfmitte (−25, 86) | 3,08 / 165 / 410 141 | 2,75 / 191 / 526 697 | 2,13 / 300 / 850 236 |
 | Wald (−40, −88) | 2,63 / 48 / 332 292 | 2,28 / 101 / 486 736 | 1,77 / 111 / 744 145 |
 | Fluss (108, 20) | 2,95 / 88 / 336 134 | 2,32 / 94 / 449 112 | 1,81 / 162 / 723 532 |
+
+Nach Teil R (0.16.0), im Wechsel mit dem Ausgangsstand gemessen (je zwei Läufe beider Stände abwechselnd, Mittelwerte;
+der Rechner schwankt über Stunden stark, darum gilt der Vergleich im Wechsel, nicht der mit der Tabelle oben).
+Bilder je Sekunde vorher → nachher (Änderung) / Zeichenaufrufe / Dreiecke nachher:
+
+| Ort | niedrig | mittel | hoch |
+| --- | --- | --- | --- |
+| Dorfmitte | 2,74 → 2,64 (−4 %) / 134 / 448 412 | 2,38 → 1,79 (−25 %) / 243 / 710 638 | 2,04 → 1,60 (−21 %) / 249 / 953 082 |
+| Wald | 2,41 → 2,66 (+10 %) / 49 / 338 210 | 2,13 → 2,15 (+1 %) / 56 / 471 966 | 1,61 → 1,51 (−7 %) / 114 / 772 425 |
+| Fluss | 2,76 → 3,19 (+16 %) / 88 / 354 122 | 2,02 → 1,91 (−6 %) / 155 / 513 878 | 1,69 → 1,72 (+2 %) / 157 / 766 056 |
+
+Simulationen: Stoff der Spielfigur (Mantel, Waffenrock, Saum) und höchstens 4 Stoffe der Bewohner (einfach 2, niedrig 3);
+Bewohner: höchstens 4 volle und 8 bis 14 mittlere Figuren je Stufe (R8).
+Eingrenzung an der Dorfmitte (Zwischenstände R4, R6, R7, R8 gebaut und im Wechsel gemessen; Werkzeug neu:
+`werkzeuge/zeichenzeit.mjs`, Zeichenzeit je Bild mit Rücklesen eines Bildpunkts, Varianten im Wechsel je Bild): Den
+größten Teil kostet R7 (niedrig und mittel je etwa −21 % gegenüber R6), R8 auf „hoch“ weitere etwa −16 %. In R7 sind
+es die Dorfwege: Das Wegeband hat im Umkreis von 15 m um die Dorfmitte doppelt so viel Fläche (117 → 220 m², davon
+30 m² doppelt gedeckt; Aufweitungen an Brunnen und Kirche, Breite nach 8.3), und das Zeichnen der Wege kostet dort
+doppelt so viel (niedrig 44 → 96 ms, mittel 55 → 103 ms je Bild); der Boden darunter wird weiter ganz berechnet.
+Ohne Wirkung blieben: die Tönung der fernen Wiese ganz abgeschaltet, frühes Verwerfen des durchsichtigen Wegrands,
+zwei statt drei Bodenlagen auf „niedrig“ (−4 % Zeichenzeit; verworfen). Die Rechenzeit je Bild (Spielschleife ohne
+Zeichnen) stieg von 2 auf 10 bis 18 ms (R2 Stoff, R4 Gang der Bewohner, R8 Figurbau), bei 400 bis 600 ms Zeichenzeit
+im Testbrowser kaum ein Anteil.
+Vereinfacht nach 0.8 auf der niedrigeren Stufe: „niedrig“ zeichnet mit 0,9 statt 1,0 der Bildschirmauflösung und auf
+Retina-Bildschirmen mit 1,15 statt 1,25 (`CONFIG.qualitaet.stufen.niedrig`); damit liegt „niedrig“ an allen drei Orten
+im Rahmen. „mittel“ und „hoch“ bleiben unverändert (siehe Offene Fragen). Angepasste ältere Prüfung:
+`tests/x-robustheit.mjs` „niedrig zeichnet bei doppelter Pixeldichte feiner“ prüft jetzt 1,15 statt 1,25.
+Nach der Änderung erneut gelaufen (Prüfungen mit Bildern oder der Stufe „niedrig“): `x-robustheit` 31/31, `x-grundlage`
+20/20, `x-dorf-optik` 31/31, `x-gelaende` 18/18, `x-uebergaenge` 16/16; der vollständige Lauf folgt am Ende von Teil N.

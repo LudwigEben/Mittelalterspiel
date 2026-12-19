@@ -366,6 +366,19 @@ Die vollständige Liste steht in `experiment/etappen/Z-abschluss.md`. Die wichti
   Oberschenkel nicht ganz (`FABLE-BEDARF.md`). Vollständiger Testlauf: 30 von 31 Läufen, 1114 von 1115 Prüfungen; rot
   ist eine zeitabhängige Prüfung in `stufe3b` (Kehrtwende in 3 s Echtzeit bei 2 Bildern je Sekunde im Testbrowser,
   näher in der Notiz). Einzelheiten: `experiment/etappen/F-figur.md`.
+- **Korrekturen aus dem Spieltest (Mega-Auftrag, Teil R, Version 0.16.0):** Kamera folgt standardmäßig der Blickrichtung,
+  neue Rückschwenk-Regel, Regler „Kamera-Dämpfung“, schnellerer und weiterer Zoom (R1). Mantel, Waffenrock und
+  Schulterkappen halten 1 cm Abstand zu allem darunter, Waffenrock mit Schlitzen, Löffel in der Faust (R2).
+  Kopffreiheit in allen begehbaren Gebäuden, Kollision mit Pferd, Tieren und Personen (R3). Der Kopf der Figur nickt
+  im Schritt und dreht in Kurven voraus; die Bewohner gehen und arbeiten mit Ellbogen, Knien und Rumpf (R4). Brunnen
+  als mehrteiliger Ablauf mit beiden Händen, Einstecken und Ablegen (R5). Pferd führen neben dem Kopf, lenken,
+  rückwärts richten (R6). Kiesbett und Schlamm, Steine mit Schaum, Wiesen, die zur Ferne weich lichter werden,
+  geschwungene Dorfwege mit Aufweitungen, die senkrechte Linie der Fotos behoben (R7). Alle Bewohner entstehen aus dem
+  Figurbau der Spielfigur (Finger, Gesicht mit Lidschlag, Haar, Stoff, Tücher und Zöpfe), mit Mund nach Silben,
+  Brauen, Lächeln, Nicken und Gesten, in drei Stufen nach Entfernung mit Überblendung (R8). Leistung nach 0.8: Die
+  Stufe „niedrig“ zeichnet etwas gröber (0,9 bzw. 1,15 auf Retina), damit sie im Dorf ihre Bildrate hält; „mittel“ und
+  „hoch“ sind an der Dorfmitte im Testbrowser um etwa ein Fünftel langsamer als vorher (breitere Dorfwege), offen.
+  Abweichungen von der `CLAUDE.md`: keine neuen. Einzelheiten: `experiment/etappen/MEGA-stand.md`.
 
 ## Stand nach den Etappen M0 bis M10
 

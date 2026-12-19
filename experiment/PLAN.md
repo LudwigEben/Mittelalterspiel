@@ -42,7 +42,7 @@ Nachweis; Fundstellen stehen in `experiment/notizen/quellen.md`.
 | M9 | Dichter Wald | Dickicht, Axt, Verstecke des Wilds, Rehe | fertig (0.13.0) |
 | M10 | Abschluss | Testlauf, Nachweise, Kodex, Unterlagen, Schlussbericht | fertig (0.14.0) |
 | F | Figur: Gestalt, Kleidung, Bewegung | Körperbau, Gesicht und Haare, Hände mit Fingern, Standardausstattung (Kreuzritter), Körper- und Stoffbewegung (Auftrag F) | fertig (0.15.0) |
-| R | Korrekturen aus dem Spieltest (Mega-Auftrag) | Kamera und Steuerung, Durchdringungen, Kopffreiheit, Kopf und Bewohnerbewegung, Brunnen, Pferd führen und lenken, Gelände und Wege, Bewohner aus dem Figurbau | offen |
+| R | Korrekturen aus dem Spieltest (Mega-Auftrag) | Kamera und Steuerung, Durchdringungen, Kopffreiheit, Kopf und Bewohnerbewegung, Brunnen, Pferd führen und lenken, Gelände und Wege, Bewohner aus dem Figurbau | fertig (0.16.0) |
 | N | Umwelt, Kirchen, Getreide, Choräle (Mega-Auftrag) | Herbstlaub, Regen und Matsch, Dorfkirche und Pfarrer, Getreide mit Schneise, Choräle | offen |
 | S | Stadt (Mega-Auftrag) | Recherche und Entwurf, Mauer, Gassen und Gebäude, Bewohner, Gasthaus und Stadtkirche, Einbau | offen |
 
