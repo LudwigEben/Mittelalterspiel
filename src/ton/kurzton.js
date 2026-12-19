@@ -2,7 +2,7 @@
 // Etappe M9: Axthieb und brechender Strauch.
 // Ohne laufenden Ton-Kontext (vor der ersten Berührung, stumm) geschieht nichts; gezählt wird trotzdem (Tests).
 export function erzeugeKurzton(ton) {
-  const zaehler = { stahl: 0, pfiff: 0, platsch: 0, stein: 0, seil: 0, hieb: 0, knack: 0 };
+  const zaehler = { stahl: 0, pfiff: 0, platsch: 0, stein: 0, seil: 0, hieb: 0, knack: 0, rascheln: 0 };
   let puffer = null;
   const kontext = () => { const k = ton.kontext; return !k || ton.zustand.stumm || k.state !== 'running' ? null : k; };
   function rausch(k, t, { dauer, typ = 'bandpass', freq, q = 0.8, pegel }) {
@@ -38,6 +38,13 @@ export function erzeugeKurzton(ton) {
       rausch(k, t, { dauer: 0.08, typ: 'lowpass', freq: 650, pegel: 0.3 * staerke });
       klang(k, t, { punkte: [[0, 190], [0.06, 110]], dauer: 0.08, pegel: 0.1 * staerke, form: 'triangle' });
       rausch(k, t + 0.02, { dauer: 0.32, freq: 3000, q: 0.6, pegel: 0.06 * staerke });
+    },
+    // Schritt durch Laub (Mega-Auftrag N1): leises Knistern trockener Blätter und kurzes Rauschen; dumpf (Pferd, nasses
+    // Laub): tiefer und weicher
+    rascheln(staerke = 1, dumpf = 0) {
+      zaehler.rascheln++; const k = kontext(); if (!k) return; const t = k.currentTime, h = 1 - 0.55 * dumpf;
+      for (let i = 0; i < 2 + Math.round(2 * staerke * h); i++) rausch(k, t + i * 0.035 + Math.random() * 0.03, { dauer: 0.035, typ: 'highpass', freq: 2600 * h + 700, pegel: 0.05 * staerke * h });
+      rausch(k, t, { dauer: 0.22 + 0.1 * dumpf, typ: dumpf > 0.5 ? 'lowpass' : 'bandpass', freq: 3200 * h + 500, q: 0.7, pegel: 0.07 * staerke });
     },
     // Ein Strauch gibt nach: Knacken der Ruten und Rauschen
     knack() {

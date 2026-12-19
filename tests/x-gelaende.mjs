@@ -94,7 +94,9 @@ try {
   await z(seite, () => { window.T.jahr(0.8, 14); window.T.wetter('sonne'); });
   await bilder(3); const herbst = await werte();
   const laub = await seite.waitForFunction(() => window.__spiel.medien.textur('boden_laub').userData.geladen, null, { timeout: 30000 }).then(() => true, () => false);
-  pruefe('Herbst: fahler Farbton der Wiesen, die Laubtextur wird erst jetzt geladen', !trocken.laub && herbst.laub && laub && herbst.herbst > 0.3 && herbst.ton[0] > trocken.ton[0] + 0.05, `Herbst ${herbst.herbst.toFixed(2)}, Ton ${herbst.ton.map((v) => v.toFixed(2))}`);
+  // (Mega-Auftrag N1.2 e: Laub liegt vom Herbst bis ins Frühjahr; das Spiel beginnt Anfang Mai mit Resten vom Vorjahr,
+  // darum ist die Laubtextur schon vor dem Herbst geladen; vorher: erst im Herbst)
+  pruefe('Herbst: fahler Farbton der Wiesen, die Laubtextur ist geladen (seit N1 vom Herbst bis ins Frühjahr)', herbst.laub && laub && herbst.herbst > 0.3 && herbst.ton[0] > trocken.ton[0] + 0.05, `Herbst ${herbst.herbst.toFixed(2)}, Ton ${herbst.ton.map((v) => v.toFixed(2))}, Laubtextur vor dem Herbst ${trocken.laub ? 'geladen' : 'nicht geladen'}`);
 
   console.log('\n— Licht —');
   const licht = await z(seite, () => {

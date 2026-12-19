@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { BAUMARTEN, BAUMFOLGE } from '../daten/baeume.js';
 import { BAUM, baueBaum, erzeugeBaumMaterial, backeTafeln, tafelGeometrie, erzeugeTafelMaterial } from '../welt/baeume.js';
+import { hashVon, naturWerte } from '../umwelt/laub.js';
 
 const RASTER = 30;   // m, Zellen für die Suche der Bäume im Umkreis
 
@@ -63,6 +64,9 @@ export default {
       for (const sorte of BAUMFOLGE) {
         if (!anzahlJeArt[sorte]) continue;
         const a = art(sorte), n = Math.min(platz, anzahlJeArt[sorte]);
+        // (Mega-Auftrag N1: Zufallswert je Baum als Attribut, damit Krone, fallende Blätter und Laubschicht gleich rechnen)
+        a.hash = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+        a.geo.holz.setAttribute('aBaumHash', a.hash); a.geo.laub.setAttribute('aBaumHash', a.hash);
         a.holz = new THREE.InstancedMesh(a.geo.holz, a.holzMat, n);
         a.laub = new THREE.InstancedMesh(a.geo.laub, a.laubMat, n);
         for (const netz of [a.holz, a.laub]) {
@@ -98,8 +102,8 @@ export default {
         kacheln.get(ks).push(b);
       }
       for (const liste2 of kacheln.values()) {
-        const angaben = new Float32Array(liste2.length * 4);
-        const netz = new THREE.InstancedMesh(tafelGeometrie(angaben), fern.mat, liste2.length);
+        const angaben = new Float32Array(liste2.length * 4), hashes = Float32Array.from(liste2, (b) => hashVon(b));
+        const netz = new THREE.InstancedMesh(tafelGeometrie(angaben, hashes), fern.mat, liste2.length);
         liste2.forEach((b, i) => {
           const M = fern.tafeln.masse[b.sorte], hf = hoehenfaktor(b);
           angaben.set([M.u0, M.v0, M.index, b.dreh > Math.PI ? 1 : 0], i * 4);
@@ -126,7 +130,7 @@ export default {
           q.setFromAxisAngle(hoch, b.dreh);
           s.set(b.groesse, hoehenfaktor(b), b.groesse);
           m.compose(p.set(b.x, b.y, b.z), q, s);
-          a.holz.setMatrixAt(a.zahl, m); a.laub.setMatrixAt(a.zahl, m);
+          a.holz.setMatrixAt(a.zahl, m); a.laub.setMatrixAt(a.zahl, m); a.hash.setX(a.zahl, hashVon(b));
           farbe.setScalar(helligkeit(b));
           a.holz.setColorAt(a.zahl, farbe); a.laub.setColorAt(a.zahl, farbe);
           a.zahl++;
@@ -134,7 +138,7 @@ export default {
       }
       for (const a of Object.values(arten)) for (const n of [a.holz, a.laub]) if (n) {
         n.count = a.zahl; n.visible = a.zahl > 0;
-        n.instanceMatrix.needsUpdate = true;
+        n.instanceMatrix.needsUpdate = true; if (a.hash) a.hash.needsUpdate = true;
         if (n.instanceColor) n.instanceColor.needsUpdate = true;
       }
     }
@@ -170,6 +174,7 @@ export default {
         const j = K.jahr.werte;
         // frisches Hellgrün nach dem Austrieb, bis zum Sommer satt
         BAUM.uFrisch.value = j.jahreszeit === 'fruehling' ? Math.max(0, 1 - j.fortschritt / C.frischBis) : 0;
+        BAUM.uKnospen.value = naturWerte(j).knospen;
         BAUM.uBaumWind.value.set(C.wind, C.flattern);
         BAUM.uBaumSchnee.value = C.schneeKrone;
         if (!radius) return;

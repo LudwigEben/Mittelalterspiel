@@ -287,9 +287,46 @@ fortgeschrieben, damit der Lauf nach einem Sitzungsende ohne Verlust weitergehen
   Material“ heißt jetzt „ein gemeinsames Shaderprogramm“ (9.4 verlangt je Person eine eigene Überblendung und damit ein
   eigenes Material; geprüft wird, dass alle Körpernetze ein Programm teilen).
 
+- N1 Herbstlaub (Mega-Auftrag N1.1 bis N1.4). Befund nachgestellt: Die fallenden Blätter entstanden unabhängig von der
+  Krone (ab einem Herbstanteil von 0,15 je Sekunde 8 nahe der Kamera, im Wind mehr, bis zum Winter), 0,26 bis 0,4 m groß,
+  in festen Herbstfarben auch bei noch grüner Krone, bis 48 zugleich; am Boden gab es nur eine Tönung des Waldbodens nach
+  der Jahreszeit, unter einzelnen Bäumen nichts, und sie verschwand im Winter.
+  Gemeinsames Modell `src/umwelt/laub.js` (Stellschrauben `CONFIG.laub`): Laubmenge je Baum 0 bis 1 aus dem Jahreslauf mit
+  eigenem Zufallswert des Baums, der jetzt als Attribut an die Grafikkarte geht (Krone, Fernstufe, fallende Blätter und
+  Laubschicht rechnen gleich; vorher ein Zufallswert aus dem Standort im Shader). Krone: färbt sich im ersten Teil des
+  Herbsts je Art (Apfel gelbgrün bis gelb und rötlich, Eiche gelbbraun, Buche orange bis kupfern; Nadelbäume
+  unverändert) und wird danach Karte für Karte licht; am Herbstende ist jeder Laubbaum kahl. Fallende Blätter: je Baum
+  so viele, wie sein Laubverlust gerade wächst (90 über den ganzen Laubfall, im Wind bis 1,4-fach, je Baum mit eigener
+  Phase), in der Farbe, die seine Krone gerade trägt, 0,17 bis 0,27 m, höchstens 10/18/26 zugleich, nur an Bäumen bis
+  30 m um die Kamera; der Laubverlust kommt aus dem Jahreslauf, nicht aus den Grafikwerten. Laubschicht: Was die Krone
+  verliert, liegt am Boden (Krone + Boden = 1); unter den nächsten 12 („niedrig“) bzw. 24 Laubbäumen tönt der
+  Bodenshader eine Fläche nach dem Kronenhalbmesser (1,15-fach), dicht nach dem Laubverlust, obenauf auch auf Hof,
+  Sand und Wegsaum; dazu der Waldboden als Ganzes. Bis 40 m um die Figur liegen einzelne Blätter (0,08 bis 0,14 m, ein Netz
+  mit Instanzen, die nächsten Bäume zuerst; höchstens 600/1800/3500/6000 je Stufe; „einfach“ ohne Bodentönung). Winter:
+  Der Schnee deckt die Schicht. Frühling: Knospen am kahlen Gezweig, die Schicht taut dunkel und nass heraus und vergeht
+  bis zum Sommer, der Baum treibt mit jungem Grün aus. Rascheln beim Gehen durch Laub (Lautstärke nach Tempo, zu Pferd
+  dumpfer, bei Regen und nassem Boden leiser; prozedural im Kurzton-Modul).
+  Ergebnis `tests/x-umwelt.mjs` (N1, neu): 14 von 14. Krone + Boden = 1 über 205 Werte (Abweichung 0); Laub an der Krone
+  über den Herbst in Fünfteln 1,00 → 1,00 → 0,89 → 0,39 → 0,03 → 0,00; Halbmesser der Schicht zu dem der Krone über 400
+  Bäume Korrelation 1,0000; Farbe der fallenden Blätter gegen die Krone je Art (Apfel 22, Eiche 592, Buche 489 Blätter in
+  drei Abschnitten des Herbsts) Abweichung unter 10⁻⁷; Größe 0,17 bis 0,27 m; am Herbstende 3500 Blätter, alle im Kreis
+  einer Krone, Dichte unter dem Baum 1,0, auf freier Wiese 0; Winter mit Schnee 0 Blätter sichtbar bei Menge 1;
+  Frühling Knospen 0,74 bei kahler Krone, Nässe 0,45, beim Austrieb Krone 0,94 und junges Grün 0,47, im Sommer 0;
+  Neu legen der Schicht im Wald auf „hoch“ 5,1 ms (alle 1,5 s oder nach 6 m Weg); Rascheln Gehen 0,29, Sprint 0,36, bei
+  Regen 0,16, Pferd dumpf 0,6; Kodex „Laubfall“ (ungeprüft). Bildreihe `experiment/notizen/mega-bilder/n1-laub.jpg`
+  (Sommer, Herbstanfang, Herbstmitte, Herbstende, Winter, Frühling am Apfelbaum im Dorf; Wald in der Herbstmitte).
+  Kosten beim Zeichnen (`werkzeuge/zeichenzeit.mjs`, in einer Sitzung im Wechsel je Bild): Sommer im Wald +1 %; Herbstmitte
+  im Wald Schleife der nahen Bäume +1 % („niedrig“) bzw. +5 % („mittel“), liegende Blätter etwa 1 %, Dorfmitte zusammen
+  +4 bis +9 %. Die Waldstreu im Herbst gab es schon vorher; neu liegt sie im Winter (ohne Schnee) und im Frühling.
+  Angepasste ältere Prüfung: `tests/x-gelaende.mjs` „die Laubtextur wird erst jetzt geladen“: Seit N1.2 e liegt Laub vom
+  Herbst bis ins Frühjahr, das Spiel beginnt Anfang Mai mit Resten vom Vorjahr, die Textur ist darum schon vor dem
+  Herbst geladen; geprüft wird, dass sie im Herbst geladen ist. Nach den Änderungen bestanden: `stufe2` 44/44, `x-wald`
+  20/20, `x-kodex` 43/43, `x-himmel` 23/23 (fallendes Laub 13 Blätter in 6 s), `x-dickicht` 15/15, `x-klang` 44/44,
+  `x-fehler` 34/34, `x-dorf-optik` 31/31, `x-gelaende` 18/18, `x-tiere` 28/28.
+
 ## Offen (Reihenfolge nach 0.4)
 
-N1 Herbstlaub · N2 Regen, Pfützen, Matsch, Ton · N3 Dorfkirche und Pfarrer · N4 Getreide mit Schneise ·
+N2 Regen, Pfützen, Matsch, Ton · N3 Dorfkirche und Pfarrer · N4 Getreide mit Schneise ·
 N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
 
 ## Entscheidungen
@@ -371,6 +408,12 @@ N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stad
   wechselt am Ende des Übergangs (0,45 s), während die Figur sich einblendet. Im Haus ist sie kaum je zu sehen.
 - R8 Hände in mittlerer Entfernung behalten die Form, die sie beim Bau hatten (Faust bei Werkzeug, sonst offen);
   Gesten, Mund und Lidschlag zeigen nur die vollen Figuren (bis 12 m).
+
+- N1 Wind auf der Laubschicht (N1.2 d, „nur wenn billig“): entfällt; die Blätter müssten dafür je Bild neu gelegt werden.
+- N1 Liegende Blätter einzeln nur aus der Nähe sichtbar (8 bis 14 cm); die Fläche unter dem Baum trägt die Tönung des
+  Bodens. Die nächsten Bäume bekommen ihre Blätter zuerst ganz, statt alle gleichmäßig weniger.
+- N1 Der Zufallswert je Baum kommt jetzt aus dem Standort (ganzzahlig gerechnet) statt aus dem Shader: Welcher Baum
+  zuerst kahl wird, ändert sich dadurch einmalig.
 
 ## Offene Fragen
 

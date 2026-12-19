@@ -89,7 +89,7 @@ export default {
         // Pfützen: bei nassem Boden über dem Gefrierpunkt, nicht unter Schnee
         BODEN.uBodenPfuetze.value = glatt(C.pfuetzeNass[0], C.pfuetzeNass[1], wz.bodenNass) * (1 - glatt(0.2, 0.6, wz.schneedecke)) * (wz.temperatur > -1 ? 1 : 0.3);
         // Herbstlaub erst laden, wenn es gebraucht wird
-        if (aktiv && !laubDa && K.natur.uHerbst.value > 0.01) {
+        if (aktiv && !laubDa && (K.natur.uHerbst.value > 0.01 || BODEN.uLaubBoden.value > 0.01 || BODEN.uLaubBaum.value[0].w > 0.01)) {
           laubDa = true;
           for (const m of materialien.values()) m.userData.boden.laub.value = K.medien.textur('boden_laub');
           setzeFilter();

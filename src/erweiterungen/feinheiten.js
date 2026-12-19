@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { zufallsgenerator } from '../kern/rauschen.js';
 import { erzeugeFeinteilchen, ARTEN } from './_feinteilchen.js';
 import { hyp } from '../kern/mathe.js';
+import { BAUMARTEN } from '../daten/baeume.js';
+import { fallAnteil, hashVon, blattFarbe, naturWerte } from '../umwelt/laub.js';
 
 export default {
   id: 'feinheiten',
@@ -53,6 +55,7 @@ export default {
     const rnd = zufallsgenerator(1212), zw = ([a, b]) => a + rnd() * (b - a);
     const takt = { tropfen: 0, laub: 0, glueh: 0, schwarm: 0, pollen: 0, windstaub: 0, baeume: 0 };
     const blick = new THREE.Vector3(), punkt = new THREE.Vector3(), nahLaub = [], nahAlle = [];
+    let laubZahl = 0;
     const G = K.gelaende;
     // Punkt vor der Kamera in der Ebene (Entfernung von/bis, halber Öffnungswinkel); liefert punkt (x, z)
     function voraus(von, bis, winkel) {
@@ -64,7 +67,8 @@ export default {
     const staerke = {
       tropfen: () => K.wetter.zustand.regenfall,
       atem: () => 1 - glatt(C.atem.voll, C.atem.ab, K.wetter.zustand.temperatur),
-      laub() { const j = K.jahr.werte; return glatt(0.15, 0.6, j.herbst) * glatt(0.02, 0.2, j.laub) * (1 - glatt(0.5, 0.9, K.wetter.zustand.schneedecke)); },
+      // (Mega-Auftrag N1: solange im Herbst Laub fällt; wie viel und welches, rechnet das Laubmodell je Baum)
+      laub() { const j = K.jahr.werte, k = naturWerte(j).kahl; return j.jahreszeit === 'herbst' && k > 0 && k < 1 ? 1 - glatt(0.5, 0.9, K.wetter.zustand.schneedecke) : 0; },
       gluehwuermchen() {
         const W = C.gluehwuermchen, j = K.jahr.werte, w = K.wetter.zustand;
         const zeit = j.jahreszeit === 'sommer' ? 1 - glatt(W.sommerBis, W.sommerBis + 0.15, j.fortschritt) : j.jahreszeit === 'fruehling' ? glatt(W.fruehlingAb, 1, j.fortschritt) : 0;
@@ -86,12 +90,12 @@ export default {
     const wert = (art) => (an[art] ? klemme(fest[art] ?? staerke[art]()) : 0);
 
     function sucheBaeume() {
-      const k = K.kam.kamera.position, r2 = Math.max(C.laub.umkreis, C.gluehwuermchen.umkreis) ** 2;
+      const k = K.kam.kamera.position, r2 = Math.max(K.CONFIG.laub.fallUmkreis, C.gluehwuermchen.umkreis) ** 2, rl = K.CONFIG.laub.fallUmkreis ** 2;
       nahLaub.length = 0; nahAlle.length = 0;
       for (const b of K.wald.baeume) {
-        const dx = b.x - k.x, dz = b.z - k.z;
-        if (dx * dx + dz * dz > r2) continue;
-        nahAlle.push(b); if (b.art === 0) nahLaub.push(b);
+        const dx = b.x - k.x, dz = b.z - k.z, d2 = dx * dx + dz * dz;
+        if (d2 > r2) continue;
+        nahAlle.push(b); if (b.art === 0 && d2 <= rl) nahLaub.push(b);
       }
     }
     // Regen: kleine Kronen dort, wo Tropfen auf festen Boden schlagen
@@ -147,22 +151,27 @@ export default {
         }
       }
     }
-    // Laub: löst sich von den Kronen naher Laubbäume, im Wind mehr
+    // Laub (Mega-Auftrag N1): Jeder nahe Laubbaum verliert so viele Blätter, wie sein Anteil am Laubfall gerade wächst
+    // (CONFIG.laub.jeBaum über den ganzen Laubfall), im Wind etwas mehr; jedes Blatt hat die Farbe, die die Krone gerade
+    // trägt (src/umwelt/laub.js). Höchstens zwei je Baum und Schritt (beim Zeitraffer entfällt der Rest).
+    const LF = K.CONFIG.laub, laubFarbe = new THREE.Color();
     function laubSchritt(dt, s) {
-      const L = C.laub, w = K.wetter.zustand;
-      takt.laub += dt * s * L.jeSek * (0.35 + 1.5 * w.windStaerke) * (T.aktiv.laub / zahlen.laub);
-      for (let n = 0; takt.laub >= 1 && n < 3; n++) {
-        takt.laub -= 1;
-        if (!nahLaub.length) continue;
-        // (bevorzugt Bäume im Blickfeld)
-        let b = null;
-        for (let i = 0; i < 6; i++) {
-          b = nahLaub[Math.floor(rnd() * nahLaub.length)];
-          const dx = b.x - K.kam.kamera.position.x, dz = b.z - K.kam.kamera.position.z, vorn = dx * blick.x + dz * blick.z;
-          if (vorn > 0 && (i > 3 || dx * dx + dz * dz < L.nah * L.nah)) break;
+      // (aus dem Jahreslauf, nicht aus den Grafikwerten: So fällt das Laub mit der Spielzeit, auch ohne gezeichnetes Bild)
+      const L = C.laub, w = K.wetter.zustand, natur = naturWerte(K.jahr.werte);
+      for (const b of nahLaub) {
+        const A = BAUMARTEN[b.sorte];
+        if (!A || A.nadel) continue;
+        const fall = fallAnteil(natur.kahl, hashVon(b));
+        // (jeder Baum mit eigener Phase: Sonst lösen alle nahen Bäume ihr nächstes Blatt im selben Augenblick)
+        if (b.laubFallAlt === undefined || fall < b.laubFallAlt) { b.laubFallAlt = fall; b.laubTakt = (hashVon(b) * 7.13) % 1; continue; }
+        b.laubTakt = Math.min(2, (b.laubTakt || 0) + (fall - b.laubFallAlt) * LF.jeBaum * s * (0.6 + 0.8 * w.windStaerke));
+        b.laubFallAlt = fall;
+        while (b.laubTakt >= 1) {
+          b.laubTakt -= 1;
+          const wk = rnd() * Math.PI * 2, r = b.groesse * (0.4 + 1.9 * Math.sqrt(rnd())), hoch = b.groesse * (2.6 + 3.2 * rnd()), tempo = zw(L.fall), zr = rnd();
+          T.gib('laub', b.x + Math.cos(wk) * r, b.y + hoch, b.z + Math.sin(wk) * r, 0, -tempo, 0, Math.min(L.dauerMax, hoch / tempo), zw(LF.groesse), zr, 0, blattFarbe(b, natur, zr, laubFarbe));
+          laubZahl++;
         }
-        const wk = rnd() * Math.PI * 2, r = b.groesse * (0.4 + 1.9 * Math.sqrt(rnd())), hoch = b.groesse * (2.6 + 3.2 * rnd()), fall = zw(L.fall);
-        T.gib('laub', b.x + Math.cos(wk) * r, b.y + hoch, b.z + Math.sin(wk) * r, 0, -fall, 0, Math.min(L.dauerMax, hoch / fall), zw(L.groesse), rnd());
       }
     }
     // Glühwürmchen: an Bäumen über Gras und Waldboden
@@ -284,6 +293,8 @@ export default {
     }
     return {
       schritt, bild, an, zustand: z, talnebelSoll, regenbogenSoll, teilchen: T, staerke,
+      // (Mega-Auftrag N1, für Tests: Zahl der losgeschickten Blätter und die nahen Laubbäume)
+      get laubZahl() { return laubZahl; }, get nahLaub() { return nahLaub; },
       get talHoehe() { return talHoehe; },
       qualitaet(q, name) {
         for (const k of Object.keys(C.an)) an[k] = !!C.an[k][name];

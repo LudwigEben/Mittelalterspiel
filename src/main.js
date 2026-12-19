@@ -45,6 +45,7 @@ import { erzeugeUmweltwirkung } from './umwelt/wirkung.js';
 import { erzeugeNiederschlag } from './umwelt/niederschlag.js';
 import { erzeugeUmweltton } from './ton/umweltton.js';
 import { NATUR } from './umwelt/natur.js';
+import { naturWerte } from './umwelt/laub.js';
 import { erzeugeInventar } from './inventar/inventar.js';
 import { erzeugeBaukasten } from './oberflaeche/baukasten.js';
 import { AUSSEHEN_STANDARD, HAUTTOENE, HAARFARBEN, GESICHTER, HAARLAENGEN, HAARSTILE, BAERTE, GESICHTSREGLER } from './daten/aussehen.js';
@@ -598,7 +599,9 @@ async function baue() {
     if (j.jahreszeit === 'sommer') tonFarbe.lerp(TON_SOMMER, 1); else if (j.jahreszeit === 'fruehling') tonFarbe.lerp(TON_SOMMER, j.fortschritt * 0.7);
     NATUR.uTon.value.copy(tonFarbe);
     NATUR.uSchnee.value = wz.schneedecke; NATUR.uNass.value = Math.max(wz.bodenNass, wz.matsch);
-    NATUR.uHerbst.value = j.herbst; NATUR.uKahl.value = 1 - Math.min(1, j.laub * 1.4 + j.herbst * 0 + (j.jahreszeit === 'herbst' ? j.laub : 0));
+    // (Mega-Auftrag N1: Färbung und Laubfall aus dem gemeinsamen Laubmodell, src/umwelt/laub.js; das Laub fällt über den
+    // ganzen Herbst, am Herbstende sind alle Laubbäume kahl)
+    { const nw = naturWerte(j); NATUR.uHerbst.value = nw.herbst; NATUR.uKahl.value = nw.kahl; }
     NATUR.uWind.value.set(Math.sin(wz.windRichtung), wz.windStaerke, Math.cos(wz.windRichtung));
     NATUR.uZeit.value += dt;
     const frei = dorf.innen(kam.kamera.position.x, kam.kamera.position.z) ? 0 : 1, daempf = drinnen ? CONFIG.dorf.innenTon : 1;

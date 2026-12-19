@@ -477,6 +477,13 @@ export const EINTRAEGE = [
     ausloeser: { art: 'ereignis', name: 'bogen', wenn: { art: 'start' } },
   },
   {
+    // (Mega-Auftrag N1)
+    id: 'laubfall', titel: 'Laubfall', rubrik: 'natur', status: 'ungeprueft',
+    text: 'Im Herbst zieht der Baum Nährstoffe aus den Blättern zurück: Das Grün weicht, Gelb und Rot treten hervor, dann löst sich das Blatt. Buchen werden kupfern, Eichen gelbbraun, Apfelbäume gelb bis rötlich. Das Laub deckt den Boden, so weit die Krone reicht, und vergeht im Frühjahr.',
+    abweichung: 'Im Spiel dauert der Laubfall Stunden statt Wochen.',
+    ausloeser: { art: 'zustand', was: 'laub' },
+  },
+  {
     id: 'kinderspiele', titel: 'Kinderspiele', rubrik: 'alltag', status: 'ungeprueft',
     text: 'Aus mittelalterlichen Siedlungen kennt man Spielzeug aus Holz, Ton und Knochen, etwa Kreisel und Puppen. Laufspiele wie Fangen, Verstecken und Wettlauf sind kaum überliefert, liegen aber nahe. Im Weiler helfen Kinder früh mit: Tiere hüten, Wasser tragen, Holz sammeln.',
     abweichung: 'Hanno, Jutta und Kuno, ihre Spiele und der Dank der Eltern sind erfunden.',

@@ -47,7 +47,7 @@ export default {
     teilchen: {
       tropfen:        { einfach: 0, niedrig: 0,  mittel: 70, hoch: 130 },
       atem:           { einfach: 0, niedrig: 12, mittel: 20, hoch: 28 },
-      laub:           { einfach: 0, niedrig: 16, mittel: 32, hoch: 48 },
+      laub:           { einfach: 0, niedrig: 10, mittel: 18, hoch: 26 },      // (Mega-Auftrag N1: deutlich weniger zugleich)
       gluehwuermchen: { einfach: 0, niedrig: 16, mittel: 30, hoch: 48 },
       insekten:       { einfach: 0, niedrig: 0,  mittel: 48, hoch: 84 },
       bluetenstaub:   { einfach: 0, niedrig: 0,  mittel: 30, hoch: 50 },
@@ -59,7 +59,7 @@ export default {
     // Atemwolken von Figur und Pferd: unter „ab“ Grad schwach, unter „voll“ deutlich
     atem: { ab: 6, voll: 2, ruheSek: 3.6, eilSek: 1.3, pferdRuheSek: 2.9, pferdEilSek: 0.9, stossSek: 0.4, groesse: 0.2, pferdGroesse: 0.3, dauer: [1.5, 2.2], pferdBis: 45 },
     // Fallendes Laub im Herbst: von den Kronen der Laubbäume im Umkreis, im Wind mehr
-    laub: { umkreis: 30, nah: 17, jeSek: 8, fall: [0.8, 1.4], groesse: [0.26, 0.4], dauerMax: 10 },
+    laub: { fall: [0.8, 1.4], dauerMax: 10 },     // (Mega-Auftrag N1: Zahl, Größe und Umkreis in CONFIG.laub)
     // Glühwürmchen: warme, trockene, windarme Nächte im Frühsommer, an Bäumen über Gras und Waldboden
     gluehwuermchen: { sommerBis: 0.6, fruehlingAb: 0.9, waermerAls: 11, nachtAb: 0.8, windBis: 0.5, umkreis: 26, dauer: [9, 16], hoehe: [0.3, 1.7], groesse: 0.45 },
     // Mückenschwärme über Sommerwiesen und am Ufer, am stärksten bei tiefer Sonne

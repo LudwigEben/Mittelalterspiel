@@ -116,6 +116,8 @@ export default {
       freiesFeld: () => !lageDrinnen && !nacht() && K.gelaende.waldwert(f.pos.x, f.pos.z) < C.feldBis && hyp(f.pos.x - M.x, f.pos.z - M.z) > C.feldAbstand && hyp(f.pos.x - K.WELT.start.x, f.pos.z - K.WELT.start.z) > C.feldAbstand * 0.6,
       teich: () => (K.WELT.teiche || []).some((t) => hyp(f.pos.x - t.x, f.pos.z - t.z) < t.radius + 5),
       schritte: () => schritte >= C.schritte,
+      // (Mega-Auftrag N1: die Figur steht in einer Laubschicht, nicht unter Schnee)
+      laub: () => !lageDrinnen && !!K.erweiterungen.laubschicht && (K.wetter.zustand.schneedecke || 0) < 0.25 && K.erweiterungen.laubschicht.dichteBei(f.pos.x, f.pos.z) >= 0.3,
       faehrte: () => {
         const liste = K.spuren.listeTiere ? K.spuren.listeTiere() : [];
         for (const s of liste) if (hyp(s.x - f.pos.x, s.z - f.pos.z) < C.faehrteNaehe) return true;

@@ -15,7 +15,7 @@ export const BAUMARTEN = {
     name: 'Rotbuche', form: 'krone', feld: 'buche', rinde: 1, rindeTon: [1.25, 1.25, 1.22],
     hoehe: 10.6, stammH: 3.6, stammR: 0.25, knick: 0.2, aeste: 6, astWinkel: 0.8,
     kroneR: 3.1, kroneH: 0.53, lappen: 0.1, karten: 54, karte: 2.5, haengt: 0.15,
-    laubTon: [1.15, 1.3, 0.95], herbst: [0xd8a02c, 0xb45c1e], herbstVerzug: 0.08,
+    laubTon: [1.15, 1.3, 0.95], herbst: [0xd88c28, 0xa8501c], herbstVerzug: 0.08,   // orange bis kupfern (N1)
   },
   birke: {
     name: 'Birke', form: 'krone', feld: 'birke', rinde: 2, rindeTon: [1.15, 1.15, 1.12],
@@ -54,7 +54,7 @@ export const BAUMARTEN = {
     name: 'Apfelbaum', form: 'krone', feld: 'buche', rinde: 0, rindeTon: [1.05, 1.0, 0.95],
     hoehe: 8.2, stammH: 2.3, stammR: 0.3, knick: 0.45, aeste: 6, astWinkel: 0.6,
     kroneR: 4.0, kroneH: 0.5, lappen: 0.14, karten: 50, karte: 2.5, haengt: 0.1,
-    laubTon: [1.12, 1.22, 0.88], herbst: [0xc8a83a, 0xa07a2c], herbstVerzug: 0.15,
+    laubTon: [1.12, 1.22, 0.88], herbst: [0xb0b03c, 0xa0583a], herbstVerzug: 0.15,   // gelbgrün bis gelb und rötlich (N1)
   },
 };
 export const BAUMFOLGE = Object.keys(BAUMARTEN);

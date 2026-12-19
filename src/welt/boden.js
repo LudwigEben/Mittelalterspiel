@@ -17,6 +17,12 @@ export const BODEN = {
   uBodenFerne: { value: new THREE.Vector4(30, 50, 22, 43) },
   uBodenGrasTon: { value: new THREE.Vector3(1, 1, 1) },
   uBodenBlumen: { value: 0 },
+  // Laubschicht (Mega-Auftrag N1, src/umwelt/laub.js): unter den nahen Laubbäumen (x, z, Halbmesser, Menge 0 … 1),
+  // im Wald als Ganzes (Menge), beim Tauen im Frühling dunkler (0 … 1)
+  uLaubBaum: { value: Array.from({ length: 24 }, () => new THREE.Vector4(0, 0, 1, 0)) },
+  uLaubZahl: { value: 0 },        // so viele Einträge von uLaubBaum sind belegt (die Schleife endet danach)
+  uLaubBoden: { value: 0 },
+  uLaubNass: { value: 0 },
 };
 
 const TEXTUREN = ['wiese', 'kraut', 'wald', 'laub', 'weg', 'matsch', 'fels', 'sand', 'schnee', 'hof'];
@@ -49,6 +55,7 @@ const kieselLagen = (C) => C.bettKiesel.map(([zellen, groesse, dichte, sandDicht
 const kopfF = (C) => /* glsl */ `
 uniform vec3 uTon; uniform float uSchnee; uniform float uNass; uniform float uHerbst;
 uniform vec3 uBodenHimmel; uniform float uBodenPfuetze; uniform float uBodenMatsch; uniform vec4 uBodenFerne; uniform vec3 uBodenGrasTon; uniform float uBodenBlumen;
+uniform vec4 uLaubBaum[24]; uniform float uLaubZahl; uniform float uLaubBoden; uniform float uLaubNass;
 varying vec3 vBodenWelt; varying vec3 vBodenNormal; varying vec3 vBodenGrob;${RAUSCHEN}${SCHMELZE_GLSL}
 // Bachbett (Mega-Auftrag 8.1): rundliche Kiesel verschiedener Größe, unregelmäßig verteilt und einzeln liegend, dazwischen
 // Sand und Feinkies. Jeder Kiesel ist eine gedrehte Ellipse mit eigener Größe und Streckung, zur Mitte gewölbt und heller,
@@ -136,6 +143,7 @@ export function erzeugeBodenMaterial(medien, C, o, teiche = []) {
   const laub = { value: medien.textur('boden_wald') };
   const material = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const lage = (n, a) => `BODEN_LAGE(t${gross(n)}, ${a}, ${sk(n)})`;
+  const lageF = (n, a, fak) => `BODEN_LAGE_F(t${gross(n)}, ${a}, ${sk(n)}, ${fak})`;
   // Helligkeit der Wiesentextur (linear), auf die sich die Großabweichung bezieht
   const m = new THREE.Color().setRGB(...V.boden_wiese.mittel, THREE.SRGBColorSpace);
   const makroMittel = f((m.r * 0.3 + m.g * 0.5 + m.b * 0.2) * 1.12);
@@ -175,17 +183,29 @@ export function erzeugeBodenMaterial(medien, C, o, teiche = []) {
         float aSaum = smoothstep(0.35, 0.9, vBoden.b + (bR2 - 0.5) * 0.5) * 0.85 * (1.0 - aBett);    // ausgetretener Saum der Wege
         float aMatsch = max(max(vBoden2.y * (1.0 - aBett), aUfer), max(aSaum, aPlatz * 0.7) * smoothstep(0.25, 0.8, uBodenMatsch * 1.3 + (bR1 - 0.5) * 0.5 * min(1.0, uBodenMatsch * 4.0)));
         float aWald = smoothstep(0.25, 0.75, vBoden.r + (bR2 - 0.5) * 0.3 + (bR1 - 0.5) * 0.25);
-        float aLaub = aWald * smoothstep(0.0, 0.5, uHerbst) * (0.4 + 0.6 * smoothstep(0.3, 0.7, bR1 + (bR2 - 0.5) * 0.5));
+        // (Mega-Auftrag N1: Laub im Wald nach der Menge am Boden aus dem Laubmodell; dazu die Schicht unter jedem nahen
+        // Laubbaum, so breit wie seine Krone und so dicht, wie er Laub verloren hat)
+        float aLaub = aWald * uLaubBoden * (0.4 + 0.6 * smoothstep(0.3, 0.7, bR1 + (bR2 - 0.5) * 0.5));
+        float aLaubBaum = 0.0;
+        for (int i = 0; i < 24; i++) {
+          if (float(i) >= uLaubZahl) break;
+          vec4 lb = uLaubBaum[i];
+          float d = distance(bXZ, lb.xy) / max(lb.z, 0.1); aLaubBaum = max(aLaubBaum, lb.w * (1.0 - smoothstep(0.5, 1.0, d + (bR2 - 0.5) * 0.3)));
+        }
+        aLaub = max(aLaub, aLaubBaum * (0.7 + 0.3 * smoothstep(0.25, 0.75, bR2)));
         float aKraut = smoothstep(0.5, 0.72, bR3 * 0.7 + bR1 * 0.3 + (bR2 - 0.5) * 0.15);
         // Mischen: höchstens BODEN_MAX Texturen je Bildpunkt (Lagen mit sehr kleinem Anteil entfallen weich)
         vec3 bSumme = vec3(0.0); float bGewicht = 0.0, bRest = aSchnee > 0.985 ? 0.0 : 1.0; int bZahl = aSchnee > 0.01 ? 1 : 0;
         #define BODEN_LAGE(tex, a, skala) { float w = bRest * (a); w *= smoothstep(BODEN_AB, BODEN_AB * 2.0, w); if (w > 0.0 && bZahl < BODEN_MAX) { bSumme += w * textureGrad(tex, bXZ * skala, bDx * skala, bDy * skala).rgb; bGewicht += w; bZahl++; } bRest *= 1.0 - (a); }
+        // (mit Faktor auf die Farbe: tauendes Laub im Frühling dunkler, Mega-Auftrag N1)
+        #define BODEN_LAGE_F(tex, a, skala, fak) { float w = bRest * (a); w *= smoothstep(BODEN_AB, BODEN_AB * 2.0, w); if (w > 0.0 && bZahl < BODEN_MAX) { bSumme += w * textureGrad(tex, bXZ * skala, bDx * skala, bDy * skala).rgb * (fak); bGewicht += w; bZahl++; } bRest *= 1.0 - (a); }
         ${lage('fels', 'aFels')}
+        // (Mega-Auftrag N1: Gefallenes Laub liegt obenauf, auch auf Hof, Sand und Wegsaum)
+        ${lageF('laub', 'aLaub', '(1.0 - 0.45 * uLaubNass)')}
         ${lage('sand', 'aSand')}
         ${lage('matsch', 'aMatsch')}
         ${lage('hof', 'aHof')}
         ${lage('weg', 'aSaum')}
-        ${lage('laub', 'aLaub')}
         ${lage('wald', 'aWald')}
         ${lage('kraut', 'aKraut')}
         ${lage('wiese', '1.0')}

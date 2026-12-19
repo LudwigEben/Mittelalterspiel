@@ -201,6 +201,7 @@ export function baueBaum(A, seed) {
 // Konfiguration.
 export const BAUM = {
   uFrisch: { value: 0 },                               // 1 = eben ausgetrieben (hellgrün), 0 = Sommerlaub
+  uKnospen: { value: 0 },                              // Mega-Auftrag N1: Knospen am kahlen Gezweig im Frühling (0 … 1)
   uBaumWind: { value: new THREE.Vector2(0.42, 0.16) }, // Ausschlag der Krone, Flattern der Karten
   uBaumSchnee: { value: 0.85 },
   // Überblendung zur Fernstufe (Etappe M4): Kamera x, z; ab z beginnt der Übergang, ab w steht nur noch die Tafel.
@@ -213,12 +214,13 @@ const DITHER = 'float baumDither() { return fract(52.9829189 * fract(dot(gl_Frag
 const KOPF_V = /* glsl */ `
 uniform vec3 uWind; uniform float uZeit; uniform float uKahl; uniform vec2 uBaumWind; uniform vec4 uWaldBlende;
 varying vec3 vBaumWelt; varying float vBaumOben; varying float vBaumHash; varying float vBaumNah;
+attribute float aBaumHash;     // Mega-Auftrag N1: Zufallswert des Baums (src/umwelt/laub.js, auf CPU und Grafikkarte gleich)
 #ifdef BAUM_KARTE
   attribute vec3 aMitte; attribute float aZufall;
   varying float vZufall; varying float vKahl; varying vec2 vUvKahl;
 #endif`;
 const KOPF_F = /* glsl */ `
-uniform float uSchnee; uniform float uHerbst; uniform float uFrisch; uniform float uBaumSchnee;
+uniform float uSchnee; uniform float uHerbst; uniform float uFrisch; uniform float uBaumSchnee; uniform float uKnospen;
 uniform vec3 uLaubTon; uniform vec3 uHerbstA; uniform vec3 uHerbstB; uniform float uHerbstVerzug;
 varying vec3 vBaumWelt; varying float vBaumOben; varying float vBaumHash; varying float vBaumNah;
 ${DITHER}
@@ -250,7 +252,7 @@ export function erzeugeBaumMaterial(typ, textur, A = {}, alphaTest = 0.4) {
       .replace('#include <common>', `#include <common>\n${KOPF_V}`)
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
         vec3 baumOrt = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-        vBaumHash = fract(sin(dot(floor(baumOrt.xz * 3.0), vec2(12.9898, 78.233))) * 43758.5453);
+        vBaumHash = aBaumHash;
         vBaumNah = 1.0 - smoothstep(uWaldBlende.z, uWaldBlende.w, distance(baumOrt.xz, uWaldBlende.xy));
         #ifdef BAUM_KARTE
           vZufall = aZufall;
@@ -295,6 +297,8 @@ export function erzeugeBaumMaterial(typ, textur, A = {}, alphaTest = 0.4) {
             vec3 baumHerbst = mix(uHerbstA, uHerbstB, smoothstep(0.25, 0.75, fract(vZufall * 3.7 + vBaumHash))) * (0.3 + baumHell * 6.0);
             baumBlatt = mix(baumBlatt, baumHerbst, baumWann);
             diffuseColor.rgb = mix(baumBlatt, diffuseColor.rgb * vec3(0.95, 0.85, 0.75), step(0.5, vKahl));
+            // (Frühling: Knospen als grüne Punkte am kahlen Gezweig, bevor die Blätter kommen; Mega-Auftrag N1)
+            if (vKahl > 0.5 && uKnospen > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.42, 0.12), step(0.8, baumHash(floor(vUvKahl * 180.0) + vZufall * 17.0)) * uKnospen * 0.85);
           #else
             diffuseColor.rgb = baumBlatt;
           #endif
@@ -402,14 +406,15 @@ export function backeTafeln(renderer, arten, texturen, kante) {
 }
 
 // Geometrie einer Tafel: Quadrat der Breite 1 auf dem Boden (x −0,5 … 0,5, y 0 … 1); je Kachel eine Kopie
-// mit den Angaben je Baum (aTafel: Feld u0, v0, Nummer der Art, Zufall)
-export function tafelGeometrie(angaben) {
+// mit den Angaben je Baum (aTafel: Feld u0, v0, Nummer der Art, Zufall; aTafelHash: Zufallswert des Baums, Mega-Auftrag N1)
+export function tafelGeometrie(angaben, hashes = null) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   g.setAttribute('aTafel', new THREE.InstancedBufferAttribute(angaben, 4));
+  g.setAttribute('aTafelHash', new THREE.InstancedBufferAttribute(hashes || new Float32Array(angaben.length / 4), 1));
   return g;
 }
 
@@ -433,7 +438,7 @@ export function erzeugeTafelMaterial(tafeln, arten, nah, alphaTest = 0.3) {
     for (const k of Object.keys(BAUM)) shader.uniforms[k] = BAUM[k];
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', /* glsl */ `#include <common>
-        attribute vec4 aTafel;
+        attribute vec4 aTafel; attribute float aTafelHash;
         uniform vec3 uWind; uniform float uZeit; uniform float uKahl; uniform vec2 uBaumWind; uniform vec4 uWaldBlende; uniform vec2 uTafelFeld;
         varying float vTafelFern;
         uniform vec3 uTafelHerbstA[${n}]; uniform vec3 uTafelHerbstB[${n}]; uniform float uTafelVerzug[${n}]; uniform vec3 uTafelTon[${n}]; varying vec3 vTafelTon;
@@ -450,7 +455,7 @@ export function erzeugeTafelMaterial(tafeln, arten, nah, alphaTest = 0.3) {
       .replace('#include <begin_vertex>', /* glsl */ `
         vec3 transformed = vec3(tafelRechts.x * position.x, position.y, tafelRechts.z * position.x);
         int tafelArt = int(aTafel.z + 0.5);
-        vBaumHash = fract(sin(dot(floor(tafelOrt.xz * 3.0), vec2(12.9898, 78.233))) * 43758.5453);
+        vBaumHash = aTafelHash;
         vKahl = uTafelVerzug[tafelArt] > 5.0 ? 0.0 : step(0.5, clamp(uKahl * 1.35 - vBaumHash * 0.35, 0.0, 1.0));
         vVerzug = uTafelVerzug[tafelArt]; vHerbstA = uTafelHerbstA[tafelArt]; vHerbstB = uTafelHerbstB[tafelArt]; vTafelTon = uTafelTon[tafelArt];
         float tafelU = aTafel.w > 0.5 ? 1.0 - uv.x : uv.x;      // jede zweite Tafel gespiegelt
