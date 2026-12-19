@@ -11,8 +11,9 @@ function pruefe(name, ok, info = '') {
   console.log(`${ok ? '  ok   ' : 'FEHLER '} ${name}${info ? `  (${info})` : ''}`);
 }
 const z = (seite, fn, arg) => seite.evaluate(fn, arg);
+// (die Fristen sind großzügig: Auf langsamen Rechnern zeichnet der Headless-Browser nur wenige Bilder pro Sekunde)
 async function bis(seite, fn, arg, ms = 15000) {
-  try { await seite.waitForFunction(fn, arg, { timeout: ms, polling: 50 }); return true; } catch { return false; }
+  try { await seite.waitForFunction(fn, arg, { timeout: ms * 5, polling: 50 }); return true; } catch { return false; }
 }
 const f2 = (v) => Number(v).toFixed(2);
 
@@ -235,7 +236,12 @@ try {
     // Auf- und Absitzen im Wasser und am Steilhang
     { s.setzePferd(teich.x, teich.z, OST, true); aus.absteigenTief = s.reiten.steigeAb();
       s.setzePferd(124, 20, OST, false); s.setzeFigur(123, 21.2, OST); aus.aufsitzenWasser = s.reiten.pruefeAufsitzen();
-      s.setzePferd(hang.x, hang.z + 26, NORD, false); s.setzeFigur(hang.x - 1.1, hang.z + 26.3, NORD); const g = { x: 0, z: 0 }; s.gelaende.gefaelle(hang.x, hang.z + 26, g); aus.aufsitzenSteil = { ...s.reiten.pruefeAufsitzen(), neigung: Math.hypot(g.x, g.z) }; }
+      s.setzePferd(hang.x, hang.z + 26, NORD, false); s.setzeFigur(hang.x - 1.1, hang.z + 26.3, NORD); const g = { x: 0, z: 0 }; s.gelaende.gefaelle(hang.x, hang.z + 26, g); aus.aufsitzenHang = { ...s.reiten.pruefeAufsitzen(), neigung: Math.hypot(g.x, g.z) };
+      // (Etappe M3, Auftrag 4.3: Aufsitzen überall, wo das Pferd stehen kann; gesperrt nur, wo es nicht stehen kann)
+      let steil = null;
+      for (let zz = -50; zz >= -80; zz -= 0.5) for (let x = 50; x <= 66; x += 0.5) { s.gelaende.gefaelle(x, zz, g); const n = Math.hypot(g.x, g.z); if (!steil || n > steil.n) steil = { x, z: zz, n }; }
+      s.setzePferd(steil.x, steil.z, NORD, false); s.setzeFigur(steil.x - 1.1, steil.z + 0.3, NORD);
+      aus.aufsitzenSteil = { ...s.reiten.pruefeAufsitzen(), neigung: steil.n, grenze: Math.tan(s.CONFIG.pferd.maxNeigungGrad * Math.PI / 180) }; }
 
     // Kamera beim Reiten
     { s.setzePferd(-26, -2, OST, false); s.setzeFigur(-26, 0, OST); s.kam.zustand.gier = OST; s.kam.zustand.neigung = -0.1; s.kam.zustand.modus = 'schulter';
@@ -306,7 +312,8 @@ try {
   pruefe('Leere Ausdauer im Wasser: Es geht nicht unter und erreicht das Ufer', m.teichLeer.minAusdauer < 1 && !m.teichLeer.gesunken && m.teichLeer.reitet && !m.teichLeer.schwimmt && m.teichLeer.x > m.teichX + 25 && m.teichLeer.zeit > m.teich.zeit, `${f2(m.teichLeer.zeit)} s`);
   pruefe('Ausrüstungsgewicht hat auch im Wasser keinen Einfluss', Math.abs(m.teich.zeit - m.teichSchwer.zeit) < 0.05 && Math.abs(m.teich.minAusdauer - m.teichSchwer.minAusdauer) < 0.05);
   pruefe('Aufsitzen in der Furt möglich, kein Absteigen im tiefen Wasser', m.aufsitzenWasser.nah && m.aufsitzenWasser.ok && m.absteigenTief === 'wasser');
-  pruefe('Kein Aufsitzen am Steilhang', m.aufsitzenSteil.nah && !m.aufsitzenSteil.ok && m.aufsitzenSteil.grund === 'steil', `Neigung ${(m.aufsitzenSteil.neigung * 100).toFixed(0)} %`);
+  pruefe('Aufsitzen am Hang, wo das Pferd stehen kann (Etappe M3)', m.aufsitzenHang.nah && m.aufsitzenHang.ok, `Neigung ${(m.aufsitzenHang.neigung * 100).toFixed(0)} %`);
+  pruefe('Kein Aufsitzen, wo das Pferd nicht stehen kann (steiler als seine Grenze)', m.aufsitzenSteil.neigung > m.aufsitzenSteil.grenze && m.aufsitzenSteil.nah && !m.aufsitzenSteil.ok && m.aufsitzenSteil.grund === 'steil', `Neigung ${(m.aufsitzenSteil.neigung * 100).toFixed(0)} %, Grenze ${(m.aufsitzenSteil.grenze * 100).toFixed(0)} %`);
 
   console.log('\n— Kamera, Spuren, Ton —');
   const K = m.kamera;
@@ -341,7 +348,7 @@ try {
   await z(seite, () => { const s = window.__spiel; s.faerbePferd('rappe', 'weiss'); s.setzePferd(70, 40, 0.7, true); s.pferd.zustand.ausdauer = 37; s.pferd.zustand.ausdauerMax = 120; s.f.ausdauerMax = 130; s.f.ausdauer = 111; });
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="code"]'); await seite.click('button[data-a="codeErzeugen"]');
   const code = await seite.inputValue('#code-feld');
-  pruefe('Neuer Code trägt die aktuelle Formatnummer', /^MAS5\.[\w-]+\.[a-z0-9]+$/.test(code));
+  pruefe('Neuer Code trägt die aktuelle Formatnummer', /^MAX1\.[\w-]+\.[a-z0-9]+$/.test(code));
   await z(seite, () => { const s = window.__spiel; s.faerbePferd('brauner', 'schwarz'); s.setzePferd(0, 0, 0, false); s.setzeFigur(5, 5, 0); s.f.ausdauerMax = 100; });
   await seite.click('button[data-a="codeEinlesen"]');
   const neu = await z(seite, () => { const s = window.__spiel, f = s.f, p = s.pferd.zustand; return { reitet: s.reiten.zustand.zustand, x: p.pos.x, z: p.pos.z, gier: p.gier, ausdauer: p.ausdauer, max: p.ausdauerMax, fell: s.pferd.farbe.fell, maehne: s.pferd.farbe.maehne, figurMax: f.ausdauerMax, figurAusdauer: f.ausdauer, figurBeimPferd: Math.hypot(f.pos.x - p.pos.x, f.pos.z - p.pos.z), reitTasten: document.querySelector('#k-sprint').textContent }; });
@@ -352,7 +359,7 @@ try {
   await seite.reload();
   await seite.waitForFunction(() => window.__spiel, null, { timeout: 60000 });
   await seite.click('#s-fortsetzen');
-  pruefe('Nach dem Neuladen sitzt die Figur wieder im Sattel', await z(seite, () => { const s = window.__spiel, p = s.pferd.zustand; return s.reiten.zustand.zustand === 'reitet' && Math.abs(p.pos.x - 70) < 0.5 && s.pferd.farbe.fell === 'rappe' && JSON.parse(localStorage.getItem('mittelalterspiel.stand.auto')).v === 5; }));
+  pruefe('Nach dem Neuladen sitzt die Figur wieder im Sattel', await z(seite, () => { const s = window.__spiel, p = s.pferd.zustand; return s.reiten.zustand.zustand === 'reitet' && Math.abs(p.pos.x - 70) < 0.5 && s.pferd.farbe.fell === 'rappe' && JSON.parse(localStorage.getItem('mittelalterspiel-experiment.stand.auto')).v === 7; }));
   pruefe('Computer: keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();
 

@@ -4,6 +4,9 @@
 // Koordinaten: x nach Osten, z nach Süden, Angaben in Metern.
 
 import { DORF } from './dorf.js';
+import { FLUR } from './dorfflur.js';
+import { STADT } from './stadt.js';
+import { stadtWege } from '../stadt/plan.js';
 
 export const WELT = {
   id: 'uebungsgelaende',
@@ -18,7 +21,9 @@ export const WELT = {
 
   huegel: [
     { x: -170, z: -150, hoehe: 26, radius: 110 },
-    { x: 190, z: -170, hoehe: 17, radius: 90 },
+    // (Mega-Auftrag S1: flacher und breiter, damit die Stadt Wendelsfurt auf einer sanften Kuppe steht; vorher 190/−170,
+    // Höhe 17, Radius 90, an der Westflanke bis 45 % steil)
+    { x: 205, z: -165, hoehe: 7, radius: 125 },
     { x: 215, z: 190, hoehe: 12, radius: 80 },
     { x: 58, z: -74, hoehe: 15, radius: 14 },   // steile Kuppe (nicht begehbarer Hang)
     { x: 150, z: 150, hoehe: 19, radius: 46 },  // Reithang: deutliche, noch begehbare Steigung (stellenweise über 50 %)
@@ -26,10 +31,20 @@ export const WELT = {
   ],
 
   // Eingeebnete Flächen
-  ebenen: [{ id: 'uebungsplatz', x: 0, z: 0, radius: 27, rand: 16 }, { id: 'dorf', x: DORF.mitte.x, z: DORF.mitte.z, radius: DORF.radius, rand: DORF.rand }],
+  ebenen: [{ id: 'uebungsplatz', x: 0, z: 0, radius: 27, rand: 16 }, { id: 'dorf', x: DORF.mitte.x, z: DORF.mitte.z, radius: DORF.radius, rand: DORF.rand },
+    // (Etappe M7: Lichtungen der Räuberlager und der Platz des Wachpostens, siehe daten/raeuber.js)
+    // (hof: Radius des festgetretenen Bodens, unregelmäßig; die eingeebnete Fläche ist größer)
+    { id: 'lager-westwald', x: -240, z: -25, radius: 12, rand: 9, hof: 7.5 }, { id: 'lager-suedfurt', x: 84, z: 262, radius: 12, rand: 9, hof: 7.5 },
+    { id: 'wachposten', x: 104, z: 6, radius: 6, rand: 6, hof: 4 },
+    // (Mega-Auftrag S1: Fläche der Stadt als glatte Kuppe, 4 m Fall von der Mitte zum Rand; ohne Wald und Bewuchs)
+    { id: 'stadt', x: STADT.mitte.x, z: STADT.mitte.z, radius: 82, rand: 45, kuppe: 4 }],
 
   // Flächen mit eigener Untergrundart (Widerstandswerte: CONFIG.untergrund)
-  flaechen: [{ id: 'sandbahn', art: 'sand', x: -10, z: 20, radius: 5 }],
+  // (die Flur des Dorfs zählt als weiche Erde: keine Grashalme, Spuren wie am Ufer; ihr Aussehen: Erweiterung dorfflur)
+  // „senke“ (Experiment, Etappe E8): feuchte Senke links des Wegs nach Norden; im Schlamm bleibt die Fährte des
+  // Auftrags „Der verlorene Beutel“ auf jeder Grafikstufe sichtbar (im hohen Gras verschwinden Tritte).
+  flaechen: [{ id: 'sandbahn', art: 'sand', x: -10, z: 20, radius: 5 }, { id: 'flur', art: 'ufer', x: FLUR.x, z: FLUR.z, halb: [FLUR.breite / 2, FLUR.laenge / 2] },
+    { id: 'senke', art: 'matsch', x: -21.6, z: 46.5, radius: 6.5 }],
 
   // baumAbstand: baumfreier Streifen neben dem Weg (ohne Angabe gilt wald.wegAbstand)
   wege: [
@@ -48,6 +63,8 @@ export const WELT = {
     // Rundweg (gut 800 m) zum Leerreiten der Ausdauer im Galopp
     // Weg zum Dorf und Gasse im Dorf (erfundener Weiler, siehe daten/dorf.js)
     ...DORF.wege,
+    // Straßen und Gassen der Stadt und ihre Zufahrten (src/daten/stadt.js)
+    ...stadtWege(STADT),
     { id: 'rundweg', breite: 3.0, punkte: [[4, 26], [52, 100], [42, 204], [-50, 245], [-150, 232], [-216, 160], [-228, 60], [-185, -8], [-105, -22], [-40, -2], [-24, 2]] },
   ],
 
@@ -56,6 +73,8 @@ export const WELT = {
       breite: 4, tiefe: 1.5, pegelStart: 6.5, pegelEnde: 1.0,
       punkte: [[150, -340], [140, -200], [118, -90], [124, 20], [105, 120], [60, 220], [40, 340]],
       furten: [{ x: 124, z: 20, radius: 9, tiefe: 0.3 }, { x: 60, z: 220, radius: 9, tiefe: 0.35 }],
+      // (Mega-Auftrag S1: an der Stadt ein schmaler Talrand, damit das Tal nicht über die Westmauer reicht)
+      engstellen: [{ x: 134, z: -160, radius: 90, tal: 11 }],
     },
   ],
 
@@ -92,8 +111,10 @@ export const WELT = {
   // Treppen: Stufen werden als einzelne Quader erzeugt.
   treppen: [
     // flache Treppe nach Norden auf ein Podest, dahinter steile Stufen wieder hinab
+    // (Etappe M3: die steile Seite hat vier Stufen zu 0,288 m statt drei zu 0,36 m. Das Pferd steigt höchstens 0,3 m
+    // hinauf und 0,32 m hinab; vorher wirkte diese Seite für das Pferd wie eine Wand.)
     { id: 'treppe-flach', art: 'stein', x: -9, z: -10, richtung: 'nord', breite: 2.6, stufen: 8, steigung: 0.18, auftritt: 0.34 },
     { id: 'podest', art: 'stein', podest: true, x: -9, z: -14.42, b: 2.6, h: 1.44, t: 3.4 },
-    { id: 'treppe-steil', art: 'stein', x: -9, z: -17.56, richtung: 'sued', breite: 2.6, stufen: 3, steigung: 0.36, auftritt: 0.48 },
+    { id: 'treppe-steil', art: 'stein', x: -9, z: -17.92, richtung: 'sued', breite: 2.6, stufen: 4, steigung: 0.288, auftritt: 0.45 },
   ],
 };

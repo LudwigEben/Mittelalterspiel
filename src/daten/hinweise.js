@@ -1,13 +1,19 @@
 // Kurzhinweise im Spiel, je nach Eingabegerät. Jeder Hinweis erscheint einmal;
 // die Sperrhinweise (einmalig: false) erscheinen bei Bedarf erneut.
 export const HINWEISE = {
+  // Experiment (Etappe E8): beim ersten Gespräch mit Antwortauswahl
+  gespraech: {
+    touch: 'Eine Antwort antippen. Offene Aufträge stehen im Journal (Menü oder die Anzeige oben links antippen).',
+    tastatur: 'Antwort wählen: anklicken oder Tasten 1 bis 4. J: Journal mit den Aufträgen.',
+  },
   interaktion: {
     touch: 'Die Taste über den Bewegungstasten erscheint an Dingen, Türen, Sitzen und Leuten: antippen.',
     tastatur: 'E: aufheben, setzen, Türen öffnen, Leute ansprechen.',
   },
   bewegen: {
-    touch: 'Stick unten links: laufen. Übriges Bild wischen: umsehen.',
-    tastatur: 'W A S D: laufen. Ins Bild klicken, dann mit der Maus umsehen.',
+    // (Mega-Auftrag 2.2: ergänzt um die figurbezogene Steuerung, die seit 0.16 Standard ist)
+    touch: 'Stick unten links: laufen (hoch vorwärts, runter rückwärts, zur Seite drehen). Übriges Bild wischen: umsehen.',
+    tastatur: 'W A S D: laufen (W vorwärts, S rückwärts, A und D drehen). Ins Bild klicken, dann mit der Maus umsehen.',
   },
   gangarten: {
     touch: '„Sprint“: kurz schneller, kostet Ausdauer. „Schleichen“: geduckt, langsam und leise.',

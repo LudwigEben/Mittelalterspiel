@@ -14,7 +14,7 @@ function pruefe(name, ok, info = '') {
 const z = (seite, fn, arg) => seite.evaluate(fn, arg);
 // Wartet, bis eine Bedingung im Spiel erfüllt ist (Echtzeit im Headless-Browser ist langsam)
 async function bis(seite, fn, arg, ms = 15000) {
-  try { await seite.waitForFunction(fn, arg, { timeout: ms, polling: 50 }); return true; } catch { return false; }
+  try { await seite.waitForFunction(fn, arg, { timeout: ms * 5, polling: 50 }); return true; } catch { return false; }
 }
 const f2 = (v) => Number(v).toFixed(2);
 
@@ -116,7 +116,7 @@ try {
 
   // Speichern und Laden (eigener Spielstand)
   await seite.click('button[data-a="speichern"]');
-  pruefe('Manuelles Speichern im Browser', await z(seite, () => !!localStorage.getItem('mittelalterspiel.stand.manuell')));
+  pruefe('Manuelles Speichern im Browser', await z(seite, () => !!localStorage.getItem('mittelalterspiel-experiment.stand.manuell')));
   await z(seite, () => { const s = window.__spiel; s.setzeFigur(40, 40, 0); });
   await seite.click('button[data-a="laden"]');
   const pl = await z(seite, () => window.__spiel.f.pos.toArray());
@@ -127,7 +127,7 @@ try {
   await seite.click('button[data-s="code"]');
   await seite.click('button[data-a="codeErzeugen"]');
   const code = await seite.inputValue('#code-feld');
-  pruefe('Spielstand-Code wird erzeugt (mit Versionsnummer)', /^MAS5\.[\w-]+\.[a-z0-9]+$/.test(code), `${code.length} Zeichen`);
+  pruefe('Spielstand-Code wird erzeugt (mit Versionsnummer)', /^MAX1\.[\w-]+\.[a-z0-9]+$/.test(code), `${code.length} Zeichen`);
   await seite.click('button[data-a="codeKopieren"]');
   await warte(300);
   pruefe('Code landet in der Zwischenablage', (await z(seite, () => navigator.clipboard.readText())) === code);
@@ -145,12 +145,13 @@ try {
   await seite.keyboard.press('KeyM');
   await seite.click('button[data-s="einstellungen"]');
   await seite.selectOption('#e-qualitaet', 'hoch');
-  const qh = await z(seite, () => { const s = window.__spiel; return { stufe: s.qualitaet.zustand.stufe, modus: s.qualitaet.zustand.modus, fern: s.kam.kamera.far, schatten: s.himmel.sonnenlicht.castShadow, karte: s.himmel.sonnenlicht.shadow.mapSize.x, gras: s.gras.netz.count }; });
-  pruefe('Qualität „hoch“ von Hand', qh.stufe === 'hoch' && qh.modus === 'hoch' && qh.schatten && qh.karte === 2048 && qh.gras === 9000 && qh.fern === 470, JSON.stringify(qh));
+  // (Etappe M4: Zahl der Grasbüschel je Stufe aus der Konfiguration; sie ist mit dem größeren Grasfeld gestiegen)
+  const qh = await z(seite, () => { const s = window.__spiel; return { stufe: s.qualitaet.zustand.stufe, modus: s.qualitaet.zustand.modus, fern: s.kam.kamera.far, schatten: s.himmel.sonnenlicht.castShadow, karte: s.himmel.sonnenlicht.shadow.mapSize.x, gras: s.gras.netz.count, grasSoll: s.CONFIG.qualitaet.stufen.hoch.pflanzen }; });
+  pruefe('Qualität „hoch“ von Hand', qh.stufe === 'hoch' && qh.modus === 'hoch' && qh.schatten && qh.karte === 2048 && qh.gras === qh.grasSoll && qh.fern === 470, JSON.stringify(qh));
   await warte(600); await seite.screenshot({ path: `${AUFNAHMEN}/04-einstellungen.png` });
   await seite.selectOption('#e-qualitaet', 'niedrig');
-  const qn = await z(seite, () => { const s = window.__spiel; return { stufe: s.qualitaet.zustand.stufe, fern: s.kam.kamera.far, schatten: s.himmel.sonnenlicht.castShadow, gras: s.gras.netz.count }; });
-  pruefe('Qualität „niedrig“ von Hand', qn.stufe === 'niedrig' && !qn.schatten && qn.gras === 1200 && qn.fern === 230, JSON.stringify(qn));
+  const qn = await z(seite, () => { const s = window.__spiel; return { stufe: s.qualitaet.zustand.stufe, fern: s.kam.kamera.far, schatten: s.himmel.sonnenlicht.castShadow, gras: s.gras.netz.count, grasSoll: s.CONFIG.qualitaet.stufen.niedrig.pflanzen }; });
+  pruefe('Qualität „niedrig“ von Hand', qn.stufe === 'niedrig' && !qn.schatten && qn.gras === qn.grasSoll && qn.fern === 230, JSON.stringify(qn));
   await seite.fill('#e-laut', '0.3'); await seite.dispatchEvent('#e-laut', 'change');
   await seite.check('#e-stumm');
   const ton = await z(seite, () => { const t = window.__spiel.ton; return { ...t.zustand, kontext: !!t.kontext, pegel: t.ausgang ? t.ausgang.gain.value : null }; });
@@ -165,7 +166,7 @@ try {
   await seite.fill('#e-nacht', '1'); await seite.dispatchEvent('#e-nacht', 'change');
   await seite.uncheck('#e-hinweise');
   pruefe('Hinweise abschaltbar', await z(seite, () => window.__spiel.einstellungen.hinweise === false) && !(await seite.isVisible('#hinweis')));
-  pruefe('Einstellungen werden gespeichert', await z(seite, () => JSON.parse(localStorage.getItem('mittelalterspiel.einstellungen')).lautstaerke === 0.3));
+  pruefe('Einstellungen werden gespeichert', await z(seite, () => JSON.parse(localStorage.getItem('mittelalterspiel-experiment.einstellungen')).lautstaerke === 0.3));
   await seite.click('button[data-s="haupt"]');
 
   // Diagnose
@@ -186,7 +187,8 @@ try {
 
   // Automatische Qualität (nur prüfbar, wenn der Headless-Browser langsam genug ist)
   await z(seite, () => { const s = window.__spiel; s.qualitaet.setzeModus('auto'); s.qualitaet.setzeStufe('hoch'); });
-  await warte(4500);
+  // (Frist statt fester Pause: Auf einem langsamen Rechner dauern schon wenige Bilder länger als 4,5 s)
+  await warte(4500); await bis(seite, () => window.__spiel.qualitaet.zustand.stufe !== 'hoch', null, 30000);
   const qa = await z(seite, () => ({ ...window.__spiel.qualitaet.zustand }));
   if (qa.fps < qa.ziel * 0.9) pruefe('Automatik stuft bei niedriger Bildrate ab', qa.stufe !== 'hoch', `${qa.fps.toFixed(0)} B/s → ${qa.stufe}`);
   else console.log(`  –     Automatik-Abstufung nicht prüfbar (Headless-Browser zu schnell: ${qa.fps.toFixed(0)} B/s)`);
@@ -449,7 +451,8 @@ try {
   pruefe('Oberkörper folgt nur leicht gedämpft', DR.ego180.rumpfNach > 0.03 && DR.ego180.rumpfNach <= 0.23 && DR.schulter180.rumpfNach <= 0.23, `höchstens ${f2(Math.max(DR.ego180.rumpfNach, DR.schulter180.rumpfNach))} rad`);
   pruefe('Große Drehung mit wenigen Ausgleichsschritten', DR.ego180.schritte >= 1 && DR.ego180.schritte <= 4 && DR.schulter180.schritte >= 1 && DR.schulter180.schritte <= 4, `${DR.ego180.schritte} / ${DR.schulter180.schritte} Schritte`);
   pruefe('Kein Ruckeln an Übergängen (Gehen, Stehen, Drehen, Laufen, Kehrt, Schleichen)', DR.folge.ruck < 0.17 && DR.folge.beckenRuck < 0.035 && DR.ego180.ruck < 0.1, `größter Fußversatz je Bild ${f2(DR.folge.ruck)} m, Becken ${f2(DR.folge.beckenRuck)} m`);
-  pruefe('Schrittlänge steigt mit der Gangart und passt zur Körpergröße', G.schleichen.schrittlaenge < G.gehen.schrittlaenge && G.gehen.schrittlaenge < G.laufen.schrittlaenge && G.laufen.schrittlaenge < G.sprint.schrittlaenge && G.gehen.schrittlaenge < 0.42 * H && G.sprint.schrittlaenge < 1.2 * H, `${f2(G.schleichen.schrittlaenge)} / ${f2(G.gehen.schrittlaenge)} / ${f2(G.laufen.schrittlaenge)} / ${f2(G.sprint.schrittlaenge)} m`);
+  // (Etappe M3: Die Sprintschritte sind auf Wunsch größer, daher bis 1,3 statt 1,2 Körpergrößen)
+  pruefe('Schrittlänge steigt mit der Gangart und passt zur Körpergröße', G.schleichen.schrittlaenge < G.gehen.schrittlaenge && G.gehen.schrittlaenge < G.laufen.schrittlaenge && G.laufen.schrittlaenge < G.sprint.schrittlaenge && G.gehen.schrittlaenge < 0.42 * H && G.sprint.schrittlaenge < 1.3 * H, `${f2(G.schleichen.schrittlaenge)} / ${f2(G.gehen.schrittlaenge)} / ${f2(G.laufen.schrittlaenge)} / ${f2(G.sprint.schrittlaenge)} m`);
   const eben = [G.schleichen, G.gehen, G.laufen, G.sprint];
   pruefe('Keine Ausfallschritte: Standfüße bleiben nah am Körper', eben.every((g) => g.spreiz < 0.62), eben.map((g) => f2(g.spreiz)).join(' / ') + ' m');
   pruefe('Becken sackt beim Gehen, Laufen und Sprint nicht ab', G.gehen.sack < 0.14 && G.laufen.sack < 0.19 && G.sprint.sack < 0.19, `${f2(G.gehen.sack)} / ${f2(G.laufen.sack)} / ${f2(G.sprint.sack)} m`);
@@ -548,9 +551,9 @@ try {
   pruefe('Rasten (eine Stunde) läuft im Zeitraffer ab', await bis(seite, () => window.__spiel.tageslauf.imZeitraffer, null, 3000) && await bis(seite, () => !window.__spiel.tageslauf.imZeitraffer, null, 15000));
 
   // Automatisches Speichern, Erinnerung, Speicherfehler
-  await z(seite, () => { const s = window.__spiel; localStorage.removeItem('mittelalterspiel.stand.auto'); s.spiel.pausiert = true; s.setzeFigur(25, 30, 0.5); s.simuliere(61, {}); s.spiel.pausiert = false; });
-  const auto = await z(seite, () => JSON.parse(localStorage.getItem('mittelalterspiel.stand.auto') || 'null'));
-  pruefe('Automatisches Speichern nach einer Minute', auto && auto.v === 5 && Math.abs(auto.spieler.x - 25) < 0.01 && auto.pferd && auto.spieler.ausdauerMax === 100);
+  await z(seite, () => { const s = window.__spiel; localStorage.removeItem('mittelalterspiel-experiment.stand.auto'); s.spiel.pausiert = true; s.setzeFigur(25, 30, 0.5); s.simuliere(61, {}); s.spiel.pausiert = false; });
+  const auto = await z(seite, () => JSON.parse(localStorage.getItem('mittelalterspiel-experiment.stand.auto') || 'null'));
+  pruefe('Automatisches Speichern nach einer Minute', auto && auto.v === 7 && Math.abs(auto.spieler.x - 25) < 0.01 && auto.pferd && auto.spieler.ausdauerMax === 100);
   await z(seite, () => { const s = window.__spiel; s.speicher.status.letzterExport = null; s.spiel.pausiert = true; s.simuliere(s.CONFIG.speichern.erinnerungMinuten * 60 + 1, {}); s.spiel.pausiert = false; });
   pruefe('Erinnerung an den Spielstand-Code', await bis(seite, () => [...document.querySelectorAll('.meldung')].some((e) => /Spielstand-Code/.test(e.textContent)), null, 3000));
   await z(seite, () => { Storage.prototype._echt = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('QuotaExceededError (Test)'); }; });

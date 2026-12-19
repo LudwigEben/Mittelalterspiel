@@ -147,25 +147,32 @@ try {
     // flache Treppe hinauf (nach Norden: −z)
     const NORD = Math.PI; s.setzePferd(flach.x, flach.z + 4.5, NORD, true); s.kam.zustand.gier = NORD;
     const y0 = p.pos.y; let vMax = 0, ruck = 0, sprang = false, alt = p.sichtY, hoch = 0;
-    s.simuliere(9, { y: 1, trab: true }, () => { if (p.pos.y > y0 + 0.1) vMax = Math.max(vMax, p.tempo); ruck = Math.max(ruck, Math.abs(p.sichtY - alt)); alt = p.sichtY; sprang = sprang || p.springt; hoch = Math.max(hoch, p.pos.y - y0); });
+    // (Etappe M3: Die steile Seite ist jetzt begehbar; das Pferd bleibt deshalb auf dem Podest stehen, statt
+    // weiterzugehen: angehalten wird, sobald es die Mitte des Podests erreicht)
+    for (let t = 0; t < 9 && p.pos.z > podest.z; t += 0.1) s.simuliere(0.1, { y: 1, trab: true }, () => { if (p.pos.y > y0 + 0.1) vMax = Math.max(vMax, p.tempo); ruck = Math.max(ruck, Math.abs(p.sichtY - alt)); alt = p.sichtY; sprang = sprang || p.springt; hoch = Math.max(hoch, p.pos.y - y0); });
+    s.simuliere(1.5, {}, () => { ruck = Math.max(ruck, Math.abs(p.sichtY - alt)); alt = p.sichtY; hoch = Math.max(hoch, p.pos.y - y0); });
     aus.auf = { hoch, podest: podest.h, vMax, ruck, sprang, z: p.pos.z, hufe: Math.max(...s.pferd.animation.beine.map((b) => b.pos.y)) - y0 };
     // vom Podest nicht über die Kante
     s.kam.zustand.gier = Math.PI / 2; s.simuliere(4, { y: 1 }); aus.kante = { y: p.pos.y - y0, x: p.pos.x - podest.x, gesperrt: p.gesperrt };
     // die flache Treppe wieder hinab
     s.setzePferd(podest.x, podest.z, 0, true); p.pos.y = y0 + podest.h; s.kam.zustand.gier = 0; s.simuliere(0.1, {});
     aus.obenGesetzt = p.pos.y - y0;
-    // steile Treppe (Stufen höher als stufeMax): nicht begehbar
-    s.setzePferd(steil.x, steil.z - 4.5, 0, true); s.kam.zustand.gier = 0; const ys = p.pos.y; let hs = 0; s.simuliere(6, { y: 1 }, () => { hs = Math.max(hs, p.pos.y - ys); }); aus.steil = hs;
+    // steile Treppe (Etappe M3: Stufen innerhalb der Grenze): hinauf bis aufs Podest und wieder hinab
+    s.setzePferd(steil.x, steil.z - 4.5, 0, true); s.kam.zustand.gier = 0; const ys = p.pos.y; let hs = 0, sprangS = false; s.simuliere(9, { y: 1 }, () => { hs = Math.max(hs, p.pos.y - ys); sprangS = sprangS || p.springt; }); aus.steil = hs; aus.steilSprung = sprangS;
+    s.setzePferd(podest.x, podest.z - 0.6, Math.PI, true); p.pos.y = ys + podest.h; s.kam.zustand.gier = Math.PI; s.simuliere(0.1, {});
+    s.simuliere(9, { y: 1 }); aus.steilHinab = { y: p.pos.y - s.gelaende.hoehe(p.pos.x, p.pos.z), z: p.pos.z };
     s.setzePferd(60, 60, 0, false); s.spiel.pausiert = false; return aus;
   });
   pruefe('Das Pferd geht die flache Treppe Stufe für Stufe hinauf bis auf das Podest (kein Sprung, kein Rucken)', treppe.auf.hoch > treppe.auf.podest - 0.03 && treppe.auf.vMax <= 1.6 && !treppe.auf.sprang && treppe.auf.ruck < 0.06, `${f2(treppe.auf.hoch)} m hoch, höchstens ${f2(treppe.auf.vMax)} m/s, Stufen ${treppe.werte.flach} m`);
-  pruefe('Vom Podest steigt es nicht über die Kante; die steile Treppe (Stufen über der Grenze) begeht es nicht', treppe.kante.y > treppe.auf.podest - 0.03 && Math.abs(treppe.kante.x) < 1.4 && treppe.steil < 0.05, `Grenze: Stufen bis ${treppe.werte.stufeMax} m hinauf, bis ${treppe.werte.abstiegMax} m hinab; steile Treppe ${treppe.werte.steil} m`);
+  pruefe('Vom Podest steigt es nicht über die Seitenkante (1,44 m)', treppe.kante.y > treppe.auf.podest - 0.03 && Math.abs(treppe.kante.x) < 1.4, `Grenze: Stufen bis ${treppe.werte.stufeMax} m hinauf, bis ${treppe.werte.abstiegMax} m hinab`);
+  pruefe('Die steile Seite der Doppeltreppe geht es ebenfalls hinauf und wieder hinab (Etappe M3)', treppe.steil > treppe.auf.podest - 0.03 && !treppe.steilSprung && Math.abs(treppe.steilHinab.y) < 0.05 && treppe.steilHinab.z < -18.2, `${f2(treppe.steil)} m hoch, Stufen ${treppe.werte.steil} m; unten ${JSON.stringify(treppe.steilHinab)}`);
 
   // ----- Kamera folgt der Blickrichtung -----
   console.log('\n— Kamera folgt der Blickrichtung —');
   const diff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
   const lage = () => z(seite, () => { const s = window.__spiel; return { kam: s.kam.zustand.gier, figur: s.f.gier, pferd: s.pferd.zustand.gier, an: s.einstellungen.kameraFolgt, gewicht: s.folgeGewicht }; });
-  pruefe('Umschalter „Kamera folgt der Blickrichtung“ in den Einstellungen, Standard aus', !(await lage()).an);
+  // (Mega-Auftrag 2.2: Standard seit 0.16 an, geprüft in x-rueckmeldung; hier zunächst aus nach der Testvorgabe)
+  pruefe('Umschalter „Kamera folgt der Blickrichtung“ in den Einstellungen, in diesem Test zunächst aus', !(await lage()).an);
   await z(seite, () => { const s = window.__spiel; s.kam.zustand.modus = 'schulter'; s.kam.zustand.gier = Math.PI / 2; s.setzeFigur(-200, 200, Math.PI / 2); });
   await seite.keyboard.down('KeyD'); await warte(1500); await seite.keyboard.up('KeyD');
   const aus0 = await lage();
@@ -173,16 +180,19 @@ try {
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="einstellungen"]'); await seite.click('#e-kamerafolgt'); await z(seite, () => document.activeElement.blur()); await seite.keyboard.press('KeyM');
   // Stick zur Seite und nach hinten: keine Rückkopplung, die Kamera dreht nicht
   await z(seite, () => { const s = window.__spiel; s.kam.zustand.gier = Math.PI / 2; s.setzeFigur(-200, 200, Math.PI / 2); });
-  await seite.keyboard.down('KeyD'); await warte(3000); const seite1 = await lage(); await seite.keyboard.up('KeyD');
+  // (Zeitkorrektur, Mega-Auftrag: Bei 2 bis 3 Bildern je Sekunde im Testbrowser erreichte die Figur ihre Richtung in festen
+  // 3 s Echtzeit nicht immer, auch schon vor dem Auftrag; jetzt mindestens 3 s und bis die Richtung erreicht ist, höchstens 8 s)
+  const bisRichtung = async (ziel) => { for (let t = 0; t < 8000; t += 250) { if (t >= 3000 && Math.abs(diff((await lage()).figur, ziel)) < 0.2) break; await warte(250); } return lage(); };
+  await seite.keyboard.down('KeyD'); const seite1 = await bisRichtung(0); await seite.keyboard.up('KeyD');
   await z(seite, () => { const s = window.__spiel; s.kam.zustand.gier = Math.PI / 2; s.setzeFigur(-200, 200, Math.PI / 2); });
-  await seite.keyboard.down('KeyS'); await warte(3000); const hinten = await lage(); await seite.keyboard.up('KeyS');
+  await seite.keyboard.down('KeyS'); const hinten = await bisRichtung(-Math.PI / 2); await seite.keyboard.up('KeyS');
   pruefe('Stick zur Seite oder nach hinten: Die Kamera dreht nicht weiter (keine Rückkopplung)', seite1.an && Math.abs(diff(seite1.kam, Math.PI / 2)) < 0.02 && Math.abs(diff(seite1.figur, 0)) < 0.2 && Math.abs(diff(hinten.kam, Math.PI / 2)) < 0.02 && Math.abs(diff(hinten.figur, -Math.PI / 2)) < 0.2, `Kamera ${f2(diff(seite1.kam, Math.PI / 2))} / ${f2(diff(hinten.kam, Math.PI / 2))} rad nach 3 s`);
-  // Im Stand schwenkt sie gedämpft hinter die Figur
+  // Im Stand bleibt sie, wie sie ist (Mega-Auftrag 2.4; vorher: im Stand schwenkt sie gedämpft hinter die Figur)
   await warte(3500); const stand = await lage();
-  pruefe('Im Stand schwenkt die Kamera gedämpft hinter die Figur', Math.abs(diff(stand.kam, stand.figur)) < 0.15, `Abweichung ${f2(diff(stand.kam, stand.figur))} rad`);
-  // Wischen übersteuert kurz
+  pruefe('Im Stand bleibt die Kamera, wie sie ist (Mega-Auftrag 2.4)', Math.abs(diff(stand.kam, hinten.kam)) < 0.02, `Änderung ${f2(diff(stand.kam, hinten.kam))} rad in 3,5 s`);
+  // Wischen übersteuert; im Stand bleibt die Kamera danach, wohin sie gedreht wurde (2.4; vorher: schwenkt zurück)
   const vorWisch = await lage(); await z(seite, () => { window.__spiel.eingabe.zustand.blickX = 0.5; }); await warte(120); const nachWisch = await lage(); await warte(600); const kurzDanach = await lage(); await warte(3500); const spaeter = await lage();
-  pruefe('Wischen übersteuert die Kamera kurz, danach schwenkt sie zurück', Math.abs(diff(nachWisch.kam, vorWisch.kam)) > 0.2 && Math.abs(diff(kurzDanach.kam, nachWisch.kam)) < 0.02 && Math.abs(diff(spaeter.kam, spaeter.figur)) < 0.15, `gewischt ${f2(diff(nachWisch.kam, vorWisch.kam))} rad`);
+  pruefe('Wischen übersteuert die Kamera; im Stand bleibt sie danach, wohin sie gedreht wurde (2.4)', Math.abs(diff(nachWisch.kam, vorWisch.kam)) > 0.2 && Math.abs(diff(kurzDanach.kam, nachWisch.kam)) < 0.02 && Math.abs(diff(spaeter.kam, nachWisch.kam)) < 0.02, `gewischt ${f2(diff(nachWisch.kam, vorWisch.kam))} rad, danach ${f2(diff(spaeter.kam, nachWisch.kam))} rad`);
   // Stick schräg nach vorn: Die Kamera folgt gedämpft (begrenztes Tempo)
   await z(seite, () => { const s = window.__spiel; s.kam.zustand.gier = Math.PI / 2; s.setzeFigur(-200, 200, Math.PI / 2); });
   const tempo = await z(seite, async () => { const s = window.__spiel; let alt = s.kam.zustand.gier, max = 0, t0 = performance.now(), tAlt = t0; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); while (performance.now() - t0 < 2500) { await new Promise((r) => requestAnimationFrame(r)); const jetzt = performance.now(); const d = Math.abs(Math.atan2(Math.sin(s.kam.zustand.gier - alt), Math.cos(s.kam.zustand.gier - alt))); max = Math.max(max, d / Math.max(0.001, (jetzt - tAlt) / 1000)); alt = s.kam.zustand.gier; tAlt = jetzt; } window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); return { max, grenze: s.CONFIG.kamera.folgen.tempoMax }; });
@@ -190,7 +200,8 @@ try {
   // Zu Pferd
   await z(seite, () => { const s = window.__spiel; s.setzePferd(-148, 232.3, 1.44, true); s.kam.zustand.gier = 1.44 + 1.2; });
   await seite.keyboard.down('KeyD'); await warte(3000); const pfSeite = await lage(); await seite.keyboard.up('KeyD'); await warte(4000); const pfStand = await lage();
-  pruefe('Zu Pferd: Stick zur Seite dreht die Kamera nicht; im Stand schwenkt sie hinter das Pferd', Math.abs(diff(pfSeite.kam, 1.44 + 1.2)) < 0.02 && Math.abs(diff(pfStand.kam, pfStand.pferd)) < 0.15, `Abweichung im Stand ${f2(diff(pfStand.kam, pfStand.pferd))} rad`);
+  // (Mega-Auftrag 2.4; vorher: im Stand schwenkt sie hinter das Pferd)
+  pruefe('Zu Pferd: Stick zur Seite dreht die Kamera nicht; im Stand bleibt sie (2.4)', Math.abs(diff(pfSeite.kam, 1.44 + 1.2)) < 0.02 && Math.abs(diff(pfStand.kam, pfSeite.kam)) < 0.02, `Änderung im Stand ${f2(diff(pfStand.kam, pfSeite.kam))} rad`);
   await z(seite, () => { const s = window.__spiel; s.einstellungen.kameraFolgt = false; s.setzePferd(60, 60, 0, false); });
 
   // ----- Spielstand -----
@@ -199,7 +210,7 @@ try {
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="code"]');
   await seite.fill('#code-feld', VORVERSION); await seite.click('button[data-a="codeEinlesen"]');
   const alt = await z(seite, () => { const s = window.__spiel; return { laeuft: s.spiel.laeuft, x: s.f.pos.x, z: s.f.pos.z, inv: s.inventar.lies(), teile: s.figur.teile() }; });
-  pruefe('Neue Codes tragen die aktuelle Formatnummer; ein Code der Vorversion 0.3.0 (Format 3) lädt mit Aussehen und Ausrüstung', code === 'MAS5.' && alt.laeuft && Math.abs(alt.x + 33) < 0.01 && Math.abs(alt.z - 44) < 0.01 && alt.inv.ausruestung.includes('kettenhemd') && alt.inv.ausruestung.includes('helm') && alt.inv.kleidung.mantel === 'krapprot' && !alt.inv.kleidung.waffenrock && alt.teile.includes('helm'));
+  pruefe('Neue Codes tragen die aktuelle Formatnummer; ein Code der Vorversion 0.3.0 (Format 3) lädt mit Aussehen und Ausrüstung', code === 'MAX1.' && alt.laeuft && Math.abs(alt.x + 33) < 0.01 && Math.abs(alt.z - 44) < 0.01 && alt.inv.ausruestung.includes('kettenhemd') && alt.inv.ausruestung.includes('helm') && alt.inv.kleidung.mantel === 'krapprot' && !alt.inv.kleidung.waffenrock && alt.teile.includes('helm'));
   pruefe('Computer: keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();
 
@@ -217,12 +228,12 @@ try {
   let finger = 1;
   const tippe = async (sel) => { const p = await mitte(sel); finger++; await touch('touchStart', [STICK, [p[0], p[1], finger]]); await warte(50); await touch('touchMove', [STICK]); };
   await tippe('#k-sprint');
-  await seite.waitForFunction(() => window.__spiel.pferd.zustand.tempo > 11, null, { timeout: 20000 });
+  await seite.waitForFunction(() => window.__spiel.pferd.zustand.tempo > 11, null, { timeout: 100000 });
   const vor = await z(seite, () => ({ tempo: window.__spiel.pferd.zustand.tempo, finger: window.__spiel.eingabe.stickFinger }));
   await tippe('#k-pferd');
   const sprung = await z(seite, async () => { const s = window.__spiel; for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); return { zustand: s.reiten.zustand.zustand, tempoRolle: s.reiten.zustand.rolle ? s.reiten.zustand.rolle.tempo : 0, finger: s.eingabe.stickFinger }; });
   pruefe('Im vollen Galopp mit gehaltenem Stick: „Absteigen“ löst sofort das Abspringen aus (das Pferd bremst nicht vorher)', vor.tempo > 11 && vor.finger !== null && sprung.zustand === 'abspringen' && sprung.tempoRolle > 11 && sprung.finger !== null, `bei ${f2(sprung.tempoRolle)} m/s`);
-  const frei = await seite.waitForFunction(() => window.__spiel.reiten.zustand.zustand === 'frei', null, { timeout: 15000 }).then(() => true, () => false);
+  const frei = await seite.waitForFunction(() => window.__spiel.reiten.zustand.zustand === 'frei', null, { timeout: 75000 }).then(() => true, () => false);
   // Fackel und Sicht bei gehaltenem Stick
   await tippe('#k-fackel'); await tippe('#k-sicht');
   pruefe('Auch „Fackel“ und „Sicht“ reagieren bei gehaltenem Stick', frei && await z(seite, () => window.__spiel.fackel.zustand.an && window.__spiel.kam.zustand.modus === 'ego'));

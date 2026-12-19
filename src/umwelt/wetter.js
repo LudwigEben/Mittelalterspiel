@@ -43,6 +43,13 @@ export function erzeugeWetter(tageslauf, jahr, ereignis = () => {}) {
   }
   // Wetterlage zum Testen festhalten (null: wieder von selbst)
   function halteFest(art) { z.fest = art && W.lagen[art] ? art : null; if (z.fest) setze(z.fest); }
+  // Testhilfe (Etappe M1): Wetterlage sofort und ohne Übergang (Bewölkung, Regen, Nebel, Wind, Gewitter)
+  function setzeSofort(art) {
+    if (!W.lagen[art]) return;
+    halteFest(art);
+    for (const f of FELDER) z[f] = W.lagen[art][f];
+    aktualisiere(0, 0);
+  }
 
   function temperaturJetzt() {
     const j = jahr.werte, uhr = tageslauf.werte.uhr;
@@ -126,5 +133,5 @@ export function erzeugeWetter(tageslauf, jahr, ereignis = () => {}) {
   function setzeSaat(s) { rnd = zufallsgenerator(s); }
 
   z.temperatur = temperaturJetzt();
-  return { zustand: z, aktualisiere, setze, halteFest, lies, wende, setzeSaat };
+  return { zustand: z, aktualisiere, setze, halteFest, setzeSofort, lies, wende, setzeSaat };
 }

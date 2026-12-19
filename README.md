@@ -14,6 +14,67 @@ Figurenbaukasten vor Spielbeginn (Aussehen, Kleidung) mit drehbarer Vorschau, In
 Tageslauf mit Zeitraffer, dunkle Nacht mit Fackel; Qualitätsstufen; Speichern im Browser und als Text-Code;
 Diagnoseanzeige mit Baustand.
 
+## Experiment (dieser Branch)
+
+Der Branch `experiment` ist eine eigene Fassung neben dem Hauptspiel: ein offener Versuch, das Spiel so schön,
+glaubwürdig und spielbar wie möglich zu machen. Er wird nicht nach `main` zusammengeführt. Regeln, Neuerungen und
+Abweichungen von der [CLAUDE.md](CLAUDE.md) stehen in [EXPERIMENT.md](EXPERIMENT.md), der Stand der Etappen in
+[experiment/PLAN.md](experiment/PLAN.md), die Nachweise aller fremden Dateien in [CREDITS.md](CREDITS.md).
+
+- Adresse: <https://ludwigeben.github.io/Mittelalterspiel/experiment/> (das Hauptspiel bleibt unter der Adresse ohne
+  `experiment/`). Beide werden bei jedem Push auf `main` oder `experiment` gemeinsam veröffentlicht.
+- Eigener Speicher im Browser: Experiment und Hauptspiel überschreiben sich keine Spielstände. Codes des Experiments
+  beginnen mit `MAX`; ein Code des Hauptspiels (`MAS`) lässt sich im Experiment einlesen, umgekehrt nicht.
+- Anders als im Hauptspiel gibt es fremde Dateien (Aufnahmen, Texturen, Modelle, Schriften, eine Melodie), alle mit
+  freier Lizenz, im Repository abgelegt und im Spiel unter Menü → „Über das Spiel“ genannt. Zur Laufzeit wird nichts
+  von fremden Servern geladen.
+
+### Was neu ist
+
+| Bereich | Inhalt |
+| --- | --- |
+| Klang | echte Aufnahmen für Umgebung, Schritte, Pferd, Dorf und Tiere, räumlich und nach Wetter und Tageszeit; Glocke; abends ein Choral aus der Kapelle |
+| Gelände und Licht | Boden mit Fototexturen, Wege mit Fahrspuren, Nässe, Pfützen, Schnee; Tonwertabstimmung, weiche Schatten, Dunst |
+| Wald und Wiese | sieben heimische Baumarten mit Rinde und Laub, Jahreszeiten, Büsche, Farn, Blumen, Pilze |
+| Wasser | Wellen, Himmelsspiegelung, Fließen, Eis; Schilf, Seerosen, Fischringe, Libellen |
+| Dorf | Lehmputz, Strohdächer, Rauchlöcher, Kapelle, Schmiede, Gärten, Äcker im Jahreslauf, eingerichtete Häuser, Lichtschein bei Nacht |
+| Tiere | Hoftiere mit Tagesrhythmus, Hofhund, Rotwild, Hasen, Fuchs, Enten, Vögel; Fährten; streicheln und füttern |
+| Figuren | Spielfigur in Kettenhemd, weißem Waffenrock und Mantel mit schwarzem Kreuz, mit Gesicht, Fingerhänden, Atmen und Blinzeln; Mantel und Rocksaum bewegen sich als Stoff in Wind, Lauf und Ritt; Pferd und Dorfbewohner mit glatter Gestalt; Kinder am Dorfplatz |
+| Aufträge und Ruf | Gespräche mit Antwortauswahl, sieben Aufträge, Journal, Ruf im Dorf, Pfennige, Handel, Essen |
+| Tätigkeiten | Lagerfeuer anlegen, Pferd rufen und anbinden, Angeln, Mühlespiel, Glocke läuten |
+| Kodex | 60 kurze Einträge, die sich durch Entdecken freischalten, jeder mit Quellenstatus |
+| Himmel und Wetter | Talnebel, Regenbogen, Mondhof, Herbstlaub, Glühwürmchen, Atemwolken, Böen |
+| Oberfläche | Pergament-Anmutung, zwei freie Schriften, Symbole auf den Tasten, Fotomodus |
+
+Zusätzliche Bedienung: Journal (Menü oder Taste J), Kodex (Menü oder Taste K), Pfiff nach dem Pferd (Taste „Pfiff“
+oben rechts oder P), Antworten im Gespräch (antippen oder Tasten 1 bis 4). Alles Weitere erscheint als Taste am Ziel.
+
+### Grafikstufen
+
+„Automatisch“ wählt die Stufe nach der Bildrate (auf dem iPad beginnt sie mit „Niedrig“ und merkt sich die
+erreichte Stufe für den nächsten Start). Von Hand: **Einfach** (ohne Texturen und Schatten, für schwache
+Geräte), **Niedrig**, **Mittel**, **Hoch**. Ruckelt das Spiel, in den Einstellungen „Einfach (schwache Geräte)“ wählen.
+Die Bildrate auf dem iPad ist nicht gemessen; sie lässt sich nur dort prüfen (Menü → Diagnoseanzeige).
+
+### Prüfen auf dem iPad
+
+1. Die Adresse des Experiments in **Safari** öffnen, **Teilen** → **Zum Home-Bildschirm** (eigenes Symbol neben dem
+   Hauptspiel). Vom Home-Bildschirm starten, einmal ins Bild tippen (danach läuft der Ton).
+2. „Neues Spiel“, Figur zusammenstellen, starten. Menü → **Diagnoseanzeige**: Bildrate und Grafikstufe ablesen.
+3. Startplatz: Boden, Licht und Schatten ansehen; das Pferd steht rechts vorn (aufsitzen, reiten, absteigen,
+   weggehen und pfeifen).
+4. Weg nach Norden: Wald, Unterwuchs, am Waldrand Rotwild (schleichend kommt man näher heran).
+5. Weg nach Südwesten: Teich mit Schilf und Enten. Am Ende des Teichwegs liegt eine Angel: aufheben, am Ufer angeln.
+6. Dorf im Süden (dem Weg folgen oder Einstellungen → „Zum Dorf“): den Schmied ansprechen und den Auftrag „Holz für
+   die Esse“ annehmen; Journal und Kodex öffnen; mit Berthold am Feuer Mühle spielen; am Portal der Kapelle die
+   Glocke läuten; die Weide am Nordwestrand des Dorfs besuchen.
+7. Zeit und Wetter: Menü → „Rasten und warten“ bis zum Abend (Abendrot; um 18 Uhr Glocke und Gesang an der
+   Kapelle) und bis zur Nacht (Sterne, Lichtschein der Häuser). Einstellungen → „Wetter (zum Testen)“ und „Zur
+   nächsten Jahreszeit“ zeigen Regen, Nebel, Schnee, Herbst und Winter.
+8. Lagerfeuer: ein Holzscheit aufheben, im Inventar „Feuer anlegen“.
+9. Ton: Lautstärke sowie die Regler „Umgebung“ und „Musik“ in den Einstellungen.
+10. Fehler: Diagnoseanzeige → „Fehlerbericht kopieren“ und den Text weitergeben.
+
 ## Spielen
 
 Nach der Veröffentlichung: <https://ludwigeben.github.io/Mittelalterspiel/>
@@ -72,7 +133,9 @@ Häuser zum Betreten, Gegenstände zum Aufheben, Sitze, Türen, Truhen, Fensterl
 Brunnen, Feuerstellen und Dorfbewohner zum Ansprechen. Aufgehobene Gegenstände stehen im Inventar und
 lassen sich dort wieder ablegen.
 
-„Neues Spiel“ öffnet den Figurenbaukasten (Aussehen und Kleidung, Vorschau mit dem Finger drehbar).
+„Neues Spiel“ öffnet den Figurenbaukasten (Aussehen mit sechs Feinreglern für das Gesicht und Kleidung, Vorschau mit
+dem Finger drehbar). Ohne eigene Wahl beginnt die Figur in der Standardausstattung: Kettenhemd, weißer Waffenrock
+und weißer Mantel mit schwarzem Kreuz, Schwert.
 Im Menü steht „Inventar und Ausrüstung“: Kleidung, Rüstung und Waffen mit Gewicht; in dieser Stufe frei wählbar.
 Das Gewicht wirkt vorerst nur beim Schwimmen der Figur zu Fuß.
 
@@ -97,11 +160,13 @@ Eine Jahreszeit dauert vorläufig 8 Spielstunden (32 Minuten bei Standardtempo).
 npm install
 npm run dev      # Entwicklungsserver
 npm run build    # statische Seite nach dist/
-npm test         # Browsertest (Headless-Chromium über Playwright, vorher bauen)
+npm test         # alle Browsertests (Headless-Chromium über Playwright; baut vorher selbst)
 ```
 
-Technik: Vite, three.js, cannon-es. Keine externen Bild-, Modell- oder Tondateien;
-alles entsteht aus Geometrie, Shadern und Web-Audio.
+Technik: Vite, three.js, cannon-es. Im Hauptspiel gibt es keine externen Bild-, Modell- oder Tondateien;
+im Experiment liegen sie unter `public/medien/` und sind in `quellen/nachweise/` nachgewiesen (`npm run nachweise`
+schreibt daraus `CREDITS.md`). Neue Funktionen des Experiments sind Erweiterungen unter `src/erweiterungen/`,
+ihre Stellschrauben stehen unter `src/config/`; Bildschirmaufnahmen erzeugt `werkzeuge/aufnahmen.mjs`.
 
 | Ordner | Inhalt |
 | --- | --- |

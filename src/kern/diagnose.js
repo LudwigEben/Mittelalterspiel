@@ -1,6 +1,18 @@
 // Diagnoseanzeige: Bildrate, Qualitätsstufe, Speicherstand, Fehlermeldungen.
 // Der Fehlerbericht lässt sich in die Zwischenablage kopieren.
-import { VERSION, STUFE, BAUSTAND } from '../config.js';
+import { VERSION, STUFE, BAUSTAND, FASSUNG } from '../config.js';
+
+// Startzeiten (Etappe M2): Sekunden seit dem Aufruf der Seite bis Programmstart, Ende jedes Aufbauabschnitts und Startknöpfe
+function startText(z) {
+  if (!z) return null;
+  const s = (t) => t.toFixed(1).replace('.', ',');
+  const teile = [`Programm ${s(z.modul)}`];
+  let vor = z.modul;
+  for (const [name, t] of z.abschnitte) { if (name !== 'erstes Bild') { teile.push(`${name} +${s(t - vor)}`); vor = t; } }
+  if (z.erstesBild) teile.push(`erstes Bild bei ${s(z.erstesBild)}`);
+  if (z.bereit) teile.push(`bereit bei ${s(z.bereit)}`);
+  return `Start (s): ${teile.join(' · ')}`;
+}
 
 export function erzeugeDiagnose(el, quelle) {
   const fehler = [];
@@ -32,10 +44,11 @@ export function erzeugeDiagnose(el, quelle) {
     const sp = d.speicher;
     const alter = sp.letzter ? `${sp.art}, vor ${Math.round((Date.now() - sp.letzter) / 1000)} s, ${(sp.groesse / 1024).toFixed(1)} kB` : 'noch nicht gespeichert';
     return [
-      `Mittelalterspiel ${VERSION} · Stufe ${STUFE} · Stand ${BAUSTAND}`,
+      `Mittelalterspiel (${FASSUNG}) ${VERSION} · Stufe ${STUFE} · Stand ${BAUSTAND}`,
       `Bildrate: ${d.fps.toFixed(0)} B/s · Bild ${d.frameMs.toFixed(1)} ms · Ziel ${d.ziel}`,
       `Qualität: ${d.stufe} (${d.modus === 'auto' ? 'automatisch' : 'fest'})`,
-      `Zeichenaufrufe: ${d.aufrufe} · Dreiecke: ${(d.dreiecke / 1000).toFixed(0)} Tsd.`,
+      `Zeichenaufrufe: ${d.aufrufe} · Dreiecke: ${(d.dreiecke / 1000).toFixed(0)} Tsd.${d.speicherGpu ? ` · Texturen ${d.speicherGpu.textures} · Geometrien ${d.speicherGpu.geometries}` : ''}`,
+      d.medien ? `Medien: ${d.medien.geladen} geladen, ${d.medien.offen} offen${d.medien.fehler.length ? `, Fehler: ${d.medien.fehler.join(', ')}` : ''} · Texturen ${d.medien.texturenAn ? `bis ${d.medien.kante} px` : 'aus'}` : null,
       `Position: ${d.pos.x.toFixed(1)} / ${d.pos.y.toFixed(1)} / ${d.pos.z.toFixed(1)} · ${d.untergrund}`,
       `Tempo: ${d.tempo.toFixed(1)} m/s · ${d.gang} · Ausdauer ${d.ausdauer.toFixed(0)} · ${d.schwimmt ? 'im Wasser' : d.amBoden ? 'am Boden' : 'in der Luft'}`,
       `Traglast: ${d.lastKg.toFixed(1)} kg · Fackel ${d.fackel ? 'an' : 'aus'} · Spielstunde ${d.stundenDauer} min`,
@@ -57,9 +70,10 @@ export function erzeugeDiagnose(el, quelle) {
       `Gerät: ${navigator.userAgent}`,
       `Bildschirm: ${innerWidth}×${innerHeight} · Pixelverhältnis ${devicePixelRatio}`,
       `Grafik: ${quelle().grafik}`,
+      startText(quelle().startZeit),
       '--- Meldungen ---',
       ...(fehler.length ? fehler : ['keine']),
-    ].join('\n');
+    ].filter((x) => x !== null).join('\n');
   }
 
   async function kopiere() {

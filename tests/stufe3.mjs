@@ -151,13 +151,14 @@ try {
     s.wendeStandAn(s.speicher.importiere(code));
     return { code: code.slice(0, 5), vor, dazwischen, nach: { m: { ...s.merkmale }, inv: s.inventar.lies(), kg: s.f.lastKg, groesse: s.figur.masse.groesse, teile: s.figur.teile() } };
   });
-  pruefe('Spielstand behält Aussehen, Kleidung und Ausrüstung', ss.code === 'MAS5.' && Math.abs(ss.dazwischen - 1.78) < 0.001 && JSON.stringify(ss.vor.m) === JSON.stringify(ss.nach.m) && JSON.stringify(ss.vor.inv) === JSON.stringify(ss.nach.inv) && Math.abs(ss.nach.groesse - 1.66) < 0.001 && ss.nach.teile.includes('schild') && ss.nach.teile.includes('kapuze') && Math.abs(ss.vor.kg - ss.nach.kg) < 0.001, `${ss.nach.kg.toFixed(1)} kg`);
+  pruefe('Spielstand behält Aussehen, Kleidung und Ausrüstung', ss.code === 'MAX1.' && Math.abs(ss.dazwischen - 1.78) < 0.001 && JSON.stringify(ss.vor.m) === JSON.stringify(ss.nach.m) && JSON.stringify(ss.vor.inv) === JSON.stringify(ss.nach.inv) && Math.abs(ss.nach.groesse - 1.66) < 0.001 && ss.nach.teile.includes('schild') && ss.nach.teile.includes('kapuze') && Math.abs(ss.vor.kg - ss.nach.kg) < 0.001, `${ss.nach.kg.toFixed(1)} kg`);
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="code"]');
   await seite.fill('#code-feld', VORVERSION); await seite.click('button[data-a="codeEinlesen"]');
   const alt = await z(seite, () => { const s = window.__spiel; return { laeuft: s.spiel.laeuft, x: s.f.pos.x, groesse: s.figur.masse.groesse, m: s.merkmale, inv: s.inventar.lies(), kg: s.f.lastKg }; });
   pruefe('Fortsetzungscode der Vorversion (Format 2) lädt mit der Standardfigur des Knappen', alt.laeuft && Math.abs(alt.x + 33) < 0.01 && Math.abs(alt.groesse - 1.78) < 0.001 && alt.m.haarfarbe === 'braun' && alt.inv.ausruestung.join() === 'uebungsschwert' && alt.inv.kleidung.kotte === 'waidblau' && !alt.inv.kleidung.mantel);
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="einstellungen"]');
-  pruefe('Der vorläufige Gewichtsumschalter ist durch das Inventar ersetzt', await z(seite, () => !document.querySelector('#e-ausruestung') && !!document.querySelector('#e-wetter')));
+  // (Etappe M1: Die Wetterwahl zum Testen steht jetzt in „Zeit, Wetter und Ruf“)
+  pruefe('Der vorläufige Gewichtsumschalter ist durch das Inventar ersetzt', await z(seite, () => !document.querySelector('#e-ausruestung') && !!document.querySelector('#e-hinweise')));
   pruefe('Computer: keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();
 

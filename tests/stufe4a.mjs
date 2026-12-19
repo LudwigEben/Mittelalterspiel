@@ -84,7 +84,8 @@ try {
     return aus;
   });
   pruefe('Das Dorf hat 8 bis 12 Gebäude auf flachem, trockenem Grund und ist als erfunden vermerkt', dorf.zahl >= 8 && dorf.zahl <= 12 && dorf.steil < 0.06 && dorf.wasser === 0 && dorf.status === 'erfunden', `${dorf.zahl} Gebäude, größtes Gefälle ${f2(dorf.steil)}, Abstand vom Start ${dorf.abstand.toFixed(0)} m`);
-  pruefe('Wohnhäuser, Steinhaus mit Treppe, Holzhaus mit Leiter, Kapelle, Schmiede, Scheune; drei Häuser sind begehbar', ['haus', 'kapelle', 'schmiede', 'scheune'].every((a) => dorf.arten.includes(a)) && dorf.stein && dorf.leiter && dorf.begehbar.length >= 3, dorf.begehbar.join(', '));
+  // (Etappe M6: Die Kapelle ist zur Kirche ausgebaut, alle Gebäude sind begehbar)
+  pruefe('Wohnhäuser, Steinhaus mit Treppe, Holzhaus mit Leiter, Kirche, Schmiede, Scheune; alle Gebäude sind begehbar', ['haus', 'kirche', 'schmiede', 'scheune'].every((a) => dorf.arten.includes(a)) && dorf.stein && dorf.leiter && dorf.begehbar.length === dorf.zahl, dorf.begehbar.join(', '));
   pruefe('Außen: Brunnen, Feuerstellen, Holzstöße, Bänke, Zäune, Weg', ['brunnen', 'feuer', 'holzstoss', 'bank', 'zaun'].every((a) => dorf.aussen.includes(a)) && dorf.feuer >= 5 && dorf.weg === 'weg', `${dorf.feuer} Feuer`);
   pruefe('Testhilfe „Zum Dorf“ setzt die Figur an den Dorfrand', dorf.dort);
   await warte(600); await seite.screenshot({ path: `${AUFNAHMEN}/80-dorf.png` });
@@ -142,14 +143,14 @@ try {
     return aus;
   });
   pruefe('Am Tisch erscheint „Brot aufheben“; die Figur beugt sich vor, greift zu und richtet sich auf', heben.text === 'Brot aufheben' && heben.phasen === 'hin>drehen>runter>hoch' && heben.neigung > 0.2 && heben.hand < 0.25, `${heben.phasen}, Rumpfneigung ${f2(heben.neigung)} rad, Hand bis ${f2(heben.hand)} m am Brot`);
-  pruefe('Das Brot liegt im Inventar und nicht mehr auf dem Tisch; sein Gewicht hat keine Wirkung', heben.inv.brot === 1 && heben.weg && Math.abs(heben.kg - 0.5) < 0.001 && heben.frei, `mitgeführt ${heben.kg} kg, Traglast für das Schwimmen ${f2(heben.last)} kg`);
+  pruefe('Das Brot liegt im Inventar und nicht mehr auf dem Tisch; sein Gewicht hat keine Wirkung', heben.inv.brot === 1 && heben.weg && Math.abs(heben.kg - 0.75) < 0.001 && heben.frei, `mitgeführt ${heben.kg} kg, Traglast für das Schwimmen ${f2(heben.last)} kg`);
   await z(seite, () => window.T.stell('wohnhaus1', 2.1, 1.3, 0));
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="inventar"]');
   const menue = await z(seite, () => ({ text: document.querySelector('#i-sachen').textContent, knopf: !!document.querySelector('button[data-a="ablegen"][data-w="brot"]') }));
   await seite.click('button[data-a="ablegen"][data-w="brot"]');
   const abgelegt = await z(seite, () => { const s = window.__spiel; const a = s.dorf.sachen.find((q) => !q.fest); return { inv: { ...s.inventar.zustand.sachen }, da: !!a, abstand: a ? Math.hypot(a.x - s.f.pos.x, a.z - s.f.pos.z) : 9, text: document.querySelector('#i-sachen').textContent }; });
   await seite.keyboard.press('KeyM');
-  pruefe('Das Inventarmenü zeigt das Brot mit Gewicht; „Ablegen“ legt es vor die Figur', menue.text.includes('Brot') && menue.text.includes('0,5 kg') && menue.knopf && !abgelegt.inv.brot && abgelegt.da && abgelegt.abstand < 0.8 && abgelegt.text.includes('Nichts aufgehoben'), `Abstand ${f2(abgelegt.abstand)} m`);
+  pruefe('Das Inventarmenü zeigt das Brot mit Gewicht; „Ablegen“ legt es vor die Figur', menue.text.includes('Brot') && menue.text.includes('0,5 kg') && menue.knopf && !abgelegt.inv.brot && abgelegt.da && abgelegt.abstand < 0.8 && !abgelegt.text.includes('Brot') && abgelegt.text.includes('Becher'), `Abstand ${f2(abgelegt.abstand)} m`);
 
   // ----- Sitzen am Tisch -----
   const sitz = await z(seite, () => {
@@ -294,6 +295,8 @@ try {
       s.simuliere(1 / 60);
       if (p === 'steigen') { const h = new (s.figur.hand.position.constructor)(); s.figur.hand.getWorldPosition(h); const l = s.dorf.lokal(g, h.x, h.z); hand += Math.abs(l.z + 1.95); n++; }
     }
+    // (Mega-Auftrag 4.1: Höhe des Obergeschosses aus den Daten, seit R3 2,55 statt 2,4 m)
+    aus.soll = g.ober.hoehe;
     aus.phasen = phasen.join('>'); aus.sek = t; aus.oben = s.f.pos.y - g.y0; aus.handSeite = hand / Math.max(1, n); aus.frei = T.frei(); aus.l = T.lokal('leiterhaus');
     aus.text2 = T.text();
     // oben umhergehen, dann hinab; auf halber Höhe umkehren und wieder hinab
@@ -309,20 +312,22 @@ try {
     T.gehIn('leiterhaus', 0.35, -1.9, 2, 0.25); T.lauf(12); aus.unten = s.f.pos.y - g.y0; aus.untenFrei = T.frei() && !s.interaktion.aktiv; aus.lu = T.lokal('leiterhaus');
     return aus;
   });
-  pruefe('Leiter: „Hinaufsteigen“ führt Sprosse für Sprosse auf den Boden des Obergeschosses, die Hände an den Holmen', leiter.text === 'Hinaufsteigen' && leiter.phasen === 'hin>drehen>auf>steigen>oben' && Math.abs(leiter.oben - 2.4) < 0.02 && leiter.handSeite < 0.4 && leiter.frei && Math.abs(leiter.obenWeit - 2.4) < 0.02, `${leiter.phasen}, ${f2(leiter.sek)} s, oben ${f2(leiter.oben)} m`);
-  pruefe('Leiter: „Hinabsteigen“, unterwegs „Umkehren“; am Ende steht die Figur unten frei', leiter.text3 === 'Hinabsteigen' && leiter.um && leiter.knopf === 'Umkehren' && Math.abs(leiter.nachUmkehr - 2.4) < 0.02 && leiter.unten < 0.1 && leiter.untenFrei, `nach dem Umkehren wieder auf ${f2(leiter.nachUmkehr)} m, zuletzt unten auf ${f2(leiter.unten)} m`);
+  pruefe('Leiter: „Hinaufsteigen“ führt Sprosse für Sprosse auf den Boden des Obergeschosses, die Hände an den Holmen', leiter.text === 'Hinaufsteigen' && leiter.phasen === 'hin>drehen>auf>steigen>oben' && Math.abs(leiter.oben - leiter.soll) < 0.02 && leiter.handSeite < 0.4 && leiter.frei && Math.abs(leiter.obenWeit - leiter.soll) < 0.02, `${leiter.phasen}, ${f2(leiter.sek)} s, oben ${f2(leiter.oben)} m`);
+  pruefe('Leiter: „Hinabsteigen“, unterwegs „Umkehren“; am Ende steht die Figur unten frei', leiter.text3 === 'Hinabsteigen' && leiter.um && leiter.knopf === 'Umkehren' && Math.abs(leiter.nachUmkehr - leiter.soll) < 0.02 && leiter.unten < 0.1 && leiter.untenFrei, `nach dem Umkehren wieder auf ${f2(leiter.nachUmkehr)} m, zuletzt unten auf ${f2(leiter.unten)} m`);
 
   // ----- Brunnen -----
+  // (Etappe M5: Kurbel statt Ziehen Hand über Hand; der Eimer kommt auf den Rand, getrunken wird daraus bzw. mit dem Becher.
+  // Mega-Auftrag 6.1: neue Abschnitte ab, auf statt kurbeln, ziehen; angepasst)
   const brunnen = await z(seite, () => {
-    const s = window.__spiel, T = window.T, aus = {}, b = s.dorf.brunnen;
-    s.setzeFigur(b.x, b.z + 1.6, Math.PI); s.kam.zustand.gier = Math.PI; s.simuliere(0.2); T.warteAuf('brunnen');
+    const s = window.__spiel, T = window.T, aus = {}, b = s.dorf.brunnen, a = s.dorf.ziele.find((q) => q.art === 'brunnen');
+    s.setzeFigur(a.ax, a.az, a.gier); s.kam.zustand.gier = a.gier; s.simuliere(0.2); T.warteAuf('brunnen');
     aus.text = T.text(); aus.kandidat = T.kandidat();
     s.aktion('aktion'); let tief = 9, hoch = 0; const phasen = []; let t = 0;
-    for (; t < 10 && s.interaktion.aktiv; t += 1 / 60) { const p = s.interaktion.zustand.phase; if (phasen[phasen.length - 1] !== p) phasen.push(p); s.simuliere(1 / 60); tief = Math.min(tief, b.eimer.position.y - b.ruhe); hoch = Math.max(hoch, b.eimer.position.y - b.ruhe); }
-    aus.phasen = phasen.join('>'); aus.sek = t; aus.tief = tief; aus.hoch = hoch; aus.ruhe = Math.abs(b.eimer.position.y - b.ruhe); aus.ton = [s.dorfton.zaehler.brunnen, s.dorfton.zaehler.platsch];
+    for (; t < 30 && s.interaktion.aktiv; t += 1 / 60) { const p = s.interaktion.zustand.phase; if (phasen[phasen.length - 1] !== p) phasen.push(p); s.simuliere(1 / 60); tief = Math.min(tief, b.eimer.position.y - b.ruhe); hoch = Math.max(hoch, b.eimer.position.y - b.ruhe); }
+    aus.phasen = phasen.join('>'); aus.sek = t; aus.tief = tief; aus.hoch = hoch; aus.ruhe = Math.hypot(b.eimer.position.x - b.x, b.eimer.position.y - b.ruhe, b.eimer.position.z - b.z); aus.ton = [s.dorfton.zaehler.brunnen, s.dorfton.zaehler.platsch];
     return aus;
   });
-  pruefe('Brunnen: „Wasser schöpfen“ – Eimer hinab und herauf, dann trinken (nur Bewegung und Geräusch)', brunnen.text === 'Wasser schöpfen' && brunnen.phasen.includes('ziehen>trinken') && brunnen.tief < -0.5 && brunnen.hoch > 0.2 && brunnen.ruhe < 0.001 && brunnen.ton[0] >= 1 && brunnen.ton[1] >= 1, `${brunnen.text} (${brunnen.kandidat}): ${brunnen.phasen}, ${f2(brunnen.sek)} s`);
+  pruefe('Brunnen: „Wasser schöpfen“ – Eimer mit der Kurbel hinab und herauf, auf den Rand, trinken, zurück', brunnen.text === 'Wasser schöpfen' && brunnen.phasen.includes('ab>auf>greifen') && brunnen.phasen.includes('trinken>zurueck') && brunnen.tief < -0.5 && brunnen.hoch > 0.1 && brunnen.ruhe < 0.001 && brunnen.ton[0] >= 1 && brunnen.ton[1] >= 1, `${brunnen.text} (${brunnen.kandidat}): ${brunnen.phasen}, ${f2(brunnen.sek)} s`);
 
   // ----- Sitzen am Feuer im Freien -----
   const amFeuer = await z(seite, () => {
@@ -375,6 +380,8 @@ try {
     // Qualitätsstufe niedrig: weniger Bewohner; fern vom Dorf ruhen Bewohner und Innenräume
     s.qualitaet.setzeModus('niedrig'); s.simuliere(0.2); aus.niedrig = s.bewohner.liste.filter((b) => b.sichtbar).length;
     s.qualitaet.setzeModus('mittel'); s.simuliere(0.2); aus.mittel = s.bewohner.liste.filter((b) => b.sichtbar).length;
+    // (Etappe M6: Bei geschlossener Tür ist ein Innenraum nur aus nächster Nähe zu sehen: deshalb ans Holzhaus)
+    { const lh = T.haus('leiterhaus'), lp = T.w('leiterhaus', 0, lh.t / 2 + 1.2); s.setzeFigur(lp.x, lp.z, 0); s.simuliere(0.3); }
     aus.innenNah = T.haus('leiterhaus').innenGruppe.visible;
     s.setzeFigur(150, 150, 0); s.simuliere(0.3); aus.fern = s.bewohner.liste.filter((b) => b.sichtbar).length; aus.innenFern = T.haus('leiterhaus').innenGruppe.visible;
     s.aktion('zumDorf'); s.simuliere(0.3);
@@ -385,7 +392,8 @@ try {
   pruefe('Annäherung: Der Bewohner wendet den Kopf und tritt zur Seite', leute.kopf > 0.2 && leute.weicht > 0.2 && leute.abstand > 0.75, `Kopf ${f2(leute.kopf)} rad, weicht ${f2(leute.weicht)} m, Abstand danach ${f2(leute.abstand)} m`);
   pruefe('„Ansprechen“: Der Bewohner wendet sich der Figur zu und sagt einen kurzen Satz in einer Sprechblase', leute.text === 'Ansprechen' && leute.kandidat === 'schmied' && leute.echt && leute.zugewandt > 0.9 && blase.sichtbar && blase.text === leute.satz && blase.imBild, `„${leute.satz}“`);
   pruefe('Einem angesprochenen Bewohner lässt sich ein Gegenstand reichen', reichen.zahl >= 1 && /^(Apfel|Brot|Krug|Holzscheit) reichen$/.test(reichen.text) && reichen.danach === reichen.zahl - 1 && reichen.dank, reichen.text);
-  pruefe('Leistung: auf niedriger Stufe 6 statt 8 Bewohner; fern vom Dorf ruhen Bewohner und Innenräume', reichen.niedrig === 6 && reichen.mittel === 8 && reichen.innenNah && reichen.fern === 0 && !reichen.innenFern, `niedrig ${reichen.niedrig}, mittel ${reichen.mittel}, fern ${reichen.fern}`);
+  // (Mega-Auftrag N3: Der Pfarrer kommt hinzu und ist auf jeder Stufe zu sehen, er vergibt Aufträge: 6 + 1 bzw. 8 + 1)
+  pruefe('Leistung: auf niedriger Stufe 6 statt 8 Bewohner (dazu der Pfarrer); fern vom Dorf ruhen Bewohner und Innenräume', reichen.niedrig === 7 && reichen.mittel === 9 && reichen.innenNah && reichen.fern === 0 && !reichen.innenFern, `niedrig ${reichen.niedrig}, mittel ${reichen.mittel}, fern ${reichen.fern}`);
   await warte(500);
   const last = await z(seite, () => { const i = window.__spiel.renderer.info.render; return { aufrufe: i.calls, dreiecke: i.triangles }; });
   console.log(`        Zeichenaufrufe im Dorf: ${last.aufrufe}, Dreiecke: ${last.dreiecke}`);
@@ -424,8 +432,8 @@ try {
     aus.alt = { x: s.f.pos.x, z: s.f.pos.z, boden: Math.abs(s.f.pos.y - s.gelaende.hoehe(s.f.pos.x, s.f.pos.z)) < 0.06, offen: Object.keys(s.dorf.lies().offen).length, sachen: Object.keys(s.inventar.zustand.sachen).length, teile: s.figur.teile().includes('waffenrock'), gambeson: s.inventar.lies().ausruestung.includes('gambeson') };
     return aus;
   }, VORVERSION4);
-  pruefe('Spielstand im Format 5: Standort im Obergeschoss, mitgeführte Gegenstände, geöffnete Türen, aufgehobene und abgelegte Dinge', stand.format === 'MAS5.' && stand.vorOffen >= 2 && stand.vorGenommen >= 2 && stand.vorAbgelegt === 1 && stand.neu.offen === 0 && stand.neu.genommen === 0 && stand.neu.sachen === 0 && stand.pos && Math.abs(stand.hoch - 2.6) < 0.02 && stand.inv && stand.dorf && stand.tuer.aus && stand.brotWeg && stand.brotDa, `${stand.vorOffen} offen, ${stand.vorGenommen} aufgehoben, ${stand.vorAbgelegt} abgelegt; Höhe ${f2(stand.hoch)} m`);
-  pruefe('Ein Code der Vorversion 0.3.1 (Format 4) lädt: Standort, Aussehen und Ausrüstung bleiben, das Dorf ist im Grundzustand', Math.abs(stand.alt.x + 26) < 0.01 && Math.abs(stand.alt.z - 88) < 0.01 && stand.alt.boden && stand.alt.offen === 0 && stand.alt.sachen === 0 && stand.alt.teile && stand.alt.gambeson);
+  pruefe('Spielstand im Format 5: Standort im Obergeschoss, mitgeführte Gegenstände, geöffnete Türen, aufgehobene und abgelegte Dinge', stand.format === 'MAX1.' && stand.vorOffen >= 2 && stand.vorGenommen >= 2 && stand.vorAbgelegt === 1 && stand.neu.offen === 0 && stand.neu.genommen === 0 && stand.neu.sachen === 1 && stand.pos && Math.abs(stand.hoch - 2.6) < 0.02 && stand.inv && stand.dorf && stand.tuer.aus && stand.brotWeg && stand.brotDa, `${stand.vorOffen} offen, ${stand.vorGenommen} aufgehoben, ${stand.vorAbgelegt} abgelegt; Höhe ${f2(stand.hoch)} m`);
+  pruefe('Ein Code der Vorversion 0.3.1 (Format 4) lädt: Standort, Aussehen und Ausrüstung bleiben, das Dorf ist im Grundzustand', Math.abs(stand.alt.x + 26) < 0.01 && Math.abs(stand.alt.z - 88) < 0.01 && stand.alt.boden && stand.alt.offen === 0 && stand.alt.sachen === 1 && stand.alt.teile && stand.alt.gambeson);
   pruefe('Computer: keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();
 
@@ -436,9 +444,10 @@ try {
   const touch = (type, punkte) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: punkte.map(([x, y, id]) => ({ x, y, id })) });
   await seite.tap('#s-neu'); await seite.tap('#b-start');
   await z(seite, HILFEN);
-  await seite.tap('#k-menue'); await seite.tap('button[data-s="einstellungen"]'); await seite.tap('button[data-a="zumDorf"]');
+  // (Etappe M1: „Zum Dorf“ steht in der Testhilfe „Zeit, Wetter und Ruf“)
+  await seite.tap('#k-menue'); await seite.tap('button[data-s="zeitwetter"]'); await seite.tap('button[data-a="zumDorf"]');
   const dort = await z(seite, () => { const s = window.__spiel; return { nah: Math.hypot(s.f.pos.x - s.dorf.ankunft.x, s.f.pos.z - s.dorf.ankunft.z) < 0.5, laeuft: s.spiel.laeuft && !s.spiel.pausiert, menue: s.ui.menueOffen }; });
-  pruefe('Einstellungen: „Zum Dorf“ versetzt die Figur und schließt das Menü', dort.nah && dort.laeuft && !dort.menue);
+  pruefe('Testhilfe: „Zum Dorf“ versetzt die Figur und schließt das Menü', dort.nah && dort.laeuft && !dort.menue);
   await z(seite, () => { const s = window.__spiel, q = s.dorf.sachen.find((x) => x.id === 's-scheit2'); s.setzeFigur(q.x, q.z + 0.8, Math.PI); s.kam.zustand.gier = Math.PI; });
   await warte(300);
   const mitte = (sel) => z(seite, (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
@@ -447,7 +456,7 @@ try {
   // Ein Finger ruht auf dem Stick (ohne Auslenkung), ein zweiter tippt auf das Bedienelement
   await touch('touchStart', [[st[0], st[1], 1]]);
   await touch('touchStart', [[st[0], st[1], 1], [ak[0], ak[1], 2]]); await warte(60); await touch('touchMove', [[st[0], st[1], 1]]);
-  await seite.waitForFunction(() => !window.__spiel.interaktion.aktiv && window.__spiel.inventar.zustand.sachen.holzscheit === 1, null, { timeout: 8000 }).catch(() => {});
+  await seite.waitForFunction(() => !window.__spiel.interaktion.aktiv && window.__spiel.inventar.zustand.sachen.holzscheit === 1, null, { timeout: 40000 }).catch(() => {});
   const tab = await z(seite, () => { const s = window.__spiel; return { inv: { ...s.inventar.zustand.sachen }, finger: s.eingabe.stickFinger }; });
   await touch('touchEnd', []);
   pruefe('Tablet: Das Bedienelement „Holzscheit aufheben“ reagiert, während ein Finger den Stick hält', knopf.sichtbar && knopf.text === 'Holzscheit aufheben' && tab.inv.holzscheit === 1 && tab.finger !== null, knopf.text);

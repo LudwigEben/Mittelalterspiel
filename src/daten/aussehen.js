@@ -33,7 +33,15 @@ export const HAARLAENGEN = { kurz: { name: 'kurz' }, mittel: { name: 'kinnlang' 
 export const HAARSTILE = { glatt: { name: 'glatt' }, gewellt: { name: 'gewellt' }, pony: { name: 'mit Stirnfransen' } };
 export const BAERTE = { ohne: { name: 'ohne' }, schnurrbart: { name: 'Schnurrbart' }, kinnbart: { name: 'Kinnbart' }, vollbart: { name: 'kurzer Vollbart' } };
 
+// Feinregler des Gesichts (Etappe F2): verändern den gewählten Typ fein, Bereich −1 … +1 (0 = Grundform);
+// die Wirkung bei vollem Ausschlag steht in CONFIG.figurdetail.regler
+export const GESICHTSREGLER = {
+  augenAbstand: { name: 'Augenabstand' }, augenGroesse: { name: 'Augengröße' }, nasenLaenge: { name: 'Nasenlänge' },
+  nasenBreite: { name: 'Nasenbreite' }, mundBreite: { name: 'Mundbreite' }, kinnBreite: { name: 'Kinnbreite' },
+};
+
 // Standard: der Knappe, wie er bisher aussah
 export const AUSSEHEN_STANDARD = {
   groesse: 1.78, statur: 0.4, haut: 'mittel', gesicht: 'oval', haarfarbe: 'braun', haarlaenge: 'kurz', haarstil: 'glatt', bart: 'ohne',
+  augenAbstand: 0, augenGroesse: 0, nasenLaenge: 0, nasenBreite: 0, mundBreite: 0, kinnBreite: 0,
 };

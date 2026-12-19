@@ -9,9 +9,10 @@ function baustand() {
   return `${zeit} UTC${commit ? ` · ${commit}` : ''}`;
 }
 
-// Basispfad für GitHub Pages: https://<konto>.github.io/Mittelalterspiel/
+// Basispfad für GitHub Pages. Das Experiment liegt neben dem Hauptspiel unter einem eigenen Pfad:
+// https://<konto>.github.io/Mittelalterspiel/experiment/ (über die Umgebungsvariable BASIS änderbar)
 export default defineConfig({
-  base: '/Mittelalterspiel/',
+  base: process.env.BASIS || '/Mittelalterspiel/experiment/',
   define: { __BAUSTAND__: JSON.stringify(baustand()) },
   build: { target: 'es2020', chunkSizeWarningLimit: 1200 },
 });

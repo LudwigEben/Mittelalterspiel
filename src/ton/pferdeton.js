@@ -1,5 +1,7 @@
 // Prozedurale Geräusche des Pferdes: Hufschlag je Untergrund, Schnauben, Wiehern, Atmen,
 // Zaumzeug und Sattel. Alles läuft über die Gesamtlautstärke des Spiels (ton.ausgang).
+// Experiment (Etappe E1): Hufschlag, Schnauben und Wiehern kommen als echte Aufnahmen, sobald sie geladen sind
+// (setzeAufnahme, siehe src/erweiterungen/klang.js); sonst gilt der prozedurale Klang hier. Die Zähler bleiben.
 import { CONFIG } from '../config.js';
 
 // Klang je Untergrundart
@@ -12,6 +14,8 @@ export function erzeugePferdeton(ton) {
   const T = CONFIG.pferd.ton;
   const zaehler = { huf: 0, schnauben: 0, wiehern: 0, atem: 0, zaumzeug: 0, sattel: 0, letzterKlang: null };
   let rauschen = null;
+  // Aufnahmen: { huf(untergrund, staerke, naehe), schnauben(naehe), wiehern(naehe) → true, wenn gespielt }
+  let aufnahme = null;
 
   function kontext() {
     const k = ton.kontext;
@@ -54,6 +58,7 @@ export function erzeugePferdeton(ton) {
   function huf(untergrund, staerke = 0.5, naehe = 1) {
     const klang = KLANG[untergrund] || 'erde';
     zaehler.huf++; zaehler.letzterKlang = klang;
+    if (aufnahme && aufnahme.huf && aufnahme.huf(untergrund, staerke, naehe)) return klang;
     const k = kontext();
     if (!k) return klang;
     const t = k.currentTime, p = T.lautstaerke * naehe * (0.35 + 0.65 * staerke);
@@ -78,6 +83,7 @@ export function erzeugePferdeton(ton) {
   // Schnauben: Luftstoß mit Flattern der Nüstern
   function schnauben(naehe = 1) {
     zaehler.schnauben++;
+    if (aufnahme && aufnahme.schnauben && aufnahme.schnauben(naehe)) return;
     const k = kontext();
     if (!k) return;
     const t = k.currentTime;
@@ -91,6 +97,7 @@ export function erzeugePferdeton(ton) {
   // Wiehern: erst hoch, dann abfallend, mit Tremolo
   function wiehern(naehe = 1) {
     zaehler.wiehern++;
+    if (aufnahme && aufnahme.wiehern && aufnahme.wiehern(naehe)) return;
     const k = kontext();
     if (!k) return;
     const t = k.currentTime, dauer = 1.35, p = 0.2 * T.lautstaerke * naehe;
@@ -141,5 +148,5 @@ export function erzeugePferdeton(ton) {
     rausch(k, k.currentTime, { dauer: 0.14, typ: 'bandpass', freq: 240 + Math.random() * 120, q: 7, pegel: T.sattel * T.lautstaerke * naehe * staerke, anstieg: 0.03 });
   }
 
-  return { huf, schnauben, wiehern, atem, zaumzeug, sattel, zaehler, klang: (u) => KLANG[u] || 'erde' };
+  return { huf, schnauben, wiehern, atem, zaumzeug, sattel, zaehler, klang: (u) => KLANG[u] || 'erde', setzeAufnahme(a) { aufnahme = a || null; } };
 }
