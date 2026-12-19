@@ -25,5 +25,13 @@ export default {
     spurDunkel: 0.24,
     wegGras: 0.8,           // Bewuchs zwischen den Spuren und am Rand (0 … 1)
     wegUnterSchnee: 0.88,   // so weit verschwindet der Weg unter geschlossener Schneedecke
+    // Gewässergrund (Mega-Auftrag 8.1). Bach: Lagen rundlicher Kiesel von fein nach grob, je [Zellen je m, Größe als
+    // Anteil der Zelle, Dichte, Dichte auf Sandbänken]: Feinkies (Halbmesser 3 bis 5 cm), Kiesel (8 bis 15 cm),
+    // Geröll (18 bis 33 cm, vereinzelt). Teich: Schlamm (Farbton auf der Matsch-Textur), trüber zur Tiefe hin.
+    bettKiesel: [[11, 0.55, 0.9, 0.5], [4.0, 0.62, 0.95, 0.4], [1.5, 0.5, 0.32, 0.08]],
+    schlamm: [0.8, 0.7, 0.58],
+    teichTiefe: [0.05, 0.05, 0.03],   // Farbe, zu der der Teichgrund in der Tiefe abdunkelt …
+    teichTrueb: 0.88,         // … und wie weit (Bach: 0,75)
+    teichRand: [6, 12],       // m über den Halbmesser des Teichs hinaus: noch ganz Schlamm, dann Übergang
   },
 };

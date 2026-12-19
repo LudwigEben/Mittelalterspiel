@@ -292,7 +292,9 @@ try {
   const gras = await z(seite, () => {
     const s = window.__spiel, G = s.CONFIG.graswelt, U = s.CONFIG.unterwuchs, stufe = s.stufe.name, L = G.kachel[stufe], R = L / 2;
     // Anteil sichtbarer Büschel nach dem Abstand (wie im Shader: jede mit eigener Grenze)
-    const anteil = (d) => { let n = 0; for (let i = 0; i < 2000; i++) { const g = R * (G.blende.von + (G.blende.bis - G.blende.von) * (i / 2000)); n += d < g - G.blende.weg ? 1 : d < g ? 1 - (d - g + G.blende.weg) / G.blende.weg : 0; } return n / 2000; };
+    // (Mega-Auftrag 8.2: der Beginn des Lichterwerdens steht je Grafikstufe in der Konfiguration)
+    const von = typeof G.blende.von === 'number' ? G.blende.von : G.blende.von[stufe];
+    const anteil = (d) => { let n = 0; for (let i = 0; i < 2000; i++) { const g = R * (von + (G.blende.bis - von) * (i / 2000)); n += d < g - G.blende.weg ? 1 : d < g ? 1 - (d - g + G.blende.weg) / G.blende.weg : 0; } return n / 2000; };
     let d90 = 0, d10 = 0;
     for (let d = 0; d < R; d += 0.5) { if (anteil(d) >= 0.9) d90 = d; if (anteil(d) >= 0.1) d10 = d; }
     const dichte = s.stufe.pflanzen / (L * L), vorher = 4500 / (64 * 64);

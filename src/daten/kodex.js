@@ -46,7 +46,7 @@ export const EINTRAEGE = [
   // ------------------------------------------------------------------ Orte
   {
     id: 'weiler', titel: 'Der Weiler', rubrik: 'orte', status: 'erfunden',
-    text: 'Eine Handvoll Höfe um einen Brunnen, dazu Kirche, Schmiede, Scheune und Stall. Diesen Weiler hat es nie gegeben, darum trägt er auch keinen Namen. Er zeigt, wie eine kleine ländliche Siedlung im Reich um 1200 ausgesehen haben könnte.',
+    text: 'Eine Handvoll Höfe um einen Brunnen, dazu Kirche, Schmiede, Scheune und Stall. Diesen Weiler hat es nie gegeben, darum trägt er auch keinen Namen. Er zeigt, wie eine kleine ländliche Siedlung im Reich um 1200 ausgesehen haben könnte. Seine Wege sind nicht angelegt, sondern ausgetreten: Sie schwingen um Brunnen, Linde und Feuerstelle und werden vor den Türen breiter.',
     ausloeser: { art: 'nahe', dorf: [0, 0], r: 40 },
   },
   {
@@ -69,7 +69,7 @@ export const EINTRAEGE = [
   },
   {
     id: 'furt', titel: 'Die Furt', rubrik: 'orte', status: 'ungeprueft',
-    text: 'Eine seichte Stelle, an der man den Bach zu Fuß oder zu Pferd durchquert. Brücken sind selten und teuer; Wege laufen deshalb dorthin, wo das Wasser flach ist. Manche Stadt trägt ihre Furt bis heute im Namen.',
+    text: 'Eine seichte Stelle, an der man den Bach zu Fuß oder zu Pferd durchquert. Brücken sind selten und teuer; Wege laufen deshalb dorthin, wo das Wasser flach ist. Im Kiesbett liegen einzelne Steine; an ihnen staut sich das Wasser und schäumt, gequert wird zwischen ihnen. Manche Stadt trägt ihre Furt bis heute im Namen.',
     ausloeser: { art: 'zustand', was: 'furt' },
   },
   {
@@ -316,7 +316,7 @@ export const EINTRAEGE = [
   },
   {
     id: 'teich', titel: 'Der Teich', rubrik: 'natur', status: 'ungeprueft',
-    text: 'Schilf, Rohrkolben und Binsen am Ufer, im Sommer Seerosen, darüber Libellen. In der Dämmerung springen Fische, auf dem Wasser treiben Enten. Im Winter friert der Teich vom Ufer her zu.',
+    text: 'Schilf, Rohrkolben und Binsen am Ufer, im Sommer Seerosen, darüber Libellen. In der Dämmerung springen Fische, auf dem Wasser treiben Enten. Der Grund ist weicher Schlamm, der zur Mitte hin im trüben Wasser verschwindet. Im Winter friert der Teich vom Ufer her zu.',
     ausloeser: { art: 'zustand', was: 'teich' },
   },
   {

@@ -194,20 +194,26 @@ export function erzeugeGras(W, gelaende) {
   // Ausblenden zum Rand (Etappe M4; vorher wuchsen alle Büschel zwischen 60 und 97 % des Halbmessers zugleich aus
   // dem Boden): Jedes Büschel hat seine eigene Grenze zwischen den Anteilen B.von und B.bis des Halbmessers und
   // wächst nur auf den letzten B.weg Metern davor. Die Wiese wird so zur Ferne hin allmählich lichter.
-  const uniformen = { uMitte: { value: new THREE.Vector3() }, uRadius: { value: L / 2 }, uGrasBlende: { value: new THREE.Vector3(B.von, B.bis, B.weg) } };
+  const von = (stufe) => (typeof B.von === 'number' ? B.von : B.von[stufe] ?? B.von.mittel);
+  const uniformen = { uMitte: { value: new THREE.Vector3() }, uRadius: { value: L / 2 }, uGrasBlende: { value: new THREE.Vector3(von('mittel'), B.bis, B.weg) } };
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uMitte = uniformen.uMitte;
     shader.uniforms.uRadius = uniformen.uRadius;
     shader.uniforms.uGrasBlende = uniformen.uGrasBlende;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uMitte;\nuniform float uRadius;\nuniform vec3 uGrasBlende;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uMitte;\nuniform float uRadius;\nuniform vec3 uGrasBlende;\nvarying float vGrasDa;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vec4 ursprung = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         float entfernung = distance(ursprung.xz, uMitte.xz);
         float grasZufall = fract(sin(dot(floor(ursprung.xz * 5.0), vec2(12.9898, 78.233))) * 43758.5453);
         float grasGrenze = uRadius * mix(uGrasBlende.x, uGrasBlende.y, grasZufall);
-        transformed *= 1.0 - smoothstep(grasGrenze - uGrasBlende.z, grasGrenze, entfernung);`);
+        // (Mega-Auftrag 8.2: am Rand löst sich das Büschel auf und sinkt nur wenig, statt sichtbar aus dem Boden zu wachsen)
+        vGrasDa = 1.0 - smoothstep(grasGrenze - uGrasBlende.z, grasGrenze, entfernung);
+        transformed *= step(0.001, vGrasDa) * (0.7 + 0.3 * vGrasDa);`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vGrasDa;\nfloat grasDither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (vGrasDa < 0.999 && grasDither() >= vGrasDa) discard;');
   };
 
   mitNatur(mat, 'gras');
@@ -234,6 +240,7 @@ export function erzeugeGras(W, gelaende) {
   function setzeAnzahl(n, stufe) {
     anzahl = Math.min(MAX, n); netz.count = anzahl; netz.visible = anzahl > 0; kx.fill(-9999);
     if (typeof KA === 'object' && stufe && KA[stufe]) { L = KA[stufe]; uniformen.uRadius.value = L / 2; }
+    if (stufe) uniformen.uGrasBlende.value.x = von(stufe);
   }
 
   function aktualisiere(dt, mitte) {
@@ -251,10 +258,11 @@ export function erzeugeGras(W, gelaende) {
       const art = gelaende.untergrund(x, z);
       const horst = flecken.fbm(x / G.horst + 1.3, z / G.horst + 4.1, 2), ton = flecken.fbm(x / G.farbfleck - 6.2, z / G.farbfleck + 2.9, 2);
       const g = (art === 'gras' ? groesse[i] : art === 'waldboden' ? groesse[i] * 0.6 : 0) * Math.max(0.35, 1 + horst * G.horstStaerke);
-      p.set(x, gelaende.hoehe(x, z) - 0.02, z);
+      p.set(x, gelaende.hoehe(x, z) - (g > 0 ? 0.02 : 2), z);
       q.setFromAxisAngle(hoch, dreh[i]);
       // (hohe Horste sind schmaler als hoch: Halme statt Büschel)
       s.set(g * (0.85 + 0.15 / Math.max(0.6, g)), g * (1 + Math.max(0, horst) * G.horstStaerke * 0.6), g * (0.85 + 0.15 / Math.max(0.6, g)));
+      if (g <= 0) s.setScalar(1e-3);     // (Mega-Auftrag 8.4: kein Büschel hier: winzig unter dem Boden statt Größe 0)
       netz.setMatrixAt(i, m.compose(p, q, s));
       netz.setColorAt(i, farbe.copy(SAFTIG).lerp(TROCKEN, Math.max(0, Math.min(1, 0.5 + ton * 1.6 + (groesse[i] - 1.25) * 0.25))));
       geaendert = true;

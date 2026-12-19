@@ -163,10 +163,70 @@ fortgeschrieben, damit der Lauf nach einem Sitzungsende ohne Verlust weitergehen
   Eintrag „Am Zügel führen“ (ungeprüft), „Schritt, Trab, Galopp“ um das Rückwärtsrichten ergänzt.
   Angepasste ältere Prüfung: `tests/x-fehler.mjs` „Die Zügel laufen in die rechte Hand“ misst beim Führen das Ende des
   neuen Zügelbands (`reiten.fuehrEnden`), weil 7.1 einen Zügel fester Länge im Bogen verlangt.
+- R7 Gelände, Wasser, Übergänge, Linie (Mega-Auftrag 8.1 bis 8.4).
+  8.4 Gepunktete Linie: Ursache am Bild eingegrenzt. Die Linie steht in allen drei Fotos senkrecht im Raum (sie läuft auf
+  den Fluchtpunkt der Senkrechten zu, im Gegenlicht- wie im Aufsichtbild) und endet unten am Waldrand. Nachgestellt im
+  Testbrowser liegt sie in allen drei Fotos auf der Senkrechten durch den Weltursprung (Foto 1237: berechnet 0,85 bis
+  0,88 der halben Bildbreite rechts, gemessen 0,88; 1243 rechts vom Turm; 1249 voraus hinter dem Wald). Dort parkten
+  4070 ausgeblendete Instanzen mit der Größe 0 (Krautschicht 597, Baumstümpfe der Dickichte 152; dazu Grasbüschel 3321 an
+  ihren eigenen Stellen), dazu ungesetzte Herdflammen, Rauch und Funken des Gasthauses. Größe 0 ergab im Wind-Shader der
+  Krautschicht 0/0 = NaN als Lage der Ecken; iPad-Grafikchips zeichnen solche Dreiecke unvorhersehbar (der Testbrowser
+  verwirft sie, deshalb war die Linie dort nie zu sehen). Behoben: keine Instanz mit Größe 0 mehr (leere Plätze der
+  Krautschicht liegen an ihrer Stelle unter dem Boden und werden im Shader zu einem Punkt; verborgene Teile der Dickichte,
+  Sammelstellen der Aufträge und leere Grasplätze sind winzig, 1 mm, und liegen 2 m unter ihrem Ort); alle Teilungen
+  durch Längen in Vertex-Shadern sind nach unten begrenzt (Krautschicht, Uferpflanzen, Bildtafeln); Rauch, Flammen und
+  Funken des Gasthauses bleiben verborgen, bis sie gesetzt sind. Gemessen: 0 gezeichnete Instanzen mit Größe 0 (vorher
+  4070), 0 am Weltursprung, 0 Linien- und 0 Punktobjekte, 0 ungeschützte Teilungen. Ob die Linie auf dem iPad
+  verschwunden ist: ungeprüft. Bild `r7-linie.jpg` (nachgestellte Fotostellen, rot gestrichelt die Senkrechte am
+  Ursprung).
+  8.1 Gewässerbett: Bach und Furten haben ein Kiesbett aus runden Kieseln in drei Größen (Halbmesser etwa 3 bis 5 cm,
+  8 bis 15 cm, vereinzelt 18 bis 33 cm; jeder Kiesel eine gedrehte Ellipse, zur Mitte gewölbt, mit Kontaktschatten; der
+  höhere deckt), dazwischen grauer Sand und Feinkies; vorher Voronoi-Platten dicht an dicht. Der Teich hat durchgehend
+  Schlamm (dieselbe Erde wie der nasse Uferstreifen) und wird zur Tiefe trüber und bräunlicher. 22 Steine ragen aus dem
+  Bach (10 an den Furten, 12 größere am Rand des Laufs), ein Netz mit Instanzen (ein Zeichenaufruf), Hindernis für Figur
+  und Pferd, mindestens 1,96 m vom Wegrand: Die Furten bleiben frei (zu Fuß 20 m über jede Furt ohne Halt). Das Wasser
+  zeichnet an den acht nächsten Steinen einen Schaumkranz (vor dem Stein gestaut), stromab Kielwasser in Streifen, die
+  mit der Strömung ziehen, und kleine stehende Wellen; Stärke an Furten voll, im Lauf 0,6. Gemessen: Schaumkranz
+  Helligkeit 137 gegen 76 ohne Schaum; Teichgrund Rot/Blau 5,0 und Streuung 12,6 (Bachbett 21,4); Teich mit Wasser
+  in 0,3 / 1,0 / 2,0 m Tiefe Helligkeit 83 / 80 / 53, Blau/Rot 0,63 / 0,87 / 1,83. Bild `r7-gewaesser.jpg`.
+  8.2 Wiese und Blumen: Gras, Kräuter und Büsche werden auf allen Grafikstufen über mindestens 20 m lichter (Beginn je
+  Stufe in der Konfiguration; mittel: Gras ab 25 m über 25,5 m, Kräuter ab 22 m über 20,7 m, Büsche ab 45 m über 27,8 m;
+  vorher Gras ab 21 m, Kräuter ab 18 m; die Dichte des Grases fällt auf niedrig bis hoch über 20 bis 21 m von 90 auf 10 %) und lösen sich dabei über 8 bis 12 m auf (Bildpunktmuster, kaum Sinken), statt
+  in 3 bis 4 m aus dem Boden zu wachsen: im Galopp 0,76 bis 1,14 s je Pflanze (vorher 0,29 bis 0,38 s). Wo sie lichter
+  werden, übernimmt der Boden ihren mittleren Farbton (gemessen bei flachem Blick: +7 bis +13 % Rot und Grün), eine mit
+  dem Abstand mitwachsende feine Fleckung und auf Blumenwiesen helle Flecken: am Ende der Felder keine glatte Fläche mehr.
+  Sprünge (`tests/spruenge.mjs`: feste Kamera, nur die Mitte der Felder wandert, Mittel über drei Wiesen; Flecken ab 6
+  Bildpunkten je Bild): Gras, Kräuter und Büsche zu Fuß 0,022, im Galopp 0,150 (dieselbe Messung vor R7: 0,039 und
+  0,144); Baumkronen im Übergang zur Tafel 26 und 47 Bildpunkte je Bild (vorher 27 und 49). Die Zahl sichtbarer
+  Sprünge war schon vorher klein; sichtbar war vor allem das schnelle Wachsen, das jetzt entfällt.
+  Fernbäume: Die Bildtafeln waren je nach Blick zur Sonne bis 2,45-mal dunkler als dieselben nahen Bäume (Nadelbäume im
+  Gegenlicht fast schwarz), weil ihre Beleuchtung der Blickrichtung folgte. Jetzt sind sie wie eine Krone von allen
+  Seiten beleuchtet und je Laub- und Nadelbaum im Ton angeglichen (`CONFIG.wald.tafelTon`): Helligkeit nah/Tafel an
+  vier Stellen 0,81 bis 1,17, im Mittel 1,01 / 0,96 / 1,02 (Rot, Grün, Blau); Deckung der Umrisse 0,75 bis 0,82.
+  Bilder `r7-wiese.jpg` (zu Fuß und im Galopp), `r7-fernbaeume.jpg`.
+  8.3 Wege im Dorf: Die Dorfstraße führt über 16 Stützpunkte durch das Dorf, schwingt um Feuerstelle, Brunnen und Linde
+  und weitet sich am Brunnen (1,5-fach) und vor der Kirche (1,6-fach); die Gasse läuft von der Tür des Holzhauses schräg
+  über die Straße nördlich am Brunnen vorbei zur Tür des Steinhauses; der Gasthausweg läuft nördlich an der Linde und
+  südlich um Fässer und Anbindebalken des Gasthauses bis vor das Vordach (er bleibt bis zum Umzug); sieben kurze Zuwege
+  münden schräg in die Straße und weiten sich vor den Türen. Im Gelände werden die Stützpunkte zu weichen Kurven
+  geglättet (zentripetale Catmull-Rom-Kurve); die Breite schwankt dazu um ±25 % der Grundbreite (`CONFIG.dorf.wegBreite`,
+  `wegSchwankung`). Gemessen: größter gerader Abschnitt Dorfstraße 8,7 m (vorher 58 m), Gasse 2,8 m (21 m),
+  Gasthausweg 2,6 m (21 m), Zuwege 2,3 bis 6,7 m; Einmündungen 21 bis 67°; Dorfstraße 1,81 bis 3,76 m breit; vor jeder
+  Tür mindestens 1,9 m; kleinster Abstand des Wegrands zu Gebäuden, Zäunen und anderen Hindernissen 0,29 m, keine
+  Wegmitte in einem Hindernis; von der Ankunft durchgehend zu allen zehn Türen (mit Gasthaus). Bild `r7-dorfwege.jpg`.
+  Gemeldet, nicht umgebaut (8.3 e): Auffallend rechte Winkel stehen am Flechtzaun um die Flur (Rechteck mit vier Toren,
+  Streifen achsparallel), am Krautgarten und seinen Beeten (Raster), an der Koppel (Rechteck), und alle Gebäude des Dorfs
+  stehen achsparallel (Drehung 0, 90 oder 180 Grad).
+  Kodex: „Die Furt“ (Steine und Schaum), „Der Teich“ (Schlammgrund), „Der Weiler“ (ausgetretene Wege) ergänzt.
+  Angepasste ältere Prüfung: `tests/x-uebergaenge.mjs` liest den Beginn des Lichterwerdens je Grafikstufe (8.2 verlangt
+  mindestens 20 m Überblenden auf jeder Stufe); ihre Bedingung (Dichte über mindestens 20 m von 90 auf 10 %) gilt weiter.
+  Ältere Tests nach R7 grün: stufe1 161/161, stufe1b 84/84, stufe1c 38/38, stufe2 44/44, stufe3b 32/32, stufe4a 44/44,
+  x-auftraege 42/42, x-dorf-optik 31/31, x-uebergaenge 16/16, x-wald 20/20.
+  Ergebnis `tests/x-rueckmeldung.mjs` (R7): 17 von 17.
 
 ## Offen (Reihenfolge nach 0.4)
 
-R7 Gelände, Wasser, Wege, Linie · R8 Bewohner aus dem
+R8 Bewohner aus dem
 Figurbau · N1 Herbstlaub · N2 Regen, Pfützen, Matsch, Ton · N3 Dorfkirche und Pfarrer · N4 Getreide mit Schneise ·
 N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
 
@@ -231,6 +291,15 @@ N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stad
 - R6 Führen von links: Der Platz des Pferdekopfs liegt rechts neben der Figur (7.1 „geht links neben dem Kopf“). Mit dem
   Sprint-Knopf läuft die Figur am Zügel 4,2 m/s, ohne Ausdauer zu verbrauchen; das Pferd trabt daneben. Enge Kurven zur
   Pferdeseite hin (Halbmesser unter etwa 2 m) gelingen nur angenähert; dort bleibt das Pferd notfalls stehen.
+
+- R7 Steine nur im Bach (der Teich bleibt ohne), als Hindernis (Quader im Stein); sie halten mindestens 1,8 m plus ihren
+  Halbmesser Abstand vom Wegrand, damit die Furten frei begehbar bleiben. Größere Brocken (bis knapp 1 m Halbmesser)
+  liegen nur am Rand des tiefen Laufs.
+- R7 Überblenden: Damit es auf jeder Stufe mindestens 20 m lang ist, beginnt es je Stufe verschieden (`von` je Stufe);
+  auf „mittel“ beginnen die Büsche dadurch schon bei 45 m (vorher 54 m), dafür über 28 m statt 19 m. Statt zu wachsen,
+  lösen sich die Pflanzen über ein Bildpunktmuster auf und sinken nur um ein Viertel bis drei Zehntel.
+- R7 Dorfwege: Der Teil der Dorfstraße außerhalb des Dorfs behält seine Stützpunkte; die Glättung rundet dort nur die
+  Ecken. Die Breite schwankt hinzugezählt (±25 % der Grundbreite), damit die Aufweitungen vor den Türen weit bleiben.
 
 ## Offene Fragen
 

@@ -94,6 +94,8 @@ export default {
     const rauchAussen = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.22, 1), new THREE.MeshLambertMaterial({ color: 0xb8b3aa, emissive: 0x2a2826, transparent: true, opacity: 0.26, depthWrite: false }), RJ * 2);
     rauchInnen.frustumCulled = rauchAussen.frustumCulled = false;
     rauchInnen.name = 'gasthaus-rauch-innen'; rauchAussen.name = 'gasthaus-rauch-aussen';
+    // (Mega-Auftrag 8.4: verborgen, bis das erste Bild in der Nähe sie setzt; vorher standen sie ungesetzt am Weltursprung)
+    rauchInnen.visible = rauchAussen.visible = flammen.visible = false;
     haus.gruppe.add(rauchInnen, rauchAussen);
 
     // --- Leute ---
@@ -152,7 +154,7 @@ export default {
     funkenGeo.setAttribute('position', new THREE.BufferAttribute(funkenPos, 3));
     funkenGeo.setAttribute('color', new THREE.BufferAttribute(funkenFarbe, 3));
     const funkenPunkte = new THREE.Points(funkenGeo, new THREE.PointsMaterial({ size: 0.045, map: scheibe, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-    funkenPunkte.name = 'gasthaus-funken'; funkenPunkte.frustumCulled = false;
+    funkenPunkte.name = 'gasthaus-funken'; funkenPunkte.frustumCulled = false; funkenPunkte.visible = false;   // (Mega-Auftrag 8.4: wie Rauch und Flammen)
     haus.gruppe.add(funkenPunkte);
     const funken = Array.from({ length: FN }, () => ({ t: -Math.random() * 3, leben: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }));
     let knackUhr = 1;

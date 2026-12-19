@@ -637,6 +637,10 @@ export const CONFIG = {
 
   // Dorf (Stufe 4a): Gebäude, Feuerstellen, Türen, Läden, Truhen. Obergrenzen mit Blick auf das Tablet.
   dorf: {
+    // Wege im Dorf (Mega-Auftrag 8.3): Grundbreite je Art in m; die Breite schwankt entlang des Wegs um diesen Anteil
+    // (dazu die Aufweitungen der Stützpunkte vor Türen, am Brunnen und an der Kirche, src/daten/dorf.js)
+    wegBreite: { dorfweg: 2.4, dorfgasse: 1.8, gasthausweg: 1.8, zuweg: 1.3 },
+    wegSchwankung: 0.25,
     aktivRadius: 110,       // m um die Dorfmitte: nur hier werden Feuer, Rauch und Innenräume berechnet
     innenSicht: 30,         // m, bis hierhin ist ein Innenraum sichtbar
     innenNah: 6,            // m über die halbe Hauslänge hinaus: so nah ist er auch bei geschlossener Tür sichtbar (Etappe M6)
@@ -786,7 +790,12 @@ export const CONFIG = {
   // Jedes Büschel endet bei einem eigenen Anteil des Halbmessers zwischen von und bis und wächst auf weg Metern
   graswelt: {
     kachel: { einfach: 56, niedrig: 84, mittel: 104, hoch: 124 },
-    blende: { von: 0.4, bis: 0.97, weg: 4 },
+    // (Mega-Auftrag 8.2: weiter außen und über längere Wege; vorher von 0,4, weg 4 m) Jedes Büschel endet bei einem
+    // eigenen Anteil des Halbmessers zwischen von und bis und löst sich auf den letzten weg Metern davor auf
+    // (je Stufe so, dass das Überblenden mindestens 20 m lang ist: (bis − von) · Kachel / 2)
+    // (auf niedrig, mittel und hoch nimmt die Dichte damit über mindestens 20 m von 90 auf 10 Prozent ab)
+    blende: { von: { einfach: 0.25, niedrig: 0.38, mittel: 0.48, hoch: 0.55 }, bis: 0.97, weg: 8 },
+    fernTon: [1.1, 1.12, 0.97],   // Farbton, den der Boden in der Ferne von Gras und Kräutern übernimmt (gemessen: +7 bis +13 % Rot und Grün bei flachem Blick)
     horst: 9, horstStaerke: 0.9, farbfleck: 23, saftig: [0.8, 0.95, 0.78], trocken: [1.22, 1.1, 0.8],
   },
 };

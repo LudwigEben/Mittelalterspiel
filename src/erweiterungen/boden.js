@@ -41,7 +41,18 @@ export default {
         if (e && K.medien.zustand.texturenAn) K.medien.textur(`boden_${n}`).dispose();
       }
     }
+    // Ferne Wiese (Mega-Auftrag 8.2): dieselben Abstände wie das Lichterwerden von Gras und Krautschicht
+    function ferne(name) {
+      const GW = K.CONFIG.graswelt, U = K.CONFIG.unterwuchs;
+      const L = typeof GW.kachel === 'number' ? GW.kachel : GW.kachel[name] || GW.kachel.mittel, F = U.feldKachel[name] || U.feldKachel.mittel;
+      const gv = typeof GW.blende.von === 'number' ? GW.blende.von : GW.blende.von[name] ?? GW.blende.von.mittel;
+      const fv = typeof U.feldBlende[0] === 'number' ? U.feldBlende[0] : U.feldBlende[0][name] ?? U.feldBlende[0].mittel;
+      BODEN.uBodenFerne.value.set(L / 2 * gv, L / 2 * GW.blende.bis, F / 2 * fv, F / 2 * U.feldBlende[1]);
+      BODEN.uBodenGrasTon.value.set(...GW.fernTon);
+      BODEN.uBodenBlumen.value = (U.feld[name] || 0) > 0 ? U.fernBlumen : 0;
+    }
     function wende(q, name) {
+      ferne(name);
       const o = { lagen: C.lagen[name] || 0, makro: !!C.makro[name], normalen: !!C.normalen[name] };
       if (!K.medien.zustand.texturenAn || !o.lagen) {
         if (aktiv) { for (const m of materialien.values()) for (const u of Object.values(m.userData.uniformen || {})) if (u.value && u.value.isTexture) u.value.dispose(); }
@@ -51,7 +62,7 @@ export default {
       }
       const schluessel = `${o.lagen}-${o.makro}-${o.normalen}`;
       if (!materialien.has(schluessel)) {
-        const m = erzeugeBodenMaterial(K.medien, C, o);
+        const m = erzeugeBodenMaterial(K.medien, C, o, K.WELT.teiche);
         // (die Uniformen merken, damit sich die Texturen auf „einfach“ freigeben lassen)
         const vor = m.onBeforeCompile;
         m.onBeforeCompile = (shader, r) => { vor(shader, r); m.userData.uniformen = shader.uniforms; };

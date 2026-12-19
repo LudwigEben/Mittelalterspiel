@@ -371,7 +371,9 @@ export default {
       }),
     });
     // (alle Stellen einer Art liegen als Instanzen in einem Netz: ein Zeichenaufruf je Art)
-    const formen = {}, stellenNetze = {}, M4 = new THREE.Matrix4(), LEER = new THREE.Matrix4().makeScale(0, 0, 0);
+    const formen = {}, stellenNetze = {}, M4 = new THREE.Matrix4();
+    // (Mega-Auftrag 8.4: eine verborgene Stelle liegt winzig unter ihrem Ort statt mit Größe 0 am Weltursprung)
+    const leer = (t) => M4.makeScale(1e-3, 1e-3, 1e-3).setPosition(t.x, t.y - 2, t.z);
     function sammelstelle(id, sache, text, x, zz) {
       const t = K.interaktion.fuegeZielHinzu({ art: 'sammeln', id, sache, text, x, y: gel.hoehe(x, zz), z: zz, r: 1.3, dreh: (stellen.length * 1.7) % 6.28, nr: stellen.filter((q) => q.sache === sache).length, an: null });
       stellen.push(t);
@@ -388,7 +390,7 @@ export default {
       if (t.an === an) return;
       t.an = an;
       const n = stellenNetze[t.sache];
-      n.setMatrixAt(t.nr, an ? M4.makeRotationY(t.dreh).setPosition(t.x, t.y, t.z) : LEER); n.instanceMatrix.needsUpdate = true;
+      n.setMatrixAt(t.nr, an ? M4.makeRotationY(t.dreh).setPosition(t.x, t.y, t.z) : leer(t)); n.instanceMatrix.needsUpdate = true;
       n.visible = stellen.some((q) => q.sache === t.sache && q.an);
     }
     const ast = (l, r, x, y, zz, gier, neig, hex = 0x6b4f34) => farbig(new THREE.CylinderGeometry(r * 0.7, r, l, 5).rotateZ(Math.PI / 2 - neig).rotateY(gier).translate(x, y, zz), hex);

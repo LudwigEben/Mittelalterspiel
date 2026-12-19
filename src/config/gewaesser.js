@@ -34,6 +34,22 @@ export default {
     eisFarbe: 0xc9d9e1, eisDuenn: 0x6f8d96,
     textur: 256,            // Kantenlänge der berechneten Normalen-Textur (Detailgrad 2)
     schatten: { einfach: 0, niedrig: 0, mittel: 1, hoch: 1 },   // fallen Schatten auf das Wasser?
+    // Steine im Bach (Mega-Auftrag 8.1, Erweiterung „flusssteine“): je Furt und vereinzelt im flachen Lauf
+    steine: {
+      jeFurt: 5, verstreut: 12,
+      tiefe: [0.12, 0.85],    // m Wassertiefe, in der Steine an Furten liegen …
+      tiefeLauf: [0.25, 1.2], // … und im übrigen Lauf (dort größere Brocken nahe den Ufern)
+      ueber: [0.06, 0.3],     // m, so weit ragen sie aus dem Wasser
+      groesse: [0.3, 0.7],    // m, waagrechter Halbmesser …
+      breiteZuHoehe: 0.6,     // … mindestens so viel mal die Höhe des Steins
+      eingesunken: 0.08,      // m, so tief liegt der Fuß im Kies
+      wegFrei: 1.8,           // m Abstand vom Rand eines Wegs (dazu der Halbmesser): Furten bleiben frei begehbar
+      abstand: 1.0,           // m Abstand zwischen zwei Steinen (zwischen ihren Rändern)
+      naehe: 110,             // m: im Umkreis der Kamera zeichnet das Wasser Schaum und Wellen (höchstens acht Steine)
+      schaum: 0.85,           // Deckkraft des Schaums
+      schaumLauf: 0.6,        // Stärke an Steinen im ruhigeren Lauf (an Furten 1)
+      kielwasser: 5.0,        // Länge des Kielwassers (in Halbmessern des Steins), über die es vergeht
+    },
   },
   // Ufer (Erweiterung „ufer“): Schilf, Rohrkolben und Binsen in Büscheln, Seerosenblätter auf dem Teich,
   // springende Fische in der Dämmerung, Libellen im Sommer. Auf „einfach“ entfällt alles.

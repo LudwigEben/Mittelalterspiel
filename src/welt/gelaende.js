@@ -4,28 +4,58 @@ import * as THREE from 'three';
 import { mitNatur } from '../umwelt/natur.js';
 import { erzeugeRauschen, glattstufe, mische, klemme } from '../kern/rauschen.js';
 import { hyp } from '../kern/mathe.js';
+import { CONFIG } from '../config.js';
 
 const UFER_BREITE = 5;     // m, Böschung neben dem Bachbett
 const UFER_UEBERSTAND = 0.35;
 
+// punkte: [x, z] oder [x, z, Breitenanteil] (Mega-Auftrag 8.3: Breite je Stelle; ohne Angabe 1)
 function bereiteLinie(punkte) {
   const seg = [];
   let laenge = 0;
   for (let i = 0; i < punkte.length - 1; i++) {
-    const [ax, az] = punkte[i], [bx, bz] = punkte[i + 1];
+    const [ax, az, fa = 1] = punkte[i], [bx, bz, fb = 1] = punkte[i + 1];
     const dx = bx - ax, dz = bz - az, len = Math.sqrt(dx * dx + dz * dz);
+    if (len < 1e-6) continue;
     // (vorberechnet für abstandZuLinie: Richtung, Kehrwert der quadrierten Länge, umschließendes Rechteck)
-    seg.push({ ax, az, bx, bz, len, start: laenge, dx, dz, inv2: 1 / (len * len),
+    seg.push({ ax, az, bx, bz, len, start: laenge, dx, dz, inv2: 1 / (len * len), fa, fb,
       x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) });
     laenge += len;
   }
   return { seg, laenge };
 }
 
+// Dorfwege (Mega-Auftrag 8.3): Die Stützpunkte werden zu einer weichen Kurve geglättet (zentripetale Catmull-Rom-Kurve,
+// ohne Überschwingen; etwa je Meter ein Punkt). Der Breitenanteil geht von Stützpunkt zu Stützpunkt weich über; dazu
+// schwankt er entlang des Wegs um ±schwankung der Grundbreite (zwei Wellen, je Weg versetzt).
+function glaette(punkte, schwankung, saat) {
+  const P = punkte.map(([x, z, f = 1]) => ({ x, z, f })), n = P.length, aus = [];
+  const spiegel = (a, b) => ({ x: 2 * a.x - b.x, z: 2 * a.z - b.z });
+  let strecke = 0;
+  for (let i = 0; i < n - 1; i++) {
+    const p1 = P[i], p2 = P[i + 1], p0 = i > 0 ? P[i - 1] : spiegel(p1, p2), p3 = i + 2 < n ? P[i + 2] : spiegel(p2, p1);
+    const k = (a, b) => Math.sqrt(Math.max(1e-4, hyp(b.x - a.x, b.z - a.z)));
+    const t01 = k(p0, p1), t12 = k(p1, p2), t23 = k(p2, p3);
+    const m1x = ((p1.x - p0.x) / t01 - (p2.x - p0.x) / (t01 + t12) + (p2.x - p1.x) / t12) * t12, m1z = ((p1.z - p0.z) / t01 - (p2.z - p0.z) / (t01 + t12) + (p2.z - p1.z) / t12) * t12;
+    const m2x = ((p2.x - p1.x) / t12 - (p3.x - p1.x) / (t12 + t23) + (p3.x - p2.x) / t23) * t12, m2z = ((p2.z - p1.z) / t12 - (p3.z - p1.z) / (t12 + t23) + (p3.z - p2.z) / t23) * t12;
+    const schritte = Math.max(2, Math.ceil(hyp(p2.x - p1.x, p2.z - p1.z)));
+    for (let s = i === 0 ? 0 : 1; s <= schritte; s++) {
+      const u = s / schritte, u2 = u * u, u3 = u2 * u;
+      const x = (2 * u3 - 3 * u2 + 1) * p1.x + (u3 - 2 * u2 + u) * m1x + (-2 * u3 + 3 * u2) * p2.x + (u3 - u2) * m2x;
+      const z = (2 * u3 - 3 * u2 + 1) * p1.z + (u3 - 2 * u2 + u) * m1z + (-2 * u3 + 3 * u2) * p2.z + (u3 - u2) * m2z;
+      if (aus.length) { const [vx, vz] = aus[aus.length - 1]; strecke += hyp(x - vx, z - vz); }
+      const f = p1.f + (p2.f - p1.f) * u * u * (3 - 2 * u);
+      const welle = 0.6 * Math.sin(strecke / 7.3 + saat) + 0.4 * Math.sin(strecke / 3.1 + 2.1 * saat);
+      aus.push([x, z, f + schwankung * welle]);     // (hinzugezählt: Die Aufweitungen bleiben weit)
+    }
+  }
+  return aus;
+}
+
 // Abstand zum nächsten Punkt einer Linie (Weg, Bach). Etappe M2: Abschnitte, deren umschließendes Rechteck schon weiter
 // weg liegt als der bisher beste Treffer, werden übersprungen, und es wird mit quadrierten Abständen gerechnet. Das
 // Ergebnis ist dasselbe; der Aufbau des Geländes beim Start wird dadurch deutlich schneller.
-const tmp = { d: 0, t: 0, px: 0, pz: 0, rx: 0, rz: 1 };
+const tmp = { d: 0, t: 0, px: 0, pz: 0, rx: 0, rz: 1, f: 1 };
 function abstandZuLinie(linie, x, z) {
   const seg = linie.seg;
   let best = Infinity, bs = null, bu = 0;
@@ -40,7 +70,7 @@ function abstandZuLinie(linie, x, z) {
   }
   if (!bs) return tmp;
   tmp.d = Math.sqrt(best); tmp.px = bs.ax + bs.dx * bu; tmp.pz = bs.az + bs.dz * bu; tmp.rx = bs.dx / bs.len; tmp.rz = bs.dz / bs.len;
-  tmp.t = (bs.start + bs.len * bu) / linie.laenge;
+  tmp.t = (bs.start + bs.len * bu) / linie.laenge; tmp.f = bs.fa + (bs.fb - bs.fa) * bu;
   return tmp;
 }
 
@@ -49,7 +79,7 @@ function punktAufLinie(linie, strecke, aus) {
     if (strecke <= s.start + s.len || s === linie.seg[linie.seg.length - 1]) {
       const u = klemme((strecke - s.start) / s.len, 0, 1);
       aus.x = s.ax + (s.bx - s.ax) * u; aus.z = s.az + (s.bz - s.az) * u;
-      aus.rx = (s.bx - s.ax) / s.len; aus.rz = (s.bz - s.az) / s.len;
+      aus.rx = (s.bx - s.ax) / s.len; aus.rz = (s.bz - s.az) / s.len; aus.f = s.fa + (s.fb - s.fa) * u;
       return aus;
     }
   }
@@ -61,7 +91,9 @@ export function erzeugeGelaende(W) {
   const halb = W.groesse / 2, n = W.zellen, zelle = W.groesse / n;
   const rel = W.relief;
 
-  const wege = W.wege.map((w) => ({ ...w, linie: bereiteLinie(w.punkte) }));
+  // (Mega-Auftrag 8.3: Dorfwege geglättet, Breite aus der Konfiguration, wenn der Weg keine eigene hat)
+  const D = CONFIG.dorf;
+  const wege = W.wege.map((w, i) => ({ ...w, breite: w.breite ?? D.wegBreite[w.art], linie: bereiteLinie(w.glatt ? glaette(w.punkte, D.wegSchwankung, 0.3 + i * 1.7) : w.punkte) }));
   const baeche = W.baeche.map((b) => ({ ...b, linie: bereiteLinie(b.punkte) }));
 
   // --- Höhenaufbau ---------------------------------------------------------
@@ -101,7 +133,7 @@ export function erzeugeGelaende(W) {
     let h = mitEbenen(x, z);
     for (const w of wege) {
       const a = abstandZuLinie(w.linie, x, z);
-      const hb = w.breite / 2;
+      const hb = (w.breite / 2) * a.f;
       if (a.d < hb + 4) {
         const f = 1 - glattstufe(hb, hb + 4, a.d);
         h = mische(h, mitEbenen(a.px, a.pz), f);
@@ -218,13 +250,14 @@ export function erzeugeGelaende(W) {
   // Liegt der Punkt im baumfreien Streifen eines Weges?
   function wegBaumfrei(x, z) {
     for (const w of wege) {
-      if (abstandZuLinie(w.linie, x, z).d - w.breite / 2 < (w.baumAbstand ?? W.wald.wegAbstand)) return true;
+      const a = abstandZuLinie(w.linie, x, z);
+      if (a.d - (w.breite / 2) * a.f < (w.baumAbstand ?? W.wald.wegAbstand)) return true;
     }
     return false;
   }
   function wegAbstand(x, z) {
     let d = Infinity;
-    for (const w of wege) d = Math.min(d, abstandZuLinie(w.linie, x, z).d - w.breite / 2);
+    for (const w of wege) { const a = abstandZuLinie(w.linie, x, z); d = Math.min(d, a.d - (w.breite / 2) * a.f); }
     return d;
   }
   const flaechen = W.flaechen || [];
@@ -367,24 +400,25 @@ export function erzeugeGelaende(W) {
     vertexColors: true, transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   }));
-  const pl = { x: 0, z: 0, rx: 0, rz: 0 };
+  const pl = { x: 0, z: 0, rx: 0, rz: 0, f: 1 };
   // (alle Wege in einem Netz: ein Zeichenaufruf; weg = Abstand von der Mitte in m, Strecke in m, halbe Breite)
   // (Etappe M4: Unter Wasser endet der Weg; aNass = Wassertiefe am Eckpunkt in m, über dem Pegel negativ)
   const p3 = [], c4 = [], ind = [], wq = [], wn = [];
   for (const w of wege) {
-    const schritte = Math.ceil(w.linie.laenge / 1.5), basis = p3.length / 3;
-    const quer = [-w.breite / 2 - 0.7, -w.breite / 2 + 0.25, 0, w.breite / 2 - 0.25, w.breite / 2 + 0.7];
+    // (Mega-Auftrag 8.3: Dorfwege dichter abgetastet, damit die Kurven rund bleiben; Breite je Stelle)
+    const schritte = Math.ceil(w.linie.laenge / (w.glatt ? 0.75 : 1.5)), basis = p3.length / 3;
     const alpha = [0, 0.95, 0.95, 0.95, 0];
     for (let i = 0; i <= schritte; i++) {
       const strecke = (i / schritte) * w.linie.laenge;
       punktAufLinie(w.linie, strecke, pl);
+      const hb = (w.breite / 2) * (pl.f ?? 1), quer = [-hb - 0.7, -hb + 0.25, 0, hb - 0.25, hb + 0.7];
       const ton = 0.92 + 0.12 * R.rausch2(pl.x / 6, pl.z / 6);
       for (let q = 0; q < 5; q++) {
         const x = pl.x - pl.rz * quer[q], z = pl.z + pl.rx * quer[q];
         p3.push(x, hoehe(x, z) + 0.05, z);
         const pg = wasserpegel(x, z), nass = pg === -Infinity ? -1 : pg - grundhoehe(x, z);
         c4.push(FARBEN.weg.r * ton, FARBEN.weg.g * ton, FARBEN.weg.b * ton, alpha[q] * (1 - glattstufe(-0.05, 0.08, nass)));
-        wq.push(quer[q], strecke, w.breite / 2);
+        wq.push(quer[q], strecke, hb);
         wn.push(nass);
       }
       if (i > 0) {
@@ -456,7 +490,7 @@ export function erzeugeGelaende(W) {
   }
 
   return {
-    daten: W, gruppe, netz, wegNetz, umland, ebenen, teiche, grundhoehe, setzeEis, gewaesser, wasserNetze, tiefeNeigung,
+    daten: W, gruppe, netz, wegNetz, umland, ebenen, teiche, wege, grundhoehe, setzeEis, gewaesser, wasserNetze, tiefeNeigung,
     tiefeGlatt: (x, z) => tiefeRoh(x, z),     // Wassertiefe vor der Teilung in Dreiecke (null fern vom Wasser)
     setzeUeberzug(fn) { ueberzug = fn; },
     get eisTraegt() { return eisTraegt; }, get eis() { return eisAnteil; },

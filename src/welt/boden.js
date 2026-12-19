@@ -12,6 +12,11 @@ export const BODEN = {
   uBodenHimmel: { value: new THREE.Color(0.6, 0.7, 0.85) },   // Himmelslicht, das nasser Boden und Pfützen spiegeln
   uBodenPfuetze: { value: 0 },                                // Pfützen 0 … 1
   uBodenMatsch: { value: 0 },                                 // Matsch auf Wegen und Hof 0 … 1
+  // Ferne Wiese (Mega-Auftrag 8.2): Abstände von der Kamera in m, über die Gras (x → y) und Krautschicht (z → w) lichter
+  // werden; dort übernimmt der Boden ihren mittleren Farbton (uBodenGrasTon) und auf Blumenwiesen helle Flecken
+  uBodenFerne: { value: new THREE.Vector4(30, 50, 22, 43) },
+  uBodenGrasTon: { value: new THREE.Vector3(1, 1, 1) },
+  uBodenBlumen: { value: 0 },
 };
 
 const TEXTUREN = ['wiese', 'kraut', 'wald', 'laub', 'weg', 'matsch', 'fels', 'sand', 'schnee', 'hof'];
@@ -32,43 +37,61 @@ const WELT_V = /* glsl */ `
   vBodenGrob.x = bodenRausch(vBodenWelt.xz * 0.09);
   vBodenGrob.y = bodenRausch(vBodenWelt.xz * 0.021 + 7.3);`;
 
-const KOPF_F = /* glsl */ `
+// Lagen des Bachbetts (Mega-Auftrag 8.1), aus CONFIG.boden.bettKiesel: [Zellen je Meter, Größe der Kiesel als Anteil der
+// Zelle, Dichte, Dichte auf Sandbänken]. Die bedeckte Fläche einer Lage ist im Mittel etwa 1,5 · Größe² · Dichte.
+const kieselLagen = (C) => C.bettKiesel.map(([zellen, groesse, dichte, sandDichte], i) => /* glsl */ `{
+    float dicht = mix(${f(dichte)}, ${f(sandDichte)}, sandig);
+    vec3 mittel = mix(farbe, kieselMittel, min(0.9, ${f(1.5 * groesse * groesse)} * dicht));
+    float deutlich = 1.0 - smoothstep(0.25, 0.6, fuss * ${f(zellen)});
+    if (deutlich > 0.0) { vec4 k = bodenKiesel(p + ${f(i * 13.1)}, ${f(zellen)}, dicht, ${f(groesse)}, hell, fuss); farbe = mix(mittel, mix(farbe, k.rgb, k.a), deutlich); }
+    else farbe = mittel;
+  }`).join('\n  ');
+const kopfF = (C) => /* glsl */ `
 uniform vec3 uTon; uniform float uSchnee; uniform float uNass; uniform float uHerbst;
-uniform vec3 uBodenHimmel; uniform float uBodenPfuetze; uniform float uBodenMatsch;
+uniform vec3 uBodenHimmel; uniform float uBodenPfuetze; uniform float uBodenMatsch; uniform vec4 uBodenFerne; uniform vec3 uBodenGrasTon; uniform float uBodenBlumen;
 varying vec3 vBodenWelt; varying vec3 vBodenNormal; varying vec3 vBodenGrob;${RAUSCHEN}${SCHMELZE_GLSL}
-// Bachbett und Gewässergrund (Etappe M4): dicht liegender Kies, dazwischen größeres Geröll, in den Fugen dunkler
-// Sand. Jeder Stein hat seinen Ton (grau, braun, ocker) und ist zur Mitte heller (gewölbt); die Felstextur gibt ihm
-// Körnung. Wo ein Stein kleiner als gut drei Bildpunkte würde, geht die Lage weich in ihren Mittelton über.
-vec4 bodenSteine(vec2 p, float zellen, float dichte, float hell) {
+// Bachbett (Mega-Auftrag 8.1): rundliche Kiesel verschiedener Größe, unregelmäßig verteilt und einzeln liegend, dazwischen
+// Sand und Feinkies. Jeder Kiesel ist eine gedrehte Ellipse mit eigener Größe und Streckung, zur Mitte gewölbt und heller,
+// am Rand mit Kontaktschatten; wo zwei übereinander liegen, deckt der höhere. (Vorher, Etappe M4: Voronoi-Zellen, die als
+// flache Platten dicht an dicht lagen wie ein Mosaik.) fuss: Weltmaß eines Bildpunkts (außerhalb von Verzweigungen bestimmt).
+vec4 bodenKiesel(vec2 p, float zellen, float dichte, float groesse, float hell, float fuss) {
   vec2 q = p * zellen, i = floor(q), f = fract(q);
-  float f1 = 9.0, f2 = 9.0; vec2 wahl = vec2(0.0);
+  float hoch = 0.0; vec2 wahl = vec2(0.0), dWahl = vec2(2.0); float rWahl = 1.0;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec2 g = vec2(float(x), float(y));
-    vec2 r = g + 0.1 + 0.8 * vec2(bodenHash(i + g), bodenHash(i + g + 17.3)) - f;
-    float d = dot(r, r);
-    if (d < f1) { f2 = f1; f1 = d; wahl = i + g; } else if (d < f2) f2 = d;
+    vec2 g = vec2(float(x), float(y)), id = i + g;
+    if (bodenHash(id + 3.7) > dichte) continue;
+    vec2 m = g + 0.2 + 0.6 * vec2(bodenHash(id), bodenHash(id + 17.3)) - f;
+    float w = bodenHash(id + 5.1) * 6.2832, c = cos(w), s = sin(w);
+    float r = groesse * (0.55 + 0.45 * bodenHash(id + 9.9)), str = 0.55 + 0.45 * bodenHash(id + 2.3);
+    vec2 d = vec2(c * m.x + s * m.y, s * m.x - c * m.y) / vec2(r, r * str);
+    float e2 = dot(d, d);
+    if (e2 >= 1.0) continue;
+    float h = sqrt(1.0 - e2) * r * str;            // Wölbung: der höhere Kiesel deckt
+    if (h > hoch) { hoch = h; wahl = id; dWahl = d; rWahl = r * str; }
   }
-  float kante = sqrt(f2) - sqrt(f1);               // 0 in der Fuge zwischen zwei Steinen
-  float stein = smoothstep(0.04, 0.14, kante) * step(bodenHash(wahl + 3.7), dichte);
-  float t1 = bodenHash(wahl + 9.1), t2 = bodenHash(wahl + 5.3);
-  vec3 ton = mix(mix(vec3(0.16, 0.155, 0.15), vec3(0.2, 0.15, 0.1), t1), vec3(0.32, 0.27, 0.19), t2 * t2);
-  ton *= (0.75 + 0.5 * hell) * (0.7 + 0.45 * smoothstep(0.0, 0.45, kante));
-  return vec4(ton, stein);
+  if (hoch <= 0.0) return vec4(0.0);
+  float e = length(dWahl);
+  float t1 = bodenHash(wahl + 9.1), t2 = bodenHash(wahl + 5.3), t3 = bodenHash(wahl + 7.7);
+  // Farbe je Kiesel: grau, braun, ocker, vereinzelt hell (Quarz) oder sehr dunkel
+  vec3 ton = mix(mix(vec3(0.17, 0.165, 0.16), vec3(0.22, 0.17, 0.11), t1), vec3(0.33, 0.28, 0.2), t2 * t2);
+  ton = mix(ton, vec3(0.4, 0.38, 0.35), step(0.95, t3)) * (step(t3, 0.08) * -0.4 + 1.0);
+  float kuppe = sqrt(max(0.0, 1.0 - e * e));
+  float licht = (0.6 + 0.3 * kuppe + 0.18 * (1.0 - smoothstep(0.0, 0.6, length(dWahl - vec2(-0.35, 0.3))))) * (0.7 + 0.3 * smoothstep(1.0, 0.78, e));
+  ton *= (0.78 + 0.44 * hell) * licht;
+  // Rand auf Bildpunktbreite weich (Breite aus dem Weltmaß des Bildpunkts, nicht aus Ableitungen in der Schleife)
+  float weich = clamp(fuss * zellen / max(rWahl, 0.05) * 1.5, 0.04, 1.0);
+  return vec4(ton, 1.0 - smoothstep(1.0 - weich, 1.0, e));
 }
-vec3 bodenKies(vec2 p, vec3 sand, vec3 fels) {
-  float fuss = length(fwidth(p)), hell = clamp(dot(fels, vec3(0.3, 0.55, 0.15)) * 3.0, 0.0, 1.5);
-  // (Sandbänke: stellenweise liegt weniger Kies, die Fugen sind heller)
+vec3 bodenKies(vec2 p, vec3 sand, vec3 fels, float fuss) {
+  float hell = clamp(dot(fels, vec3(0.3, 0.55, 0.15)) * 3.0, 0.0, 1.5);
+  // (Sandbänke: stellenweise liegen weniger Steine, der Grund ist heller)
   float sandig = smoothstep(0.55, 0.85, bodenRausch(p * 0.42 + 5.1) * 0.75 + bodenRausch(p * 1.7) * 0.25);
-  vec3 fuge = sand * mix(0.5, 0.85, sandig);
-  float dichte = 0.93 - 0.65 * sandig;
-  vec3 mittel = mix(fuge, vec3(0.2, 0.17, 0.13) * (0.75 + 0.5 * hell) * 0.9, 0.88 * dichte);
-  vec3 farbe = mittel;
-  float deutlich = 1.0 - smoothstep(0.35, 0.8, fuss * 7.0);
-  if (deutlich > 0.0) { vec4 k = bodenSteine(p, 7.0, dichte, hell); farbe = mix(mittel, mix(fuge, k.rgb, k.a), deutlich); }
-  vec3 mittelG = mix(farbe, vec3(0.22, 0.19, 0.15) * (0.75 + 0.5 * hell), 0.25);
-  deutlich = 1.0 - smoothstep(0.35, 0.8, fuss * 2.6);
-  if (deutlich > 0.0) { vec4 g = bodenSteine(p + 13.1, 2.6, 0.38 * (1.0 - 0.6 * sandig), hell); farbe = mix(mittelG, mix(farbe, g.rgb, g.a), deutlich); }
-  else farbe = mittelG;
+  float korn = bodenRausch(p * 23.0) * 0.6 + bodenRausch(p * 57.0 + 3.3) * 0.4;
+  vec3 farbe = mix(sand, vec3(dot(sand, vec3(0.3, 0.55, 0.15))), 0.4) * mix(0.45, 0.75, sandig) * (1.0 + (korn - 0.5) * 0.45 * (1.0 - smoothstep(0.004, 0.02, fuss)));
+  vec3 kieselMittel = vec3(0.22, 0.19, 0.15) * (0.78 + 0.44 * hell) * 0.78;
+  // Lagen von fein nach grob (jede liegt oben auf); wo ein Kiesel kleiner als gut zwei Bildpunkte würde, geht die Lage
+  // weich in ihren Mittelton über (Anteil der bedeckten Fläche)
+  ${kieselLagen(C)}
   return farbe;
 }
 // Schneedecke wie in umwelt/natur.js (dieselben Flecken wie auf Bäumen und Steinen), an Hängen später
@@ -107,7 +130,8 @@ function texturUniformen(medien, namen, shader, laubPlatz) {
 }
 
 // Material des Geländenetzes. o: { lagen, makro, normalen } der Grafikstufe; C: CONFIG.boden
-export function erzeugeBodenMaterial(medien, C, o) {
+// teiche: [{ x, z, radius }] (Mega-Auftrag 8.1: dort ist der Grund unter Wasser Schlamm statt Kies)
+export function erzeugeBodenMaterial(medien, C, o, teiche = []) {
   const V = medien.verzeichnis, sk = (n) => f(1 / V[`boden_${n}`].meter);
   const laub = { value: medien.textur('boden_wald') };
   const material = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -115,6 +139,8 @@ export function erzeugeBodenMaterial(medien, C, o) {
   // Helligkeit der Wiesentextur (linear), auf die sich die Großabweichung bezieht
   const m = new THREE.Color().setRGB(...V.boden_wiese.mittel, THREE.SRGBColorSpace);
   const makroMittel = f((m.r * 0.3 + m.g * 0.5 + m.b * 0.2) * 1.12);
+  // Anteil „Teich“ an einer Stelle: ganz bis zum Ufer, danach weich auslaufend
+  const teichAnteil = teiche.length ? teiche.map((t) => `1.0 - smoothstep(${f(t.radius + C.teichRand[0])}, ${f(t.radius + C.teichRand[1])}, distance(bXZ, vec2(${f(t.x)}, ${f(t.z)})))`).reduce((a, b) => `max(${a}, ${b})`) : '0.0';
   material.onBeforeCompile = (shader) => {
     for (const k of ['uTon', 'uSchnee', 'uNass', 'uHerbst']) shader.uniforms[k] = NATUR[k];
     Object.assign(shader.uniforms, BODEN, SCHMELZE);
@@ -130,7 +156,7 @@ export function erzeugeBodenMaterial(medien, C, o) {
       .replace('#include <common>', `#include <common>
         uniform sampler2D ${TEXTUREN.map((n) => `t${gross(n)}`).join(', ')};
         ${o.normalen ? 'uniform sampler2D tFelsN, tErdeN;' : ''}
-        varying vec4 vBoden; varying vec2 vBoden2; varying vec3 vBodenTiefe;${KOPF_F}`)
+        varying vec4 vBoden; varying vec2 vBoden2; varying vec3 vBodenTiefe;${kopfF(C)}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 bXZ = vBodenWelt.xz, bDx = dFdx(bXZ), bDy = dFdy(bXZ);
         float bR1 = vBodenGrob.x;                       // Flecken von gut zehn Metern
@@ -164,10 +190,23 @@ export function erzeugeBodenMaterial(medien, C, o) {
         ${lage('kraut', 'aKraut')}
         ${lage('wiese', '1.0')}
         vec3 bFarbe = bGewicht > 0.0 ? bSumme / bGewicht : vec3(0.0);
+        // Grund unter Wasser (Mega-Auftrag 8.1): im Bach Kies und Geröll, im Teich durchgehend Schlamm (dieselbe Erde wie
+        // der nasse Uferstreifen, der sich so unter Wasser fortsetzt)
+        float bTeich = ${teichAnteil}, bFuss = length(abs(bDx) + abs(bDy));
         if (aBett > 0.01) {
-          vec3 bSand = textureGrad(tSand, bXZ * ${sk('sand')}, bDx * ${sk('sand')}, bDy * ${sk('sand')}).rgb;
-          vec3 bFels = textureGrad(tFels, bXZ * ${sk('fels')} * 2.3, bDx * ${sk('fels')} * 2.3, bDy * ${sk('fels')} * 2.3).rgb;
-          bFarbe = mix(bFarbe, bodenKies(bXZ, bSand * vec3(0.78, 0.8, 0.82), bFels), aBett);
+          vec3 bGrund = vec3(0.0);
+          if (bTeich < 0.99) {
+            vec3 bSand = textureGrad(tSand, bXZ * ${sk('sand')}, bDx * ${sk('sand')}, bDy * ${sk('sand')}).rgb;
+            vec3 bFels = textureGrad(tFels, bXZ * ${sk('fels')} * 2.3, bDx * ${sk('fels')} * 2.3, bDy * ${sk('fels')} * 2.3).rgb;
+            bGrund = bodenKies(bXZ, bSand * vec3(0.78, 0.8, 0.82), bFels, bFuss);
+          }
+          if (bTeich > 0.01) {
+            vec3 bSchlamm = textureGrad(tMatsch, bXZ * ${sk('matsch')}, bDx * ${sk('matsch')}, bDy * ${sk('matsch')}).rgb;
+            float bSchlick = bodenRausch(bXZ * 0.9 + 4.4) * 0.6 + bodenRausch(bXZ * 3.1 + 1.7) * 0.4;
+            bSchlamm *= vec3(${C.schlamm.map(f).join(', ')}) * (0.8 + 0.35 * bSchlick);
+            bGrund = mix(bGrund, bSchlamm, bTeich);
+          }
+          bFarbe = mix(bFarbe, bGrund, aBett);
         }
         // Gegen sichtbare Kachelung: dieselbe Wiesentextur noch einmal gedreht und sehr groß als Helligkeit,
         // dazu großflächige Abweichungen in Helligkeit und Farbton
@@ -178,13 +217,29 @@ export function erzeugeBodenMaterial(medien, C, o) {
         bFarbe *= mix(vec3(1.0), vec3(1.07, 1.0, 0.88), (bR1 - 0.5) * ${f(C.farbstich)});
         // Jahreszeit: Farbton der Pflanzen
         float bGruen = clamp((bFarbe.g - max(bFarbe.r, bFarbe.b)) * 9.0, 0.0, 1.0);
+        // Ferne Wiese (Mega-Auftrag 8.2): Wo Gras und Kräuter mit dem Abstand lichter werden, nimmt der Boden ihren
+        // mittleren Farbton an (gemessen bei flachem Blick), auf Blumenwiesen dazu helle Flecken: kein Rand am Ende der Felder
+        // (Anteil, auf dem Gras wächst: Wiese voll, Waldboden zum Teil; nicht auf Fels, Sand, Matsch, Hof, Wegsaum, Schnee, im Wasser)
+        float bWeit = distance(cameraPosition.xz, bXZ);
+        float bBewuchs = (1.0 - aFels) * (1.0 - aSand) * (1.0 - aMatsch) * (1.0 - aHof) * (1.0 - aSaum) * (1.0 - aBett) * (1.0 - aSchnee) * (1.0 - 0.4 * aWald);
+        float bFern = smoothstep(uBodenFerne.x, uBodenFerne.y, bWeit) * bBewuchs;
+        bFarbe *= mix(vec3(1.0), uBodenGrasTon, bFern);
+        if (bFern > 0.01) {
+          // feine Fleckung wie von Halmen und Blüten; ihr Maß wächst mit dem Abstand (eine Zelle immer gut drei Bildpunkte,
+          // zwischen zwei Maßen weich überblendet), damit nichts flimmert und am Ende der Felder nicht alle Feinheit endet
+          float bL = log2(max(bFuss * 3.5, 0.12)), bI = floor(bL);
+          float bN = mix(bodenRausch(bXZ / exp2(bI) + 3.3), bodenRausch(bXZ / exp2(bI + 1.0) + 7.1), bL - bI);
+          bFarbe *= 1.0 + (bN - 0.5) * 0.24 * bFern;
+        }
+        if (uBodenBlumen > 0.0) bFarbe = mix(bFarbe, bFarbe * 1.1 + vec3(0.022, 0.02, 0.004), uBodenBlumen * bBewuchs * (1.0 - aWald) * smoothstep(uBodenFerne.z, uBodenFerne.w, bWeit) * smoothstep(0.5, 0.72, bR1 * 0.55 + bodenRausch(bXZ * 0.21 + 7.7) * 0.45));
         bFarbe = mix(bFarbe, bFarbe * uTon, bGruen);
         // Nässe: am Ufer immer, sonst nach dem Wetter; Erde dunkelt stärker ab als Bewuchs. Unter Wasser trüb.
         float bNass = max(uNass, smoothstep(-0.75, -0.25, bTiefe));
         // (Etappe M5: Schmelzwasser, wo um ein Feuer der Schnee weggetaut ist)
         if (uSchnee > 0.001) bNass = max(bNass, schmelzeBei(bXZ) * min(1.0, uSchnee * 2.0) * 0.8);
         bFarbe *= 1.0 - bNass * (${f(C.nassDunkel[0])} + ${f(C.nassDunkel[1] - C.nassDunkel[0])} * (1.0 - bGruen));
-        bFarbe = mix(bFarbe, vec3(0.035, 0.06, 0.05), smoothstep(0.15, 2.2, bTiefe) * 0.75);
+        // Tiefe: im Teich trüber und bräunlicher als im klaren Bach
+        bFarbe = mix(bFarbe, mix(vec3(0.035, 0.06, 0.05), vec3(${C.teichTiefe.map(f).join(', ')}), bTeich), smoothstep(0.15, 2.2, bTiefe) * mix(0.75, ${f(C.teichTrueb)}, bTeich));
         // Pfützen auf Hof und Wegsaum, nur auf ebenem Boden
         float bPfuetze = uBodenPfuetze * max(aPlatz, aSaum) * (1.0 - aFels) * smoothstep(0.985, 0.997, bOben) * (1.0 - aSchnee);
         if (bPfuetze > 0.01) bPfuetze *= smoothstep(0.66, 0.72, bR1 * 0.4 + bodenRausch(bXZ * 0.37 + 3.1) * 0.45 + bR2 * 0.15);
@@ -226,7 +281,7 @@ export function erzeugeWegMaterial(medien, C) {
       .replace('#include <common>', `#include <common>\nattribute vec3 weg; attribute float wegNass; varying vec3 vWeg; varying float vWegNass;${KOPF_V}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vWeg = weg; vWegNass = wegNass;${WELT_V}\n vBodenGrob.z = bodenRausch(vec2(weg.y * 0.06, weg.z * 7.0));`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform sampler2D tWeg, tWiese, tMatsch; varying vec3 vWeg; varying float vWegNass;${KOPF_F}`)
+      .replace('#include <common>', `#include <common>\nuniform sampler2D tWeg, tWiese, tMatsch; varying vec3 vWeg; varying float vWegNass;${kopfF(C)}`)
       .replace('#include <color_fragment>', /* glsl */ `
         vec2 bXZ = vBodenWelt.xz, bDx = dFdx(bXZ), bDy = dFdy(bXZ);
         float bQuer = vWeg.x, bHalb = vWeg.z, bRand = abs(bQuer) - bHalb;

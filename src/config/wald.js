@@ -10,7 +10,10 @@ export default {
     alphaTest: 0.4,
     // Fernstufe: Kantenlänge eines Baumbilds in Bildpunkten (0 = keine Tafeln, einfache Formen in der Ferne)
     tafel: { einfach: 0, niedrig: 128, mittel: 256, hoch: 256 },
-    tafelAlpha: 0.3,
+    tafelAlpha: 0.4,        // (Mega-Auftrag 8.2: wie die Laubkarten der nahen Bäume, vorher 0,3: Die Tafeln wirkten größer)
+    // Helligkeit der Tafeln je Farbe, angeglichen an die nahen Bäume (Mega-Auftrag 8.2, gemessen an vier Stellen mit und
+    // gegen die Sonne: dieselben Bäume nah und als Tafel)
+    tafelTon: { laub: [0.57, 0.63, 0.64], nadel: [0.78, 0.82, 0.85] },
     wind: 0.42,             // m, Ausschlag der Kronenspitze bei voller Windstärke
     flattern: 0.16,         // m, Bewegung einzelner Laubkarten
     schneeKrone: 0.85,      // Deckkraft des Schnees auf Kronen
@@ -21,8 +24,11 @@ export default {
     buschWeite: { einfach: 0, niedrig: 50, mittel: 75, hoch: 115 },   // m, Umkreis der Büsche (0 = keine)
     // (Etappe M4) Zum Rand hin lichter statt zugleich aus dem Boden wachsend: jede Pflanze endet bei einem eigenen
     // Anteil des Halbmessers zwischen den ersten beiden Werten und wächst auf den letzten Metern davor (dritter Wert)
-    buschBlende: [0.72, 0.97, 4],
-    feldBlende: [0.42, 0.97, 3],
+    // (Mega-Auftrag 8.2: Überblenden über mindestens 20 m und durch Auflösen; vorher [0,72; 0,97; 4] und [0,42; 0,97; 3])
+    // (der erste Wert je Grafikstufe, damit das Überblenden überall mindestens 20 m lang ist)
+    buschBlende: [{ niedrig: 0.55, mittel: 0.6, hoch: 0.6 }, 0.97, 12],
+    feldBlende: [{ niedrig: 0.39, mittel: 0.5, hoch: 0.55 }, 0.97, 8],
+    fernBlumen: 0.8,          // so deutlich zeigt der Boden jenseits der Krautschicht helle Blumenflecken
     buschRaster: 8,           // m, ein möglicher Busch je Rasterzelle
     buschRand: 0.4,           // Anteil besetzter Zellen am Waldrand …
     buschWald: 0.07,          // … im Wald

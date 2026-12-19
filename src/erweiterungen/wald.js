@@ -90,6 +90,7 @@ export default {
       fern.veraltet = false;
       if (fern.mat) { fern.mat.map = fern.tafeln.bilder.laub.texture; fern.mat.userData.eigen.uTafelKahl.value = fern.tafeln.bilder.kahl.texture; return; }
       fern.mat = erzeugeTafelMaterial(fern.tafeln, liste, BAUM.uWaldBlende, C.tafelAlpha);
+      liste.forEach(({ A }, i) => fern.mat.userData.eigen.uTafelTon.value[i].set(...C.tafelTon[A.nadel ? 'nadel' : 'laub']));
       const kacheln = new Map();
       for (const b of W.baeume) {
         const ks = `${Math.floor(b.x / W.kachel)}:${Math.floor(b.z / W.kachel)}`;

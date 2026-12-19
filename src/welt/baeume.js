@@ -423,6 +423,8 @@ export function erzeugeTafelMaterial(tafeln, arten, nah, alphaTest = 0.3) {
     uTafelHerbstA: { value: arten.map(({ A }) => new THREE.Color(A.herbst ? A.herbst[0] : 0xffffff)) },
     uTafelHerbstB: { value: arten.map(({ A }) => new THREE.Color(A.herbst ? A.herbst[1] : 0xffffff)) },
     uTafelVerzug: { value: arten.map(({ A }) => (A.nadel ? 9 : A.herbstVerzug || 0)) },
+    // (Mega-Auftrag 8.2: Angleichung an die nahen Bäume, CONFIG.wald.tafelTon)
+    uTafelTon: { value: arten.map(() => new THREE.Vector3(1, 1, 1)) },
     uWaldBlende: nah,
   };
   m.onBeforeCompile = (shader) => {
@@ -434,21 +436,23 @@ export function erzeugeTafelMaterial(tafeln, arten, nah, alphaTest = 0.3) {
         attribute vec4 aTafel;
         uniform vec3 uWind; uniform float uZeit; uniform float uKahl; uniform vec2 uBaumWind; uniform vec4 uWaldBlende; uniform vec2 uTafelFeld;
         varying float vTafelFern;
-        uniform vec3 uTafelHerbstA[${n}]; uniform vec3 uTafelHerbstB[${n}]; uniform float uTafelVerzug[${n}];
+        uniform vec3 uTafelHerbstA[${n}]; uniform vec3 uTafelHerbstB[${n}]; uniform float uTafelVerzug[${n}]; uniform vec3 uTafelTon[${n}]; varying vec3 vTafelTon;
         varying vec2 vTafelUv; varying vec2 vTafelLage; varying float vBaumHash; varying float vKahl; varying float vVerzug; varying vec3 vHerbstA; varying vec3 vHerbstB; varying vec3 vBaumWelt;`)
       .replace('#include <beginnormal_vertex>', /* glsl */ `
         // Die Tafel dreht sich um die Hochachse zur Kamera; die Normalen wölben sie wie einen Körper
         vec3 tafelOrt = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
         vec2 tafelZu = normalize(cameraPosition.xz - tafelOrt.xz + vec2(0.0001, 0.0));
         vec3 tafelRechts = vec3(tafelZu.y, 0.0, -tafelZu.x);
-        // (Etappe M4: etwas mehr nach oben, damit die Tafel wie die Krone der nahen Bäume Himmelslicht bekommt)
-        vec3 objectNormal = normalize(tafelRechts * position.x * 1.5 + vec3(0.0, (position.y - 0.3) * 1.3 + 0.12, 0.0) + vec3(tafelZu.x, 0.0, tafelZu.y) * 0.55);`)
+        // (Mega-Auftrag 8.2: überwiegend nach oben, kaum zur Kamera: Die Krone der nahen Bäume ist von allen Seiten gleich
+        // beleuchtet (Karten mit Normalen aus der Krone); vorher hing die Helligkeit der Tafel davon ab, ob man mit oder
+        // gegen die Sonne blickte, und im Gegenlicht waren Nadelbäume als Tafel bis dreimal dunkler als nah)
+        vec3 objectNormal = normalize(tafelRechts * position.x * 0.9 + vec3(0.0, 1.0 + (position.y - 0.3) * 0.6, 0.0) + vec3(tafelZu.x, 0.0, tafelZu.y) * 0.15);`)
       .replace('#include <begin_vertex>', /* glsl */ `
         vec3 transformed = vec3(tafelRechts.x * position.x, position.y, tafelRechts.z * position.x);
         int tafelArt = int(aTafel.z + 0.5);
         vBaumHash = fract(sin(dot(floor(tafelOrt.xz * 3.0), vec2(12.9898, 78.233))) * 43758.5453);
         vKahl = uTafelVerzug[tafelArt] > 5.0 ? 0.0 : step(0.5, clamp(uKahl * 1.35 - vBaumHash * 0.35, 0.0, 1.0));
-        vVerzug = uTafelVerzug[tafelArt]; vHerbstA = uTafelHerbstA[tafelArt]; vHerbstB = uTafelHerbstB[tafelArt];
+        vVerzug = uTafelVerzug[tafelArt]; vHerbstA = uTafelHerbstA[tafelArt]; vHerbstB = uTafelHerbstB[tafelArt]; vTafelTon = uTafelTon[tafelArt];
         float tafelU = aTafel.w > 0.5 ? 1.0 - uv.x : uv.x;      // jede zweite Tafel gespiegelt
         vTafelLage = vec2(tafelU, uv.y);
         vTafelUv = aTafel.xy + (vec2(tafelU, uv.y) * 0.98 + 0.01) * uTafelFeld;
@@ -456,7 +460,7 @@ export function erzeugeTafelMaterial(tafeln, arten, nah, alphaTest = 0.3) {
         float tafelMass = length(instanceMatrix[0].xyz);
         float baumHoch = clamp((position.y * tafelMass - 1.0) / 9.0, 0.0, 1.5);
         float baumWelle = sin(uZeit * 1.6 + tafelOrt.x * 0.31 + tafelOrt.z * 0.23) + 0.5 * sin(uZeit * 3.7 + tafelOrt.x * 0.9);
-        transformed.xz += uWind.xz * (uWind.y * uBaumWind.x * (0.35 + baumWelle) * baumHoch * baumHoch / tafelMass);
+        transformed.xz += uWind.xz * (uWind.y * uBaumWind.x * (0.35 + baumWelle) * baumHoch * baumHoch / max(tafelMass, 1e-4));   // (Mega-Auftrag 8.4: nie durch 0 teilen)
         // im Nahbereich stehen die ausgearbeiteten Bäume
         // (Etappe M4: im Übergang teilen sich Tafel und ausgearbeiteter Baum die Bildpunkte; vorher hartes Umschalten)
         vTafelFern = smoothstep(uWaldBlende.z, uWaldBlende.w, distance(tafelOrt.xz, uWaldBlende.xy));
@@ -465,7 +469,7 @@ export function erzeugeTafelMaterial(tafeln, arten, nah, alphaTest = 0.3) {
         vBaumWelt = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
-        uniform sampler2D uTafelKahl; uniform float uSchnee; uniform float uHerbst; uniform float uFrisch; uniform float uBaumSchnee;
+        uniform sampler2D uTafelKahl; uniform float uSchnee; uniform float uHerbst; uniform float uFrisch; uniform float uBaumSchnee; varying vec3 vTafelTon;
         varying vec2 vTafelUv; varying vec2 vTafelLage; varying float vBaumHash; varying float vKahl; varying float vVerzug; varying vec3 vHerbstA; varying vec3 vHerbstB; varying vec3 vBaumWelt;
         varying float vTafelFern;
         ${DITHER}
@@ -475,7 +479,7 @@ export function erzeugeTafelMaterial(tafeln, arten, nah, alphaTest = 0.3) {
       .replace('#include <map_fragment>', /* glsl */ `
         if (vTafelFern < 0.999 && baumDither() < 1.0 - vTafelFern) discard;
         vec4 tafelBild = vKahl > 0.5 ? texture2D(uTafelKahl, vTafelUv) : texture2D(map, vTafelUv);
-        tafelBild.rgb *= tafelBild.rgb;
+        tafelBild.rgb *= tafelBild.rgb * vTafelTon;
         diffuseColor *= tafelBild;`)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         // Laub erkennt sich am Grün: frisch im Frühling, Herbstfarben je Art und Baum

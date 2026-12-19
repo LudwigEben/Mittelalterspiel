@@ -19,6 +19,10 @@ export const WASSER = {
   uWasserUfer: { value: new THREE.Color() },                  // Spiegelbild der Ufer bei flachem Blick
   uWasserEisFarbe: { value: new THREE.Color() }, uWasserEisDuenn: { value: new THREE.Color() },
   uWasserGlanz: { value: 1 },                                 // Obergrenze des Glanzlichts (nachts angehoben)
+  // Steine im Bach (Mega-Auftrag 8.1, Erweiterung „flusssteine“): die nächsten acht, je (x, z, Halbmesser an der
+  // Wasserlinie, Stärke des Schaums; 0 = keiner) und Strömung (Richtung x, z, Fließtempo als Faktor)
+  uWasserStein: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
+  uWasserSteinStrom: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
 };
 
 const f = (x) => Number(x).toFixed(4);
@@ -139,6 +143,7 @@ attribute vec4 aWasser; attribute vec2 aWasserNeig; varying vec4 vWasser; varyin
 const KOPF_F = /* glsl */ `
 uniform vec3 uZenit, uHorizont, uSonne, uGlut; uniform float uDaemmerung, uAbendrot, uSchnee;
 uniform vec3 uWasserZug, uWasserEis, uWasserFlach, uWasserTief, uWasserBach, uWasserUfer, uWasserEisFarbe, uWasserEisDuenn; uniform vec4 uWasserWelle; uniform float uWasserGlanz;
+uniform vec4 uWasserStein[8], uWasserSteinStrom[8];
 #if WASSER_STUFE > 1
   uniform sampler2D tWasserWelle;
 #endif
@@ -214,6 +219,28 @@ export function erzeugeWasserMaterial(C, stufe, himmel, textur) {
           #endif
           wGrad += wTr * (${f(C.regenRinge)} * (1.0 - smoothstep(0.1, 0.25, wPix)));
         }
+        // Steine im Bach (Mega-Auftrag 8.1): Schaumkranz an der Wasserlinie, vor dem Stein gestaut, stromab ein Kielwasser
+        // aus Schaumstreifen, die mit dem Wasser ziehen, dazu kleine stehende Wellen (Maße in Halbmessern des Steins)
+        float wStein = 0.0;
+        if (wBach > 0.5) {
+          for (int k = 0; k < 8; k++) {
+            vec4 st = uWasserStein[k];
+            if (st.w <= 0.0) continue;
+            vec2 d = vWasserWelt.xz - st.xy;
+            float r = max(st.z, 0.05), dist = length(d) / r;
+            if (dist > 8.0) continue;
+            vec2 dir = uWasserSteinStrom[k].xy, quer = vec2(-dir.y, dir.x);
+            float lang = dot(d, dir) / r, seit = dot(d, quer) / r, zug = uWasserZug.z * uWasserSteinStrom[k].z / r;
+            float stau = 1.0 - smoothstep(-1.2, 0.6, lang);
+            float kranz = 1.0 - smoothstep(1.02 + 0.3 * stau, 1.3 + 0.55 * stau, dist);
+            float hinten = smoothstep(0.2, 1.0, lang) * exp(-max(lang, 0.0) / ${f(C.steine.kielwasser)});
+            float breite = 0.75 + 0.3 * max(lang, 0.0);
+            float spur = hinten * (1.0 - smoothstep(breite * 0.5, breite, abs(seit)));
+            float streifen = wasserRausch(vec2(seit * 4.5, (lang - zug) * 0.7) + st.xy);
+            wStein = max(wStein, max(kranz * (0.55 + 0.45 * streifen), spur * smoothstep(0.55, 0.85, streifen) * 0.75) * st.w);
+            wGrad += (dir * cos(lang * 5.5 - uWasserWelle.x * 2.0) * (spur * 0.8 + kranz * 0.5) * 0.35 + quer * sin(seit * 4.0 + lang * 2.0) * spur * 0.12) * st.w;
+          }
+        }
         wGrad *= 1.0 - wEis;
         vec3 wN = normalize(vec3(-wGrad.x, 1.0, -wGrad.y));
         // Farbe und Durchsicht nach der Tiefe und dem Weg des Blicks durch das Wasser
@@ -227,6 +254,7 @@ export function erzeugeWasserMaterial(C, stufe, himmel, textur) {
         wSaum *= smoothstep(0.3, 0.62, wasserRausch(vWasserWelt.xz * 2.6 + vec2(wZ * 0.12, -wZ * 0.09)));
         float wSchnell = wBach * smoothstep(1.25, 2.1, wStrom);
         if (wSchnell > 0.01) wSaum = max(wSaum, wSchnell * smoothstep(0.62, 0.84, wasserRausch(vec2(vWasser.z * 3.1, (vWasser.w - uWasserZug.z) * 2.4)) * 0.65 + wMuster * 0.35) * ${f(C.schnellen)});
+        wSaum = max(wSaum, wStein * ${f(C.steine.schaum)});
         wSaum *= 1.0 - wEis;
         // Glitzern: Nahe der Kamera zerfällt der Glanz von Sonne und Mond in einzelne Lichtpunkte
         float wFunkel = wasserRausch(wP * 6.0 + vec2(wZ * 0.9, wZ * 0.5)) * wasserRausch(wQ * 9.0 - vec2(wZ * 0.7, wZ * 1.1));

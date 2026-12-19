@@ -209,13 +209,29 @@ export const DORF = {
     { id: 'apfelbaum1', sorte: 'apfel', x: 22, z: -3, groesse: 0.5, stamm: 0.22, dreh: 1.9 },
     { id: 'apfelbaum2', sorte: 'apfel', x: -21.5, z: -3.5, groesse: 0.5, stamm: 0.22, dreh: 0.4 },
   ],
-  // Wege im Dorf (Weltkoordinaten, wie in den Weltdaten)
+  // Wege im Dorf (Weltkoordinaten, wie in den Weltdaten). Mega-Auftrag 8.3: Statt gerader Linien aus zwei Punkten
+  // führen sie über viele Stützpunkte [x, z, Breitenanteil] und werden im Gelände zu weichen Kurven geglättet (glatt).
+  // Die Dorfstraße schwingt um Feuerstelle, Brunnen und Linde und weitet sich am Brunnen und vor der Kirche; Gasse,
+  // Gasthausweg und die kurzen Zuwege münden schräg ein und weiten sich vor den Türen. Grundbreite je Art und
+  // Schwankung: CONFIG.dorf.wegBreite, wegSchwankung. (Der Weg zum Gasthaus bleibt bis zu dessen Umzug, Teil S.)
   wege: [
-    { id: 'dorfweg', breite: 2.4, punkte: [[4, 26], [-8, 46], [-20, 60], [-25, 70], [-25, 128]] },
-    { id: 'dorfgasse', breite: 1.8, punkte: [[-34, 102], [-13, 102]] },
-    // (Etappe M6: Weg zum Gasthaus nach dem Vorschlag der Einbauanleitung, von der Dorfstraße über den Platz unter der
-    // Linde bis an den Vorplatz)
-    { id: 'gasthausweg', breite: 1.8, punkte: [[-25, 107.5], [-46, 108.5]] },
+    // Dorfstraße: von Norden (außerhalb wie bisher) durch das Dorf bis an seinen Südrand
+    { id: 'dorfweg', art: 'dorfweg', glatt: true, punkte: [[4, 26], [-8, 46], [-20, 60], [-24.0, 66.5], [-25.6, 71.5, 0.9], [-24.6, 77.0, 1.05],
+      [-22.6, 82.6, 1.2], [-23.8, 88.2, 0.95], [-23.3, 93.8], [-24.8, 98.8, 1.15], [-25.6, 103.0, 1.5], [-25.0, 107.4, 1.1],
+      [-25.9, 112.2, 0.95], [-27.6, 117.0, 1.05], [-27.4, 121.6, 1.6], [-25.8, 126.5], [-26.6, 131.5, 0.9]] },
+    // Gasse von der Tür des Holzhauses schräg über die Straße, nördlich am Brunnen vorbei zur Tür des Steinhauses
+    { id: 'dorfgasse', art: 'dorfgasse', glatt: true, punkte: [[-32.4, 103.9, 1.45], [-29.6, 104.6], [-26.8, 104.0, 0.85], [-23.4, 100.2, 0.75], [-20.5, 98.8, 0.95], [-17.6, 96.6, 1.45]] },
+    // (Etappe M6: Weg zum Gasthaus, von der Dorfstraße nördlich an der Linde vorbei, südlich um Fässer und Anbindebalken
+    // des Gasthauses herum bis vor das Vordach)
+    { id: 'gasthausweg', art: 'gasthausweg', glatt: true, punkte: [[-25.3, 108.8], [-28.2, 107.0], [-32.0, 106.4, 0.95], [-37.0, 107.2], [-41.2, 109.4], [-44.6, 112.0, 1.05], [-48.2, 113.2, 1.1], [-51.6, 112.7, 1.3], [-52.2, 111.1, 1.15]] },
+    // Zuwege zu den Türen (schräg von der Straße, vor der Tür aufgeweitet)
+    { id: 'zuweg-stall', art: 'zuweg', glatt: true, punkte: [[-25.0, 69.5], [-28.6, 72.6], [-31.8, 75.4, 1.15], [-35.0, 76.4, 1.7]] },
+    { id: 'zuweg-wohnhaus3', art: 'zuweg', glatt: true, punkte: [[-24.9, 73.8], [-21.6, 75.6], [-18.4, 74.9, 1.15], [-16.2, 74.4, 1.7]] },
+    { id: 'zuweg-wohnhaus1', art: 'zuweg', glatt: true, punkte: [[-23.6, 87.6], [-26.8, 85.0], [-29.4, 83.0, 1.15], [-31.6, 82.4, 1.7]] },
+    { id: 'zuweg-wohnhaus2', art: 'zuweg', glatt: true, punkte: [[-23.2, 79.6], [-20.6, 82.0, 1.15], [-18.4, 83.2, 1.7]] },
+    { id: 'zuweg-scheune', art: 'zuweg', glatt: true, punkte: [[-25.2, 109.6], [-21.5, 109.0], [-17.8, 109.6, 1.1], [-14.6, 110.8, 1.7]] },
+    { id: 'zuweg-schmiede', art: 'zuweg', glatt: true, punkte: [[-27.1, 114.6], [-30.6, 116.6], [-33.8, 117.2, 1.6]] },
+    { id: 'zuweg-wohnhaus4', art: 'zuweg', glatt: true, punkte: [[-26.9, 124.6], [-30.2, 123.6], [-33.2, 123.4, 1.15], [-35.0, 123.6, 1.7]] },
   ],
 
   // Gegenstände zum Aufheben. haus: im Gebäude (Lage relativ zur Gebäudemitte, y über dem Boden des Geschosses),

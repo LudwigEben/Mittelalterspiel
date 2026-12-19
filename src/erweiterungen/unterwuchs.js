@@ -43,7 +43,7 @@ export default {
           .replace('#include <common>', /* glsl */ `#include <common>
             attribute vec4 aPflanze; attribute float aBlatt;
             uniform vec4 uSaison; uniform vec3 uPflBereich; uniform vec3 uPflBand; uniform vec3 uPflKahl; uniform vec3 uWind; uniform float uZeit; uniform float uKahl; uniform float uSchnee; uniform float uPflWind;
-            varying vec2 vPflUv; varying float vPflHoch; varying float vPflArt; varying float vPflKahl; varying float vPflSchnee;
+            varying vec2 vPflUv; varying float vPflHoch; varying float vPflArt; varying float vPflKahl; varying float vPflSchnee; varying float vPflFern;
             ${SCHMELZE_GLSL}`)
           .replace('#include <begin_vertex>', /* glsl */ `
             vec3 transformed = vec3(position);
@@ -66,7 +66,7 @@ export default {
             if (pflSaison < 3.5) transformed.y *= 1.0 - 0.55 * pflSchnee;
             // Wind
             vec3 pflQuer = instanceMatrix[0].xyz;
-            vec3 pflWind = vec3(uWind.x, 0.0, uWind.z) * mat3(instanceMatrix) / dot(pflQuer, pflQuer);
+            vec3 pflWind = vec3(uWind.x, 0.0, uWind.z) * mat3(instanceMatrix) / max(dot(pflQuer, pflQuer), 1e-8);   // (Mega-Auftrag 8.4: verborgene Plätze haben die Größe 0; 0/0 ergäbe NaN, das die iPad-Grafik als lange Linie zeichnen kann)
             float pflWelle = sin(uZeit * 2.6 + pflOrt.x * 0.7 + pflOrt.z * 0.5) + 0.5 * sin(uZeit * 5.3 + pflOrt.x * 1.3);
             transformed.xz += pflWind.xz * (uWind.y * uPflWind * length(instanceMatrix[1].xyz) * (0.3 + pflWelle) * uv.y * uv.y) * (aPflanze.z < 0.0 ? 0.0 : 1.0);
             // erscheinen, vergehen und zum Rand des Umkreises allmählich lichter werden (Etappe M4; vorher wuchsen alle
@@ -74,12 +74,16 @@ export default {
             float pflGrenzZufall = fract(sin(dot(floor(pflOrt.xz * 4.0), vec2(12.9898, 78.233))) * 43758.5453);
             float pflGrenze = uPflBereich.z * mix(uPflBand.x, uPflBand.y, pflGrenzZufall);
             float pflFern = 1.0 - smoothstep(pflGrenze - uPflBand.z, pflGrenze, distance(pflOrt.xz, uPflBereich.xy));
-            transformed *= vec3(0.35 + 0.65 * pflDa, pflDa, 0.35 + 0.65 * pflDa) * step(0.02, pflDa) * pflFern;`);
+            // (Mega-Auftrag 8.2: am Rand lösen sich die Pflanzen auf und sinken nur wenig, statt aus dem Boden zu wachsen)
+            vPflFern = pflFern;
+            transformed *= vec3(0.35 + 0.65 * pflDa, pflDa, 0.35 + 0.65 * pflDa) * step(0.02, pflDa) * step(0.001, pflFern) * (0.75 + 0.25 * pflFern);
+            if (aPflanze.w < -0.5) transformed = vec3(0.0);     // leerer Platz: alle Ecken in einem Punkt`);
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', /* glsl */ `#include <common>
             uniform float uSchnee; uniform float uHerbst; uniform float uPflHerbst;
-            varying vec2 vPflUv; varying float vPflHoch; varying float vPflArt; varying float vPflKahl; varying float vPflSchnee;`)
-          .replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, vPflUv);')
+            varying vec2 vPflUv; varying float vPflHoch; varying float vPflArt; varying float vPflKahl; varying float vPflSchnee; varying float vPflFern;
+            float pflDither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }`)
+          .replace('#include <map_fragment>', 'if (vPflFern < 0.999 && pflDither() >= vPflFern) discard;\n diffuseColor *= texture2D(map, vPflUv);')
           .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
             // Herbst: Grünes vergilbt (Blüten und Pilze behalten ihre Farbe)
             float pflGruen = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 12.0, 0.0, 1.0) * step(2.5, vPflArt) * (1.0 - vPflKahl);
@@ -108,7 +112,8 @@ export default {
       }
     }
     const buschBereich = { value: new THREE.Vector3(0, 0, 1) }, feldBereich = { value: new THREE.Vector3(0, 0, 1) };
-    const buschBand = { value: new THREE.Vector3(...C.buschBlende) }, feldBand = { value: new THREE.Vector3(...C.feldBlende) };
+    const band = (B, stufe) => [typeof B[0] === 'number' ? B[0] : B[0][stufe] ?? B[0].mittel, B[1], B[2]];
+    const buschBand = { value: new THREE.Vector3(...band(C.buschBlende, 'mittel')) }, feldBand = { value: new THREE.Vector3(...band(C.feldBlende, 'mittel')) };
     const gruppe = new THREE.Group();
     gruppe.name = 'unterwuchs';
     K.szene.add(gruppe);
@@ -165,7 +170,9 @@ export default {
         if (nx === kx[i] && nz === kz[i]) continue;
         kx[i] = nx; kz[i] = nz;
         const x = ox + nx * L, z = oz + nz * L, name = pflanzeBei(x, z, zufall[i * 2]), P = name && PFLANZEN[name];
-        if (!P) { feldNetz.setMatrixAt(i, m.makeScale(0, 0, 0)); angaben.array[i * 4 + 3] = -1; }
+        // (Mega-Auftrag 8.4: ein leerer Platz liegt an seiner Stelle unter dem Boden und wird im Shader zu einem Punkt;
+        // vorher Größe 0 am Weltursprung, wo die Teilung durch 0 auf dem iPad eine senkrechte Linie zeichnete)
+        if (!P) { feldNetz.setMatrixAt(i, m.makeTranslation(x, G.hoehe(x, z) - 2, z)); angaben.array[i * 4 + 3] = -1; }
         else setze(feldNetz, angaben.array, i, P, x, G.hoehe(x, z) - 0.02, z, P.hoehe[0] + zufall[i * 2 + 1] * (P.hoehe[1] - P.hoehe[0]), zufall[i * 2 + 1] * Math.PI, zufall[i * 2 + 1]);
         geaendert = true;
       }
@@ -189,6 +196,7 @@ export default {
       raeume();
       if (!an) { if (textur) textur.dispose(); return; }
       textur = textur || K.medien.textur('pflanzen');
+      buschBand.value.set(...band(C.buschBlende, name)); feldBand.value.set(...band(C.feldBlende, name));
       buschWeite = C.buschWeite[name] || 0;
       if (buschWeite) {
         buschNetz = netz(kartenGeometrie(3), Math.min(buesche.length, Math.ceil((Math.PI * buschWeite * buschWeite) / (C.buschRaster * C.buschRaster) * C.buschRand) + 8), buschBereich, buschBand, 'buesche');

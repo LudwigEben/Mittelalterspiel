@@ -6,7 +6,8 @@
 // (tests/kopfbewegung.mjs) und Bewegung der Dorfbewohner (Gehen, Tragen, Arbeiten, Übergänge, Zeichenaufrufe); R5 Brunnen
 // (Phasenfolge, Handpunkte an Kurbel, Henkel und Gefäß, Abbruch in jeder Phase, Tragen des vollen Eimers) und Ablegen
 // bzw. Einstecken (Eimer, Spielstand, Obergrenze, Knopf bei gehaltenem Stick); R6 Pferd am Zügel (Lage neben der Figur,
-// Zügellänge, Hand, Haustür), Lenken (Wendung des Kopfes, Zügel der Lenkseite) und Rückwärtsrichten (Glätte, Fußfolge).
+// Zügellänge, Hand, Haustür), Lenken (Wendung des Kopfes, Zügel der Lenkseite) und Rückwärtsrichten (Glätte, Fußfolge);
+// R7 Gewässerbett, Steine und Schaum, Überblenden von Wiese und Fernbäumen, Dorfwege, gepunktete Linie.
 // Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4186 node tests/x-rueckmeldung.mjs
 // (nur einzelne Teilschritte: TEIL=R3 oder TEIL=R2,R3)
 import { starteServer, oeffne } from './hilfe.mjs';
@@ -14,6 +15,8 @@ import { messeSchichtenImBrowser } from './schichten.mjs';
 import { EINTRAEGE } from '../src/daten/kodex.js';
 import { messeKopffreiheitImBrowser } from './kopffreiheit.mjs';
 import { messeKopfImBrowser } from './kopfbewegung.mjs';
+import { GASTHAUS } from '../src/daten/gasthaus.js';
+import { messeSpruengeImBrowser } from './spruenge.mjs';
 
 const ergebnisse = [];
 function pruefe(name, ok, info = '') {
@@ -935,6 +938,298 @@ try {
   pruefe('Rückwärts: weich anfahren und anhalten (Tempo ändert sich je Bild höchstens um 0,05 m/s)', g.vSprung <= 0.05 && rueck.anhalten.vSprung <= 0.05 && rueck.anhalten.tStand !== null, `anfahren ${f2(g.vSprung)} m/s je Bild, anhalten ${f2(rueck.anhalten.vSprung)} m/s je Bild, steht nach ${f2(rueck.anhalten.tStand)} s`);
   pruefe('Keine Konsolenfehler (R6)', r6.fehler.length === 0, r6.fehler.slice(0, 3).join(' | '));
   await r6.browser.close();
+  }
+  if (teil('R7')) {
+  console.log('\n— R7 Gelände, Wasser, Übergänge, Linie —');
+  const r7 = await oeffne({ breite: 900, hoehe: 600, umwelt: true, alltag: true, ausstattung: 'standard' });
+  const s7 = r7.seite;
+  await s7.click('#s-neu'); await s7.click('#b-start');
+  await s7.waitForFunction(() => window.__spiel.spiel.laeuft, null, { timeout: 60000 });
+  await z(s7, () => { const s = window.__spiel; s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.wetter.halteFest('sonne'); s.qualitaet.setzeModus('mittel'); s.tageslauf.setzeStunden(12); });
+  await s7.waitForTimeout(1500);
+  const bilder7 = {};
+  // Hilfe im Browser: freie Kamera, Bild als JPEG; die Spielkamera steht für die mitwandernden Felder an derselben Stelle
+  const kamera7 = `(S, x, y, z, zx, zy, zz, fov = 60) => { const c = S.kam.kamera.clone(); c.fov = fov; c.aspect = 1.5; c.updateProjectionMatrix(); c.position.set(x, y, z); c.lookAt(zx, zy, zz); c.updateMatrixWorld(true); return c; }`;
+
+  // ---------------------------------------------------------------- 8.4 Gepunktete Linie
+  const linie = await z(s7, () => {
+    const S = window.__spiel;
+    S.simuliere(30, {}, null, 1 / 30);
+    S.szene.updateMatrixWorld(true);
+    const m = S.f.pos.constructor, e = [];
+    let entartet = 0, amUrsprung = 0, linien = 0, punkte = 0, instanzen = 0;
+    const M4 = S.kam.kamera.matrixWorld.clone();
+    S.szene.traverse((o) => {
+      let sicht = true; for (let q = o; q; q = q.parent) if (!q.visible) sicht = false;
+      if (!sicht) return;
+      if ((o.isLine || o.isLineSegments) && !/himmel|stern/i.test(o.name)) linien++;
+      if (o.isPoints && !/himmel|stern|regen|schnee|niederschlag/i.test(o.name + (o.parent ? o.parent.name : ''))) punkte++;
+      if (!o.isInstancedMesh) return;
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, M4); const a = M4.elements; instanzen++;
+        const sx = Math.hypot(a[0], a[1], a[2]), sy = Math.hypot(a[4], a[5], a[6]), sz = Math.hypot(a[8], a[9], a[10]);
+        if (sx < 1e-6 || sy < 1e-6 || sz < 1e-6) { entartet++; if (e.length < 4) e.push(o.name); }
+        const w = new m(a[12], a[13], a[14]).applyMatrix4(o.matrixWorld);
+        if (Math.abs(w.x) < 0.01 && Math.abs(w.z) < 0.01) amUrsprung++;
+      }
+    });
+    return { entartet, amUrsprung, linien, punkte, instanzen, beispiele: e };
+  });
+  // Teilungen in den Vertex-Shadern: jede Teilung durch eine Länge oder ein Skalarprodukt ist nach unten begrenzt
+  const fs7 = await import('node:fs'), path7 = await import('node:path');
+  let ungeschuetzt = 0; const stellen = [];
+  const durchsuche = (d) => { for (const n of fs7.readdirSync(d)) { const p = path7.join(d, n); if (fs7.statSync(p).isDirectory()) durchsuche(p); else if (n.endsWith('.js')) fs7.readFileSync(p, 'utf8').split('\n').forEach((zeile, i) => { if (/\/\s*(dot|length)\s*\(|\/\s*tafelMass\b/.test(zeile)) { ungeschuetzt++; stellen.push(`${n}:${i + 1}`); } }); } };
+  durchsuche(new URL('../src', import.meta.url).pathname);
+  console.log(`    Instanzen gezeichnet: ${linie.instanzen}, davon mit Größe 0: ${linie.entartet} (vorher 4070: Gras 3321, Krautschicht 597, Baumstümpfe 152), am Weltursprung: ${linie.amUrsprung}; Linien ${linie.linien}, Punktwolken ${linie.punkte}; ungeschützte Teilungen ${ungeschuetzt}`);
+  pruefe('8.4 Keine gezeichnete Instanz mit Größe 0 und keine am Weltursprung (dort stand die senkrechte Linie der Fotos)', linie.entartet === 0 && linie.amUrsprung === 0, `${linie.entartet} entartet (${linie.beispiele.join(', ')}), ${linie.amUrsprung} am Ursprung`);
+  pruefe('8.4 Keine Linien- oder Punktobjekte im Bild (außer Himmel und Niederschlag), keine ungeschützte Teilung im Shader', linie.linien === 0 && linie.punkte === 0 && ungeschuetzt === 0, `${linie.linien} Linien, ${linie.punkte} Punktwolken, ${ungeschuetzt} Teilungen ${stellen.slice(0, 3).join(' ')}`);
+  // Bilder an den Orten der Fotos (nachgestellte Kamera); rot: die Senkrechte am Weltursprung, wo die Linie stand
+  const orte84 = [['1237 Dorf', -27, 1.9, 121, 3.6, -0.2], ['1243 Kirche', -4, 1.7, 131, Math.atan2(-5.5, -9), 0.8], ['1249 Weg nach Süden', -25.5, 2.6, 92, 2.94, -0.2]];
+  bilder7.linie = [];
+  for (const [name, x, h, zz, g, p] of orte84) {
+    await z(s7, ({ x, zz, g }) => { const S = window.__spiel; S.setzeFigur(x - Math.sin(g) * 5, zz - Math.cos(g) * 5, g); S.kam.zustand.gier = g; }, { x, zz, g });
+    await s7.waitForTimeout(1200);
+    bilder7.linie.push([name, await z(s7, ({ x, h, zz, g, p, k }) => {
+      const S = window.__spiel, kam = eval(k), y = S.gelaende.hoehe(x, zz) + h;
+      const c = kam(S, x, y, zz, x + Math.sin(g) * Math.cos(p), y + Math.sin(p), zz + Math.cos(g) * Math.cos(p), 68);
+      S.himmel.aktualisiere(c, S.f.pos); S.renderer.render(S.szene, c);
+      const W = S.renderer.domElement.width, H = S.renderer.domElement.height, pkt = [];
+      for (let hh = 0; hh <= 400; hh += 10) { const v = c.position.clone().set(0, hh, 0).project(c); if (v.z < 1) pkt.push([(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]); }
+      return { url: S.renderer.domElement.toDataURL('image/jpeg', 0.85), pkt };
+    }, { x, h, zz, g, p, k: kamera7 })]);
+  }
+
+  // ---------------------------------------------------------------- 8.1 Gewässerbett, Steine, Schaum
+  const st = await z(s7, () => {
+    const S = window.__spiel, E = S.erweiterungen.flusssteine, Z = E.zustand, C = S.CONFIG.gewaesser.steine, G = S.gelaende;
+    const steine = Z.steine, netz = S.szene.getObjectByName('flusssteine');
+    let imWasser = 0, wegMin = Infinity;
+    for (const q of steine) { if (q.grund < q.pegel && q.oben > q.pegel && q.oben <= q.pegel + C.ueber[1] + 1e-6) imWasser++; wegMin = Math.min(wegMin, G.wegAbstand(q.x, q.z) - q.r); }
+    return { n: steine.length, furt: steine.filter((q) => q.an === 'furt').length, imWasser, wegMin, netze: netz ? 1 : 0, count: netz ? netz.count : 0, groesse: [Math.min(...steine.map((q) => q.r)), Math.max(...steine.map((q) => q.r))], ueber: [Math.min(...steine.map((q) => q.oben - q.pegel)), Math.max(...steine.map((q) => q.oben - q.pegel))], wegFrei: C.wegFrei };
+  });
+  console.log(`    Steine: ${st.n} (an Furten ${st.furt}), alle im Wasser: ${st.imWasser}, ragen ${f2(st.ueber[0])} bis ${f2(st.ueber[1])} m heraus, Halbmesser ${f2(st.groesse[0])} bis ${f2(st.groesse[1])} m; Abstand zum Wegrand mindestens ${f2(st.wegMin)} m; ein Netz mit ${st.count} Instanzen`);
+  pruefe('8.1 Einzelne Steine ragen aus dem Bach, gehäuft an den Furten, ein Netz (ein Zeichenaufruf), Abstand zu den Wegen', st.n >= 12 && st.furt >= 8 && st.imWasser === st.n && st.netze === 1 && st.count === st.n && st.wegMin >= st.wegFrei - 0.01, `${st.n} Steine, ${st.furt} an Furten, Wegabstand ${f2(st.wegMin)} m`);
+  // Furten bleiben begehbar: zu Fuß über jede Furt entlang des Wegs, der sie quert
+  const furten = await z(s7, () => {
+    const S = window.__spiel, W = S.WELT, G = S.gelaende, aus = [];
+    for (const f of W.baeche[0].furten) {
+      // Richtung des Wegs an der Furt
+      let best = null;
+      for (const w of G.wege) for (const s of w.linie.seg) { const u = Math.max(0, Math.min(1, ((f.x - s.ax) * s.dx + (f.z - s.az) * s.dz) / (s.len * s.len))), d = Math.hypot(f.x - s.ax - s.dx * u, f.z - s.az - s.dz * u); if (!best || d < best.d) best = { d, rx: s.dx / s.len, rz: s.dz / s.len, px: s.ax + s.dx * u, pz: s.az + s.dz * u }; }
+      const g = Math.atan2(best.rx, best.rz), x0 = best.px - best.rx * 10, z0 = best.pz - best.rz * 10, x1 = best.px + best.rx * 10, z1 = best.pz + best.rz * 10;
+      S.setzeFigur(x0, z0, g); S.kam.zustand.gier = g; S.simuliere(0.3, {});
+      let t = 0; for (; t < 20; t += 0.5) { S.kam.zustand.gier = Math.atan2(x1 - S.f.pos.x, z1 - S.f.pos.z); S.simuliere(0.5, { y: 1 }); if (Math.hypot(S.f.pos.x - x1, S.f.pos.z - z1) < 1.2) break; }
+      aus.push({ rest: Math.hypot(S.f.pos.x - x1, S.f.pos.z - z1), t, tiefe: S.gelaende.wasserpegel(best.px, best.pz) - S.gelaende.grundhoehe(best.px, best.pz) });
+    }
+    S.simuliere(0.5, {});
+    return aus;
+  });
+  console.log(`    Furten zu Fuß gequert: ${furten.map((q) => `${f2(q.t)} s, Rest ${f2(q.rest)} m, Tiefe ${f2(q.tiefe)} m`).join('; ')}`);
+  pruefe('8.1 Die Furten bleiben begehbar (Flachwasser, 20 m über jede Furt ohne Hindernis)', furten.length >= 2 && furten.every((q) => q.rest < 1.2 && q.tiefe < 0.6), furten.map((q) => f2(q.rest)).join(', '));
+  // Schaum: Helligkeit im Kranz um einen Stein mit und ohne Schaum (dieselbe Kamera)
+  const schaum = await z(s7, ({ k }) => {
+    const S = window.__spiel, E = S.erweiterungen.flusssteine;
+    const q = E.zustand.steine.filter((s) => s.an === 'furt').sort((a, b) => b.r - a.r)[0];
+    S.setzeFigur(q.x - 5, q.z - 5, 0); S.simuliere(0.2, {});
+    const kam = eval(k), y = q.pegel + 2.6, c = kam(S, q.x - q.rz * 4 + q.rx * 0.01, y, q.z - q.rx * 4, q.x, q.pegel, q.z, 50);
+    S.kam.kamera.position.copy(c.position); E.bild(0.016);
+    const W = S.renderer.domElement.width, H = S.renderer.domElement.height, gl = S.renderer.getContext();
+    const lies = () => { S.himmel.aktualisiere(c, S.f.pos); S.renderer.render(S.szene, c); const p = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
+    const ring = (p) => { let s2 = 0, n = 0; for (let a = 0; a < 64; a++) for (const f of [1.15, 1.25]) { const w = a / 64 * Math.PI * 2, v = c.position.clone().set(q.x + Math.cos(w) * q.wasserlinie * f, q.pegel, q.z + Math.sin(w) * q.wasserlinie * f).project(c); const px = Math.round((v.x + 1) / 2 * W), py = Math.round((v.y + 1) / 2 * H); if (px < 0 || py < 0 || px >= W || py >= H) continue; const i = (py * W + px) * 4; s2 += 0.3 * p[i] + 0.55 * p[i + 1] + 0.15 * p[i + 2]; n++; } return s2 / Math.max(1, n); };
+    const mit = ring(lies()), url = S.renderer.domElement.toDataURL('image/jpeg', 0.85);
+    // ohne Schaum: Stärke der Steine im Shader auf 0
+    const sp = []; S.szene.traverse((o) => { if (o.name && o.name.startsWith('wasser-bach') && o.material && o.material.uniforms === undefined) sp.push(o); });
+    const WASSER_U = S.renderer.properties.get(sp[0].material).uniforms;
+    const alt = WASSER_U.uWasserStein.value.map((v) => v.w); WASSER_U.uWasserStein.value.forEach((v) => { v.w = 0; });
+    const ohne = ring(lies());
+    WASSER_U.uWasserStein.value.forEach((v, i) => { v.w = alt[i]; });
+    return { mit, ohne, url, r: q.r, wasserlinie: q.wasserlinie };
+  }, { k: kamera7 });
+  console.log(`    Schaumkranz am Stein (Halbmesser ${f2(schaum.r)} m, an der Wasserlinie ${f2(schaum.wasserlinie)} m): Helligkeit ${f2(schaum.mit)} mit, ${f2(schaum.ohne)} ohne Schaum`);
+  pruefe('8.1 Schaumkranz an den Steinen (heller als das Wasser daneben)', schaum.mit > schaum.ohne + 20, `${f2(schaum.mit)} gegen ${f2(schaum.ohne)}`);
+  // Grund: Teich Schlamm (braun, glatt), Bach Kiesel (unruhig); Trübung nach der Tiefe
+  const grund = await z(s7, ({ k }) => {
+    const S = window.__spiel, G = S.gelaende, kam = eval(k), W = S.renderer.domElement.width, H = S.renderer.domElement.height, gl = S.renderer.getContext();
+    const von = (x, zz, ohneWasser) => {
+      // (Kamera über dem Wasserspiegel, senkrecht nach unten)
+      const y = G.grundhoehe(x, zz), wp = G.wasserpegel(x, zz), yc = Math.max(y + 1.6, wp + 1.2), c = kam(S, x, yc, zz + 0.0001, x, y, zz, 40); c.up.set(0, 0, -1); c.lookAt(x, y, zz); c.updateMatrixWorld(true);
+      const aus = []; S.szene.traverse((o) => { if (o.visible && o.name && ((ohneWasser && (o.name.startsWith('wasser') || o.name === 'flusssteine')) || o.name === 'ufer' || o.name === 'gras' || o.name === 'krautschicht' || /^tiere/.test(o.name))) { o.visible = false; aus.push(o); } });
+      S.himmel.aktualisiere(c, S.f.pos); S.renderer.render(S.szene, c); aus.forEach((o) => { o.visible = true; });
+      const p = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, p);
+      let r = 0, g = 0, b = 0, l = 0, l2 = 0, n = 0;
+      for (let i = 0; i < W * H; i += 3) { const L = 0.3 * p[i * 4] + 0.55 * p[i * 4 + 1] + 0.15 * p[i * 4 + 2]; r += p[i * 4]; g += p[i * 4 + 1]; b += p[i * 4 + 2]; l += L; l2 += L * L; n++; }
+      return { r: r / n, g: g / n, b: b / n, l: l / n, streu: Math.sqrt(Math.max(0, l2 / n - (l / n) ** 2)), url: S.renderer.domElement.toDataURL('image/jpeg', 0.8) };
+    };
+    // Teich: Stelle in 0,5 m Tiefe; Bach: Furt
+    const T = S.WELT.teiche[0]; let tx = T.x, tz = T.z;
+    for (let d = 0; d < T.radius + 4; d += 0.5) { const x = T.x + d, w = G.wasserpegel(x, T.z) - G.grundhoehe(x, T.z); if (w < 0.5) { tx = x - 0.5; break; } }
+    const teich = von(tx, tz, true), bach = von(121.5, 20, true);
+    // Trübung: Teichgrund mit Wasser in drei Tiefen
+    const tiefen = [];
+    for (const soll of [0.3, 1.0, 2.0]) { let x = T.x; for (let d = 0; d < T.radius + 4; d += 0.25) { const xx = T.x + d, w = G.wasserpegel(xx, T.z) - G.grundhoehe(xx, T.z); if (w <= soll) { x = xx; break; } } const m = von(x, T.z, false); tiefen.push({ soll, tiefe: G.wasserpegel(x, T.z) - G.grundhoehe(x, T.z), l: m.l, br: m.b / Math.max(1, m.r) }); }
+    return { teich, bach, tiefen };
+  }, { k: kamera7 });
+  console.log(`    Teichgrund: Farbe ${[grund.teich.r, grund.teich.g, grund.teich.b].map((v) => v.toFixed(0)).join('/')}, Streuung ${f2(grund.teich.streu)}; Bachbett (Furt): Streuung ${f2(grund.bach.streu)}; Teich mit Wasser nach Tiefe (Helligkeit, Blau/Rot): ${grund.tiefen.map((q) => `${f2(q.tiefe)} m: ${f2(q.l)}, ${f2(q.br)}`).join('; ')}`);
+  pruefe('8.1 Teichgrund ist Schlamm (braun: Rot über Blau, ruhig), Bachbett Kiesel (unruhiges Muster aus Steinen)', grund.teich.r > grund.teich.b * 1.3 && grund.teich.streu < grund.bach.streu * 0.6 && grund.bach.streu > 12, `Teich R/B ${f2(grund.teich.r / grund.teich.b)}, Streuung Teich ${f2(grund.teich.streu)}, Bach ${f2(grund.bach.streu)}`);
+  const tf = grund.tiefen;
+  pruefe('8.1 Trübung und Farbe nach der Tiefe (in 2 m mindestens ein Viertel dunkler als im Flachen, Farbe zur Tiefe hin blaugrüner)', tf[2].l <= 0.75 * Math.min(tf[0].l, tf[1].l) && tf[2].br > tf[1].br && tf[1].br > tf[0].br - 0.02, `Helligkeit ${tf.map((q) => f2(q.l)).join(' / ')}, Blau/Rot ${tf.map((q) => f2(q.br)).join(' / ')}`);
+  bilder7.gewaesser = [['Bachbett (von oben)', grund.bach.url], ['Teichgrund (von oben)', grund.teich.url], ['Stein mit Schaum', schaum.url]];
+
+  // ---------------------------------------------------------------- 8.2 Wiese, Blumen, Fernbäume
+  const band = await z(s7, () => {
+    const S = window.__spiel, GW = S.CONFIG.graswelt, U = S.CONFIG.unterwuchs, aus = [];
+    const wert = (v, st) => (typeof v === 'number' ? v : v[st] ?? v.mittel);
+    for (const st of ['einfach', 'niedrig', 'mittel', 'hoch']) {
+      const R = GW.kachel[st] / 2, gv = wert(GW.blende.von, st);
+      aus.push({ st, art: 'Gras', breite: (GW.blende.bis - gv) * R, ab: gv * R, weg: GW.blende.weg });
+      if (U.feld[st]) { const Rk = U.feldKachel[st] / 2, kv = wert(U.feldBlende[0], st); aus.push({ st, art: 'Kräuter und Blumen', breite: (U.feldBlende[1] - kv) * Rk, ab: kv * Rk, weg: U.feldBlende[2] }); }
+      if (U.buschWeite[st]) { const Rb = U.buschWeite[st], bv = wert(U.buschBlende[0], st); aus.push({ st, art: 'Büsche', breite: (U.buschBlende[1] - bv) * Rb, ab: bv * Rb, weg: U.buschBlende[2] }); }
+    }
+    return aus;
+  });
+  console.log(`    Überblenden (Stufe, Art: ab m, über m, Übergang je Pflanze m): ${band.map((b) => `${b.st} ${b.art} ${b.ab.toFixed(0)}/${b.breite.toFixed(1)}/${b.weg}`).join('; ')}`);
+  pruefe('8.2 Gras, Kräuter und Büsche werden über mindestens 20 m lichter (alle Grafikstufen), statt an einer Linie zu enden', band.every((b) => b.breite >= 20), band.filter((b) => b.breite < 20).map((b) => `${b.st} ${b.art} ${b.breite.toFixed(1)}`).join(', ') || 'alle ≥ 20 m');
+  const dauer = band.filter((b) => b.st === 'mittel').map((b) => ({ art: b.art, gehen: b.weg / 4.5, galopp: b.weg / 10.5 }));
+  console.log(`    Dauer des Einblendens je Pflanze (mittel): ${dauer.map((d) => `${d.art} ${f2(d.gehen)} s zu Fuß, ${f2(d.galopp)} s im Galopp`).join('; ')} (vorher Gras 0,38 s, Kräuter 0,29 s, Büsche 0,38 s im Galopp)`);
+  pruefe('8.2 Einblenden durch Auflösen über mindestens 0,7 s im Galopp (vorher 0,3 bis 0,4 s Wachsen)', dauer.every((d) => d.galopp >= 0.7), dauer.map((d) => f2(d.galopp)).join(', '));
+  // Sprünge: feste Kamera, nur die Mitte der Felder wandert mit Geh- bzw. Galopptempo (tests/spruenge.mjs)
+  const spruenge = await messeSpruengeImBrowser(s7);
+  console.log(`    Sichtbare Sprünge bei Gras, Kräutern und Büschen (zusammenhängende Änderungen ab 6 Bildpunkten) je Bild: zu Fuß ${f2(spruenge.gehen.flecken)}, im Galopp ${f2(spruenge.galopp.flecken)}; in Baumkronen (Übergang zur Bildtafel) ${f2(spruenge.gehen.baum)} und ${f2(spruenge.galopp.baum)} Bildpunkte je Bild`);
+  // (Vergleich: dieselbe Messung, tests/spruenge.mjs, mit dem Stand vor R7 ergab zu Fuß 0,039 und im Galopp 0,144 Flecken
+  // je Bild, in den Baumkronen 27 und 49 Bildpunkte; Grenze mit 10 % Spielraum für das Rauschen der Messung)
+  pruefe('8.2 Sprünge bei Gras, Kräutern und Büschen nicht mehr als vor R7 (vorher 0,039 zu Fuß und 0,144 im Galopp je Bild)', spruenge.gehen.flecken <= 0.039 * 1.1 && spruenge.galopp.flecken <= 0.144 * 1.1, `${f2(spruenge.gehen.flecken)} / ${f2(spruenge.galopp.flecken)}`);
+  // Fernbäume: dieselben Bäume ausgearbeitet und als Tafel; Farbe im gemeinsamen Bereich, Deckung (IoU)
+  const baeume = [];
+  for (const [x, zz, g] of [[20, 55, 0.9], [-60, 30, 4.0], [60, 120, 0.3], [-100, -40, 1.0]]) {
+    await z(s7, ({ x, zz, g }) => { const S = window.__spiel; S.setzeFigur(x, zz, g); S.kam.zustand.gier = g; }, { x, zz, g });
+    await s7.waitForTimeout(1500);
+    baeume.push(await z(s7, ({ x, zz, g, k }) => {
+      const S = window.__spiel, W = S.renderer.domElement.width, H = S.renderer.domElement.height, gl = S.renderer.getContext(), y = S.gelaende.hoehe(x, zz) + 1.8;
+      const c = eval(k)(S, x, y, zz, x + Math.sin(g) * 30, y + 2.5, zz + Math.cos(g) * 30, 40);
+      let U = null; S.szene.traverse((o) => { if (!U && o.material && o.material.userData && o.material.userData.eigen && o.material.userData.eigen.uWaldBlende) U = o.material.userData.eigen.uWaldBlende; });
+      const alt = U.value.clone();
+      const lies = (z1, z2, ohne) => { U.value.set(x, zz, z1, z2); const gr = ohne ? ['wald-nah', 'wald-fern', 'wald'].map((n) => S.szene.getObjectByName(n)).filter(Boolean) : [], sv = gr.map((q) => q.visible); gr.forEach((q) => { q.visible = false; }); S.himmel.aktualisiere(c, S.f.pos); S.renderer.render(S.szene, c); gr.forEach((q, i) => { q.visible = sv[i]; }); const p = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
+      const N = lies(1e6, 2e6), F = lies(-2, -1), L = lies(1e6, 2e6, true);
+      U.value.copy(alt);
+      let nN = 0, nF = 0, nB = 0, nU = 0; const sn = [0, 0, 0], sf = [0, 0, 0];
+      const mn = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) { const d = (q) => Math.abs(q[i * 4] - L[i * 4]) + Math.abs(q[i * 4 + 1] - L[i * 4 + 1]) + Math.abs(q[i * 4 + 2] - L[i * 4 + 2]); mn[i] = (d(N) > 30 ? 1 : 0) + (d(F) > 30 ? 2 : 0); }
+      // Bereich der nahen Bäume (um 4 Bildpunkte geweitet)
+      const R = new Uint8Array(W * H); for (let yy = 0; yy < H; yy++) for (let xx = 0; xx < W; xx++) if (mn[yy * W + xx] & 1) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const a = xx + dx, b = yy + dy; if (a >= 0 && b >= 0 && a < W && b < H) R[b * W + a] = 1; }
+      for (let i = 0; i < W * H; i++) { if (!R[i]) continue; const m = mn[i]; if (m & 1) nN++; if (m & 2) nF++; if (m === 3) { nB++; for (let q = 0; q < 3; q++) { sn[q] += N[i * 4 + q]; sf[q] += F[i * 4 + q]; } } if (m) nU++; }
+      return { nah: nN, fern: nF, iou: nB / Math.max(1, nU), verh: sn.map((v, q) => (nB ? v / Math.max(1, sf[q]) : null)) };
+    }, { x, zz, g, k: kamera7 }));
+  }
+  const bm = baeume.filter((q) => q.nah > 2000);
+  const mittelV = [0, 1, 2].map((q) => bm.reduce((a, b) => a + b.verh[q], 0) / bm.length);
+  console.log(`    Nahe Bäume gegen Bildtafeln (Helligkeit nah/Tafel je Farbe, Deckung): ${bm.map((q) => `${q.verh.map((v) => v.toFixed(2)).join('/')} IoU ${q.iou.toFixed(2)}`).join('; ')}; Mittel ${mittelV.map((v) => v.toFixed(2)).join('/')} (vorher an diesen Stellen 1,0 bis 2,45: Tafeln im Gegenlicht viel dunkler)`);
+  pruefe('8.2 Fernbäume gleichen den Nahbäumen in Farbe (je Stelle Rot und Grün 0,75 bis 1,3, im Mittel ±10 %) und Form (Deckung ≥ 0,7)', bm.length >= 3 && bm.every((q) => q.verh[0] > 0.75 && q.verh[0] < 1.3 && q.verh[1] > 0.75 && q.verh[1] < 1.3 && q.iou >= 0.7) && Math.abs(mittelV[0] - 1) <= 0.1 && Math.abs(mittelV[1] - 1) <= 0.1, `Mittel ${mittelV.map((v) => v.toFixed(2)).join('/')}`);
+  // Bildserien: zu Fuß und im Galopp über die Wiese (Spielkamera)
+  bilder7.gehen = []; bilder7.galopp = [];
+  for (const [art, liste] of [['gehen', bilder7.gehen], ['galopp', bilder7.galopp]]) {
+    await z(s7, ({ art }) => {
+      const S = window.__spiel;
+      if (art === 'galopp') { S.setzePferd(-14, 53, 2.54, true); S.kam.zustand.gier = 2.54; }
+      else { if (S.reiten.zustand.zustand !== 'frei') S.setzePferd(-30, 40, 0, false); S.setzeFigur(-14, 53, 2.54); S.kam.zustand.gier = 2.54; }
+    }, { art });
+    await s7.waitForTimeout(1500);
+    for (let i = 0; i < 4; i++) {
+      liste.push([`${art === 'gehen' ? 'zu Fuß' : 'Galopp'} ${i * 1.0} s`, await z(s7, ({ art, i }) => {
+        const S = window.__spiel;
+        if (i > 0) { const e = art === 'galopp' ? { y: 1, sprint: true } : { y: 1 }; for (let t = 0; t < 1; t += 1 / 30) { S.kam.zustand.gier = 2.54; S.simuliere(1 / 30, e); S.gras.aktualisiere(1 / 30, S.f.pos); for (const x of Object.values(S.erweiterungen)) if (x && typeof x.bild === 'function') { try { x.bild(1 / 30, { aktiv: true }); } catch (f) { /* */ } } } }
+        S.himmel.aktualisiere(S.kam.kamera, S.f.pos); S.renderer.render(S.szene, S.kam.kamera);
+        return { url: S.renderer.domElement.toDataURL('image/jpeg', 0.8), pkt: [] };
+      }, { art, i })]);
+    }
+  }
+
+  // ---------------------------------------------------------------- 8.3 Wege im Dorf
+  // (Tür des Gasthauses: aus seinen Daten, Lage relativ zur Dorfmitte, Tür an der Südseite)
+  const gastTuer = { x: GASTHAUS.lage.x + GASTHAUS.tuer.x, z: GASTHAUS.lage.z + GASTHAUS.t / 2 + 0.8 };
+  const wege = await z(s7, (gastTuer) => {
+    const S = window.__spiel, G = S.gelaende, M = S.DORF.mitte, R = S.DORF.radius + S.DORF.rand, P = S.physik;
+    const imDorf = (x, zz) => Math.hypot(x - M.x, zz - M.z) < R;
+    const ids = S.DORF.wege.map((w) => w.id), wege = G.wege.filter((w) => ids.includes(w.id));
+    // Abtastung je Weg: Punkte mit Breite
+    const abt = wege.map((w) => { const pts = []; for (const s of w.linie.seg) for (let u = 0; u < 1; u += 0.25) pts.push({ x: s.ax + s.dx * u, z: s.az + s.dz * u, hb: (w.breite / 2) * (s.fa + (s.fb - s.fa) * u), rx: s.dx / s.len, rz: s.dz / s.len, w: w.id }); const l = w.linie.seg[w.linie.seg.length - 1]; pts.push({ x: l.bx, z: l.bz, hb: (w.breite / 2) * l.fb, rx: l.dx / l.len, rz: l.dz / l.len, w: w.id }); return pts; });
+    // (a) größter gerader Abschnitt im Dorf (Richtung bleibt innerhalb von 2°)
+    const gerade = wege.map((w) => { let best = 0, lauf = 0, r0 = null; for (const s of w.linie.seg) { if (!imDorf((s.ax + s.bx) / 2, (s.az + s.bz) / 2)) { lauf = 0; r0 = null; continue; } const r = Math.atan2(s.dx, s.dz); if (r0 !== null && Math.abs(Math.atan2(Math.sin(r - r0), Math.cos(r - r0))) < 2 * Math.PI / 180) lauf += s.len; else { lauf = s.len; r0 = r; } best = Math.max(best, lauf); } return { id: w.id, gerade: best }; });
+    // (b) Winkel der Einmündungen: Anfang eines Wegs auf einem anderen
+    const muendung = [];
+    for (const w of wege) {
+      const s0 = w.linie.seg[0];
+      for (const v of wege) {
+        if (v === w) continue;
+        let best = null; for (const s of v.linie.seg) { const u = Math.max(0, Math.min(1, ((s0.ax - s.ax) * s.dx + (s0.az - s.az) * s.dz) / (s.len * s.len))), d = Math.hypot(s0.ax - s.ax - s.dx * u, s0.az - s.az - s.dz * u); if (!best || d < best.d) best = { d, rx: s.dx / s.len, rz: s.dz / s.len, hb: (v.breite / 2) * (s.fa + (s.fb - s.fa) * u) }; }
+        if (best && best.d <= best.hb + 0.6) {
+          // Richtung über die ersten 2,5 m des abzweigenden Wegs
+          let L = 0, ex = s0.ax, ez = s0.az; for (const s of w.linie.seg) { ex = s.bx; ez = s.bz; L += s.len; if (L >= 2.5) break; }
+          const dx = ex - s0.ax, dz = ez - s0.az, dl = Math.hypot(dx, dz), c = Math.abs((dx * best.rx + dz * best.rz) / dl);
+          muendung.push({ w: w.id, auf: v.id, winkel: Math.acos(Math.min(1, c)) * 180 / Math.PI });
+        }
+      }
+    }
+    // (c) Breite: Spanne je Weg, Aufweitung vor den Türen
+    const breiten = wege.map((w) => { const f = w.linie.seg.flatMap((s) => [s.fa, s.fb]); return { id: w.id, min: Math.min(...f) * w.breite, max: Math.max(...f) * w.breite, grund: w.breite }; });
+    const tueren = []; for (const t of S.dorf.ziele) if (t.art === 'tuer') { const a = t.anker && t.anker.find((q) => !q.innen); tueren.push({ id: t.id, x: a ? a.x : t.x, z: a ? a.z : t.z }); }
+    tueren.push({ id: 'gasthaus-tuer', x: M.x + gastTuer.x, z: M.z + gastTuer.z });
+    const naechster = (x, zz) => { let b = null; for (const pts of abt) for (const p of pts) { const d = Math.hypot(p.x - x, p.z - zz); if (!b || d < b.d) b = { d, p }; } return b; };
+    // (Abstand der Tür zum Wegrand; Aufweitung: größte Breite, deren Rand höchstens 2 m vor der Tür liegt)
+    const anTuer = tueren.map((t) => { let rand = Infinity, weit = 0; for (const pts of abt) for (const p of pts) { const d = Math.hypot(p.x - t.x, p.z - t.z) - p.hb; rand = Math.min(rand, d); if (d <= 2) weit = Math.max(weit, p.hb * 2); } return { id: t.id, rand, weit }; });
+    // (d) kleinster Abstand des Wegrands zu Hindernissen (Gebäude, Zäune, Brunnen …) im Dorf
+    let minH = Infinity, wo = '';
+    for (const pts of abt) for (const p of pts) {
+      if (!imDorf(p.x, p.z)) continue;
+      for (const k of P.koerper) {
+        if (k.aus || k.decke || Math.hypot(k.x - p.x, k.z - p.z) > 15) continue;
+        let d;
+        if (k.typ === 'zylinder') d = Math.hypot(k.x - p.x, k.z - p.z) - k.r;
+        else { const dx = p.x - k.x, dz = p.z - k.z, lx = dx * k.cos - dz * k.sin, lz = dx * k.sin + dz * k.cos, qx = Math.max(0, Math.abs(lx) - k.hx), qz = Math.max(0, Math.abs(lz) - k.hz); d = Math.hypot(qx, qz); }
+        d -= p.hb;
+        if (d < minH) { minH = d; wo = `${p.w} bei ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`; }
+      }
+    }
+    // (e) Verbindung: Netz aus den Abtastpunkten, Wege verbunden, wo sie sich berühren; von der Ankunft zu jeder Tür
+    const alle = abt.flat(), n = alle.length, nb = alle.map(() => []);
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = alle[i], b = alle[j], d = Math.hypot(a.x - b.x, a.z - b.z); if ((a.w === b.w && d < 1.2) || (a.w !== b.w && d < a.hb + b.hb)) { nb[i].push(j); nb[j].push(i); } }
+    const ank = { x: M.x + S.DORF.ankunft.x, z: M.z + S.DORF.ankunft.z };
+    let start = 0, sd = Infinity; alle.forEach((p, i) => { const d = Math.hypot(p.x - ank.x, p.z - ank.z); if (d < sd) { sd = d; start = i; } });
+    const erreicht = new Uint8Array(n); const q = [start]; erreicht[start] = 1; while (q.length) { const i = q.pop(); for (const j of nb[i]) if (!erreicht[j]) { erreicht[j] = 1; q.push(j); } }
+    const verbunden = tueren.map((t) => { let ok = false; alle.forEach((p, i) => { if (erreicht[i] && Math.hypot(p.x - t.x, p.z - t.z) - p.hb < 1.6) ok = true; }); return { id: t.id, ok }; });
+    // frei begehbar: keine Mitte eines Wegs in einem Hindernis
+    let blockiert = 0; for (const p of alle) if (imDorf(p.x, p.z) && P.blockiert(p.x, p.z, G.hoehe(p.x, p.z), 0.04)) blockiert++;
+    return { gerade, muendung, breiten, anTuer, minH, wo, verbunden, blockiert, ankunft: sd };
+  }, gastTuer);
+  console.log(`    Größter gerader Abschnitt je Weg im Dorf: ${wege.gerade.map((g) => `${g.id} ${g.gerade.toFixed(1)} m`).join(', ')} (vorher Dorfstraße 58 m, Gasse 21 m, Gasthausweg 21 m)`);
+  console.log(`    Einmündungen: ${wege.muendung.map((m) => `${m.w}→${m.auf} ${m.winkel.toFixed(0)}°`).join(', ')}`);
+  console.log(`    Breiten: ${wege.breiten.map((b) => `${b.id} ${b.min.toFixed(2)} bis ${b.max.toFixed(2)} m`).join(', ')}; vor den Türen (Breite, Wegrand bis zur Tür): ${wege.anTuer.map((t) => `${t.id.replace('-tuer', '')} ${t.weit.toFixed(1)} m, ${t.rand.toFixed(1)} m`).join('; ')}`);
+  console.log(`    Kleinster Abstand des Wegrands zu Gebäuden, Zäunen und Hindernissen: ${f2(wege.minH)} m (${wege.wo}); Wegmitte in Hindernissen: ${wege.blockiert}`);
+  pruefe('8.3 Kein Abschnitt eines Dorfwegs über 15 m gerade', wege.gerade.every((g) => g.gerade <= 15), wege.gerade.map((g) => g.gerade.toFixed(1)).join(', '));
+  pruefe('8.3 Abzweigungen münden schräg ein (nicht 70° bis 110°)', wege.muendung.length >= 8 && wege.muendung.every((m) => m.winkel < 70 || m.winkel > 110), wege.muendung.map((m) => m.winkel.toFixed(0)).join(', '));
+  const dw = wege.breiten.find((b) => b.id === 'dorfweg');
+  const haupt = wege.breiten.filter((b) => ['dorfweg', 'dorfgasse', 'gasthausweg'].includes(b.id));
+  pruefe('8.3 Breite schwankt (Straße, Gasse, Gasthausweg mindestens 15 % unter und über der Grundbreite) und ist vor allen Türen aufgeweitet (mindestens 1,4-fach eines Zuwegs)', haupt.every((b) => b.min <= b.grund * 0.85 && b.max >= b.grund * 1.15) && wege.anTuer.every((t) => t.weit >= 1.3 * 1.4 - 0.01), `Dorfstraße ${dw.min.toFixed(2)} bis ${dw.max.toFixed(2)} m, schmalste Aufweitung ${Math.min(...wege.anTuer.map((t) => t.weit)).toFixed(2)} m`);
+  pruefe('8.3 Wege halten Abstand zu Gebäuden, Zäunen und Hindernissen; Mitte überall frei', wege.minH >= 0 && wege.blockiert === 0, `${f2(wege.minH)} m, ${wege.blockiert} blockiert`);
+  pruefe('8.3 Von der Ankunft im Dorf führt ein durchgehender Weg zu jeder Tür', wege.verbunden.every((v) => v.ok) && wege.ankunft < 2.5, wege.verbunden.filter((v) => !v.ok).map((v) => v.id).join(', ') || `alle ${wege.verbunden.length} Türen`);
+  // Draufsicht
+  bilder7.dorf = await z(s7, ({ k }) => {
+    const S = window.__spiel, M = S.DORF.mitte;
+    S.setzeFigur(M.x + 60, M.z + 60, 0);
+    const c = eval(k)(S, M.x, 300, M.z + 0.001, M.x, 0, M.z, 20); c.aspect = 1.5; c.up.set(0, 0, -1); c.lookAt(M.x, 0, M.z); c.updateProjectionMatrix(); c.updateMatrixWorld(true);
+    S.himmel.aktualisiere(c, S.f.pos); const nebel = S.szene.fog; S.szene.fog = null; S.renderer.render(S.szene, c); S.szene.fog = nebel;
+    return S.renderer.domElement.toDataURL('image/jpeg', 0.9);
+  }, { k: kamera7 });
+  pruefe('Keine Konsolenfehler (R7)', r7.fehler.length === 0, r7.fehler.slice(0, 3).join(' | '));
+  await r7.browser.close();
+  // Kontaktbögen (PIL im Aufrufer: hier nur die Rohbilder in den Notizordner)
+  // (Rohbilder außerhalb des Repositorys; die Kontaktbögen in experiment/notizen/mega-bilder/ entstehen daraus)
+  const ordner = `${process.env.BILDER_ROH || (await import('node:os')).tmpdir() + '/mega-r7'}/`;
+  fs7.mkdirSync(ordner, { recursive: true });
+  const schreib = (n, url) => fs7.writeFileSync(ordner + n + '.jpg', Buffer.from(url.split(',')[1], 'base64'));
+  bilder7.linie.forEach(([n, b], i) => { schreib(`linie-${i}`, b.url); fs7.writeFileSync(ordner + `linie-${i}.json`, JSON.stringify({ name: n, pkt: b.pkt })); });
+  bilder7.gewaesser.forEach(([n, u], i) => schreib(`gewaesser-${i}`, u));
+  bilder7.gehen.forEach(([n, b], i) => schreib(`gehen-${i}`, b.url));
+  bilder7.galopp.forEach(([n, b], i) => schreib(`galopp-${i}`, b.url));
+  schreib('dorf', bilder7.dorf);
   }
 } catch (f) {
   abbruch = f;

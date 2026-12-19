@@ -147,7 +147,7 @@ export function erzeugeUferMaterial(C, textur, saison, natur) {
           // Schnee und Winter drücken die Halme etwas nieder; Wind wiegt sie, an der Spitze am stärksten
           transformed.y *= 1.0 - 0.14 * uSchnee;
           vec3 uferQuer = instanceMatrix[0].xyz;
-          vec3 uferZug = vec3(uWind.x, 0.0, uWind.z) * mat3(instanceMatrix) / dot(uferQuer, uferQuer);
+          vec3 uferZug = vec3(uWind.x, 0.0, uWind.z) * mat3(instanceMatrix) / max(dot(uferQuer, uferQuer), 1e-8);   // (Mega-Auftrag 8.4: nie durch 0 teilen)
           float uferWelle = sin(uZeit * 1.9 + uferOrt.x * 0.45 + uferOrt.z * 0.35) + 0.4 * sin(uZeit * 4.3 + uferOrt.x * 1.1 + uferZufall * 6.0);
           transformed.xz += uferZug.xz * ((0.05 + uWind.y) * uUferWind * (0.45 + 0.55 * uferWelle) * uv.y * uv.y);
         }

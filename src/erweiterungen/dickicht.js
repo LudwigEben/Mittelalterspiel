@@ -203,23 +203,26 @@ export default {
 
     // ------------------------------------------------------------------ Darstellung je Strauch
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
-    const hoch = new THREE.Vector3(0, 1, 0), achse = new THREE.Vector3(), farbe = new THREE.Color(), NULL = new THREE.Matrix4().makeScale(0, 0, 0);
+    const hoch = new THREE.Vector3(0, 1, 0), achse = new THREE.Vector3(), farbe = new THREE.Color(), NULL = new THREE.Matrix4();
+    // Verborgen (Mega-Auftrag 8.4): winzig und 2 m unter dem Strauch statt Größe 0 am Weltursprung (dort zeichnete das iPad
+    // eine senkrechte Linie; Größe 0 ergibt im Shader Teilungen durch 0)
+    const verborgen = (b) => NULL.makeScale(1e-3, 1e-3, 1e-3).setPosition(b.x, b.y - 2, b.z);
     function setzeStrauch(D, b, zeit = 0) {
       // Laub: voll, nach dem Hieb kleiner, nachwachsend mit dem Wuchs; Stock: sichtbar, bis die Ruten ihn verdecken
       const w = b.gefaellt === null ? 1 - 0.1 * b.schaden : b.wuchs < 0.06 ? 0 : 0.22 + 0.78 * b.wuchs;
       q.setFromAxisAngle(hoch, b.dreh);
       if (b.wackeln > 0) { achse.set(Math.cos(b.wackelRicht), 0, -Math.sin(b.wackelRicht)); q2.setFromAxisAngle(achse, 0.14 * b.wackeln * Math.sin(zeit * 38)); q.premultiply(q2); }
       const breit = 0.4 + 0.6 * w;
-      if (w <= 0) D.kloetze.setMatrixAt(b.nr, NULL);
+      if (w <= 0) D.kloetze.setMatrixAt(b.nr, verborgen(b));
       else D.kloetze.setMatrixAt(b.nr, m4.compose(p3.set(b.x, b.y - 0.12, b.z), q, s3.set(b.breite * breit, b.hoehe * w, b.breite * breit)));
       if (D.karten) {
         // (Karten: das Strauchbild ist etwas breiter als hoch; Brombeerranken am Rand flach und breit)
         const kb = b.kern ? b.hoehe * 1.35 : b.breite * 1.5;
-        if (w <= 0) D.karten.setMatrixAt(b.nr, NULL);
+        if (w <= 0) D.karten.setMatrixAt(b.nr, verborgen(b));
         else D.karten.setMatrixAt(b.nr, m4.compose(p3.set(b.x, b.y - 0.15, b.z), q, s3.set(kb * breit, b.hoehe * w * 1.4, kb * breit)));
       }
       const st = b.gefaellt !== null && b.wuchs < 0.6 ? 1 : 0;
-      if (!st) D.stock.setMatrixAt(b.nr, NULL);
+      if (!st) D.stock.setMatrixAt(b.nr, verborgen(b));
       else D.stock.setMatrixAt(b.nr, m4.compose(p3.set(b.x, b.y - 0.03, b.z), q.setFromAxisAngle(hoch, b.dreh), s3.set(1.4, 1 + b.wuchs, 1.4)));
     }
     function erneuere(D, grenzen = false) {
