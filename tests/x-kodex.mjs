@@ -76,7 +76,9 @@ try {
   });
   // (Etappe M6: Obergrenze 60 → 90; neu sind die Einträge zu Hausrat, Scheune und Stall und die neun des Gasthauses,
   // weitere folgen mit Geld, Ruf und Alltag)
-  pruefe('Der Kodex hat 40 bis 90 Einträge mit eindeutiger Kennung, in jeder der acht Rubriken mindestens drei', daten.zahl >= 40 && daten.zahl <= 90 && daten.eindeutig && daten.jeRubrik.every((n) => n >= 3), `${daten.zahl} Einträge, je Rubrik ${daten.jeRubrik.join('/')}`);
+  // (Mega-Auftrag: Obergrenze 90 → 160; verlangt sind Einträge mit Quellenstatus für alles Neue (0.10 f), in N5.4 je
+  // Gesang ein Eintrag mit Text und Übersetzung, in Teil S die Stadt)
+  pruefe('Der Kodex hat 40 bis 160 Einträge mit eindeutiger Kennung, in jeder der acht Rubriken mindestens drei', daten.zahl >= 40 && daten.zahl <= 160 && daten.eindeutig && daten.jeRubrik.every((n) => n >= 3), `${daten.zahl} Einträge, je Rubrik ${daten.jeRubrik.join('/')}`);
   pruefe('Jeder Eintrag hat einen zulässigen Quellenstatus, eine Rubrik, einen Titel und einen Auslöser', !daten.ohneStatus.length && !daten.ohneRubrik.length && !daten.ohneAusloeser.length && !daten.ohneTitel.length, `gesichert/umstritten/Rekonstruktion/erfunden/ungeprüft: ${daten.status.join('/')} ${[...daten.ohneStatus, ...daten.ohneRubrik, ...daten.ohneAusloeser, ...daten.ohneTitel].join(',')}`);
   pruefe('Jeder Eintrag ist kurz (höchstens 60 Wörter samt Abweichung) und kommt ohne Zitate, Titel und Seitenzahlen aus', !daten.zuLang.length && !daten.zitate.length, [...daten.zuLang, ...daten.zitate].join(','));
   pruefe('Der Weiler und seine Bewohner sind als erfunden vermerkt', daten.erfunden);

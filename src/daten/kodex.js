@@ -22,6 +22,7 @@
 //   { art: 'tier', arten: [...], wild }           ein Tier dieser Arten in der Nähe
 //   { art: 'stunde', stunde, nahe: { … } }        volle Spielstunde (außerhalb des Zeitraffers)
 import { GASTHAUS_KODEX } from './gasthaus-kodex.js';
+import { GESANG_KODEX } from './gesang-kodex.js';
 
 export const RUBRIKEN = [
   { id: 'orte', name: 'Orte', wink: 'Wer sich im Weiler und an Bach und Teich umsieht, findet mehr.' },
@@ -521,6 +522,27 @@ export const EINTRAEGE = [
     abweichung: 'Die Farbregel stammt aus Rom um 1200, für ein Dorf im Reich ist sie ungeprüft. Die seitlich geraffte Kasel ist eine feste Spielform.',
     ausloeser: [{ art: 'ereignis', name: 'pfarrer', wenn: { art: 'messe' } }, { art: 'ereignis', name: 'pfarrer', wenn: { tracht: 'messe' } }],
   },
+  // Mega-Auftrag N5: Gesang in den Kirchen
+  {
+    id: 'choral', titel: 'Choral', rubrik: 'alltag', status: 'rekonstruktion',
+    text: 'Die lateinische Kirche singt einstimmig und ohne Instrumente, in acht Kirchentonarten. Die Melodien wurden in Klöstern aufgeschrieben, seit dem 11. Jahrhundert auch auf Linien. Ein Vorsänger stimmt an, die übrigen setzen ein.',
+    abweichung: 'Die Melodien folgen Choralbüchern des 20. Jahrhunderts; ob man sie um 1180 genau so sang, ist ungeprüft. Die Stimme erzeugt das Spiel.',
+    ausloeser: { art: 'ereignis', name: 'musik', wenn: { art: 'beginn' } },
+  },
+  {
+    id: 'messe', titel: 'Die Messe', rubrik: 'alltag', status: 'rekonstruktion',
+    text: 'Am Sonntag und an Festen feiert der Pfarrer die Messe mit der Gemeinde, auf Latein. Vorher besprengt er die Leute mit Weihwasser, dann folgen Kyrie und Gloria; im Advent und in der Fastenzeit entfällt das Gloria.',
+    abweichung: 'Stark verkürzt. Alleluia und Gesang zur Gabenbereitung singt das Dorf nur in der Osterzeit, und zwar die des Ostertags.',
+    ausloeser: { art: 'ereignis', name: 'pfarrer', wenn: { art: 'messe' } },
+  },
+  {
+    id: 'kirchenjahr', titel: 'Das Kirchenjahr', rubrik: 'zeit', status: 'rekonstruktion',
+    text: 'Das Jahr der Kirche beginnt mit dem Advent. Weihnachten, Ostern und Pfingsten gliedern es, dazwischen liegen Fastenzeit, Osterzeit und viele Heiligenfeste. Mit ihm wechseln Farbe der Gewänder und Gesänge.',
+    abweichung: 'Im Spiel ist das Jahr gerafft; Ostern liegt fest am 9. April, jeder siebte Tag ist Sonntag (vorläufig).',
+    ausloeser: { art: 'ereignis', name: 'kirchenjahr' },
+  },
+  // Mega-Auftrag N5.4: je Gesang ein Eintrag (Daten in src/daten/gesang-kodex.js)
+  ...GESANG_KODEX,
   // Mega-Auftrag N4: Getreide und Schneise
   {
     id: 'korn', titel: 'Stehendes Korn', rubrik: 'alltag', status: 'ungeprueft',

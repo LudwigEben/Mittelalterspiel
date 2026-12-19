@@ -91,7 +91,7 @@ export const PLAENE = {
   alte: [[6, 'herd'], [7.5, 'arbeit'], [9, 'routine'], [11.5, 'tisch'], [13, 'routine'], [16, 'arbeit'], [18, 'tisch'], [19, 'feuer', { nurWenn: 'feuer' }], [20.5, 'bett']],
   // Pfarrer (Mega-Auftrag N3): Gebet am Morgen, am Nachmittag und zur Vesper, Messe am Vormittag (die Gemeinde kommt am
   // Sonntag und an Festen), dazwischen Gang durchs Dorf und daheim
-  pfarrer: [[5, 'gebet'], [6, 'tisch'], [6.5, 'routine'], [8.4, 'laeuten'], [8.55, 'ankleiden'], [8.7, 'messe'], [9.65, 'auskleiden'], [9.8, 'herd'], [11.5, 'tisch'], [12.5, 'routine'], [15, 'gebet'], [16, 'herd'], [17.8, 'gebet'], [18.8, 'tisch'], [19.5, 'herd'], [21, 'bett']],
+  pfarrer: [[5, 'gebet'], [6, 'tisch'], [6.5, 'routine'], [8.4, 'laeuten'], [8.55, 'ankleiden'], [8.7, 'messe'], [9.75, 'auskleiden'], [9.9, 'herd'], [11.5, 'tisch'], [12.5, 'routine'], [15, 'gebet'], [16, 'herd'], [17.8, 'gebet'], [18.8, 'tisch'], [19.5, 'herd'], [21, 'bett']],
 };
 
 // Wo jemand gerade ist: Satz für „Ich suche den Weg.“ und für Nachbarn ({n}: Name)

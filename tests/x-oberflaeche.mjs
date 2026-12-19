@@ -198,6 +198,7 @@ try {
   const liesmich = fs.readFileSync(path.join(WURZEL, 'quellen/musik/LIESMICH.md'), 'utf8');
   pruefe('Die Tonfolge im Spiel stimmt mit der abgelegten Quelle überein; Fundstelle mit Commit und Lizenz sind vermerkt', daten.status === 0 && /Commit `[0-9a-f]{40}`/.test(liesmich) && /CC0/.test(liesmich), (daten.stdout || daten.stderr || '').trim());
   {
+    // (Mega-Auftrag N5: Die Tonfolge ist vollständig; bis N5 fielen vier Noten mit erzwungenem Vorzeichen heraus: 231 statt 227)
     const boegen = zerlegeGesang(STUECKE.salveRegina.toene), erster = boegen[0], RATE = 22050;
     const d = erzeugeGesang(erster.toene, { rate: RATE, saat: 3 });
     let spitze = 0, endlich = true;
@@ -208,10 +209,13 @@ try {
     let beste = 0, lag = 0;
     for (let l = Math.round(RATE / 400); l <= Math.round(RATE / 80); l++) { let k = 0; for (let i = von; i < bis - l; i++) k += d[i] * d[i + l]; k /= (bis - l - von); if (k > beste) { beste = k; lag = l; } }
     const hz = RATE / lag, cent = 1200 * Math.log2(hz / soll);
-    pruefe('Die Singstimme entsteht im Spiel selbst: endliche Werte ohne Übersteuern, Nachhall über das Ende hinaus, Tonhöhe trifft die Notation', endlich && spitze > 0.1 && spitze < 0.9 && d.length > dauerGesang(erster.toene) * RATE + RATE && Math.abs(cent) < 35 && boegen.length >= 20 && boegen.reduce((n, b) => n + b.toene.length, 0) === 227, `${boegen.length} Atembögen, Spitze ${spitze.toFixed(2)}, ${hz.toFixed(1)} Hz statt ${soll.toFixed(1)} Hz (${cent.toFixed(0)} Cent)`);
+    pruefe('Die Singstimme entsteht im Spiel selbst: endliche Werte ohne Übersteuern, Nachhall über das Ende hinaus, Tonhöhe trifft die Notation', endlich && spitze > 0.1 && spitze < 0.9 && d.length > dauerGesang(erster.toene) * RATE + RATE && Math.abs(cent) < 35 && boegen.length >= 20 && boegen.reduce((n, b) => n + b.toene.length, 0) === 231, `${boegen.length} Atembögen, Spitze ${spitze.toFixed(2)}, ${hz.toFixed(1)} Hz statt ${soll.toFixed(1)} Hz (${cent.toFixed(0)} Cent)`);
   }
   const musik = await z(seite, () => {
     const s = window.__spiel, m = s.erweiterungen.musik, Z = m.zustand, C = s.CONFIG.musik, aus = {};
+    // (Mega-Auftrag N5.7: Die Stimme entsteht im Spiel in einem Worker; dieser Test simuliert in einem Zug und kann dessen
+    // Antwort nicht abwarten, darum erzeugt die Musik hier sofort; den Worker prüft tests/x-umwelt.mjs, Teil N5)
+    C.worker = false;
     s.ui.zeigeMenue('einstellungen');
     aus.regler = !!document.querySelector('#e-musik[type="range"]') && !!document.querySelector('#e-musikAus[type="checkbox"]');
     s.ui.schliesseMenue();

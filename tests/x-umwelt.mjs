@@ -7,6 +7,8 @@
 // Messe mit Ablauf, Abbruch und regulärem Ende, Gespräch mit Segen, Aufträge, Kodex).
 // N4 Getreide mit Schneise (Boden bis 15 m unter 5 % je Stufe, Schneise der Figur und des Pferds: Höhe, Breite, Länge
 // nach der Maske und im Bild von oben; Abdrücke; Rascheln; Spielstand; Ringpuffer; Ernte und Winter; Budget; Bildreihe).
+// N5 Choräle (Stücke mit Lizenznachweis und Datierung, Vokale und Konsonanten, keine Knackser, Anlässe je Kalender mit
+// Zählern, Mund und Kopf des Pfarrers, Pegel nach Entfernung, Raum und Tür, Worker, Chor der Stadtkirche, Kodex).
 // Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4186 node tests/x-umwelt.mjs   (einzelne Teile: TEIL=N1)
 import { starteServer, oeffne } from './hilfe.mjs';
 import { EINTRAEGE } from '../src/daten/kodex.js';
@@ -969,6 +971,185 @@ try {
   // Kodex
   const ko4 = EINTRAEGE.find((e) => e.id === 'korn');
   pruefe('Kodex: Eintrag „Stehendes Korn“ mit Quellenstatus, höchstens 60 Wörter', ko4 && ['gesichert', 'umstritten', 'rekonstruktion', 'erfunden', 'ungeprueft'].includes(ko4.status) && `${ko4.text} ${ko4.abweichung || ''}`.trim().split(/\s+/).length <= 60, ko4 ? `${ko4.status}` : 'fehlt');
+  }
+  // ----- N5 Choräle und Gesang in den Kirchen -----
+  if (teil('N5')) {
+  console.log('\n— N5 Choräle und Gesang —');
+  const fs5 = await import('node:fs');
+  const { spawnSync } = await import('node:child_process');
+  const { STUECKE } = await import('../src/daten/musik.js');
+  const { KIRCHENMUSIK } = await import('../src/daten/kirchenmusik.js');
+  const { zerlegeGesang, erzeugeGesang, laute } = await import('../src/ton/gesang.js');
+  // ---------------------------------------------------------------- Stücke, Quellen, Lizenz
+  const nachweise = JSON.parse(fs5.readFileSync(new URL('../quellen/nachweise/musik.json', import.meta.url), 'utf8'));
+  const stuecke = Object.entries(STUECKE).map(([id, S]) => ({ id, gabc: `musik/${S.quelle.split('/').pop().replace(/\.ly$/, '.gabc')}`, silben: S.silben.length, toene: S.toene.split(' ').filter((t) => /^\^?\d/.test(t)).length, alter: S.alter, text: S.text.length }));
+  const mitNachweis = stuecke.filter((q) => nachweise.some((e) => e.datei === q.gabc && /CC0/.test(e.lizenz)));
+  const pruefN = spawnSync(process.execPath, ['werkzeuge/nachweise.mjs', '--pruefe'], { cwd: new URL('..', import.meta.url).pathname, encoding: 'utf8' });
+  const pruefD = spawnSync(process.execPath, ['werkzeuge/musik/ly-zu-daten.mjs', '--pruefe'], { cwd: new URL('..', import.meta.url).pathname, encoding: 'utf8' });
+  const genutzt = new Set(KIRCHENMUSIK.anlaesse.flatMap((a) => a.folge));
+  console.log(`    Stücke: ${stuecke.map((q) => `${q.id} (${q.toene} Töne, ${q.silben} Silben, ${q.alter})`).join('; ')}`);
+  pruefe('N5.2/N5.3 Mindestens sechs weitere Gesänge mit Datierung bis 1250, je mit CC0-Nachweis; nachweise-Prüfung und Abgleich der Tonfolgen grün; jedes Stück in einem Anlass', stuecke.length >= 7 && mitNachweis.length === stuecke.length && stuecke.every((q) => q.silben > 10 && q.text > 10 && q.alter) && pruefN.status === 0 && pruefD.status === 0 && stuecke.every((q) => genutzt.has(q.id)), `${stuecke.length} Stücke, ${mitNachweis.length} mit Nachweis; nachweise: ${(pruefN.stdout || pruefN.stderr || '').trim().split('\n').pop()}; ${(pruefD.stdout || '').trim()}`);
+  // ---------------------------------------------------------------- Laute: Vokale und Konsonanten
+  const R = 22050, goertzel = (d, f, von, bis) => { const w = 2 * Math.PI * f / R, c = 2 * Math.cos(w); let s1 = 0, s2 = 0; for (let i = von; i < bis; i++) { const s0 = d[i] + c * s1 - s2; s2 = s1; s1 = s0; } return (s1 * s1 + s2 * s2 - c * s1 * s2) / (bis - von); };
+  // (Energie in einem Band, summiert über die Obertöne des Grundtons 110 Hz samt kleinem Schwanken)
+  const band = (d, lo, hi, von, bis, f0 = 110) => { let e = 0; for (let h = Math.ceil(lo / f0); h * f0 <= hi; h++) for (const df of [-3, 0, 3]) e += goertzel(d, h * f0 + df, von, bis); return e; };
+  const ein = (vokal, an = null) => erzeugeGesang([{ midi: 57, lang: true, vokal, an, chor: true }, { midi: 57, lang: true, vokal, chor: true }], { rate: R, hall: 0.2, hallAnteil: 0, saat: 3 });
+  const da = ein('a'), di = ein('i'), dsa = ein('a', 'zisch'), dma = ein('a', 'nasal');
+  const mitte = [Math.round(0.4 * R), Math.round(1.0 * R)], anfang = [Math.round(0.012 * R), Math.round(0.05 * R)];
+  const f2 = { a: band(da, 2000, 2400, ...mitte), i: band(di, 2000, 2400, ...mitte) }, f1 = { a: band(da, 600, 800, ...mitte), i: band(di, 600, 800, ...mitte) };
+  const hoch = (d) => { let e = 0; for (let i = anfang[0] + 1; i < anfang[1]; i++) e += (d[i] - d[i - 1]) ** 2; return e; };
+  const laut = { qui: laute('qui'), mus: laute('mus'), cel: laute('cél'), gnam: laute('gnam'), et: laute('et.') };
+  const nasal = band(dma, 1700, 2600, ...anfang) / band(da, 1700, 2600, ...anfang);
+  console.log(`    Vokale: Energie 2,0–2,4 kHz i/a ${(f2.i / f2.a).toFixed(1)}, 0,6–0,8 kHz a/i ${(f1.a / f1.i).toFixed(1)}; Zischlaut am Anfang (Änderungsenergie) ${(hoch(dsa) / hoch(da)).toFixed(1)}-fach; Nasal am Anfang ${nasal.toFixed(2)} der Höhen; Laute ${JSON.stringify(laut)}`);
+  pruefe('N5.4 Silben als Vokale (i hell, a offen) mit angedeuteten Konsonanten (Zischlaut rauscht, Nasal dämpft die Höhen)', f2.i > 2 * f2.a && f1.a > 2 * f1.i && hoch(dsa) > 3 * hoch(da) && nasal < 0.6 && laut.qui.vokal === 'i' && laut.mus.ab === 'zisch' && laut.cel.an === 'zisch' && laut.gnam.ab === 'nasal' && laut.et.ab === 'stopp', JSON.stringify({ f2, f1, nasal }));
+  // ---------------------------------------------------------------- Knackser: Anfang und Ende jedes Bogens
+  let rand = 0, boegenGeprueft = 0;
+  for (const id of ['salveRegina', 'kyrieI', 'gloriaXI', 'reginaCaeli']) {
+    const b = zerlegeGesang(STUECKE[id].toene, STUECKE[id].silben);
+    for (const [i, q] of b.slice(0, 6).entries()) {
+      const d = erzeugeGesang(q.toene, { rate: R, saat: 7 + i }); let sp = 0; for (const v of d) sp = Math.max(sp, Math.abs(v));
+      const m2 = Math.round(0.002 * R); let r = 0; for (let k = 0; k < m2; k++) r = Math.max(r, Math.abs(d[k]), Math.abs(d[d.length - 1 - k]));
+      rand = Math.max(rand, r / sp); boegenGeprueft++;
+    }
+  }
+  pruefe('N5.8 Keine Knackser: in den ersten und letzten 2 ms jedes Bogens höchstens 1 % der Spitze', rand < 0.01, `${boegenGeprueft} Bögen, größter Rand ${(rand * 100).toFixed(3)} %`);
+
+  // ---------------------------------------------------------------- im Spiel: Anlässe, Folgen, Pegel, Worker, Chor
+  const r6 = await oeffne({ breite: 900, hoehe: 900, ausstattung: 'standard', alltag: true });
+  const s6 = r6.seite;
+  await s6.click('#s-neu'); await s6.click('#b-start');
+  await s6.waitForFunction(() => window.__spiel.spiel.laeuft, null, { timeout: 60000 });
+  // (Ton entsperren: erste Berührung)
+  await s6.mouse.click(450, 450); await new Promise((r) => setTimeout(r, 300));
+  // (welche Stücke im Lauf beginnen: für die Freischaltung der Kodex-Einträge je Gesang)
+  await z(s6, () => { window.__begonnen = new Set(); window.__spiel.ereignisse.an('musik', (d) => { if (d && d.art === 'beginn') window.__begonnen.add(d.stueck); }); });
+  const hilfe5 = `({
+    M() { return window.__spiel.erweiterungen.musik; },
+    // Jahresanteil f, Tag (1 = Sonntag), Uhrzeit
+    zeit(f, tag, uhr) { const s = window.__spiel, J = s.CONFIG.jahr, h = (tag - 1) * 24 + uhr; J.startAnteil = (((f - (h - s.CONFIG.zeit.startStunde) / (4 * J.jahreszeitStunden)) % 1) + 1) % 1; s.tageslauf.zustand.versatz = 0; s.tageslauf.setzeStunden(h); s.jahr.aktualisiere(); },
+    // Kalendertag (Monat, Tag) → Jahresanteil wie src/daten/kirche.js
+    anteil(mo, t) { const T = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]; let d = t - 1; for (let i = 0; i < mo - 1; i++) d += T[i]; return (d + 0.5) / 365; },
+    inKirche() { const s = window.__spiel, g = s.dorf.gebaeude.find((q) => q.id === 'kapelle'), p = s.dorf.welt(g, 0.8, -2.5); s.setzeFigur(p.x, p.z, g.dreh + Math.PI, g.y0 + 0.05); s.kam.kamera.position.set(p.x, g.y0 + 1.7, p.z); s.erweiterungen.klang.bild(0.02); },
+    // bis uhrBis simulieren (je Aufruf höchstens 50 Schritte; null, solange nicht erreicht); je Stück, das beginnt,
+    // Name und Uhrzeit; dazu Mund und Kopf des Pfarrers
+    lauf(uhrBis, dt = 0.1) {
+      const s = window.__spiel, M = this.M(), Z = M.zustand, fb = s.erweiterungen.figurbau;
+      const aus = window.__lauf || (window.__lauf = { stuecke: [], mund: 0, kopf: 0, singt: 0, vor: null });
+      let vor = aus.vor;
+      for (let i = 0; i < 50 && s.tageslauf.werte.uhr < uhrBis; i++) {
+        s.simuliere(dt);
+        if (Z.laeuft && Z.laeuft !== vor) aus.stuecke.push([Z.laeuft, +s.tageslauf.werte.uhr.toFixed(3)]);
+        vor = Z.laeuft;
+        if (i % 4 === 0) { fb.bild(dt * 4, { aktiv: true }); const p = fb.personen.find((q) => q.m.daten.id === 'pfarrer'); if (Z.singt && p && p.nah) { aus.singt++; aus.mund = Math.max(aus.mund, p.mimik.mund); aus.kopf = Math.max(aus.kopf, p.mimik.kopfSing || 0); } }
+      }
+      aus.vor = vor;
+      if (s.tageslauf.werte.uhr < uhrBis) return null;
+      window.__lauf = null;
+      return aus;
+    },
+  })`;
+  // Sonntag in der Osterzeit (Tag 1, Anfang Mai): Messe mit Vidi aquam, Kyrie I, Gloria I; danach Regina caeli
+  // (lange Läufe in Abschnitten: zwischen zwei Aufrufen räumt der Browser auf)
+  const lauf5 = async (bis, dt = 0.1) => { for (let k = 0; k < 3000; k++) { const r = await z(s6, ({ h, bis, dt }) => eval(h).lauf(bis, dt), { h: hilfe5, bis, dt }); if (r) return r; await new Promise((q) => setTimeout(q, 15)); } return null; };
+  const stell5 = (f, tag, uhr) => z(s6, ({ h, f, tag, uhr }) => { const s = window.__spiel, H = eval(h); s.CONFIG.musik.worker = false; H.zeit(f, tag, uhr); s.simuliere(0.3); return s.erweiterungen.dorfkirche.kalender(); }, { h: hilfe5, f, tag, uhr });
+  const anteil5 = (mo, t) => { const T = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]; let d = t - 1; for (let i = 0; i < mo - 1; i++) d += T[i]; return (d + 0.5) / 365; };
+  const zaehler5 = () => z(s6, () => { const Z = window.__spiel.erweiterungen.musik.zustand; return { ausgeloest: { ...Z.ausgeloest }, erzeugt: Z.erzeugt, verpasst: Z.verpasst, ausgelassen: Z.ausgelassen || 0 }; });
+  await z(s6, ({ h }) => { const s = window.__spiel, H = eval(h); s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.wetter.halteFest('sonne'); s.CONFIG.musik.worker = false; H.inKirche(); }, { h: hilfe5 });
+  const anl5 = {};
+  // Sonntag in der Osterzeit (Tag 1, Anfang Mai): Messe mit Kyrie I, Gloria I, Alleluia, Offertorium; danach Regina caeli
+  anl5.kalender = await stell5(anteil5(5, 3), 1, 8.3);
+  await z(s6, ({ h }) => eval(h).inKirche(), { h: hilfe5 });
+  const l1 = await lauf5(10.4), z1 = await zaehler5();
+  anl5.ostern = { stuecke: l1.stuecke, ausgeloest: z1.ausgeloest, mund: +l1.mund.toFixed(3), kopf: +l1.kopf.toFixed(3), singt: l1.singt, erzeugt: z1.erzeugt, verpasst: z1.verpasst, ausgelassen: z1.ausgelassen };
+  // Werktag (Tag 2): keine Messe mit Gesang; abends das Salve Regina
+  await stell5(anteil5(5, 4), 2, 8.3);
+  const vor5 = (await zaehler5()).ausgeloest;
+  const l2 = await lauf5(10.4, 0.2), z2 = await zaehler5();
+  anl5.werktag = { stuecke: l2.stuecke, neu: Object.keys(z2.ausgeloest).filter((k) => z2.ausgeloest[k] !== vor5[k]) };
+  await stell5(anteil5(5, 4), 2, 17.95);
+  const l3 = await lauf5(18.4, 0.2), z3 = await zaehler5();
+  anl5.abend = { stuecke: l3.stuecke, ausgeloest: z3.ausgeloest.abend || 0 };
+  // Advent (Sonntag, Tag 8): Besprengung, Kyrie IX, Sanctus statt Gloria — nur der Beginn
+  anl5.adventKalender = await stell5(anteil5(12, 9), 8, 8.3);
+  const l4 = await lauf5(9.05, 0.2), z4 = await zaehler5();
+  anl5.advent = { stuecke: l4.stuecke, ausgeloest: z4.ausgeloest.messeBusszeit || 0 };
+  // Mariä Himmelfahrt (Sonntag, Tag 15): Marienmesse — der Beginn
+  anl5.marienKalender = await stell5(anteil5(8, 15), 15, 8.3);
+  const l5 = await lauf5(8.95, 0.2), z5 = await zaehler5();
+  anl5.marien = { stuecke: l5.stuecke, ausgeloest: z5.ausgeloest.messeMarienfest || 0 };
+  await z(s6, () => { window.__spiel.CONFIG.musik.worker = true; });
+  console.log(`    Osterzeit, Sonntag (${anl5.kalender.zeit}): ${anl5.ostern.stuecke.map((q) => `${q[0]} ${q[1]}`).join(', ')}; erzeugt ${anl5.ostern.erzeugt}, ausgelassen ${anl5.ostern.ausgelassen}; Pfarrer singt in ${anl5.ostern.singt} Bildern, Mund bis ${anl5.ostern.mund}, Kopf bis ${anl5.ostern.kopf} rad`);
+  console.log(`    Werktag: ${anl5.werktag.stuecke.map((q) => q[0]).join(', ') || 'kein Gesang'} bis 10.25 Uhr; abends ${anl5.abend.stuecke.map((q) => `${q[0]} ${q[1]}`).join(', ')}; Advent (${anl5.adventKalender.zeit}): ${anl5.advent.stuecke.map((q) => q[0]).join(', ')}; Mariä Himmelfahrt (${anl5.marienKalender.fest}): ${anl5.marien.stuecke.map((q) => q[0]).join(', ')}`);
+  const folge = (l) => l.stuecke.map((q) => q[0]).join(',');
+  pruefe('N5.5 Anlässe nach Daten und Kalender: Sonntagsmesse der Osterzeit (Kyrie I, Gloria I, Alleluia, Offertorium), danach Regina caeli; Werktag ohne Messgesang, abends Salve Regina; Advent ohne Gloria; Mariä Himmelfahrt mit Marienmesse; Zähler je Anlass', folge(anl5.ostern) === 'kyrieI,gloriaI,alleluiaPascha,terraTremuit,reginaCaeli' && anl5.ostern.ausgeloest.messeOsterzeit === 1 && anl5.ostern.ausgeloest.nachMesseOstern === 1 && anl5.werktag.stuecke.length === 0 && folge(anl5.abend) === 'salveRegina' && anl5.abend.ausgeloest === 1 && anl5.advent.stuecke[0] && anl5.advent.stuecke[0][0] === 'aspergesII' && anl5.advent.ausgeloest === 1 && anl5.marien.stuecke[0] && anl5.marien.stuecke[0][0] === 'aspergesII' && anl5.marien.ausgeloest === 1, JSON.stringify({ o: folge(anl5.ostern), w: anl5.werktag, a: folge(anl5.advent), m: folge(anl5.marien) }));
+  pruefe('N5.6 Der Pfarrer singt am Altar: Mund öffnet sich mit den Vokalen, Kopf leicht gehoben', anl5.ostern.singt > 20 && anl5.ostern.mund > 0.3 && anl5.ostern.kopf > 0.03, JSON.stringify({ singt: anl5.ostern.singt, mund: anl5.ostern.mund, kopf: anl5.ostern.kopf }));
+
+  // Pegel nach Entfernung, drinnen und draußen, Tür zu und offen; Worker mit echter Wartezeit
+  const pegel5 = await z(s6, ({ h }) => {
+    const s = window.__spiel, H = eval(h), M = H.M(), Z = M.zustand, C = s.CONFIG.musik, aus = { stellen: [] };
+    s.CONFIG.musik.worker = false;
+    H.zeit(H.anteil(6, 20), 3, 14); s.simuliere(0.3);
+    M.singe('kyrieIX');
+    const o = M.ort, tuer = s.dorf.objekte.get('kapelle-tuer');
+    const miss = (name, x, zz) => { s.setzeFigur(x, zz, 0); s.erweiterungen.klang.bild(0.02); Z.rest = 0; s.simuliere(0.05); const r = M.raumKlang(); aus.stellen.push({ name, pegel: +Z.letzterPegel.toFixed(3), tiefpass: Z.letzterTiefpass, drinnen: r.drinnen }); };
+    s.dorf.setzeOffen('kapelle-tuer', 0, true);
+    H.inKirche(); Z.rest = 0; s.simuliere(0.05); aus.stellen.push({ name: 'drinnen', pegel: +Z.letzterPegel.toFixed(3), tiefpass: Z.letzterTiefpass, drinnen: M.raumKlang().drinnen });
+    for (const d of [12, 25, 45, 65, 90]) miss(`${d} m, Tür zu`, o.x - d, o.z);
+    s.dorf.setzeOffen('kapelle-tuer', 1, true);
+    miss('12 m, Tür offen', o.x - 12, o.z);
+    s.dorf.setzeOffen('kapelle-tuer', 0, true);
+    aus.tuerDa = !!tuer;
+    M.halt('test');
+    return aus;
+  }, { h: hilfe5 });
+  console.log(`    Pegel: ${pegel5.stellen.map((q) => `${q.name} ${q.pegel} (Tiefpass ${q.tiefpass || 'aus'})`).join(', ')}`);
+  const P = Object.fromEntries(pegel5.stellen.map((q) => [q.name, q]));
+  pruefe('N5.6 Pegel nach Entfernung: drinnen voll ohne Filter, draußen gedämpft und gefiltert, mit der Entfernung leiser, außerhalb der Reichweite nichts; offene Tür lauter und heller', P.drinnen.drinnen && P.drinnen.tiefpass === 0 && P.drinnen.pegel > P['12 m, Tür zu'].pegel && P['12 m, Tür zu'].tiefpass > 0 && P['12 m, Tür zu'].pegel > P['25 m, Tür zu'].pegel && P['25 m, Tür zu'].pegel > P['45 m, Tür zu'].pegel && P['45 m, Tür zu'].pegel > P['65 m, Tür zu'].pegel && P['90 m, Tür zu'].pegel === 0 && P['12 m, Tür offen'].pegel > P['12 m, Tür zu'].pegel && P['12 m, Tür offen'].tiefpass > P['12 m, Tür zu'].tiefpass, JSON.stringify(pegel5.stellen));
+  // Worker: Bögen entstehen abseits der Spielschleife (echte Wartezeit zwischen den Schritten)
+  // (gemessen wird auch die Zeit, die der Gesang selbst in der Spielschleife braucht: Schritt der Erweiterung „musik“)
+  await z(s6, ({ h }) => {
+    const s = window.__spiel, H = eval(h), M = H.M(); s.CONFIG.musik.worker = true; H.inKirche(); M.zustand.rechenMs.length = 0;
+    if (!M.__gemessen) { const alt = M.schritt; M.__gemessen = { max: 0, n: 0, summe: 0 }; M.schritt = (dt, lage) => { const t0 = performance.now(); alt(dt, lage); const d = performance.now() - t0; const g = M.__gemessen; g.max = Math.max(g.max, d); g.n++; g.summe += d; }; }
+    M.__gemessen.max = 0; M.__gemessen.n = 0; M.__gemessen.summe = 0;
+    M.singe('gloriaIX');
+  }, { h: hilfe5 });
+  const w0 = await z(s6, () => ({ e: window.__spiel.erweiterungen.musik.zustand.erzeugt, v: window.__spiel.erweiterungen.musik.zustand.verpasst }));
+  let schritte = 0, langsamster = 0;
+  for (let i = 0; i < 120; i++) {
+    const t0 = Date.now();
+    await z(s6, () => window.__spiel.simuliere(0.1));
+    langsamster = Math.max(langsamster, Date.now() - t0); schritte++;
+    await new Promise((r) => setTimeout(r, 60));
+  }
+  const w1 = await z(s6, () => { const M = window.__spiel.erweiterungen.musik, Z = M.zustand, g = M.__gemessen; return { e: Z.erzeugt, v: Z.verpasst, worker: Z.worker, ms: Z.rechenMs.slice(), laeuft: Z.laeuft, schrittMax: +g.max.toFixed(2), schrittMittel: +(g.summe / Math.max(1, g.n)).toFixed(3), schritte: g.n }; });
+  await z(s6, () => window.__spiel.erweiterungen.musik.halt('test'));
+  console.log(`    Worker: ${w1.worker ? 'an' : 'aus'}, ${w1.e - w0.e} Bögen gespielt, ${w1.v - w0.v} verpasst, Rechenzeit je Bogen im Worker ${w1.ms.join(' ')} ms; Gesang in der Spielschleife je Schritt höchstens ${w1.schrittMax} ms, im Mittel ${w1.schrittMittel} ms (${w1.schritte} Schritte); längster ganzer Simulationsschritt im Testbrowser ${langsamster} ms`);
+  pruefe('N5.7 Erzeugung im Worker: Bögen kommen rechtzeitig (keiner verpasst), die Spielschleife rechnet sie nicht selbst (Gesang je Schritt unter 8 ms)', w1.worker === true && w1.e - w0.e >= 2 && w1.v - w0.v === 0 && w1.ms.length >= 2 && w1.schrittMax < 8, JSON.stringify(w1));
+  // Chor der Stadtkirche: Vorsänger und Sänger mit Versatz
+  const chor5 = await z(s6, () => { const M = window.__spiel.erweiterungen.musik, r = M.probeChor('aveRegina', 5, 2); let sp = 0; for (const d of r.daten) for (const v of d) sp = Math.max(sp, Math.abs(v)); return { stimmen: r.stimmen, ms: Math.round(r.ms), laenge: +r.laenge.toFixed(1), spitze: +sp.toFixed(3) }; });
+  console.log(`    Chor: ${chor5.stimmen.map((v, i) => `${i ? 'Sänger' : 'Vorsänger'} ${Math.round(v.versatzSek * 1000)} ms, ${v.cent.toFixed(1)} Cent, Klang ×${v.formant.toFixed(3)}`).join('; ')}; 2 Bögen in ${chor5.ms} ms, Spitze ${chor5.spitze}`);
+  pruefe('N5.5 Chor der Stadtkirche: Vorsänger und vier Sänger, je mit Versatz im Einsatz (15 bis 65 ms), Tonhöhe und Klang, ohne Übersteuern', chor5.stimmen.length === 5 && chor5.stimmen[0].versatzSek === 0 && chor5.stimmen.slice(1).every((v) => v.versatzSek >= 0.015 && v.versatzSek <= 0.065 && Math.abs(v.cent) <= 9 && Math.abs(v.formant - 1) <= 0.05) && new Set(chor5.stimmen.map((v) => v.versatzSek.toFixed(4))).size === 5 && chor5.spitze < 0.98, JSON.stringify(chor5));
+  // Kodex je Gesang: freigeschaltet genau für die Stücke, die in diesem Lauf erklungen sind
+  const { GESANG_KODEX } = await import('../src/daten/gesang-kodex.js');
+  const kg5 = await z(s6, () => ({ begonnen: [...window.__begonnen], frei: Object.keys(window.__spiel.erweiterungen.kodex.zustand.frei).filter((id) => id.startsWith('gesang-')).sort() }));
+  const erwartet5 = GESANG_KODEX.filter((e) => e.ausloeser.wenn.stueck.some((st) => kg5.begonnen.includes(st))).map((e) => e.id).sort();
+  console.log(`    Kodex je Gesang: erklungen ${kg5.begonnen.join(', ')}; freigeschaltet ${kg5.frei.join(', ')}`);
+  pruefe('N5.4 Kodex je Gesang: Eintrag freigeschaltet, sobald sein Stück erklingt (nur dann)', erwartet5.length >= 8 && JSON.stringify(erwartet5) === JSON.stringify(kg5.frei), `${kg5.frei.length} von ${GESANG_KODEX.length}; erwartet ${erwartet5.join(',')}`);
+  pruefe('Keine Konsolenfehler (N5)', r6.fehler.length === 0, r6.fehler.slice(0, 3).join(' | '));
+  await r6.browser.close();
+  // Kodex
+  const ids5 = ['choral', 'messe', 'kirchenjahr'], st5 = ['gesichert', 'umstritten', 'rekonstruktion', 'erfunden', 'ungeprueft'];
+  const ko5 = ids5.map((id) => EINTRAEGE.find((e) => e.id === id)).filter(Boolean);
+  pruefe('Kodex: Einträge „Choral“, „Messe“, „Kirchenjahr“ mit Quellenstatus, je höchstens 60 Wörter', ko5.length === 3 && ko5.every((e) => st5.includes(e.status) && `${e.text} ${e.abweichung || ''}`.trim().split(/\s+/).length <= 60), ko5.map((e) => `${e.id}:${e.status}`).join(', '));
+  // (N5.4) je Text ein Eintrag mit Anlass, lateinischem Text (erstes Wort des Stücks), Übersetzung und Quellenstatus; alle Stücke erfasst
+  const ohneAkzent = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const gk5 = GESANG_KODEX.map((e) => {
+    const stuecke = e.ausloeser.wenn.stueck, w = `${e.text} ${e.abweichung || ''}`.trim().split(/\s+/).length;
+    const latein = stuecke.every((st) => ohneAkzent(e.text).includes(ohneAkzent(STUECKE[st].text.split(/[\s,.*]+/)[0])));
+    return { id: e.id, ok: EINTRAEGE.some((q) => q.id === e.id) && st5.includes(e.status) && w <= 60 && latein && /Deutsch:/.test(e.text) && e.titel.length <= 40, w };
+  });
+  const erfasst5 = new Set(GESANG_KODEX.flatMap((e) => e.ausloeser.wenn.stueck));
+  pruefe('N5.4 Kodex: je Gesang Titel, Anlass, lateinischer Text, kurze Übersetzung und Quellenstatus; alle Stücke erfasst', gk5.every((q) => q.ok) && Object.keys(STUECKE).every((id) => erfasst5.has(id)), `${gk5.length} Einträge für ${erfasst5.size} von ${Object.keys(STUECKE).length} Stücken; ${gk5.filter((q) => !q.ok).map((q) => q.id).join(',')}`);
   }
 } catch (f) {
   abbruch = f;

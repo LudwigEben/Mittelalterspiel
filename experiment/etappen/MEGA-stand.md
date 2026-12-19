@@ -471,9 +471,79 @@ fortgeschrieben, damit der Lauf nach einem Sitzungsende ohne Verlust weitergehen
   `stufe1b` 84/84, `stufe2` 44/44, `x-klang` 44/44; `x-figur-f` 44/46 mit den zwei aus R2 bekannten Prüfungen
   (Werte unverändert: 2,05 mm/s; Gitter im Trab 20,8 mm, im Galopp 9,5 mm).
 
+- N5 Choräle und Gesang in den Kirchen (Mega-Auftrag N5.1 bis N5.8). Ausgangslage nachgestellt: eine Melodie (Salve
+  Regina) abends 18 bis 18,75 Uhr, ohne Text, eine Stimme, erzeugt in der Spielschleife. Beim Abgleich der Quellen fiel
+  ein Lesefehler des Werkzeugs auf: Noten mit Auflösungszeichen (b'!) fielen weg; das Salve Regina hat jetzt 231 statt
+  227 Töne wie die Quelle.
+  Stücke: 17 neue, zusammen 18 (Datierung, Fundstellen und Status je Stück: `experiment/notizen/choral-recherche.md`).
+  Aus `eRgo35/graduale-romanum` (CC0, gabc und LilyPond, unverändert): Asperges me II, Vidi aquam, Kyrie I (Lux et
+  origo), Gloria I, Sanctus I, Agnus Dei I, Kyrie IX (Cum jubilo), Gloria IX, Gloria XI, Sanctus XI, Alma Redemptoris
+  Mater, Ave Regina caelorum, Regina caeli. Aus dem GregoBase-Abzug `bacor/gregobasecorpus` (CC0): Alleluia Pascha
+  nostrum, Terra tremuit (Offertorium), Veni Creator Spiritus, Ave maris stella. Ältester Ansatz laut den Angaben
+  9./10. bis 12. Jahrhundert, Regina caeli um 1200; nichts nach 1250. Was nur nach der Angabe des Graduale datiert ist,
+  steht im Kodex als ungeprüft. Nicht aufgenommen: Te Deum (gehört zur Matutin), Credo I (für die Dorfmesse zu lang),
+  Kyrie und Gloria VIII, Kyrie XI und XVII, Agnus Dei XI, Credo III (alle nach 1250 datiert). Aufnahmen: keine
+  (Commons und Internet Archive gesperrt, Lizenz je Aufnahme hier nicht prüfbar); die Stimme bleibt erzeugt.
+  Dieselbe Pipeline erweitert: `werkzeuge/musik/ly-zu-daten.mjs` liest LilyPond und gabc (eigener gabc-Leser für die
+  vier Stücke ohne LilyPond; auf den 14 Stücken mit beiden Fassungen gleiche Tonfolgen) und schreibt Töne, Silben,
+  Text, Kurzübersetzung und Datierung nach `src/daten/musik.js`; 18 Nachweise in `quellen/nachweise/musik.json`,
+  `npm run nachweise` grün (103 Einträge, 172 Dateien); Quellen und Lizenzen in `quellen/musik/LIESMICH.md`.
+  Text (N5.4): Jede Silbe der Notation wird als Vokal gesungen (Formanten a, e, i, o, u), mit angedeuteten Konsonanten
+  am Silbenrand (Nasal, Zischlaut, Reibelaut, Verschluss, l, r, Gleitlaut), tiefpassgefiltert wie bisher. Gemessen:
+  i gegen a im Band 2,0 bis 2,4 kHz 8,1-fach, a gegen i bei 0,6 bis 0,8 kHz 4,2-fach; Zischlaut am Silbenanfang
+  7,3-fache Änderungsenergie; Nasal 0,36 der Höhen. Ob die Konsonanten überzeugend klingen, lässt sich nur hören
+  (ungeprüft); `CONFIG.musik.stimme.konsonanten: false` lässt nur die Vokalfärbung. Lateinischer Text und kurze
+  Übersetzung je Stück in den Daten und im Kodex (14 Einträge, je Text einer, siehe unten).
+  Anlässe (Daten `src/daten/kirchenmusik.js`): Dorfkirche, Messe des Pfarrers an Sonntagen und Festen 8,4 bis 9,75
+  Uhr nach dem Kirchenjahr: Osterzeit Kyrie I, Gloria I, Alleluia, Offertorium; Pfingsten Vidi aquam, Kyrie I, Gloria
+  I; Marienfeste (Lichtmess, Mariä Himmelfahrt) Asperges, Kyrie IX, Gloria IX; Advent und Fastenzeit Asperges, Kyrie
+  IX, Sanctus XI (ohne Gloria); übrige Sonntage Asperges, Kyrie IX, Gloria XI. Danach bis 10,3 Uhr Regina caeli
+  (Osterzeit), Ave Regina (Lichtmess), Alma Redemptoris Mater (Mariä Himmelfahrt); abends Veni Creator (Pfingsten),
+  Ave maris stella (Marienfeste); 18 bis 18,75 Uhr Salve Regina wie bisher. Stadtkirche (für ST7 vorbereitet):
+  morgens, zur Messe (in der Osterzeit mit Sanctus und Agnus Dei), mittags und abends, je vier bis fünf Stimmen. Ein
+  Stück beginnt nur, wenn es bis zum Ende seines Zeitfensters fertig wird; bricht der Pfarrer die Messe ab, endet der
+  Gesang. Zähler je Anlass (`musik.zustand.ausgeloest`).
+  Chor (N5.5 b): Vorsänger und Sänger im Einklang; die Sänger setzen am Sternchen der Notation ein, je 15 bis 65 ms
+  später, bis ±9 Cent, Formanten ±5 %, Pegel 0,7 bis 0,9; die Spitze jedes Bogens ist auf 0,9 begrenzt.
+  Raum (N5.6): drinnen voller Pegel, Nachhall nach Raum (Dorfkirche 1,3 s; Stadtkirche 2,8 s, größerer Raum); draußen
+  Mauer und Tür (Tür zu Pegel 0,6 und Tiefpass 1500 Hz, offen 0,9 und 3200 Hz); Reichweite, Regler „Musik“, „Musik
+  aus“ und Stummschaltung wie bisher. Singt die Dorfkirche, während der Pfarrer in der Kirche steht, öffnet er den
+  Mund nach dem Vokal (a weit, i schmal, an Konsonanten fast geschlossen) und hebt den Kopf leicht (0,06 rad).
+  Leistung (N5.7): Die Atembögen entstehen in einem Worker (`src/ton/gesangWorker.js`), einer im Voraus; ohne Worker
+  wie bisher sofort. Rechenzeit je Stück (Node auf dem Testrechner, eine Stimme): 0,2 bis 1,0 s, je Bogen höchstens
+  0,14 s; Chor mit fünf Stimmen etwa das Vierfache (Kyrie IX 1,7 s, Gloria I 3,3 s, je Bogen bis 0,41 s). Im
+  Testbrowser je Bogen im Worker 25 bis 263 ms; der Gesang selbst braucht in der Spielschleife je Schritt höchstens
+  1,1 ms (Mittel 0,02 ms). Auf dem iPad ungeprüft.
+  Kodex: „Choral“, „Die Messe“, „Das Kirchenjahr“ (Rekonstruktion) und je Gesangstext ein Eintrag (Asperges me, Vidi
+  aquam, Kyrie eleison, Gloria in excelsis, Sanctus, Agnus Dei, Alleluia Pascha nostrum, Terra tremuit, Salve Regina,
+  Alma Redemptoris Mater, Ave Regina caelorum, Regina caeli, Veni Creator Spiritus, Ave maris stella) mit Anlass,
+  lateinischem Text (bei langen Stücken der Anfang), kurzer Übersetzung und Status (9 ungeprüft, 2 umstritten, 3
+  gesichert für den Text); freigeschaltet, sobald das Stück zum ersten Mal erklingt.
+  Ergebnis `tests/x-umwelt.mjs` (N5): 12 von 12. Osterzeit, Sonntag: Kyrie I 8,42 Uhr, Gloria I 8,70, Alleluia 9,22,
+  Offertorium 9,48, Regina caeli 9,77; Werktag ohne Messgesang, abends Salve Regina 18,09; Advent Asperges, Kyrie IX,
+  Sanctus XI; Mariä Himmelfahrt Asperges, Kyrie IX, Gloria IX. Der Pfarrer singt in rund 600 Bildern, Mund bis 1, Kopf
+  0,06 rad. Pegel drinnen 0,63 ohne Filter; draußen bei geschlossener Tür 12 m 0,31, 25 m 0,19, 45 m 0,06, 65 m
+  0,002, 90 m 0 (Tiefpass 1500 Hz), 12 m bei offener Tür 0,47 (3200 Hz). Keine Knackser (größter Rand in 2 ms 0,38 %
+  der Spitze, Grenze 1 %). Chor: fünf Stimmen, Versatz 22 bis 54 ms, Spitze 0,90. Kodex: Im Lauf erklangen zehn Stücke;
+  genau die acht zugehörigen Einträge sind freigeschaltet. Keine Konsolenfehler. Kontaktbogen
+  `experiment/notizen/mega-bilder/n5-gesang.jpg` (Pfarrer still, beim a und beim i, Messe am Altar; Spektrogramme: vorher
+  ein Vokal, jetzt Silben, nur Vokale, Chor mit fünf Stimmen).
+  Absturz des Testbrowsers in früheren Läufen: Daneben liefen noch zwei ältere Testläufe von mir mit je etwa 3 GB
+  Speicher. Dazu kommt ein Befund, der schon am Stand nach Teil R genauso besteht: Simuliert ein Test viele Schritte in
+  einem Zug, wächst der Speicher des Testbrowsers um rund 160 bis 180 MB je 100 Schritte (Blink-Speicher, nicht
+  JavaScript; der Ton ist es nicht, stumm genauso), freigegeben erst in den Pausen. Im normalen Spielbetrieb mit
+  Bildaufbau pendelt er sich nach etwa 50 s bei rund 1,4 GB ein (SwiftShader). Der N5-Test und das Bildskript
+  simulieren darum in Abschnitten mit kurzen Pausen. Auf dem iPad ungeprüft.
+  Angepasste ältere Prüfungen: `x-oberflaeche` (Salve Regina 231 statt 227 Töne nach der Korrektur des Lesers; der
+  Musikteil simuliert in einem Zug und erzeugt darum ohne Worker), `x-kodex` (Obergrenze 90 → 160 Einträge, weil 0.10 f
+  und N5.4 Einträge für alles Neue verlangen). Die Messe des Pfarrers endet um 9,75 statt 9,65 Uhr, damit die
+  Sonntagsmesse der Osterzeit vier Gesänge fasst. Nach den Änderungen bestanden: `x-oberflaeche` 21/21, `x-kodex` 43/43,
+  `x-klang` 44/44, `x-figuren` 21/21, `x-alltag` 24/24, `x-auftraege` 42/42, `x-umwelt` N3 25/25, `x-rueckmeldung` R8
+  18/18.
+
 ## Offen (Reihenfolge nach 0.4)
 
-N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
+Teil N Abschluss (Gesamtlauf, Messung nach 0.8) · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
 
 ## Entscheidungen
 
@@ -595,6 +665,14 @@ N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stad
   Kern darum bei 2 bis 4 % der Umgebungshöhe statt 20 %.
 - N4 Abdrücke auf der Ackeroberfläche (auch außerhalb der Schneise und auf Brache und Stoppeln): Sie lagen vorher unter
   der Erde der gewölbten Streifen; die Kollision bleibt flach, die Füße sinken wie bisher bis 0,2 m in die Wölbung.
+- N5 Ablauf der Messe: Alleluia und Gesang zur Gabenbereitung gibt es nur in der Osterzeit, und zwar die des
+  Ostertags für alle Sonntage der Osterzeit. Die Gesänge des Propriums wechseln von Sonntag zu Sonntag, die Messe
+  dauert im Spiel gut fünf Echtminuten; an den übrigen Sonntagen singt das Dorf Besprengung, Kyrie und Gloria.
+- N5 Marienantiphonen nur nach der Messe an den beiden Marienfesten und in der Osterzeit; abends bleibt es beim Salve
+  Regina. Ihre Verteilung auf die Zeiten des Jahres ist erst ab dem 13. Jahrhundert belegt.
+- N5 Erzeugung im Worker mit Rückfall: Gibt es keinen Worker, entsteht der Bogen wie bisher sofort; kommt ein Bogen
+  nicht binnen 1,5 s, bleibt er stumm, und die Zeit läuft weiter (`CONFIG.musik.worker`, `warteSek`).
+- N5 Konsonanten bleiben an (Messwerte siehe oben); abschaltbar mit `CONFIG.musik.stimme.konsonanten`.
 ## Offene Fragen
 
 - S1 (aus der Recherche, `experiment/notizen/stadt-recherche.md`): Wäscheleinen zwischen den Häusern (ST2.1) sind für
@@ -637,6 +715,9 @@ Freigabe geht es mit GitHub-Quellen und prozedural weiter.
 - Nachschlagen: `en.wikipedia.org`, `de.wikipedia.org`, `dewiki.de`, `gallica.bnf.fr`, `www.e-codices.unifr.ch`,
   `www.dur.ac.uk`.
 - Stadt um 1200 (S1, Volltexte zu Mauer und Toren): `www.uni-muenster.de`, `regionalia.blb-karlsruhe.de`.
+
+Am 19.12.2026 (N5) erneut gesperrt: `gregobase.selapa.net`, `commons.wikimedia.org`, `upload.wikimedia.org`,
+`archive.org`. Ersatz für die Noten: `bacor/gregobasecorpus` auf GitHub (CC0); Aufnahmen: keine.
 
 ## Messwerte nach 0.8 (Testbrowser, kein Nachweis für das iPad)
 

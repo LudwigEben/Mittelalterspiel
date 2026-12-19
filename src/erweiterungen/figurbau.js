@@ -149,6 +149,10 @@ export default {
         const A = MIMIK.mundAuf[0] + (MIMIK.mundAuf[1] - MIMIK.mundAuf[0]) * wert(mi.satz || '', k);
         // (je Silbe offen, dann kurz geschlossen: so bleibt jede Silbe auch bei wenigen Bildern je Sekunde sichtbar)
         mund = u < 0.72 ? A * Math.sin((Math.PI * u) / 0.72) ** 0.8 : 0;
+      } else if (m.singMund != null) {
+        // (Mega-Auftrag N5.6: beim Gesang öffnet sich der Mund nach dem Vokal, die Musik setzt den Wert je Bild)
+        mi.sing = (mi.sing || 0) + (m.singMund - (mi.sing || 0)) * Math.min(1, dt * 18);
+        mund = MIMIK.mundAuf[1] * mi.sing;
       }
       mi.mund = mund;     // (sofort: der Mund folgt den Silben ohne Nachlauf)
       const r = 1 - Math.exp(-dt * MIMIK.rate);
@@ -181,7 +185,9 @@ export default {
       }
       mi.nick = nick;
       F.kopf.rotation.z += mi.neigen;
-      F.kopf.rotation.x += nick;
+      // (beim Gesang ist der Kopf leicht gehoben, weich überblendet)
+      mi.kopfSing = (mi.kopfSing || 0) + ((m.singMund != null ? m.singKopf || 0 : 0) - (mi.kopfSing || 0)) * Math.min(1, dt * 3);
+      F.kopf.rotation.x += nick - mi.kopfSing;
       // Geste: rechter Arm (ist er belegt, der linke; sind beide belegt, keine)
       const G = mi.geste && GESTEN[mi.geste];
       let w = 0;

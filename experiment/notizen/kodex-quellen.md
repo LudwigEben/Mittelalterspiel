@@ -167,3 +167,23 @@ Fundstellen und Status je Gegenstand: `experiment/notizen/kirche-recherche.md` (
 | pfarrer | Person erfunden; Rolle eines Dorfpfarrers (Zehnt, Pfarracker, Einsetzung durch den Grundherrn) | keine Fundstelle in dieser Suche | erfunden (Person), Rolle allgemein bekannt, Einzelheiten ungeprüft |
 | messgewaender | Albe, Amikt, Zingulum, Stola, Manipel, Kasel; Glockenkasel | Merkblatt Paramente (Kanton Aargau): `https://www.ag.ch/media/kanton-aargau/bks/kultur/denkmalpflege/bksdp-merkblatt-paramente1-babs.pdf`; Willigiskasel: `https://rlp.museum-digital.de/pdf/object/221.pdf?lang=en`; Manipel: `https://digital.ub.uni-paderborn.de/download/pdf/7338722.pdf` | Bestand belegt (Trefferauszug), Schnitt Rekonstruktion |
 | messgewaender | Farben Weiß, Rot, Schwarz, Grün nach dem Kirchenjahr (Innozenz III., um 1195–1198) | `https://www.newadvent.org/cathen/04134a.htm`, `https://www.liturgicalartsjournal.com/2024/05/a-brief-history-of-liturgical-colours.html` | für Rom belegt, für ein Dorf im Reich ungeprüft |
+
+## Mega-Auftrag N5: Choral, Messe, Kirchenjahr und die Gesänge
+
+Fundstellen und Status je Stück: `experiment/notizen/choral-recherche.md` (Websuche 19.12.2026, nur Trefferauszüge und
+Dateiköpfe der Notenquellen). Die lateinischen Texte stehen vollständig in `src/daten/musik.js` (aus den gabc-Dateien der
+Quellen); die Übersetzungen im Kodex sind eigene, kurze Wiedergaben.
+
+| Eintrag | Angabe im Kodex | Fundstelle | Stand |
+| --- | --- | --- | --- |
+| choral | einstimmig, acht Kirchentonarten, Vorsänger und Chor; Melodien nach Choralbüchern des 20. Jh. | allgemeiner Kenntnisstand; Quellen der Noten in `quellen/musik/LIESMICH.md` | Rekonstruktion |
+| messe | Besprengung, Kyrie, Gloria, im Advent und in der Fastenzeit ohne Gloria; Osterzeit mit Alleluia und Offertorium | `choral-recherche.md` (Zuordnung nach Kyriale 1905 und Graduale) | Rekonstruktion (für das Dorf ungeprüft) |
+| kirchenjahr | Advent als Beginn, Fest- und Bußzeiten; gerafftes Jahr des Spiels | `src/daten/kirche.js` (N3) | Rekonstruktion (Kalender des Spiels vorläufig) |
+| gesang-asperges, gesang-vidi, gesang-kyrie, gesang-gloria, gesang-sanctus, gesang-agnus | Alter der Melodien nach der Angabe des Graduale (10. bis 12. Jh.) | Dateiköpfe der Quelle (`commentary`) | ungeprüft (nicht an Handschriften geprüft) |
+| gesang-alleluia, gesang-terra | Ostermesse; eigentlich Ostertag | Graduale Straßburg 1277–1298 als späterer Beleg | ungeprüft |
+| gesang-salve | wohl 11. Jh. | allgemeiner Kenntnisstand (Etappe E11) | ungeprüft |
+| gesang-alma | Hartker-Antiphonar (spätes 11. Jh.), Hermann von Reichenau als Verfasser bezweifelt | Wikipedia (en) „Alma Redemptoris Mater“ | umstritten |
+| gesang-ave-regina | Text in einer Handschrift des 12. Jh., Verfasser unbekannt | Catholic Encyclopedia (1907), ChoralWiki | gesichert (Text), Melodie ungeprüft |
+| gesang-regina-caeli | früheste Fassung um 1200; Angabe 1030 nicht bestätigt | New Catholic Encyclopedia (encyclopedia.com); Aleteia | umstritten |
+| gesang-veni | Handschriften ab dem 10. Jh.; Hrabanus Maurus unsicher | Wikipedia (en) „Veni Creator Spiritus“, encyclopedia.com | gesichert (Text), Verfasser umstritten, Melodie ungeprüft |
+| gesang-ave-maris | Nachtrag des 10. Jh. in Handschriften des 9. Jh. | Wikipedia (en) „Ave maris stella“, encyclopedia.com | gesichert (Text), Melodie ungeprüft |

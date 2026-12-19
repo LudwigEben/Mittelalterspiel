@@ -42,6 +42,138 @@
   "bearbeitung": "auf vier Bewegungen gekürzt, Schlüsselbilder ausgedünnt, Fell von Schwarz nach Rotbraun umgefärbt, Materialfarben als Eckenfarben eingebrannt, Teilnetze zusammengefasst, als GLB gepackt (werkzeuge/tiere/baue.py)"
  },
  {
+  "datei": "musik/agnus-i.gabc",
+  "titel": "„Agnus Dei I“ (4. Modus), Umschrift der Melodie; im Spiel zur Messe der Stadtkirche",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 2977), übernommen aus dem Repository eRgo35/graduale-romanum",
+  "quelle": "https://github.com/eRgo35/graduale-romanum/blob/0d310f83e7dd9eddef34d4f7040a1d958d5b7cf1/missa-i/gabc/agnus.gabc (Lizenz in der Datei LICENSE des Repositorys; Vorlage laut Dateikopf und ATTRIBUTION.md: Graduale Romanum 1961, S. 7*)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Datei unverändert; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst (eine Oktave tiefer, Silben als Vokale mit angedeuteten Konsonanten)"
+ },
+ {
+  "datei": "musik/alleluia-pascha.gabc",
+  "titel": "„Alleluia Pascha nostrum“ (7. Modus), Umschrift der Melodie; im Spiel zur Messe der Osterzeit",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 761), aus dem GregoBase-Abzug des Repositorys bacor/gregobasecorpus",
+  "quelle": "https://github.com/bacor/gregobasecorpus/blob/ad5060febd01536d489d68b202bd745025a974cc/gregobase_dumps/gregobase_20191024.sql (Tabelle gregobase_chants, Eintrag 761; Lizenz CC0 laut README.md des Repositorys, wie GregoBase selbst; Vorlage: Graduale Romanum 1961, S. 242)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Felder gabc (bei Hymnen dazu gabc_verses) unverändert in eine gabc-Datei geschrieben, Kopfzeilen aus den Feldern der Datenbank; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst"
+ },
+ {
+  "datei": "musik/alma.gabc",
+  "titel": "Antiphon „Alma Redemptoris Mater“ (5. Modus), Umschrift der Melodie; im Spiel zu Mariä Himmelfahrt und in der Stadtkirche",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 2238), übernommen aus dem Repository eRgo35/graduale-romanum",
+  "quelle": "https://github.com/eRgo35/graduale-romanum/blob/0d310f83e7dd9eddef34d4f7040a1d958d5b7cf1/shared/gabc/alma.gabc (Lizenz in der Datei LICENSE des Repositorys; Vorlage laut Dateikopf und ATTRIBUTION.md: Liber Usualis 1961, S. 273)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Datei unverändert; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst (eine Oktave tiefer, Silben als Vokale mit angedeuteten Konsonanten)"
+ },
+ {
+  "datei": "musik/asperges-ii.gabc",
+  "titel": "Antiphon „Asperges me“ II (4. Modus), Umschrift der Melodie; im Spiel vor der Sonntagsmesse",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 142), übernommen aus dem Repository eRgo35/graduale-romanum",
+  "quelle": "https://github.com/eRgo35/graduale-romanum/blob/0d310f83e7dd9eddef34d4f7040a1d958d5b7cf1/shared/gabc/asperges-ii.gabc (Lizenz in der Datei LICENSE des Repositorys; Vorlage laut Dateikopf und ATTRIBUTION.md: Graduale Romanum 1961, S. 4*)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Datei unverändert; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst (eine Oktave tiefer, Silben als Vokale mit angedeuteten Konsonanten)"
+ },
+ {
+  "datei": "musik/ave-maris-stella.gabc",
+  "titel": "Hymnus „Ave maris stella“ (1. Modus) mit allen Strophen, Umschrift der Melodie; im Spiel am Abend an Marienfesten",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 2232), aus dem GregoBase-Abzug des Repositorys bacor/gregobasecorpus",
+  "quelle": "https://github.com/bacor/gregobasecorpus/blob/ad5060febd01536d489d68b202bd745025a974cc/gregobase_dumps/gregobase_20191024.sql (Tabelle gregobase_chants, Eintrag 2232; Lizenz CC0 laut README.md des Repositorys, wie GregoBase selbst; Vorlage: Liber Usualis 1961, S. 1259)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Felder gabc (bei Hymnen dazu gabc_verses) unverändert in eine gabc-Datei geschrieben, Kopfzeilen aus den Feldern der Datenbank; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst"
+ },
+ {
+  "datei": "musik/ave-regina.gabc",
+  "titel": "Antiphon „Ave Regina caelorum“ (6. Modus), Umschrift der Melodie; im Spiel zu Lichtmess und in der Stadtkirche",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 2602), übernommen aus dem Repository eRgo35/graduale-romanum",
+  "quelle": "https://github.com/eRgo35/graduale-romanum/blob/0d310f83e7dd9eddef34d4f7040a1d958d5b7cf1/shared/gabc/ave-regina.gabc (Lizenz in der Datei LICENSE des Repositorys; Vorlage laut Dateikopf und ATTRIBUTION.md: Liber Usualis 1961, S. 274)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Datei unverändert; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst (eine Oktave tiefer, Silben als Vokale mit angedeuteten Konsonanten)"
+ },
+ {
+  "datei": "musik/gloria-i.gabc",
+  "titel": "„Gloria I“ (4. Modus), Umschrift der Melodie; im Spiel zur Messe der Osterzeit",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 2980), übernommen aus dem Repository eRgo35/graduale-romanum",
+  "quelle": "https://github.com/eRgo35/graduale-romanum/blob/0d310f83e7dd9eddef34d4f7040a1d958d5b7cf1/missa-i/gabc/gloria.gabc (Lizenz in der Datei LICENSE des Repositorys; Vorlage laut Dateikopf und ATTRIBUTION.md: Graduale Romanum 1961, S. 5*)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Datei unverändert; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst (eine Oktave tiefer, Silben als Vokale mit angedeuteten Konsonanten)"
+ },
+ {
+  "datei": "musik/gloria-ix.gabc",
+  "titel": "„Gloria IX“ (7. Modus), Umschrift der Melodie; im Spiel an Marienfesten",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 2771), übernommen aus dem Repository eRgo35/graduale-romanum",
+  "quelle": "https://github.com/eRgo35/graduale-romanum/blob/0d310f83e7dd9eddef34d4f7040a1d958d5b7cf1/missa-ix/gabc/gloria.gabc (Lizenz in der Datei LICENSE des Repositorys; Vorlage laut Dateikopf und ATTRIBUTION.md: Graduale Romanum 1961, S. 32*)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Datei unverändert; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst (eine Oktave tiefer, Silben als Vokale mit angedeuteten Konsonanten)"
+ },
+ {
+  "datei": "musik/gloria-xi.gabc",
+  "titel": "„Gloria XI“ (2. Modus), Umschrift der Melodie; im Spiel zur Sonntagsmesse",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 303), übernommen aus dem Repository eRgo35/graduale-romanum",
+  "quelle": "https://github.com/eRgo35/graduale-romanum/blob/0d310f83e7dd9eddef34d4f7040a1d958d5b7cf1/missa-xi/gabc/gloria.gabc (Lizenz in der Datei LICENSE des Repositorys; Vorlage laut Dateikopf und ATTRIBUTION.md: Graduale Romanum 1961, S. 39*)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Datei unverändert; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst (eine Oktave tiefer, Silben als Vokale mit angedeuteten Konsonanten)"
+ },
+ {
+  "datei": "musik/kyrie-i.gabc",
+  "titel": "„Kyrie I (Lux et origo)“ (8. Modus), Umschrift der Melodie; im Spiel zur Messe der Osterzeit",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 1143), übernommen aus dem Repository eRgo35/graduale-romanum",
+  "quelle": "https://github.com/eRgo35/graduale-romanum/blob/0d310f83e7dd9eddef34d4f7040a1d958d5b7cf1/missa-i/gabc/kyrie.gabc (Lizenz in der Datei LICENSE des Repositorys; Vorlage laut Dateikopf und ATTRIBUTION.md: Graduale Romanum 1961, S. 4*)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Datei unverändert; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst (eine Oktave tiefer, Silben als Vokale mit angedeuteten Konsonanten)"
+ },
+ {
+  "datei": "musik/kyrie-ix.gabc",
+  "titel": "„Kyrie IX (Cum jubilo)“ (1. Modus), Umschrift der Melodie; im Spiel zur Sonntagsmesse",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 2976), übernommen aus dem Repository eRgo35/graduale-romanum",
+  "quelle": "https://github.com/eRgo35/graduale-romanum/blob/0d310f83e7dd9eddef34d4f7040a1d958d5b7cf1/missa-ix/gabc/kyrie.gabc (Lizenz in der Datei LICENSE des Repositorys; Vorlage laut Dateikopf und ATTRIBUTION.md: Graduale Romanum 1961, S. 32*)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Datei unverändert; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst (eine Oktave tiefer, Silben als Vokale mit angedeuteten Konsonanten)"
+ },
+ {
+  "datei": "musik/regina-caeli.gabc",
+  "titel": "Antiphon „Regina caeli“ (6. Modus), Umschrift der Melodie; im Spiel nach der Messe in der Osterzeit",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 1976), übernommen aus dem Repository eRgo35/graduale-romanum",
+  "quelle": "https://github.com/eRgo35/graduale-romanum/blob/0d310f83e7dd9eddef34d4f7040a1d958d5b7cf1/shared/gabc/regina-caeli.gabc (Lizenz in der Datei LICENSE des Repositorys; Vorlage laut Dateikopf und ATTRIBUTION.md: Liber Usualis 1961, S. 275)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Datei unverändert; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst (eine Oktave tiefer, Silben als Vokale mit angedeuteten Konsonanten)"
+ },
+ {
   "datei": "musik/salve-regina.gabc",
   "titel": "Antiphon „Salve Regina“ (1. Modus), Umschrift der Melodie; im Spiel am Abend aus der Kapelle zu hören",
   "urheber": "Andrew Hinkley (Umschrift, GregoBase 2715), übernommen aus dem Repository eRgo35/graduale-romanum",
@@ -50,7 +182,62 @@
   "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
   "abruf": "2026-12-17",
   "nennung": false,
-  "bearbeitung": "Datei unverändert; das Spiel übernimmt nur die Tonfolge und erzeugt die Stimme selbst (eine Oktave tiefer, ohne Text)"
+  "bearbeitung": "Datei unverändert; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst (eine Oktave tiefer, Silben als Vokale mit angedeuteten Konsonanten; vor N5 ohne Text)"
+ },
+ {
+  "datei": "musik/sanctus-i.gabc",
+  "titel": "„Sanctus I“ (4. Modus), Umschrift der Melodie; im Spiel zur Messe der Stadtkirche",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 300), übernommen aus dem Repository eRgo35/graduale-romanum",
+  "quelle": "https://github.com/eRgo35/graduale-romanum/blob/0d310f83e7dd9eddef34d4f7040a1d958d5b7cf1/missa-i/gabc/sanctus.gabc (Lizenz in der Datei LICENSE des Repositorys; Vorlage laut Dateikopf und ATTRIBUTION.md: Graduale Romanum 1961, S. 6*)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Datei unverändert; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst (eine Oktave tiefer, Silben als Vokale mit angedeuteten Konsonanten)"
+ },
+ {
+  "datei": "musik/sanctus-xi.gabc",
+  "titel": "„Sanctus XI“ (2. Modus), Umschrift der Melodie; im Spiel in Advent und Fastenzeit",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 1106), übernommen aus dem Repository eRgo35/graduale-romanum",
+  "quelle": "https://github.com/eRgo35/graduale-romanum/blob/0d310f83e7dd9eddef34d4f7040a1d958d5b7cf1/missa-xi/gabc/sanctus.gabc (Lizenz in der Datei LICENSE des Repositorys; Vorlage laut Dateikopf und ATTRIBUTION.md: Graduale Romanum 1961, S. 40*)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Datei unverändert; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst (eine Oktave tiefer, Silben als Vokale mit angedeuteten Konsonanten)"
+ },
+ {
+  "datei": "musik/terra-tremuit.gabc",
+  "titel": "Offertorium „Terra tremuit“ (4. Modus), Umschrift der Melodie; im Spiel zur Messe der Osterzeit",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 725), aus dem GregoBase-Abzug des Repositorys bacor/gregobasecorpus",
+  "quelle": "https://github.com/bacor/gregobasecorpus/blob/ad5060febd01536d489d68b202bd745025a974cc/gregobase_dumps/gregobase_20191024.sql (Tabelle gregobase_chants, Eintrag 725; Lizenz CC0 laut README.md des Repositorys, wie GregoBase selbst; Vorlage: Graduale Romanum 1961, S. 243)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Felder gabc (bei Hymnen dazu gabc_verses) unverändert in eine gabc-Datei geschrieben, Kopfzeilen aus den Feldern der Datenbank; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst"
+ },
+ {
+  "datei": "musik/veni-creator.gabc",
+  "titel": "Hymnus „Veni Creator Spiritus“ (8. Modus) mit allen Strophen, Umschrift der Melodie; im Spiel am Abend zu Pfingsten",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 2923), aus dem GregoBase-Abzug des Repositorys bacor/gregobasecorpus",
+  "quelle": "https://github.com/bacor/gregobasecorpus/blob/ad5060febd01536d489d68b202bd745025a974cc/gregobase_dumps/gregobase_20191024.sql (Tabelle gregobase_chants, Eintrag 2923; Lizenz CC0 laut README.md des Repositorys, wie GregoBase selbst; Vorlage: Graduale Romanum 1961, S. 150*; Liber Usualis 1961, S. 885)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Felder gabc (bei Hymnen dazu gabc_verses) unverändert in eine gabc-Datei geschrieben, Kopfzeilen aus den Feldern der Datenbank; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst"
+ },
+ {
+  "datei": "musik/vidi-aquam.gabc",
+  "titel": "Antiphon „Vidi aquam“ (8. Modus), Umschrift der Melodie; im Spiel vor der Sonntagsmesse der Osterzeit",
+  "urheber": "Andrew Hinkley (Umschrift, GregoBase 958), übernommen aus dem Repository eRgo35/graduale-romanum",
+  "quelle": "https://github.com/eRgo35/graduale-romanum/blob/0d310f83e7dd9eddef34d4f7040a1d958d5b7cf1/shared/gabc/vidi-aquam.gabc (Lizenz in der Datei LICENSE des Repositorys; Vorlage laut Dateikopf und ATTRIBUTION.md: Graduale Romanum 1961, S. 2*)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-19",
+  "nennung": false,
+  "bearbeitung": "Datei unverändert; das Spiel übernimmt Tonfolge und Silben und erzeugt die Stimme selbst (eine Oktave tiefer, Silben als Vokale mit angedeuteten Konsonanten)"
  },
  {
   "datei": "schrift/lizenz-uncial-antiqua.txt",
