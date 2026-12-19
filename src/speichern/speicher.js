@@ -35,6 +35,7 @@ function migriere(stand) {
   if (typeof stand.x !== 'number') stand.hauptspiel = true;
   // Version 6 (Etappe F2): sechs Feinregler des Gesichts; ältere Stände erhalten die Grundform (0)
   if (stand.v < 6 && stand.figur && typeof stand.figur === 'object') for (const k of Object.keys(GESICHTSREGLER)) if (!(k in stand.figur)) stand.figur[k] = 0;
+  // Version 7 (Mega-Auftrag N4.3): Schneisen im Getreide unter erweiterungen.dorfflur; ältere Stände haben keine (nichts zu tun)
   return stand;
 }
 

@@ -120,7 +120,7 @@ try {
     s.neuesSpiel({ merkmale: { augenAbstand: 5, nasenLaenge: 'x', kinnBreite: -3 } }); const geklemmt = { ...s.merkmale };
     return { vor, zwischen, nach, geklemmt, daten, version: JSON.parse(atob(code.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).v };
   }, { WERTE });
-  pruefe('Spielstand: Regler stehen im Stand (Version 6) und kehren beim Laden zurück', stand.version === 6 && Object.entries(WERTE).every(([k, v]) => stand.vor[k] === v && stand.nach[k] === v && stand.zwischen[k] === 0) && stand.nach.gesicht === 'kantig');
+  pruefe('Spielstand: Regler stehen im Stand (ab Version 6) und kehren beim Laden zurück', stand.version >= 6 && Object.entries(WERTE).every(([k, v]) => stand.vor[k] === v && stand.nach[k] === v && stand.zwischen[k] === 0) && stand.nach.gesicht === 'kantig');
   pruefe('Ungültige Reglerwerte werden begrenzt (−1 … +1) oder auf 0 gesetzt', stand.geklemmt.augenAbstand === 1 && stand.geklemmt.nasenLaenge === 0 && stand.geklemmt.kinnBreite === -1);
   const alt = { ...stand.daten, v: 5, x: 1, spiel: '0.14.0', zeitpunkt: Date.now(), figur: { ...stand.daten.figur, gesicht: 'markant', haarfarbe: 'grau' } };
   for (const k of REGLER) delete alt.figur[k];

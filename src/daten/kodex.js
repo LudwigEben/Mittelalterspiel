@@ -521,6 +521,13 @@ export const EINTRAEGE = [
     abweichung: 'Die Farbregel stammt aus Rom um 1200, für ein Dorf im Reich ist sie ungeprüft. Die seitlich geraffte Kasel ist eine feste Spielform.',
     ausloeser: [{ art: 'ereignis', name: 'pfarrer', wenn: { art: 'messe' } }, { art: 'ereignis', name: 'pfarrer', wenn: { tracht: 'messe' } }],
   },
+  // Mega-Auftrag N4: Getreide und Schneise
+  {
+    id: 'korn', titel: 'Stehendes Korn', rubrik: 'alltag', status: 'ungeprueft',
+    text: 'Wer durch stehendes Getreide geht oder reitet, tritt eine Gasse: Die Halme knicken und legen sich in die Laufrichtung. Schaden an der Saat ärgerte den, dem der Acker gehörte.',
+    abweichung: 'Im Spiel bleibt die Gasse bis zur Ernte; ob und wie weit sich Halme wieder aufrichten, ist ungeprüft. Halmhöhe und Dichte sind vereinfacht.',
+    ausloeser: { art: 'ereignis', name: 'flur', wenn: { art: 'schneise' } },
+  },
   // Gasthaus (Nebenzweig gasthaus, eingebaut in Etappe M6): neun Einträge, Daten in src/daten/gasthaus-kodex.js
   ...GASTHAUS_KODEX,
 ];

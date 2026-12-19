@@ -3,7 +3,7 @@
 
 export const VERSION = '0.16.0';
 export const STUFE = '4a';
-export const SPIELSTAND_VERSION = 6;
+export const SPIELSTAND_VERSION = 7;
 // Experiment (getrennte Fassung neben dem Hauptspiel): eigene Kennung, eigenes Format der Spielstand-Codes
 export const FASSUNG = 'Experiment';
 export const EXPERIMENT_FORMAT = 1;

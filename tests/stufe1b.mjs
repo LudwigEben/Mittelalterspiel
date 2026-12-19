@@ -359,7 +359,7 @@ try {
   await seite.reload();
   await seite.waitForFunction(() => window.__spiel, null, { timeout: 60000 });
   await seite.click('#s-fortsetzen');
-  pruefe('Nach dem Neuladen sitzt die Figur wieder im Sattel', await z(seite, () => { const s = window.__spiel, p = s.pferd.zustand; return s.reiten.zustand.zustand === 'reitet' && Math.abs(p.pos.x - 70) < 0.5 && s.pferd.farbe.fell === 'rappe' && JSON.parse(localStorage.getItem('mittelalterspiel-experiment.stand.auto')).v === 6; }));
+  pruefe('Nach dem Neuladen sitzt die Figur wieder im Sattel', await z(seite, () => { const s = window.__spiel, p = s.pferd.zustand; return s.reiten.zustand.zustand === 'reitet' && Math.abs(p.pos.x - 70) < 0.5 && s.pferd.farbe.fell === 'rappe' && JSON.parse(localStorage.getItem('mittelalterspiel-experiment.stand.auto')).v === 7; }));
   pruefe('Computer: keine Konsolenfehler', fehler.length === 0, fehler.slice(0, 3).join(' | '));
   await browser.close();
 

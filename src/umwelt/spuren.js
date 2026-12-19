@@ -26,6 +26,8 @@ export function erzeugeSpuren(szene = null, gelaende = null) {
   const NL = S.leuteMax || 240, leutePuffer = new Array(NL).fill(null);
   let leuteNaechster = 0, leuteGesamt = 0;
   const wetter = { bodenNass: 0 };
+  // (Mega-Auftrag N4.4) Oberfläche, die über dem Gelände liegt (gewölbte Ackerstreifen): (x, z) → Höhe oder null
+  let boden = null;
 
   // Hinterlässt dieser Untergrund einen Abdruck? Liefert die Eindrücktiefe (m) oder 0.
   // Feuchter Boden (Gras, Waldboden, Weg) nimmt erst ab einer gewissen Nässe Abdrücke an.
@@ -47,6 +49,7 @@ export function erzeugeSpuren(szene = null, gelaende = null) {
   function melde({ art, x, y, z, gier = 0, seite = 1, untergrund, gewicht = 0, zeit = 0, groesse = 1, tier = null, nass }) {
     let t = tiefe(untergrund, nass);
     if (t <= 0) return null;
+    if (boden) { const yb = boden(x, z); if (Number.isFinite(yb)) y = Math.max(y, yb); }
     t *= (1 + gewicht * S.gewichtProKg) * (art === 'huf' ? S.pferdFaktor : 1);
     const eintrag = { art, x, y, z, gier, seite, untergrund, tiefe: t, gewicht, zeit, staerke: Math.min(1, t / S.tiefeVoll), nx: 0, nz: 0, groesse, tier };
     if (gelaende) { const g = { x: 0, z: 0 }; gelaende.gefaelle(x, z, g); eintrag.nx = -g.x; eintrag.nz = -g.z; }
@@ -198,6 +201,7 @@ export function erzeugeSpuren(szene = null, gelaende = null) {
 
   return {
     melde, liste, listeTiere, leere, tiefe, istHart, aktualisiere, lies, wende, fuss, huf, schale, pfote, leute,
+    setzeBoden(fn) { boden = typeof fn === 'function' ? fn : null; },
     get gesamtTiere() { return tierGesamt; }, get gesamtLeute() { return leuteGesamt; },
     get sichtbarLeute() { return leute ? leute.count : 0; },
     get anzahl() { return anzahl; }, get gesamt() { return gesamt; },

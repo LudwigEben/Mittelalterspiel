@@ -36,6 +36,28 @@ export default {
       halmKachel: 2.0,      // m, Breite des Halmbilds
       alphaTest: 0.4,
       wind: 0.2,            // Ausschlag je Meter Halmhöhe bei voller Windstärke
+      // Mega-Auftrag N4: geschlossener Bestand. Deckfläche mit Halmstruktur in decke.anteil der Halmhöhe auf allen Stufen
+      // (ab Halmhöhe ab m; über die nächsten ueber m steigt sie ungleichmäßig aus dem Boden), an den Rändern der Streifen
+      // eine Schürze bis zum Boden. Um die Kamera dichte Büschel aus drei gekreuzten Karten (radius m, abstand m zwischen
+      // zwei Büscheln, höchstens max je Stufe; neu verteilt, sobald sich die Kamera um neuAb m bewegt hat; in den letzten
+      // rand m des Umkreises sinken sie in die Deckfläche; ohne Textur halme gezeichnete Halme je Karte)
+      decke: { anteil: 0.86, ab: 0.25, ueber: 0.12, schritt: 1.0 },
+      buesche: { einfach: { radius: 4, abstand: 0.55, max: 160 }, niedrig: { radius: 6, abstand: 0.5, max: 520 }, mittel: { radius: 10, abstand: 0.4, max: 2100 }, hoch: { radius: 13, abstand: 0.36, max: 4100 } },
+      // (nah: unter diesem waagrechten Abstand zur Kamera sinken die Büschel ein, ab der Hälfte ganz: Sie lägen sonst
+      // bildfüllend vor der Kamera)
+      busch: { breite: 0.5, hoehe: [0.86, 1.08], neuAb: 1.5, rand: 2.5, halme: 7, nah: 1.0 },
+      // Schneise (Mega-Auftrag N4.3): Breite = Körperbreite aus den Kollisionsgrößen (Figur und Leute 2 × CONFIG.figur.radius,
+      // Pferd 2 × CONFIG.pferd.radius, Tiere die Breite ihrer Gestalt) plus zugabe m; kern: Anteil des Halbmessers mit
+      // voller Wirkung (dazwischen weicher Rand); liegt: Höhe der gelegten Halme als Anteil der Umgebung; Ringpuffer max
+      // Stücke, im Spielstand die jüngsten speichern; ein neues Stück nach schritt m, bis vor m voraus; nur ab Halmhöhe ab
+      // m; Raster der Maske rasterM m, geladen höchstens alle hochladenSek s; leute, tiere: Bewohner und Kinder bzw. Tiere
+      // legen ebenfalls Schneisen. Die Halme richten sich nicht wieder auf (ein Wiederaufrichten wäre ungeprüft).
+      schneise: { zugabe: 0.04, kern: 0.6, liegt: 0.2, max: 600, speichern: 240, schritt: 0.3, vor: 0.25, ab: 0.35, rasterM: 0.2, hochladenSek: 0.15, leute: true, tiere: true },
+      // Rascheln je Tritt durch stehendes Getreide (Mega-Auftrag N4.5): ab Tempo ab m/s; Stärke laut bei 3 m/s (mit dem
+      // Tempo hoch 0,7), zu Pferd mal pferd; bei voller Nässe um nass dumpfer; in schon gelegten Halmen um gelegt leiser
+      rascheln: { ab: 0.4, laut: 0.55, pferd: 1.4, nass: 0.7, gelegt: 0.6 },
+      // Obergrenze der Flur je Stufe (alle Netze der Flur samt Schatten, im Getreide gemessen; Test N4)
+      budget: { einfach: { aufrufe: 6, dreiecke: 45000 }, niedrig: { aufrufe: 7, dreiecke: 55000 }, mittel: { aufrufe: 8, dreiecke: 80000 }, hoch: { aufrufe: 8, dreiecke: 90000 } },
     },
   },
 };

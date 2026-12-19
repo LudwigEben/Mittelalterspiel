@@ -19,7 +19,8 @@ const AUFRUFE_VORHER = 32;
 // Türen, drei Tore mit je zwei Flügeln, das Portal der Kirche und der Zaun der Flur, Innenräume nur bei offener Tür;
 // Mega-Auftrag N3: Am Messpunkt stehen das neue Pfarrhaus und die Kirche dicht bei der Figur, ihre Innenräume sind zu
 // sehen: Innenraum und Truhe des Pfarrhauses, Malerei, Ornamentbänder und Kerzenflammen der Kirche)
-const ZUWACHS = 1 + 7 + 5;
+// (Mega-Auftrag N4: + 1 für die Deckfläche des Getreides, die N4.2 auch auf „einfach“ verlangt; am Messort sichtbar)
+const ZUWACHS = 1 + 7 + 5 + 1;
 
 const server = await starteServer();
 let abbruch = null;
@@ -150,7 +151,8 @@ try {
   pruefe('Flur: elf Streifen (Winterfrucht, Sommerfrucht, Brache), weiche Erde ohne Bäume, daneben Wiese',
     hof.F.streifen.length === 11 && ['winterung', 'sommerung', 'brache'].every((a) => hof.F.streifen.includes(a)) && hof.untergrund === 'ufer' && hof.daneben === 'gras' && hof.baeume === 0, `${hof.F.streifen.join(' ')}; ${hof.untergrund}/${hof.daneben}; ${hof.baeume} Bäume`);
   // (Etappe M6: dazu der Flechtzaun und die Garbenhocken der Ernte)
-  pruefe('Flur: je ein Netz für Boden, Zaun, Garbenhocken und Halme (auf „mittel“ 1300 Karten)', hof.netze === 'flur-boden,flur-zaun,flur-hocken,flur-halme' && hof.F.halme === 1300 && hof.F.textur, `${hof.netze}; ${hof.F.halme}`);
+  // (Mega-Auftrag N4: dazu je ein Netz für die Deckfläche und die Büschel um die Kamera)
+  pruefe('Flur: je ein Netz für Boden, Deckfläche, Büschel, Zaun, Garbenhocken und Halme (auf „mittel“ 1300 Karten)', hof.netze === 'flur-boden,flur-decke,flur-buesche,flur-zaun,flur-hocken,flur-halme' && hof.F.halme === 1300 && hof.F.textur, `${hof.netze}; ${hof.F.halme}`);
   const rot = (h) => (h >> 16) & 255, gruen = (h) => (h >> 8) & 255, blau = (h) => h & 255;
   const lauf = {}, bild = {};
   await z(seite, () => { const s = window.__spiel; if (s.kam.zustand.modus !== 'ego') s.aktion('perspektive'); window.T.blick(-40, 165, -10, 185, -0.2); });

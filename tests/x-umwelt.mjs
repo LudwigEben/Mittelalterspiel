@@ -5,6 +5,8 @@
 // Pfützenfläche; Tempo und Spuren nach Nässe; Schmatzen, Platschen, Klatschen; Innenraum; Traufe; Stufen; Bildreihe).
 // N3 Dorfkirche und Pfarrer (Kopffreiheit, Raum, Pfarrer aus Daten, Gewandwechsel ohne Sprung, Durchdringung je Haltung,
 // Messe mit Ablauf, Abbruch und regulärem Ende, Gespräch mit Segen, Aufträge, Kodex).
+// N4 Getreide mit Schneise (Boden bis 15 m unter 5 % je Stufe, Schneise der Figur und des Pferds: Höhe, Breite, Länge
+// nach der Maske und im Bild von oben; Abdrücke; Rascheln; Spielstand; Ringpuffer; Ernte und Winter; Budget; Bildreihe).
 // Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4186 node tests/x-umwelt.mjs   (einzelne Teile: TEIL=N1)
 import { starteServer, oeffne } from './hilfe.mjs';
 import { EINTRAEGE } from '../src/daten/kodex.js';
@@ -667,6 +669,306 @@ try {
   const ko3 = ids3.map((id) => EINTRAEGE.find((e) => e.id === id)).filter(Boolean);
   pruefe('Kodex: Einträge „Dorfkirche“, „Pfarrer“, „Messgewänder“ mit Quellenstatus, je höchstens 60 Wörter', ko3.length === 3 && ko3.every((e) => st3.includes(e.status) && `${e.text} ${e.abweichung || ''}`.trim().split(/\s+/).length <= 60), ko3.map((e) => `${e.id}:${e.status}`).join(', '));
   void fs3;
+  }
+  // ----- N4 Getreide mit Schneise -----
+  if (teil('N4')) {
+  console.log('\n— N4 Getreide mit Schneise —');
+  const fs4 = await import('node:fs');
+  const r5 = await oeffne({ breite: 900, hoehe: 600, umwelt: true, ausstattung: 'standard' });
+  const s5 = r5.seite;
+  await s5.click('#s-neu'); await s5.click('#b-start');
+  await s5.waitForFunction(() => window.__spiel.spiel.laeuft, null, { timeout: 60000 });
+  await z(s5, () => { const s = window.__spiel; s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.wetter.halteFest('sonne'); s.wetter.setzeSofort('sonne'); s.qualitaet.setzeModus('mittel'); });
+  // Hilfen im Browser: Zeit der Flur (0 Winterbeginn, 1 Frühling, 2 Sommer, 3 Herbst), Streifen, Gehen mit Spur der Lage,
+  // Bilder aus der Spielkamera oder frei (Ansicht 0 normal, 1 Bewuchs grün / Boden magenta bis 15 m, 2 Höhe über dem Boden)
+  const hilfe4 = `({
+    F() { return window.__spiel.erweiterungen.dorfflur; },
+    zeit(t, uhr = 12) {
+      const s = window.__spiel, J = s.CONFIG.jahr, h = uhr + 24 * 3, F = this.F();
+      const setze = (f) => { J.startAnteil = (((f - (h - s.CONFIG.zeit.startStunde) / (4 * J.jahreszeitStunden)) % 1) + 1) % 1; s.tageslauf.zustand.versatz = 0; s.tageslauf.setzeStunden(h); s.jahr.aktualisiere(); s.setzeUmweltSofort(); F.bild(0.016); };
+      setze(0.5); const t0 = F.zustand.zeit; setze((((0.5 + (t - t0) / 4) % 1) + 1) % 1);
+      s.wetter.zustand.schneedecke = 0; s.natur.uSchnee.value = 0; s.wetter.zustand.bodenNass = 0; s.natur.uNass.value = 0;
+      return F.zustand.zeit;
+    },
+    // Mitte des Streifens nr (x) und Länge
+    streifen(nr) { const L = this.F().zustand.flur; return { x: L.x0 + (nr + 0.5) * L.sb, z0: L.z0, z1: L.z0 + L.laenge, art: this.F().zustand.streifen[nr] }; },
+    // Gier, bei der die Figur in Richtung (sin a, cos a) geht (einmal gemessen)
+    gierFuer(a) { return a - (window.__gierVersatz || 0); },
+    misseRichtung() {
+      const s = window.__spiel; s.setzeFigur(-200, 200, 0); s.kam.zustand.gier = 0; s.simuliere(0.2);
+      const p0 = { x: s.f.pos.x, z: s.f.pos.z }; s.simuliere(0.6, { y: 1 }); s.simuliere(0.3);
+      window.__gierVersatz = Math.atan2(s.f.pos.x - p0.x, s.f.pos.z - p0.z); return window.__gierVersatz;
+    },
+    // Gehen bzw. Reiten von (x, z) in Richtung a über sek s; schlingern: Gier pendelt (rad); liefert die Lagen
+    geh(x, zz, a, sek, { pferd = false, schlingern = 0, eingabe = { y: 1 } } = {}) {
+      const s = window.__spiel, g = this.gierFuer(a), lagen = [];
+      if (pferd) s.setzePferd(x, zz, g, true); else { if (s.reiten.zustand.zustand !== 'frei') s.reiten.steigeAb(); s.setzeFigur(x, zz, g); }
+      s.kam.zustand.gier = g; s.simuliere(0.3);
+      let t = 0;
+      s.simuliere(sek, eingabe, () => { t += 1 / 60; if (schlingern) s.kam.zustand.gier = g + schlingern * Math.sin(t * 1.6); const p = pferd ? s.pferd.zustand.pos : s.f.pos; lagen.push([p.x, p.z]); }, 1 / 60);
+      s.simuliere(0.4); this.F().schneise.lade();
+      return lagen;
+    },
+    // Bild: Kamera c (oder Spielkamera), Ansicht a; Pixel und wahlweise JPEG
+    bild(c, a = 0, jpeg = false) {
+      const s = window.__spiel, F = this.F(); F.schneise.U.uFlurAnsicht.value = a;
+      s.renderer.shadowMap.needsUpdate = true; s.himmel.aktualisiere(c, s.f.pos); s.renderer.render(s.szene, c);
+      const gl = s.renderer.getContext(), W = s.renderer.domElement.width, H = s.renderer.domElement.height, px = new Uint8Array(W * H * 4);
+      gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const url = jpeg ? s.renderer.domElement.toDataURL('image/jpeg', 0.85) : null;
+      F.schneise.U.uFlurAnsicht.value = 0;
+      return { px, W, H, url };
+    },
+    frei(p, q, fov = 50) { const s = window.__spiel, c = s.kam.kamera.clone(); c.near = 0.05; c.fov = fov; c.aspect = 1.5; c.updateProjectionMatrix(); c.position.set(...p); c.lookAt(...q); c.updateMatrixWorld(true); return c; },
+    // (Spielkamera zu Fuß wie im Spiel nachgeführt; danach verteilt die Flur ihre Büschel um sie)
+    spiel(modus, neigung = -0.28) { const s = window.__spiel; s.kam.zustand.modus = modus; s.figur.setzeEgo(modus === 'ego'); s.kam.zustand.neigung = neigung; for (let i = 0; i < 45; i++) s.kam.aktualisiere(1 / 30, s.f, s.figur.masse.groesse, s.figur.masse.augen); s.kam.kamera.updateMatrixWorld(true); this.F().bild(0.016); return s.kam.kamera; },
+    // Anteil Boden (magenta) an Boden + Bewuchs (grün) bis 15 m
+    boden(b) { let m = 0, g = 0; for (let i = 0; i < b.W * b.H; i++) { const r = b.px[i * 4], gg = b.px[i * 4 + 1], bb = b.px[i * 4 + 2]; if (r > 200 && gg < 60 && bb > 200) m++; else if (gg > 200 && r < 60 && bb < 60) g++; } return { boden: m / Math.max(1, m + g), bewuchs: (m + g) / (b.W * b.H) }; },
+    sichtbar(an) { const s = window.__spiel; s.figur.wurzel.visible = an; const pw = s.pferd.modell && (s.pferd.modell.wurzel || s.pferd.modell.gruppe); if (pw) pw.visible = an; },
+  })`;
+  await z(s5, ({ h }) => { eval(h).misseRichtung(); }, { h: hilfe4 });
+  const bilder4 = [];
+  const lageN4 = await z(s5, ({ h }) => { const H4 = eval(h); H4.zeit(3.5); return { reif: H4.F().zustand.arten, streifen: [4, 6, 10, 0].map((n) => H4.streifen(n)) }; }, { h: hilfe4 });
+  console.log(`    Reif (Zeit 3,5): ${Object.entries(lageN4.reif).map(([k, v]) => `${k} ${v.hoehe} m`).join(', ')}; Streifen 4/6/10/0: ${lageN4.streifen.map((q) => `${q.art} x ${q.x.toFixed(1)}`).join(', ')}`);
+
+  // ---------------------------------------------------------------- N4.2 geschlossener Bestand: Boden bis 15 m unter 5 %
+  const decke4 = await z(s5, ({ h }) => {
+    const s = window.__spiel, H4 = eval(h), aus = {};
+    H4.zeit(3.5);
+    const st = H4.streifen(4);
+    for (const stufe of ['einfach', 'niedrig', 'mittel', 'hoch']) {
+      s.qualitaet.setzeModus(stufe);
+      s.setzeFigur(st.x, 172, H4.gierFuer(0)); s.kam.zustand.gier = H4.gierFuer(0); s.simuliere(0.3);
+      const e = H4.boden(H4.bild(H4.spiel('ego'), 1)), sch = H4.boden(H4.bild(H4.spiel('schulter'), 1));
+      aus[stufe] = { ego: +(e.boden * 100).toFixed(2), schulter: +(sch.boden * 100).toFixed(2), bewuchsEgo: +e.bewuchs.toFixed(3), bewuchsSchulter: +sch.bewuchs.toFixed(3), buesche: H4.F().zustand.buesche.zahl };
+    }
+    s.qualitaet.setzeModus('mittel');
+    aus.schneise = H4.F().zustand.schneise.stuecke;
+    return aus;
+  }, { h: hilfe4 });
+  console.log(`    Boden bis 15 m (Prozent, Ego/Schulter; Anteil Bewuchs am Bild; Büschel): ${Object.entries(decke4).filter(([k]) => k !== 'schneise').map(([k, v]) => `${k} ${v.ego}/${v.schulter} (${v.bewuchsEgo}/${v.bewuchsSchulter}; ${v.buesche})`).join(', ')}`);
+  pruefe('N4.2 Geschlossener Bestand: sichtbarer Boden bis 15 m aus Ego- und Schulterkamera im reifen Korn unter 5 % auf allen Stufen (Bewuchs mindestens 25 % des Bilds)', ['einfach', 'niedrig', 'mittel', 'hoch'].every((st) => decke4[st].ego < 5 && decke4[st].schulter < 5 && decke4[st].bewuchsEgo > 0.25 && decke4[st].bewuchsSchulter > 0.25) && decke4.schneise === 0, JSON.stringify(decke4));
+
+  // ---------------------------------------------------------------- N4.3 Schneise: Figur (geht 20 m, leicht schlingernd) und Pferd (Trab)
+  const weg4 = await z(s5, ({ h }) => {
+    const s = window.__spiel, H4 = eval(h), F = H4.F(), aus = {};
+    H4.zeit(3.5); F.schneise.leere();
+    const sp0 = s.spuren.liste().length, r0 = F.zustand.schneise.rascheln;
+    const st = H4.streifen(4);
+    aus.figur = H4.geh(st.x, 151.5, 0, 5.2, { schlingern: 0.22 });
+    aus.raschelnFigur = F.zustand.schneise.rascheln - r0; aus.letztesFigur = F.zustand.schneise.letztesRascheln;
+    const sp1 = s.spuren.liste();
+    aus.spurenFigur = sp1.slice(sp0).filter((e) => e.art === 'fuss').map((e) => ({ x: e.x, y: e.y, z: e.z, m: F.schneise.bei(e.x, e.z).maske, o: F.schneise.oberflaeche(e.x, e.z), staerke: e.staerke }));
+    const r1 = F.zustand.schneise.rascheln, st6 = H4.streifen(6);
+    aus.pferd = H4.geh(st6.x, 151.5, 0, 6.5, { pferd: true, eingabe: { y: 1, trab: true } });
+    aus.raschelnPferd = F.zustand.schneise.rascheln - r1; aus.letztesPferd = F.zustand.schneise.letztesRascheln;
+    aus.spurenPferd = s.spuren.liste().filter((e) => e.art === 'huf' && Math.abs(e.x - st6.x) < 2).map((e) => ({ x: e.x, y: e.y, z: e.z, m: F.schneise.bei(e.x, e.z).maske, o: F.schneise.oberflaeche(e.x, e.z) }));
+    s.reiten.steigeAb(); s.simuliere(2.5);
+    aus.stuecke = F.zustand.schneise.stuecke;
+    // Profil quer zur Laufrichtung (2 cm) an Stellen längs des Wegs
+    const profil = (lagen, von, bis) => {
+      const breiten = [], kern = [];
+      for (let i = von; i < lagen.length - bis; i += 25) {
+        const [x, zz] = lagen[i], [x2, z2] = lagen[Math.min(lagen.length - 1, i + 6)], l = Math.hypot(x2 - x, z2 - zz) || 1, nx = (z2 - zz) / l, nz = -(x2 - x) / l;
+        let n = 0; for (let o = -1.5; o <= 1.5; o += 0.02) if (F.schneise.bei(x + nx * o, zz + nz * o).maske >= 0.5) n++;
+        breiten.push(n * 0.02); kern.push(F.schneise.bei(x, zz).rest);
+      }
+      return { breiten, kern };
+    };
+    // (je Weg die Lagen ab 1 m nach dem Start bis 1 m vor dem Ende)
+    const nach = (lagen, m) => { let d = 0, i = 1; for (; i < lagen.length && d < m; i++) d += Math.hypot(lagen[i][0] - lagen[i - 1][0], lagen[i][1] - lagen[i - 1][1]); return i; };
+    aus.laengeFigur = aus.figur.reduce((acc, p, i) => acc + (i ? Math.hypot(p[0] - aus.figur[i - 1][0], p[1] - aus.figur[i - 1][1]) : 0), 0);
+    aus.laengePferd = aus.pferd.reduce((acc, p, i) => acc + (i ? Math.hypot(p[0] - aus.pferd[i - 1][0], p[1] - aus.pferd[i - 1][1]) : 0), 0);
+    aus.profilFigur = profil(aus.figur, nach(aus.figur, 1), 60);
+    aus.profilPferd = profil(aus.pferd, nach(aus.pferd, 1.5), 60);
+    // Länge folgt dem Weg: Anteil der Lagen (ab 1 m, bis 0,5 m vor dem Ende) mit Halmhöhe unter 30 %; daneben (1,5 m) stehend
+    const folgt = (lagen, ab) => { let n = 0, ok = 0, neben = 0; for (let i = ab; i < lagen.length - 30; i += 3) { n++; const [x, zz] = lagen[i]; if (F.schneise.bei(x, zz).rest < 0.3) ok++; if (F.schneise.bei(x + 1.6, zz).rest > 0.99 && F.schneise.bei(x - 1.6, zz).rest > 0.99) neben++; } return { anteil: ok / n, neben: neben / n, n }; };
+    aus.folgtFigur = folgt(aus.figur, nach(aus.figur, 1)); aus.folgtPferd = folgt(aus.pferd, nach(aus.pferd, 1.5));
+    aus.schlinger = Math.max(...aus.figur.map((p) => p[0])) - Math.min(...aus.figur.map((p) => p[0]));
+    return aus;
+  }, { h: hilfe4 });
+  const mw = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+  console.log(`    Figur: ${weg4.laengeFigur.toFixed(1)} m (seitlich ${weg4.schlinger.toFixed(2)} m), Breite ${mw(weg4.profilFigur.breiten).toFixed(2)} m (${Math.min(...weg4.profilFigur.breiten).toFixed(2)} bis ${Math.max(...weg4.profilFigur.breiten).toFixed(2)}), Halmhöhe im Kern ${mw(weg4.profilFigur.kern).toFixed(3)}, folgt ${(weg4.folgtFigur.anteil * 100).toFixed(1)} % (daneben stehend ${(weg4.folgtFigur.neben * 100).toFixed(0)} %)`);
+  console.log(`    Pferd: ${weg4.laengePferd.toFixed(1)} m, Breite ${mw(weg4.profilPferd.breiten).toFixed(2)} m (${Math.min(...weg4.profilPferd.breiten).toFixed(2)} bis ${Math.max(...weg4.profilPferd.breiten).toFixed(2)}), Halmhöhe im Kern ${mw(weg4.profilPferd.kern).toFixed(3)}, folgt ${(weg4.folgtPferd.anteil * 100).toFixed(1)} %; Stücke ${weg4.stuecke}`);
+  pruefe('N4.3 Schneise über 20 m: Halmhöhe im Kern unter 30 % der Umgebung, Breite wie der Körper (Figur 0,45 bis 0,8 m, Pferd 0,85 bis 1,25 m), Länge folgt dem Weg', weg4.laengeFigur >= 20 && weg4.laengePferd >= 20 && Math.max(...weg4.profilFigur.kern, ...weg4.profilPferd.kern) < 0.3
+    && mw(weg4.profilFigur.breiten) >= 0.45 && mw(weg4.profilFigur.breiten) <= 0.8 && mw(weg4.profilPferd.breiten) >= 0.85 && mw(weg4.profilPferd.breiten) <= 1.25
+    && weg4.folgtFigur.anteil >= 0.97 && weg4.folgtPferd.anteil >= 0.97 && weg4.folgtFigur.neben >= 0.97 && weg4.schlinger > 0.5,
+    `Figur ${mw(weg4.profilFigur.breiten).toFixed(2)} m, Pferd ${mw(weg4.profilPferd.breiten).toFixed(2)} m, Kern ${Math.max(...weg4.profilFigur.kern, ...weg4.profilPferd.kern).toFixed(3)}, folgt ${weg4.folgtFigur.anteil.toFixed(3)}/${weg4.folgtPferd.anteil.toFixed(3)}`);
+  const spF = weg4.spurenFigur, spP = weg4.spurenPferd;
+  console.log(`    Abdrücke: Figur ${spF.length} (in der Schneise ${spF.filter((e) => e.m >= 0.5).length}, Höhe über der Oberfläche ${spF.length ? Math.min(...spF.map((e) => e.y - e.o)).toFixed(3) : '-'} bis ${spF.length ? Math.max(...spF.map((e) => e.y - e.o)).toFixed(3) : '-'} m), Pferd ${spP.length} (in der Schneise ${spP.filter((e) => e.m >= 0.5).length})`);
+  pruefe('N4.4 Fuß- und Hufabdrücke entstehen in der Schneise und liegen auf der Oberfläche des Ackers (nicht darunter)', spF.length >= 10 && spF.filter((e) => e.m >= 0.5).length >= 0.9 * spF.length && spP.length >= 10 && spP.filter((e) => e.m >= 0.5).length >= 0.9 * spP.length && spF.concat(spP).every((e) => e.y >= e.o - 0.01 && e.y <= e.o + 0.03), `Figur ${spF.length}, Pferd ${spP.length}`);
+  console.log(`    Rascheln: Figur ${weg4.raschelnFigur} (${JSON.stringify(weg4.letztesFigur)}), Pferd ${weg4.raschelnPferd} (${JSON.stringify(weg4.letztesPferd)})`);
+
+  // ---------------------------------------------------------------- Höhe im Bild (senkrecht von oben, fast parallel): Kern gegen Umgebung
+  const hoehe4 = await z(s5, ({ h, w }) => {
+    const s = window.__spiel, H4 = eval(h), F = H4.F(), aus = {};
+    const miss = (lagen, aussen) => {
+      // Stelle 6 m vor dem Ende des Wegs; Kamera der Spielfigur dort (Büschel um sie), Bild aus 40 m Höhe
+      const i = Math.max(0, lagen.length - 1 - 90), [x, zz] = lagen[i];
+      s.setzeFigur(x + 3, zz, 0); s.simuliere(0.3); H4.spiel('schulter'); F.schneise.verteile(x, zz);
+      const y = s.gelaende.hoehe(x, zz), c = H4.frei([x, y + 40, zz + 0.001], [x, y, zz], 6);
+      H4.sichtbar(false); const b = H4.bild(c, 2); H4.sichtbar(true);
+      const v = c.position.clone(), prof = new Map();
+      for (let k = Math.max(1, i - 60); k < Math.min(lagen.length - 6, i + 60); k += 4) {
+        const [px, pz] = lagen[k], [qx, qz] = lagen[k + 5], l = Math.hypot(qx - px, qz - pz) || 1, nx = (qz - pz) / l, nz = -(qx - px) / l;
+        for (let o = -aussen[1]; o <= aussen[1] + 1e-6; o += 0.04) {
+          v.set(px + nx * o, s.gelaende.hoehe(px, pz) + 0.4, pz + nz * o).project(c);
+          const ix = Math.round((v.x * 0.5 + 0.5) * b.W), iy = Math.round((v.y * 0.5 + 0.5) * b.H);
+          if (ix < 0 || iy < 0 || ix >= b.W || iy >= b.H) continue;
+          const j = (iy * b.W + ix) * 4; if (b.px[j + 2] < 200) continue;
+          const key = Math.round(o / 0.04); const e = prof.get(key) || [0, 0]; e[0] += (b.px[j] / 255) * 2; e[1]++; prof.set(key, e);
+        }
+      }
+      const p = [...prof.entries()].sort((a, q) => a[0] - q[0]).map(([k, e]) => [k * 0.04, e[0] / e[1]]);
+      const um = p.filter(([o]) => Math.abs(o) >= aussen[0]).map((q) => q[1]), kern = p.filter(([o]) => Math.abs(o) <= 0.08).map((q) => q[1]);
+      const mu = um.reduce((a, q) => a + q, 0) / um.length, mk = kern.reduce((a, q) => a + q, 0) / kern.length;
+      const tief = p.filter(([, hh]) => hh < 0.5 * mu).map((q) => q[0]);
+      return { umgebung: +mu.toFixed(3), kern: +mk.toFixed(3), anteil: +(mk / mu).toFixed(3), breite: tief.length ? +(Math.max(...tief) - Math.min(...tief) + 0.04).toFixed(2) : 0, punkte: p.length, buesche: F.zustand.buesche.zahl };
+    };
+    aus.figur = miss(w.figur, [0.9, 1.5]);
+    aus.pferd = miss(w.pferd, [1.2, 1.8]);
+    return aus;
+  }, { h: hilfe4, w: { figur: weg4.figur, pferd: weg4.pferd } });
+  console.log(`    Höhe im Bild (von oben): Figur Kern ${hoehe4.figur.kern} m, Umgebung ${hoehe4.figur.umgebung} m (${(hoehe4.figur.anteil * 100).toFixed(1)} %), Breite unter halber Höhe ${hoehe4.figur.breite} m; Pferd Kern ${hoehe4.pferd.kern} m, Umgebung ${hoehe4.pferd.umgebung} m (${(hoehe4.pferd.anteil * 100).toFixed(1)} %), Breite ${hoehe4.pferd.breite} m`);
+  pruefe('N4.3 Im Bild (gezeichnete Halme, von oben): Höhe im Kern der Schneise unter 30 % der Umgebung, Breite unter halber Höhe nach dem Körper', hoehe4.figur.anteil < 0.3 && hoehe4.pferd.anteil < 0.3 && hoehe4.figur.breite >= 0.4 && hoehe4.figur.breite <= 0.95 && hoehe4.pferd.breite >= 0.8 && hoehe4.pferd.breite <= 1.45 && hoehe4.figur.umgebung > 0.7, JSON.stringify(hoehe4));
+  pruefe('N4.5 Rascheln je Tritt im stehenden Getreide, zu Pferd lauter', weg4.raschelnFigur >= 8 && weg4.raschelnPferd >= 8 && weg4.letztesPferd && weg4.letztesPferd.pferd && weg4.letztesFigur && !weg4.letztesFigur.pferd, `Figur ${weg4.raschelnFigur}, Pferd ${weg4.raschelnPferd}`);
+
+  // ---------------------------------------------------------------- Ton: Tempo, Pferd, Nässe
+  const ton4 = await z(s5, ({ h }) => {
+    const s = window.__spiel, H4 = eval(h), F = H4.F(), aus = {};
+    H4.zeit(3.5); const st = H4.streifen(10);
+    // (lautestes Rascheln während der Eingabe, ab der zweiten Sekunde: ohne Anlauf und Auslaufen)
+    // (mittlere Stärke der Tritte im vollen Tempo, ohne Anlauf und Auslaufen; das Pferd braucht länger bis zum Trab)
+    const lauf = (opt) => { const n0 = F.zustand.schneise.rascheln, sek = 3.5; H4.geh(st.x, 152, 0, sek, opt); const L = F.zustand.schneise.raschelListe, neu = L.slice(-(F.zustand.schneise.rascheln - n0)); const n1 = neu.filter((q) => q.tempo >= 0.8 * Math.max(...neu.map((r) => r.tempo))); return n1.length ? { staerke: +(n1.reduce((a, q) => a + q.staerke, 0) / n1.length).toFixed(3), dumpf: n1[0].dumpf, pferd: n1[0].pferd, tempo: Math.max(...n1.map((q) => q.tempo)), tritte: n1.length } : null; };
+    aus.schleichen = lauf({ eingabe: { y: 1, schleichen: true } });
+    F.schneise.leere(); aus.laufen = lauf({});
+    F.schneise.leere(); aus.sprint = lauf({ eingabe: { y: 1, sprint: true } });
+    F.schneise.leere(); aus.pferd = lauf({ pferd: true, eingabe: { y: 1, trab: true } }); s.reiten.steigeAb(); s.simuliere(2.5);
+    F.schneise.leere(); s.wetter.zustand.bodenNass = 1; aus.nass = lauf({}); s.wetter.zustand.bodenNass = 0;
+    // in der eigenen Schneise noch einmal: leiser
+    aus.gelegt = (() => { H4.geh(st.x, 152, 0, 3.5, {}); return null; })(); aus.gelegt = lauf({});
+    F.schneise.leere();
+    return aus;
+  }, { h: hilfe4 });
+  console.log(`    Rascheln (Stärke/dumpf): Schleichen ${ton4.schleichen && ton4.schleichen.staerke}, Laufen ${ton4.laufen.staerke}/${ton4.laufen.dumpf}, Sprint ${ton4.sprint.staerke}, Pferd ${ton4.pferd.staerke}/${ton4.pferd.dumpf}, nass ${ton4.nass.staerke}/${ton4.nass.dumpf}, in der Schneise ${ton4.gelegt.staerke}`);
+  pruefe('N4.5 Lautstärke nach Tempo (Schleichen < Laufen < Sprint), mit Pferd lauter, nass dumpfer, in gelegten Halmen leiser', ton4.schleichen && ton4.schleichen.staerke < ton4.laufen.staerke && ton4.laufen.staerke < ton4.sprint.staerke && ton4.pferd.staerke > ton4.laufen.staerke && ton4.nass.dumpf > ton4.laufen.dumpf + 0.3 && ton4.gelegt.staerke < ton4.laufen.staerke, JSON.stringify(ton4));
+
+  // ---------------------------------------------------------------- Spielstand (Code) und alter Stand
+  const stand4 = await z(s5, ({ h }) => {
+    const s = window.__spiel, H4 = eval(h), F = H4.F(), aus = {};
+    H4.zeit(3.5);
+    H4.geh(H4.streifen(4).x, 151.5, 0, 4, { schlingern: 0.2 }); H4.geh(H4.streifen(6).x, 151.5, 0, 5, { pferd: true }); s.reiten.steigeAb(); s.simuliere(2.5);
+    const proben = []; for (const q of F.schneise.segmente()) proben.push([(q.ax + q.bx) / 2, (q.az + q.bz) / 2]);
+    const vor = proben.map(([x, zz]) => F.schneise.bei(x, zz).maske);
+    const daten = s.standDaten(), code = s.speicher.exportiere(daten);
+    aus.v = JSON.parse(JSON.stringify(daten)).erweiterungen.dorfflur ? 'mit' : 'ohne';
+    aus.groesse = JSON.stringify(daten.erweiterungen.dorfflur || {}).length; aus.stuecke = F.zustand.schneise.stuecke;
+    F.schneise.leere(); aus.geleert = F.zustand.schneise.stuecke;
+    const gelesen = s.speicher.importiere(code); aus.version = gelesen.v;
+    s.wendeStandAn(gelesen); s.simuliere(0.3); F.schneise.lade();
+    aus.nachher = F.zustand.schneise.stuecke;
+    aus.abweichung = Math.max(...proben.map(([x, zz], i) => Math.abs(F.schneise.bei(x, zz).maske - vor[i])));
+    // Alter Stand (Version 6, ohne Schneise): lädt, keine Schneise
+    const alt = JSON.parse(JSON.stringify(daten)); alt.v = 6; delete alt.erweiterungen.dorfflur;
+    let fehler = null; try { s.wendeStandAn(alt); s.simuliere(0.3); } catch (f) { fehler = f.message; }
+    aus.alt = { fehler, stuecke: F.zustand.schneise.stuecke };
+    return aus;
+  }, { h: hilfe4 });
+  console.log(`    Spielstand: Version ${stand4.version}, Schneise ${stand4.stuecke} Stücke in ${stand4.groesse} Zeichen, nach Leeren ${stand4.geleert}, nach dem Laden ${stand4.nachher} (größte Abweichung der Maske ${stand4.abweichung.toFixed(3)}); alter Stand: ${JSON.stringify(stand4.alt)}`);
+  pruefe('N4.3 Spielstand: Die Schneise übersteht Code-Export und -Import (höchstens 240 Stücke gespeichert, etwa 10 Zeichen je Stück); Version 7; ein alter Stand (Version 6) lädt ohne Schneise', stand4.version === 7 && stand4.stuecke > 0 && stand4.nachher === Math.min(stand4.stuecke, 240) && stand4.abweichung < 0.02 && stand4.groesse <= 240 * 10 + 80 && stand4.alt.fehler === null && stand4.alt.stuecke === 0, JSON.stringify(stand4));
+
+  // ---------------------------------------------------------------- Ringpuffer
+  const ring4 = await z(s5, ({ h }) => {
+    const s = window.__spiel, H4 = eval(h), F = H4.F(), aus = {}, max = s.CONFIG.dorfoptik.flur.schneise.max;
+    H4.zeit(3.5); F.schneise.leere();
+    const g0 = F.zustand.schneise.gesamt, st0 = H4.streifen(0), st4 = H4.streifen(4), st6 = H4.streifen(6);
+    // erst 100 Stücke im Streifen 0 (z 151 … 160), danach 650 in den Streifen 4 und 6
+    for (let i = 0; i < 100; i++) { const x = st0.x - 2.5 + (i % 10) * 0.55, zz = 151 + Math.floor(i / 10) * 0.9; F.schneise.stueck(x, zz, x + 0.3, zz + 0.4, 0.6); }
+    aus.strei0Vor = F.schneise.bei(st0.x, 155).maske;
+    for (let i = 0; i < 650; i++) { const st = i % 2 ? st4 : st6, x = st.x - 3 + (i % 23) * 0.27, zz = 151 + (i % 97) * 0.55; F.schneise.stueck(x, zz, x + 0.25, zz + 0.3, 0.6); }
+    F.schneise.lade();
+    aus.stuecke = F.zustand.schneise.stuecke; aus.gesamt = F.zustand.schneise.gesamt - g0; aus.max = max;
+    let rest = 0; for (let x = st0.x - 3; x <= st0.x + 3; x += 0.2) for (let zz = 150.5; zz <= 161; zz += 0.2) rest = Math.max(rest, F.schneise.bei(x, zz).maske);
+    aus.strei0Nach = rest;
+    F.schneise.leere();
+    return aus;
+  }, { h: hilfe4 });
+  pruefe('N4.3 Ringpuffer: höchstens max Stücke; die ältesten fallen heraus und ihre Fläche steht wieder', ring4.stuecke === ring4.max && ring4.gesamt === 750 && ring4.strei0Vor > 0.9 && ring4.strei0Nach === 0, JSON.stringify(ring4));
+
+  // ---------------------------------------------------------------- Winter, Stoppeln, Frühling: keine Schneise
+  const ohne4 = await z(s5, ({ h }) => {
+    const s = window.__spiel, H4 = eval(h), F = H4.F(), aus = {};
+    H4.zeit(3.5); H4.geh(H4.streifen(4).x, 152, 0, 2.5);
+    aus.vorErnte = F.zustand.schneise.stuecke;
+    for (const [name, t] of [['ernte', 3.9], ['winter', 0.5], ['fruehling', 1.5], ['sommer', 2.7]]) {
+      H4.zeit(t); const n0 = F.zustand.schneise.stuecke; H4.geh(H4.streifen(10).x, 152, 0, 2.5);
+      aus[name] = { davor: n0, danach: F.zustand.schneise.stuecke, decke: F.zustand.decke.steht, buesche: F.zustand.buesche.zahl, hocken: F.zustand.hocken, hoehe: F.zustand.arten.winterung.hoehe };
+      F.schneise.leere();
+    }
+    return aus;
+  }, { h: hilfe4 });
+  console.log(`    Ohne Schneise: ${Object.entries(ohne4).filter(([k]) => k !== 'vorErnte').map(([k, v]) => `${k} (Halm ${v.hoehe} m): ${v.davor} → ${v.danach} Stücke, Decke ${v.decke}, Büschel ${v.buesche}, Hocken ${v.hocken}`).join('; ')}`);
+  pruefe('N4.3 Ernte und Winter beenden die Schneise; auf Stoppeln, im Winter und bei jungem Korn entsteht keine (im Sommer wieder)', ohne4.vorErnte > 0 && ohne4.ernte.davor === 0 && ohne4.ernte.danach === 0 && ohne4.ernte.hocken > 0 && ohne4.winter.danach === 0 && !ohne4.winter.decke && ohne4.winter.buesche === 0 && ohne4.fruehling.danach === 0 && ohne4.sommer.danach > 0 && ohne4.sommer.decke, JSON.stringify(ohne4));
+
+  // ---------------------------------------------------------------- Zeichenaufrufe und Dreiecke der Flur je Stufe
+  const budget4 = await z(s5, ({ h }) => {
+    const s = window.__spiel, H4 = eval(h), F = H4.F(), B = s.CONFIG.dorfoptik.flur.budget, aus = {};
+    H4.zeit(3.5); s.renderer.info.autoReset = true;
+    const st = H4.streifen(4), gr = s.szene.getObjectByName('dorf-flur');
+    for (const stufe of ['einfach', 'niedrig', 'mittel', 'hoch']) {
+      s.qualitaet.setzeModus(stufe);
+      s.setzeFigur(st.x, 175, H4.gierFuer(0)); s.kam.zustand.gier = H4.gierFuer(0); s.simuliere(0.3);
+      const c = H4.spiel('schulter');
+      H4.bild(c, 0); const mit = { aufrufe: s.renderer.info.render.calls, dreiecke: s.renderer.info.render.triangles };
+      gr.visible = false; H4.bild(c, 0); const ohne = { aufrufe: s.renderer.info.render.calls, dreiecke: s.renderer.info.render.triangles }; gr.visible = true;
+      aus[stufe] = { aufrufe: mit.aufrufe - ohne.aufrufe, dreiecke: mit.dreiecke - ohne.dreiecke, gesamtAufrufe: mit.aufrufe, gesamtDreiecke: mit.dreiecke, grenze: B[stufe], buesche: F.zustand.buesche.zahl };
+    }
+    s.qualitaet.setzeModus('mittel');
+    return aus;
+  }, { h: hilfe4 });
+  console.log(`    Flur je Stufe (Aufrufe/Dreiecke; ganze Szene): ${Object.entries(budget4).map(([k, v]) => `${k} ${v.aufrufe}/${v.dreiecke} (${v.gesamtAufrufe}/${v.gesamtDreiecke}; Büschel ${v.buesche})`).join(', ')}`);
+  pruefe('N4.2 Zeichenaufrufe und Dreiecke der Flur im Budget je Stufe (CONFIG.dorfoptik.flur.budget)', Object.values(budget4).every((v) => v.aufrufe <= v.grenze.aufrufe && v.dreiecke <= v.grenze.dreiecke), JSON.stringify(budget4));
+
+  // ---------------------------------------------------------------- Bildreihe
+  const bilderN4 = await z(s5, ({ h }) => {
+    const s = window.__spiel, H4 = eval(h), F = H4.F(), aus = [];
+    const st = H4.streifen(4), st6 = H4.streifen(6), y = (x, zz) => s.gelaende.hoehe(x, zz);
+    const blick = (name, p, q, fov = 50) => { F.bild(0.016); F.schneise.verteile(p[0], p[2]); aus.push([name, H4.bild(H4.frei(p, q, fov), 0, true).url]); };
+    const sp = (name, modus, neig) => { const c = H4.spiel(modus, neig); aus.push([name, H4.bild(c, 0, true).url]); };
+    // Jahreslauf: Sommer, Herbst (reif), Winter (kahl), Ernte
+    for (const [name, t] of [['sommer', 2.7], ['herbst-reif', 3.5], ['winter-kahl', 0.5], ['ernte-stoppeln', 3.92]]) {
+      H4.zeit(t, 15); s.setzeFigur(st.x - 1, 150, H4.gierFuer(0)); s.simuliere(0.2);
+      blick(name, [st.x - 7, y(st.x - 7, 146) + 4.2, 146], [st.x + 4, y(st.x + 4, 166) + 0.5, 166], 55);
+    }
+    // Schneise: Figur und Pferd, von hinten (Schulter), Ego, von oben
+    H4.zeit(3.5, 15); F.schneise.leere();
+    const wf = H4.geh(st.x, 151.5, 0, 4.2, { schlingern: 0.22 }); H4.geh(st6.x, 151.5, 0, 4, { pferd: true, eingabe: { y: 1, trab: true } });
+    const pe = s.pferd.zustand.pos.clone(); blick('pferd-in-der-schneise', [pe.x + 1.6, y(pe.x, pe.z) + 2.9, pe.z + 4.6], [pe.x, y(pe.x, pe.z) + 0.6, pe.z - 5], 55);
+    s.reiten.steigeAb(); s.simuliere(2.5);
+    const [fx, fz] = wf[Math.floor(wf.length * 0.55)];
+    s.setzeFigur(fx, fz, H4.gierFuer(0)); s.kam.zustand.gier = H4.gierFuer(Math.PI); s.simuliere(0.3); sp('figur-schulter-zurueck', 'schulter', -0.3);
+    s.kam.zustand.gier = H4.gierFuer(Math.PI); sp('figur-ego-zurueck', 'ego', -0.35);
+    blick('von-hinten-figur', [st.x, y(st.x, 147) + 2.6, 147], [st.x, y(st.x, 160) + 0.3, 160], 50);
+    blick('von-hinten-pferd', [st6.x, y(st6.x, 147) + 2.6, 147], [st6.x, y(st6.x, 160) + 0.3, 160], 50);
+    const [ex, ez] = wf[wf.length - 1];
+    blick('abdruecke', [ex - 0.4, y(ex, ez - 2) + 1.7, ez - 2.2], [ex, y(ex, ez - 0.6), ez - 0.6], 50);
+    H4.sichtbar(false);
+    blick('luftbild', [(st.x + st6.x) / 2, y(st.x, 162) + 26, 158], [(st.x + st6.x) / 2, y(st.x, 163), 163.5], 50);
+    H4.sichtbar(true);
+    s.qualitaet.setzeModus('einfach'); s.setzeFigur(fx, fz, H4.gierFuer(0)); s.kam.zustand.gier = H4.gierFuer(Math.PI); s.simuliere(0.3); sp('einfach-schulter', 'schulter', -0.3);
+    s.qualitaet.setzeModus('mittel');
+    void pe;
+    return aus;
+  }, { h: hilfe4 });
+  bilder4.push(...bilderN4);
+  pruefe('Keine Konsolenfehler (N4)', r5.fehler.length === 0, r5.fehler.slice(0, 3).join(' | '));
+  await r5.browser.close();
+  const ordner4 = `${process.env.BILDER_ROH || (await import('node:os')).tmpdir() + '/mega-n4'}/`;
+  fs4.mkdirSync(ordner4, { recursive: true });
+  bilder4.forEach(([n, u], i) => fs4.writeFileSync(`${ordner4}getreide-${String(i).padStart(2, '0')}-${n}.jpg`, Buffer.from(u.split(',')[1], 'base64')));
+  // Kodex
+  const ko4 = EINTRAEGE.find((e) => e.id === 'korn');
+  pruefe('Kodex: Eintrag „Stehendes Korn“ mit Quellenstatus, höchstens 60 Wörter', ko4 && ['gesichert', 'umstritten', 'rekonstruktion', 'erfunden', 'ungeprueft'].includes(ko4.status) && `${ko4.text} ${ko4.abweichung || ''}`.trim().split(/\s+/).length <= 60, ko4 ? `${ko4.status}` : 'fehlt');
   }
 } catch (f) {
   abbruch = f;

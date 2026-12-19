@@ -424,9 +424,55 @@ fortgeschrieben, damit der Lauf nach einem Sitzungsende ohne Verlust weitergehen
   11 mm (vorher 8). Nachgestellte Folge danach dreimal ohne Befund (kleinster Abstand 18,1 mm); `x-umwelt` N3 danach
   zweimal 25 von 25.
 
+- N4 Getreide mit Schneise (Mega-Auftrag N4.1 bis N4.7). Befund nachgestellt: Der Bestand bestand aus Karten (700/1300/2000
+  je Stufe, 2,2 m breit, Alpha-Test) über dem farbigen Boden; zwischen den Karten lag überall der Boden frei (Lochmuster),
+  auf „einfach“ gab es nur den gefärbten Boden. Gehen und Reiten durch das Korn hinterließen nichts; die Abdrücke lagen
+  in der Mitte der gewölbten Streifen bis 0,2 m unter der Ackeroberfläche (die Füße folgen dem Gelände, der Streifen
+  liegt darüber) und waren dort unsichtbar.
+  Bestand (`src/erweiterungen/dorfflur.js`, Stellschrauben `CONFIG.dorfoptik.flur`): Über jedem Getreidestreifen eine
+  Deckfläche in 0,86 der Halmhöhe mit Ähren als Muster (je Zelle von 4,5 cm eine Ähre mit eigener Lage und Richtung,
+  zwei versetzte Lagen, in der Ferne Mittelwert statt Flimmern; auf „einfach“ eine Lage), an allen Rändern eine Schürze
+  bis zum Boden; unter 0,25 m Halmhöhe liegt sie im Boden und steigt danach ungleichmäßig auf. Windwellen als helle
+  Bänder; Nässe dunkelt, Schnee legt sich darauf. Um die Kamera Büschel aus drei gekreuzten Karten (Halmbild, auf
+  „einfach“ gezeichnete Halme), an der Welt fest verteilt, je Stufe Umkreis/Abstand/Höchstzahl 4 m/0,55 m/160,
+  6/0,5/520, 10/0,4/2100, 13/0,36/4100; zum Rand des Umkreises sinken sie in die Deckfläche, an der Kamera ebenso.
+  Höhe, Farbe, Jahreslauf (Sommer- und Wintergetreide, Stoppeln, Garbenhocken, kahle Erde) und Wind der Karten bleiben.
+  Schneise: Wer durch stehendes Korn (ab 0,35 m) geht, schleicht, sprintet oder reitet, legt Stücke (Anfang, Ende,
+  Breite) in einen Ringpuffer (600); Breite aus den Kollisionsgrößen: Figur 2 × 0,28 + 0,04 = 0,6 m, Pferd 2 × 0,48 +
+  0,04 = 1,0 m; Bewohner, Kinder und Tiere ebenso. Die Stücke werden in eine Maske über die Flur gerastert (0,2 m,
+  Stärke und Laufrichtung; geändert werden nur die betroffenen Zeilen, höchstens alle 0,15 s). Deckfläche und Karten
+  sind dort ausgespart (unregelmäßiger, weicher Rand), die Büschel legen sich schräg in Laufrichtung bis 20 % ihrer
+  Höhe, zur Mitte hin nach außen und kürzer (dort tritt der Fuß, die Abdrücke bleiben frei), der Boden zeigt liegende,
+  heller glänzende Halme in Laufrichtung. Kein Wiederaufrichten (ungeprüft, `aufrichten` entfällt); Ernte und Winter
+  leeren die Schneise. Abdrücke: `spuren.setzeBoden` legt sie auf die gewölbte Ackeroberfläche (alle Streifen, auch
+  Brache und Winter), sie altern wie alle Abdrücke. Rascheln je Tritt im stehenden Korn (`kurzton.rascheln`), Stärke
+  mit dem Tempo, zu Pferd lauter, nass dumpfer, in schon gelegten Halmen leiser. Spielstand: die jüngsten 240 Stücke in
+  Kurzform (10 Zeichen je Stück, höchstens etwa 2,4 kB), `SPIELSTAND_VERSION` 7; alte Stände laden ohne Schneise. Kodex
+  „Stehendes Korn“ (ungeprüft). Tempo und Ausdauer bleiben unverändert, die Kollision der Streifen bleibt flach.
+  Ergebnis `tests/x-umwelt.mjs` (N4): 12 von 12. Sichtbarer Boden bis 15 m im reifen Korn aus Ego- und Schulterkamera
+  auf allen vier Stufen 0 % (Bewuchs 61 bis 72 % des Bilds). Schneise Figur 23,6 m (leicht pendelnd, 1,3 m seitlich):
+  Breite 0,63 m (0,60 bis 0,68), Halmhöhe im Kern 20 %, folgt dem Weg auf 100 % der Lagen, 1,6 m daneben steht alles;
+  Pferd (Trab) 30,7 m: Breite 1,02 m. Im Bild senkrecht von oben (gezeichnete Halme): Kern 2,3 % (Figur) bzw. 3,7 %
+  (Pferd) der Umgebung, Breite unter halber Höhe 0,64 m bzw. 1,0 m. Abdrücke: 19 der Figur und 52 des Pferds, alle bzw.
+  51 in der Schneise, 5 mm über der Ackeroberfläche. Rascheln (Stärke): Schleichen 0,24, Laufen 0,76, Sprint 1,03,
+  Trab 0,84, nass dumpf 0,70, in der eigenen Schneise 0,44. Spielstand: 8 Stücke in 108 Zeichen, nach Export und Import
+  gleich (Abweichung der Maske 0); Stand der Version 6 lädt ohne Fehler. Ringpuffer: 750 Stücke, 600 bleiben, die Fläche
+  der ältesten steht wieder. Ernte, Winter und Frühling ohne Schneise, im Sommer wieder. Flur je Stufe (Aufrufe/Dreiecke
+  samt Schatten): einfach 4/40 342, niedrig 5/43 020, mittel 6/65 350, hoch 6/73 398 (Grenzen `flur.budget`: 6/45 000,
+  7/55 000, 8/80 000, 8/90 000). Zeichenzeit im Getreide (Messort neu `flur`, Testbrowser, Median aus 15): Büschel
+  einfach +4 %, niedrig etwa +9 bis 27 %, mittel etwa +25 %, hoch etwa +30 %; an Dorfmitte, Wald und Fluss sind keine
+  Büschel tätig. Kontaktbogen `experiment/notizen/mega-bilder/n4-getreide.jpg` (Sommer, Herbst, Winter, Ernte, Pferd,
+  Schulter, Ego, von hinten, Abdrücke, Luftbild, „einfach“).
+  Angepasste ältere Prüfungen (Spielstand jetzt Version 7, verlangt in 0.7): `stufe1` „Automatisches Speichern“ und
+  `stufe1b` „Nach dem Neuladen …“ prüfen Version 7 statt 6; `x-figur-f` „Regler stehen im Stand“ prüft „ab Version 6“;
+  `x-dorf-optik`: die Flur hat zwei Netze mehr (Deckfläche, Büschel), und auf „einfach“ zählt die Deckfläche am Messort
+  als ein Zeichenaufruf mehr (N4.2 verlangt sie auf allen Stufen; ZUWACHS + 1).
+  Nach den Änderungen bestanden: `x-dorf-optik` 31/31, `x-haeuser` 27/27, `x-uebergaenge` 16/16, `stufe1` 161/161,
+  `stufe1b` 84/84, `stufe2` 44/44, `x-klang` 44/44; `x-figur-f` 44/46 mit den zwei aus R2 bekannten Prüfungen
+  (Werte unverändert: 2,05 mm/s; Gitter im Trab 20,8 mm, im Galopp 9,5 mm).
+
 ## Offen (Reihenfolge nach 0.4)
 
-N4 Getreide mit Schneise ·
 N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
 
 ## Entscheidungen
@@ -540,6 +586,15 @@ N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stad
   Ostern steht im gerafften Jahr fest auf dem 9. April.
 - N3 Kerzen: Die Altarkerzen der Etappe M6 brannten immer; jetzt brennen Altarkerzen und Standleuchter, solange der
   Pfarrer betet, läutet oder die Messe hält, die Öllampe vor dem Altar immer.
+- N4 Bestand: Deckfläche statt mehr Karten. Ein dichter Bestand nur aus Karten hätte auf dem iPad zu viel Überzeichnung
+  gekostet; die Deckfläche ist billig, schließt jede Lücke und trägt das Muster der Ähren, die Büschel um die Kamera
+  geben ihm Tiefe und bilden die Wände der Schneise. Ohne eigene Tiefe zeigt die Deckfläche die Schneise aus der Nähe
+  als Graben mit Wänden aus Büscheln; jenseits ihres Umkreises nur als Lücke (aus flachem Blick kaum zu sehen).
+- N4 Schneise in der Mitte: Die Halme liegen schräg in Laufrichtung in 20 % der Höhe; zur Mitte hin neigen sie sich
+  mehr nach außen und sind kürzer, damit der Boden mit den Abdrücken zu sehen ist (N4.4). Im Bild von oben liegt der
+  Kern darum bei 2 bis 4 % der Umgebungshöhe statt 20 %.
+- N4 Abdrücke auf der Ackeroberfläche (auch außerhalb der Schneise und auf Brache und Stoppeln): Sie lagen vorher unter
+  der Erde der gewölbten Streifen; die Kollision bleibt flach, die Füße sinken wie bisher bis 0,2 m in die Wölbung.
 ## Offene Fragen
 
 - S1 (aus der Recherche, `experiment/notizen/stadt-recherche.md`): Wäscheleinen zwischen den Häusern (ST2.1) sind für
