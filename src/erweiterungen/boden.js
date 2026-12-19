@@ -3,6 +3,7 @@
 // Speicher der Grafikkarte entfernt. Je Bild: Himmelslicht für die Spiegelung nasser Flächen, Pfützen, Matsch.
 import * as THREE from 'three';
 import { BODEN, BODEN_TEXTUREN, erzeugeBodenMaterial, erzeugeWegMaterial } from '../welt/boden.js';
+import { starkregen } from '../umwelt/naesse.js';
 
 export default {
   id: 'boden',
@@ -53,6 +54,8 @@ export default {
     }
     function wende(q, name) {
       ferne(name);
+      // (Mega-Auftrag N2.4: Pfützen und Feinheiten des Matschs nur im Umkreis der Kamera)
+      BODEN.uBodenNahWeite.value = K.CONFIG.naesse.pfuetzenWeite[name] ?? K.CONFIG.naesse.pfuetzenWeite.mittel;
       const o = { lagen: C.lagen[name] || 0, makro: !!C.makro[name], normalen: !!C.normalen[name] };
       if (!K.medien.zustand.texturenAn || !o.lagen) {
         if (aktiv) { for (const m of materialien.values()) for (const u of Object.values(m.userData.uniformen || {})) if (u.value && u.value.isTexture) u.value.dispose(); }
@@ -88,6 +91,9 @@ export default {
         BODEN.uBodenMatsch.value = wz.matsch;
         // Pfützen: bei nassem Boden über dem Gefrierpunkt, nicht unter Schnee
         BODEN.uBodenPfuetze.value = glatt(C.pfuetzeNass[0], C.pfuetzeNass[1], wz.bodenNass) * (1 - glatt(0.2, 0.6, wz.schneedecke)) * (wz.temperatur > -1 ? 1 : 0.3);
+        // (Mega-Auftrag N2) örtliche Verteilung im Shader: Bodennässe, Starkregen, Pfützen möglich, Regen für die Ringe
+        BODEN.uBodenNass.value = wz.bodenNass; BODEN.uBodenStark.value = starkregen(wz.regenfall); BODEN.uBodenRegen.value = wz.regenfall;
+        BODEN.uBodenPfuetzeAn.value = (1 - glatt(0.2, 0.6, wz.schneedecke)) * (wz.temperatur > -1 ? 1 : 0.3);
         // Herbstlaub erst laden, wenn es gebraucht wird
         if (aktiv && !laubDa && (K.natur.uHerbst.value > 0.01 || BODEN.uLaubBoden.value > 0.01 || BODEN.uLaubBaum.value[0].w > 0.01)) {
           laubDa = true;

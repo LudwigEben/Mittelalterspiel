@@ -6,12 +6,19 @@
 import * as THREE from 'three';
 import { NATUR } from '../umwelt/natur.js';
 import { SCHMELZE, SCHMELZE_GLSL } from '../umwelt/schmelze.js';
+import { naesseGlsl } from '../umwelt/naesse.js';
+import { CONFIG } from '../config.js';
 
 // Gemeinsame Werte des Bodens (setzt die Erweiterung „boden“ je Bild)
 export const BODEN = {
   uBodenHimmel: { value: new THREE.Color(0.6, 0.7, 0.85) },   // Himmelslicht, das nasser Boden und Pfützen spiegeln
   uBodenPfuetze: { value: 0 },                                // Pfützen 0 … 1
   uBodenMatsch: { value: 0 },                                 // Matsch auf Wegen und Hof 0 … 1
+  // Mega-Auftrag N2: Bodennässe des Wetters (örtlich verteilt nach Untergrund und Mulde, src/umwelt/naesse.js),
+  // Starkregen 0 … 1, Pfützen möglich (0 unter Schnee, gedämpft bei Frost), Regenfall für die Ringe, Prüfansicht für Tests
+  // (0 Bild, 1 Pfütze, 2 Matsch, 3 Nässe)
+  uBodenNass: { value: 0 }, uBodenStark: { value: 0 }, uBodenPfuetzeAn: { value: 1 }, uBodenRegen: { value: 0 }, uBodenAnsicht: { value: 0 },
+  uBodenNahWeite: { value: 50 },  // m um die Kamera: nur dort Pfützen und Feinheiten des Matschs (N2.4, je Grafikstufe)
   // Ferne Wiese (Mega-Auftrag 8.2): Abstände von der Kamera in m, über die Gras (x → y) und Krautschicht (z → w) lichter
   // werden; dort übernimmt der Boden ihren mittleren Farbton (uBodenGrasTon) und auf Blumenwiesen helle Flecken
   uBodenFerne: { value: new THREE.Vector4(30, 50, 22, 43) },
@@ -55,8 +62,9 @@ const kieselLagen = (C) => C.bettKiesel.map(([zellen, groesse, dichte, sandDicht
 const kopfF = (C) => /* glsl */ `
 uniform vec3 uTon; uniform float uSchnee; uniform float uNass; uniform float uHerbst;
 uniform vec3 uBodenHimmel; uniform float uBodenPfuetze; uniform float uBodenMatsch; uniform vec4 uBodenFerne; uniform vec3 uBodenGrasTon; uniform float uBodenBlumen;
+uniform float uBodenNass; uniform float uBodenStark; uniform float uBodenPfuetzeAn; uniform float uBodenRegen; uniform float uBodenAnsicht; uniform float uZeit; uniform float uBodenNahWeite;
 uniform vec4 uLaubBaum[24]; uniform float uLaubZahl; uniform float uLaubBoden; uniform float uLaubNass;
-varying vec3 vBodenWelt; varying vec3 vBodenNormal; varying vec3 vBodenGrob;${RAUSCHEN}${SCHMELZE_GLSL}
+varying vec3 vBodenWelt; varying vec3 vBodenNormal; varying vec3 vBodenGrob; varying vec2 vNassFeld;${RAUSCHEN}${SCHMELZE_GLSL}${naesseGlsl()}
 // Bachbett (Mega-Auftrag 8.1): rundliche Kiesel verschiedener Größe, unregelmäßig verteilt und einzeln liegend, dazwischen
 // Sand und Feinkies. Jeder Kiesel ist eine gedrehte Ellipse mit eigener Größe und Streckung, zur Mitte gewölbt und heller,
 // am Rand mit Kontaktschatten; wo zwei übereinander liegen, deckt der höhere. (Vorher, Etappe M4: Voronoi-Zellen, die als
@@ -108,6 +116,19 @@ float bodenSchnee(vec2 xz, float oben, float steil) {
   float kante = 1.0 - uSchnee * 1.3;
   // (Etappe M5: um ein Feuer weggetaut)
   return smoothstep(kante, kante + 0.25, fleck) * smoothstep(0.3, 0.7, oben) * step(0.001, uSchnee) * (1.0 - schmelzeBei(xz));
+}
+// Regenringe in Pfützen (Mega-Auftrag N2): je Zelle von 0,32 m ein Tropfen mit eigener Stelle und eigenem Takt, sein Ring
+// weitet sich und verblasst; dichte: Anteil der Zellen mit Tropfen
+float bodenRinge(vec2 p, float t, float dichte) {
+  vec2 q = p / 0.2, i = floor(q); float s = 0.0;
+  for (int y = 0; y <= 1; y++) for (int x = 0; x <= 1; x++) {
+    vec2 c = i + vec2(float(x), float(y));
+    if (bodenHash(c) > dichte) continue;
+    float ph = fract(t * (0.9 + 0.5 * bodenHash(c + 3.1)) + bodenHash(c + 7.7));
+    vec2 m = c + 0.2 + 0.6 * vec2(bodenHash(c + 1.3), bodenHash(c + 5.9));
+    s += (1.0 - smoothstep(0.0, 0.07, abs(length(q - m) - ph * 0.7))) * (1.0 - ph) * (1.0 - ph);
+  }
+  return min(s, 1.0);
 }`;
 
 // Nasser Boden spiegelt bei flachem Blick den Himmel, Pfützen deutlich; dazu ein Glanzlicht der Sonne bzw. des
@@ -118,14 +139,21 @@ const GLANZ_F = /* glsl */ `
     vec3 bN = normalize(mix(normal, normalize(mat3(viewMatrix) * vec3(0.0, 1.0, 0.0)), bPfuetze));
     float bFres = pow(1.0 - clamp(dot(bN, bBlick), 0.0, 1.0), 4.0);
     // (Pfützen sind trüb: Sie spiegeln den Himmel gedämpft)
-    outgoingLight = mix(outgoingLight, uBodenHimmel * (1.0 - 0.5 * bPfuetze), clamp(bGlanz * (0.02 + 0.2 * bFres) + bPfuetze * (0.08 + 0.4 * bFres), 0.0, 0.7));
+    // (Mega-Auftrag N2: nasse Erde schimmert schwächer als vorher (0,02 + 0,2 bei flachem Blick), sonst wirkt sie bläulich)
+    outgoingLight = mix(outgoingLight, uBodenHimmel * (1.0 - 0.5 * bPfuetze), clamp(bGlanz * (0.006 + 0.1 * bFres) + bPfuetze * (0.08 + 0.4 * bFres), 0.0, 0.7));
     #if NUM_DIR_LIGHTS > 0
       vec3 bHalb = normalize(directLight.direction + bBlick);
-      outgoingLight += directLight.color * (pow(max(dot(bN, bHalb), 0.0), 140.0) * (bPfuetze * 0.9 + bGlanz * 0.08));
+      outgoingLight += directLight.color * (pow(max(dot(bN, bHalb), 0.0), 140.0) * (bPfuetze * 0.9 + bGlanz * 0.08) + pow(max(dot(bN, bHalb), 0.0), 90.0) * bMatschGlanz * 0.035);
       // Streiflicht: Halme und rauer Boden fangen das Licht der tief stehenden Sonne stärker als eine glatte Fläche
       float bNL = dot(normal, directLight.direction);
       outgoingLight += diffuseColor.rgb * directLight.color * (RECIPROCAL_PI * BODEN_STREIF * clamp(0.3 - bNL, 0.0, 0.3) * smoothstep(-0.15, 0.05, bNL));
     #endif
+    // (Mega-Auftrag N2) Regenringe in den Pfützen, solange es regnet
+    // (klein, schwach und nur aus der Nähe: Ein Ring ist höchstens 14 cm weit; jenseits von gut 2 cm je Bildpunkt entfallen sie)
+    float bFussR = length(fwidth(bXZ));
+    if (bPfuetze > 0.01 && uBodenRegen > 0.03 && bFussR < 0.03) outgoingLight = mix(outgoingLight, uBodenHimmel * 1.1, bodenRinge(bXZ, uZeit, 0.25 + 0.6 * uBodenRegen) * bPfuetze * 0.22 * (1.0 - smoothstep(0.012, 0.03, bFussR)));
+    // (für Tests: Pfütze, Matsch oder Nässe als Helligkeit, ohne Licht)
+    if (uBodenAnsicht > 0.5) outgoingLight = vec3(uBodenAnsicht < 1.5 ? bPfuetze : uBodenAnsicht < 2.5 ? bAnsMatsch : bNassL);
   }
   #include <opaque_fragment>`;
 
@@ -150,13 +178,13 @@ export function erzeugeBodenMaterial(medien, C, o, teiche = []) {
   // Anteil „Teich“ an einer Stelle: ganz bis zum Ufer, danach weich auslaufend
   const teichAnteil = teiche.length ? teiche.map((t) => `1.0 - smoothstep(${f(t.radius + C.teichRand[0])}, ${f(t.radius + C.teichRand[1])}, distance(bXZ, vec2(${f(t.x)}, ${f(t.z)})))`).reduce((a, b) => `max(${a}, ${b})`) : '0.0';
   material.onBeforeCompile = (shader) => {
-    for (const k of ['uTon', 'uSchnee', 'uNass', 'uHerbst']) shader.uniforms[k] = NATUR[k];
+    for (const k of ['uTon', 'uSchnee', 'uNass', 'uHerbst', 'uZeit']) shader.uniforms[k] = NATUR[k];
     Object.assign(shader.uniforms, BODEN, SCHMELZE);
     texturUniformen(medien, TEXTUREN, shader, laub);
     if (o.normalen) { shader.uniforms.tFelsN = { value: medien.textur('boden_fels_n') }; shader.uniforms.tErdeN = { value: medien.textur('boden_erde_n') }; }
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec4 boden; attribute vec2 boden2; attribute vec2 boden3; varying vec4 vBoden; varying vec2 vBoden2; varying vec3 vBodenTiefe;${KOPF_V}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vBoden = boden; vBoden2 = boden2;${WELT_V}
+      .replace('#include <common>', `#include <common>\nattribute vec4 boden; attribute vec2 boden2; attribute vec2 boden3; attribute vec2 nassFeld; varying vec4 vBoden; varying vec2 vBoden2; varying vec3 vBodenTiefe; varying vec2 vNassFeld;${KOPF_V}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vBoden = boden; vBoden2 = boden2; vNassFeld = nassFeld;${WELT_V}
         // Tiefe unter dem Pegel, zwischen den Eckpunkten gekrümmt ergänzt (Etappe M4: runde statt eckiger Uferlinie)
         // (halbes Gefälle: der Mittelwert aus geradliniger Ergänzung und Tangentenebenen ist für gekrümmte Böschungen genau)
         vBodenTiefe = vec3(boden2.x - 0.5 * dot(boden3, vBodenWelt.xz), 0.5 * boden3);`);
@@ -181,8 +209,16 @@ export function erzeugeBodenMaterial(medien, C, o, teiche = []) {
         float aPlatz = smoothstep(0.3, 0.75, vBoden.g + (bR2 - 0.5) * 0.4 + (bR1 - 0.5) * 0.2) * (1.0 - aBett);
         float aHof = aPlatz;
         float aSaum = smoothstep(0.35, 0.9, vBoden.b + (bR2 - 0.5) * 0.5) * 0.85 * (1.0 - aBett);    // ausgetretener Saum der Wege
-        float aMatsch = max(max(vBoden2.y * (1.0 - aBett), aUfer), max(aSaum, aPlatz * 0.7) * smoothstep(0.25, 0.8, uBodenMatsch * 1.3 + (bR1 - 0.5) * 0.5 * min(1.0, uBodenMatsch * 4.0)));
         float aWald = smoothstep(0.25, 0.75, vBoden.r + (bR2 - 0.5) * 0.3 + (bR1 - 0.5) * 0.25);
+        // (Mega-Auftrag N2) Nässe und Matsch an dieser Stelle nach dem Untergrund (Anteile der Lagen) und der Mulde; Wiese
+        // wird nur an kahlen Stellen matschig, Wegsaum und Hof bei voller Nässe überwiegend (bis 92 Prozent)
+        float bWegA = max(aSaum, 0.5 * aPlatz);     // (Starkregen: Wegsaum ganz, Hof zur Hälfte)
+        float bFN = mix(mix(mix(mix(NASS_GRAS, NASS_WALD, aWald), NASS_WEG, aSaum), NASS_HOF, aPlatz), NASS_UFER, aUfer);
+        bFN = mix(mix(bFN, NASS_SAND, aSand), NASS_FELS, aFels);
+        float bKahl = (1.0 - aWald) * smoothstep(0.66, 0.82, bR3 * 0.55 + bR2 * 0.45);
+        float bFM = mix(mix(mix(mix(MATSCH_GRAS * bKahl, MATSCH_WALD, aWald), MATSCH_WEG, aSaum), MATSCH_HOF, aPlatz), MATSCH_UFER, aUfer) * (1.0 - aSand) * (1.0 - aFels);
+        float bNassL = naesseLokal(bFN, vNassFeld.x), bMatschL = matschLokal(bFM, vNassFeld.x);
+        float aMatsch = max(max(vBoden2.y * (1.0 - aBett), aUfer), min(0.92, smoothstep(0.12, 0.85, bMatschL + (bR1 - 0.5) * 0.3 * min(1.0, bMatschL * 4.0))) * (1.0 - aBett));
         // (Mega-Auftrag N1: Laub im Wald nach der Menge am Boden aus dem Laubmodell; dazu die Schicht unter jedem nahen
         // Laubbaum, so breit wie seine Krone und so dicht, wie er Laub verloren hat)
         float aLaub = aWald * uLaubBoden * (0.4 + 0.6 * smoothstep(0.3, 0.7, bR1 + (bR2 - 0.5) * 0.5));
@@ -203,7 +239,7 @@ export function erzeugeBodenMaterial(medien, C, o, teiche = []) {
         // (Mega-Auftrag N1: Gefallenes Laub liegt obenauf, auch auf Hof, Sand und Wegsaum)
         ${lageF('laub', 'aLaub', '(1.0 - 0.45 * uLaubNass)')}
         ${lage('sand', 'aSand')}
-        ${lage('matsch', 'aMatsch')}
+        ${lageF('matsch', 'aMatsch', `vec3(${C.matschTon.map(f).join(', ')})`)}
         ${lage('hof', 'aHof')}
         ${lage('weg', 'aSaum')}
         ${lage('wald', 'aWald')}
@@ -254,18 +290,39 @@ export function erzeugeBodenMaterial(medien, C, o, teiche = []) {
         if (uBodenBlumen > 0.0) bFarbe = mix(bFarbe, bFarbe * 1.1 + vec3(0.022, 0.02, 0.004), uBodenBlumen * bBewuchs * (1.0 - aWald) * smoothstep(uBodenFerne.z, uBodenFerne.w, bWeit) * smoothstep(0.5, 0.72, bR1 * 0.55 + bodenRausch(bXZ * 0.21 + 7.7) * 0.45));
         bFarbe = mix(bFarbe, bFarbe * uTon, bGruen);
         // Nässe: am Ufer immer, sonst nach dem Wetter; Erde dunkelt stärker ab als Bewuchs. Unter Wasser trüb.
-        float bNass = max(uNass, smoothstep(-0.75, -0.25, bTiefe));
+        float bNass = max(bNassL, smoothstep(-0.75, -0.25, bTiefe));
         // (Etappe M5: Schmelzwasser, wo um ein Feuer der Schnee weggetaut ist)
         if (uSchnee > 0.001) bNass = max(bNass, schmelzeBei(bXZ) * min(1.0, uSchnee * 2.0) * 0.8);
         bFarbe *= 1.0 - bNass * (${f(C.nassDunkel[0])} + ${f(C.nassDunkel[1] - C.nassDunkel[0])} * (1.0 - bGruen));
+        // (Mega-Auftrag N2.6: nasse Erde wird auch brauner)
+        bFarbe *= mix(vec3(1.0), vec3(${C.nassBraun.map(f).join(', ')}), bNass * (1.0 - bGruen));
         // Tiefe: im Teich trüber und bräunlicher als im klaren Bach
         bFarbe = mix(bFarbe, mix(vec3(0.035, 0.06, 0.05), vec3(${C.teichTiefe.map(f).join(', ')}), bTeich), smoothstep(0.15, 2.2, bTiefe) * mix(0.75, ${f(C.teichTrueb)}, bTeich));
-        // Pfützen auf Hof und Wegsaum, nur auf ebenem Boden
-        float bPfuetze = uBodenPfuetze * max(aPlatz, aSaum) * (1.0 - aFels) * smoothstep(0.985, 0.997, bOben) * (1.0 - aSchnee);
-        if (bPfuetze > 0.01) bPfuetze *= smoothstep(0.66, 0.72, bR1 * 0.4 + bodenRausch(bXZ * 0.37 + 3.1) * 0.45 + bR2 * 0.15);
+        // Pfützen (Mega-Auftrag N2): wo das Pfützenfeld des Geländes (Mulden, ebener fester Boden, Flecken) über der Schwelle
+        // liegt, die mit der Nässe sinkt; nur auf ebenem Boden, nicht unter Schnee, bei Frost gedämpft
+        float bPfuetze = 0.0;
+        // (N2.4: nur im Umkreis der Kamera, am Rand weich auslaufend)
+        float bNah = 1.0 - smoothstep(uBodenNahWeite * 0.8, uBodenNahWeite, distance(bXZ, cameraPosition.xz));
+        if (uBodenPfuetzeAn > 0.0 && bNah > 0.0 && bNassL > ${f(CONFIG.naesse.pfuetze.ab - 0.05)}) {
+          float bS = pfuetzeSchwelle(bNassL, bWegA);
+          float bFeld = vNassFeld.y + (bodenRausch(bXZ * 0.9 + 3.1) - 0.5) * 0.16 + (bR2 - 0.5) * 0.08;
+          bPfuetze = pfuetzeAnteil(bFeld, bS) * smoothstep(0.975, 0.993, bOben) * (1.0 - aFels) * (1.0 - aSchnee) * (1.0 - aBett) * uBodenPfuetzeAn * bNah;
+        }
+        // Matsch (N2.6): eigene Farbwelt, glatt und glänzend, mit Rillen und kleinen Wasserlinsen, wo er tief ist
+        // (Rauschen nur, wo Matsch ist: auf trockenem Boden entfällt die Rechnung)
+        float bRille = 0.0;
+        if (aMatsch > 0.01 && bNah > 0.0) {
+          bRille = smoothstep(0.55, 0.85, bodenRausch(vec2(bXZ.x * 2.4, bXZ.y * 8.1) + 2.7));
+          float bLinse = aMatsch * smoothstep(0.45, 0.85, bMatschL) * smoothstep(0.74, 0.8, bodenRausch(bXZ * 2.3 + 1.1));
+          bPfuetze = max(bPfuetze, bLinse * 0.8 * uBodenPfuetzeAn);
+          bFarbe *= 1.0 - 0.12 * aMatsch * bRille;
+        }
         bFarbe *= 1.0 - 0.45 * bPfuetze;
+        float bAnsMatsch = aMatsch;
         if (aSchnee > 0.01) bFarbe = mix(bFarbe, textureGrad(tSchnee, bXZ * ${sk('schnee')}, bDx * ${sk('schnee')}, bDy * ${sk('schnee')}).rgb * (0.89 + 0.08 * bR1 + 0.07 * bR2), aSchnee);
+        // (Matsch glänzt, spiegelt aber kaum Himmel: Der Glanz kommt vor allem als Licht der Sonne, siehe bMatschGlanz)
         float bGlanz = bNass * (1.0 - 0.6 * bGruen) * (1.0 - aSchnee) * (1.0 - smoothstep(0.0, 0.3, bTiefe));
+        float bMatschGlanz = aMatsch * bMatschL * (1.0 - 0.5 * bRille) * (1.0 - aSchnee);
         diffuseColor.rgb = bFarbe;`)
       .replace('#include <normal_fragment_maps>', o.normalen ? /* glsl */ `
         {
@@ -294,12 +351,12 @@ export function erzeugeWegMaterial(medien, C) {
   });
   const abruf = (n) => `textureGrad(t${gross(n)}, bXZ * ${sk(n)}, bDx * ${sk(n)}, bDy * ${sk(n)}).rgb`;
   material.onBeforeCompile = (shader) => {
-    for (const k of ['uTon', 'uSchnee', 'uNass', 'uHerbst']) shader.uniforms[k] = NATUR[k];
+    for (const k of ['uTon', 'uSchnee', 'uNass', 'uHerbst', 'uZeit']) shader.uniforms[k] = NATUR[k];
     Object.assign(shader.uniforms, BODEN, SCHMELZE);
     texturUniformen(medien, ['weg', 'wiese', 'matsch'], shader);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec3 weg; attribute float wegNass; varying vec3 vWeg; varying float vWegNass;${KOPF_V}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vWeg = weg; vWegNass = wegNass;${WELT_V}\n vBodenGrob.z = bodenRausch(vec2(weg.y * 0.06, weg.z * 7.0));`);
+      .replace('#include <common>', `#include <common>\nattribute vec3 weg; attribute float wegNass; attribute vec2 nassFeld; varying vec3 vWeg; varying float vWegNass; varying vec2 vNassFeld;${KOPF_V}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vWeg = weg; vWegNass = wegNass; vNassFeld = nassFeld;${WELT_V}\n vBodenGrob.z = bodenRausch(vec2(weg.y * 0.06, weg.z * 7.0));`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nuniform sampler2D tWeg, tWiese, tMatsch; varying vec3 vWeg; varying float vWegNass;${kopfF(C)}`)
       .replace('#include <color_fragment>', /* glsl */ `
@@ -319,23 +376,44 @@ export function erzeugeWegMaterial(medien, C) {
         // Bewuchs: Grasnarbe zwischen den Spuren und zum Rand hin
         float bGras = max(bBreit * (1.0 - smoothstep(0.08, 0.36, abs(bQuer))) * smoothstep(0.38, 0.62, bR4 * 0.6 + bEntlang * 0.4),
           smoothstep(-0.55, 0.05, bRand) * smoothstep(0.3, 0.7, bR2 * 0.5 + bR4 * 0.5)) * ${f(C.wegGras)};
-        float bMatschA = smoothstep(0.2, 0.75, uBodenMatsch * (0.9 + 0.6 * bSpur) + (bR1 - 0.5) * 0.4 * min(1.0, uBodenMatsch * 4.0));
+        // (Mega-Auftrag N2) Nässe und Matsch des Wegs an dieser Stelle (Mulde); bei voller Nässe überwiegend Matsch, in den
+        // Spuren zuerst
+        float bNassL = naesseLokal(NASS_WEG, vNassFeld.x), bMatschL = matschLokal(MATSCH_WEG, vNassFeld.x);
+        float bMatschA = min(0.92, smoothstep(0.1, 0.78, bMatschL * (0.85 + 0.45 * bSpur) + (bR1 - 0.5) * 0.3 * min(1.0, bMatschL * 4.0)));
         vec3 bFarbe = ${abruf('weg')};
-        if (bMatschA > 0.02) bFarbe = mix(bFarbe, ${abruf('matsch')}, bMatschA);
+        if (bMatschA > 0.02) bFarbe = mix(bFarbe, ${abruf('matsch')} * vec3(${C.matschTon.map(f).join(', ')}), bMatschA);
         bFarbe *= (1.0 - ${f(C.spurDunkel)} * bSpur) * (0.9 + 0.2 * bR1);
         if (bGras > 0.02) bFarbe = mix(bFarbe, ${abruf('wiese')}, bGras * (1.0 - bMatschA * 0.6));
         float bGruen = clamp((bFarbe.g - max(bFarbe.r, bFarbe.b)) * 9.0, 0.0, 1.0);
         bFarbe = mix(bFarbe, bFarbe * uTon, bGruen);
-        float bNass = uNass;
+        float bNass = bNassL;
         bFarbe *= 1.0 - bNass * (${f(C.nassDunkel[0])} + ${f(C.nassDunkel[1] - C.nassDunkel[0])} * (1.0 - bGruen));
-        // Pfützen: längliche Lachen in den Spuren
-        float bPfuetze = uBodenPfuetze * smoothstep(0.985, 0.997, bOben);
-        if (bPfuetze > 0.01) bPfuetze *= smoothstep(0.6, 0.72, bodenRausch(vec2(vWeg.y * 0.47 + 11.0, bQuer * 0.6 + bHalb * 3.0)) * 0.5 + bR4 * 0.25 + bR2 * 0.15 + bodenRausch(bXZ * 2.9) * 0.1) * smoothstep(0.45, 0.95, bSpur + 0.4 * (1.0 - bBreit) + (bR2 - 0.5) * 0.45 + (bodenRausch(bXZ * 2.9 + 5.7) - 0.5) * 0.3);
+        // (Mega-Auftrag N2.6: nasse Erde wird auch brauner)
+        bFarbe *= mix(vec3(1.0), vec3(${C.nassBraun.map(f).join(', ')}), bNass * (1.0 - bGruen));
+        // Pfützen (N2): längliche Lachen, zuerst in den Spuren und Mulden, mit der Nässe größer; bei Starkregen stehen
+        // Wegabschnitte flach unter Wasser
+        float bPfuetze = 0.0;
+        float bNah = 1.0 - smoothstep(uBodenNahWeite * 0.8, uBodenNahWeite, distance(bXZ, cameraPosition.xz));
+        if (uBodenPfuetzeAn > 0.0 && bNah > 0.0 && bNassL > ${f(CONFIG.naesse.pfuetze.ab - 0.05)}) {
+          float bS = pfuetzeSchwelle(bNassL, 1.0);
+          float bFeld = vNassFeld.y + 0.14 * bSpur * bBreit + (bodenRausch(vec2(vWeg.y * 0.47 + 11.0, bQuer * 0.6 + bHalb * 3.0)) - 0.5) * 0.22 + (bR2 - 0.5) * 0.1;
+          bPfuetze = pfuetzeAnteil(bFeld, bS) * smoothstep(0.975, 0.993, bOben) * uBodenPfuetzeAn * bNah;
+        }
+        // Matsch: Rillen längs des Wegs und kleine Wasserlinsen, wo er tief ist
+        float bRille = 0.0;
+        if (bMatschA > 0.01 && bNah > 0.0) {
+          bRille = smoothstep(0.55, 0.95, sin(bQuer * 30.0 + bodenRausch(vec2(vWeg.y * 0.9, bQuer * 2.0)) * 9.0) * 0.5 + 0.5) * smoothstep(0.35, 0.65, bR2);
+          float bLinse = bMatschA * smoothstep(0.45, 0.85, bMatschL) * smoothstep(0.74, 0.8, bodenRausch(bXZ * 2.3 + 1.1));
+          bPfuetze = max(bPfuetze, bLinse * 0.8 * uBodenPfuetzeAn);
+          bFarbe *= 1.0 - 0.08 * bMatschA * bRille;
+        }
         bFarbe *= 1.0 - 0.45 * bPfuetze;
+        float bAnsMatsch = bMatschA;
         // Unter Schnee verschwindet der Weg bis auf eine Ahnung
         float aSchnee = bodenSchnee(bXZ, bOben, 0.0);
         bPfuetze *= 1.0 - aSchnee;
         float bGlanz = bNass * (1.0 - 0.6 * bGruen) * (1.0 - aSchnee);
+        float bMatschGlanz = bMatschA * bMatschL * (1.0 - 0.5 * bRille) * (1.0 - aSchnee);
         diffuseColor = vec4(bFarbe, bDeck * (1.0 - ${f(C.wegUnterSchnee)} * aSchnee));`)
       .replace('#include <opaque_fragment>', GLANZ_F);
   };

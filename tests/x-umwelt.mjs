@@ -1,6 +1,8 @@
 // Browsertest des Mega-Auftrags, Teil N (Umwelt, Kirchen, Getreide, Choräle). Prüfungen mit Zahlen je Teilschritt:
 // N1 Herbstlaub (Farbe der Krone und der fallenden Blätter, Krone + Boden konstant, Fläche der Laubschicht nach der Krone,
 // Schnee deckt, Austrieb, Obergrenzen, Rascheln, Bildserie über ein Jahr).
+// N2 Regen, Pfützen, Matsch und Ton (Nässe im Lauf von Regen und Trocknen, Weg, Mulde, Kuppe; Matsch und Farbe des Wegs;
+// Pfützenfläche; Tempo und Spuren nach Nässe; Schmatzen, Platschen, Klatschen; Innenraum; Traufe; Stufen; Bildreihe).
 // Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4186 node tests/x-umwelt.mjs   (einzelne Teile: TEIL=N1)
 import { starteServer, oeffne } from './hilfe.mjs';
 import { EINTRAEGE } from '../src/daten/kodex.js';
@@ -218,6 +220,212 @@ try {
   fs1.mkdirSync(ordner1, { recursive: true });
   bilder1.forEach(([n, u], i) => fs1.writeFileSync(`${ordner1}jahr-${i}-${n}.jpg`, Buffer.from(u.split(',')[1], 'base64')));
 }
+  if (teil('N2')) {
+  console.log('\n— N2 Regen, Pfützen, Matsch und Ton —');
+  const fs2 = await import('node:fs');
+  const r2 = await oeffne({ breite: 900, hoehe: 600, umwelt: true, ausstattung: 'standard' });
+  const s2 = r2.seite;
+  await s2.click('#s-neu'); await s2.click('#b-start');
+  await s2.waitForFunction(() => window.__spiel.spiel.laeuft, null, { timeout: 60000 });
+  await z(s2, () => { const s = window.__spiel; s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.qualitaet.setzeModus('mittel'); });
+  // Hilfen im Browser: Jahreszeit (Sommer, warm), Wetter mit Nässe und Matsch, Ansicht des Bodens (1 Pfütze, 2 Matsch,
+  // 3 Nässe) und Bilder aus freier Kamera mit Mittelwerten
+  const hilfe2 = `({
+    jahr(f, uhr = 12) { const s = window.__spiel, J = s.CONFIG.jahr, h = uhr + 24 * 3; J.startAnteil = (((f - (h - s.CONFIG.zeit.startStunde) / (4 * J.jahreszeitStunden)) % 1) + 1) % 1; s.tageslauf.zustand.versatz = 0; s.tageslauf.setzeStunden(h); s.jahr.aktualisiere(); s.setzeUmweltSofort(); },
+    wetter(art, nass, matsch) { const s = window.__spiel, w = s.wetter.zustand; s.wetter.setzeSofort(art); w.schneedecke = 0; if (nass !== undefined) w.bodenNass = nass; if (matsch !== undefined) w.matsch = matsch; s.umweltBild(0.05); s.erweiterungen.boden.bild(0.05, { aktiv: true }); s.natur.uNass.value = Math.max(w.bodenNass, w.matsch); },
+    uni() { let U = null; window.__spiel.szene.traverse((o) => { if (!U && o.material && o.material.userData && o.material.userData.uniformen && o.material.userData.uniformen.uBodenAnsicht) U = o.material.userData.uniformen; }); return U; },
+    // Bild aus der Kamera (Position p, Ziel q); a: Ansicht; liefert Pixel (RGBA) und wahlweise JPEG
+    bild(p, q, a = 0, fov = 50, jpeg = false) {
+      const s = window.__spiel, U = this.uni(); U.uBodenAnsicht.value = a;
+      const c = s.kam.kamera.clone(); c.near = 0.05; c.fov = fov; c.aspect = 1.5; c.updateProjectionMatrix(); c.position.set(...p); c.lookAt(...q); c.updateMatrixWorld(true);
+      // (Schatten neu zeichnen: sonst bliebe der Schatten der Figur von einer früheren Stelle stehen)
+      s.renderer.shadowMap.needsUpdate = true; s.himmel.aktualisiere(c, s.f.pos); s.renderer.render(s.szene, c);
+      const gl = s.renderer.getContext(), W = s.renderer.domElement.width, H = s.renderer.domElement.height, px = new Uint8Array(W * H * 4);
+      gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const url = jpeg ? s.renderer.domElement.toDataURL('image/jpeg', 0.85) : null;
+      U.uBodenAnsicht.value = 0;
+      return { px, W, H, url };
+    },
+    // Anteil der Bildpunkte im Rechteck (Anteile der Bildbreite und -höhe) mit Helligkeit über 127; Mittelfarbe der übrigen
+    auswerte(b, x0, x1, y0, y1, maske = null) {
+      let an = 0, n = 0; const f = [0, 0, 0]; let nf = 0;
+      for (let y = Math.floor(b.H * y0); y < b.H * y1; y++) for (let x = Math.floor(b.W * x0); x < b.W * x1; x++) {
+        const i = (y * b.W + x) * 4; n++; if (b.px[i] > 127 && Math.abs(b.px[i] - b.px[i + 1]) < 8 && Math.abs(b.px[i] - b.px[i + 2]) < 8) an++;
+        if (!maske || maske.px[i] < 13) { f[0] += b.px[i]; f[1] += b.px[i + 1]; f[2] += b.px[i + 2]; nf++; }
+      }
+      return { anteil: an / n, farbe: f.map((v) => v / Math.max(1, nf)), frei: nf / n };
+    },
+  })`;
+
+  // ---------------------------------------------------------------- Messstellen
+  const orte2 = await z(s2, ({ h }) => {
+    const s = window.__spiel, H2 = eval(h), G = s.gelaende, D = s.DORF.mitte;
+    H2.jahr(0.55, 12); H2.wetter('sonne', 0, 0);
+    const aus = {};
+    const weg = G.wege.find((q) => q.id === 'dorfweg'), segs = weg.linie.seg.filter((q) => G.grunduntergrund((q.ax + q.bx) / 2, (q.az + q.bz) / 2) === 'weg');
+    const sg = segs[Math.floor(segs.length * 0.3)]; aus.weg = [(sg.ax + sg.bx) / 2, (sg.az + sg.bz) / 2, Math.atan2(sg.dx, sg.dz)];
+    // Wiese: eben, Mulde, Kuppe (nahe dem Dorf)
+    const f = { mulde: 0, feld: 0 };
+    for (let r = 20; r < 160 && (!aus.eben || !aus.mulde || !aus.kuppe); r += 3) for (let k = 0; k < 24; k++) {
+      const x = D.x + Math.cos(k * 0.2618) * r, zz = D.z + Math.sin(k * 0.2618) * r;
+      if (G.grunduntergrund(x, zz) !== 'gras') continue;
+      G.nassFeld(x, zz, f);
+      if (!aus.eben && Math.abs(f.mulde) < 0.05) aus.eben = [x, zz, f.mulde];
+      if (!aus.mulde && f.mulde > 0.6) aus.mulde = [x, zz, f.mulde];
+      if (!aus.kuppe && f.mulde < -0.4) aus.kuppe = [x, zz, f.mulde];
+    }
+    // Fels und ein langes gerades Wegstück (für das Tempo)
+    for (let r = 10; r < 300 && !aus.fels; r += 4) for (let k = 0; k < 36; k++) { const x = D.x + Math.cos(k * 0.1745) * r, zz = D.z + Math.sin(k * 0.1745) * r; if (G.grunduntergrund(x, zz) === 'fels') { aus.fels = [x, zz]; break; } }
+    for (const w of G.wege) for (const q of w.linie.seg) if (!aus.gerade && q.len > 14 && [0.15, 0.5, 0.85].every((t) => G.grunduntergrund(q.ax + q.dx * t, q.az + q.dz * t) === 'weg')) aus.gerade = [q.ax + q.dx * 0.1, q.az + q.dz * 0.1, Math.atan2(q.dx, q.dz), q.len];
+    // Tür eines Hauses (davor ist das Pfützenfeld erhöht) und eine Stelle im Haus
+    const g = s.dorf.gebaeude.find((q) => q.begehbar && q.tuer), tw = s.dorf.welt(g, g.tuer.x || 0, g.t / 2 + 0.9), aw = s.dorf.welt(g, g.tuer.x || 0, g.t / 2 + 6.5), iw = s.dorf.welt(g, 0, 0);
+    aus.tuer = [tw.x, tw.z]; aus.vorTuerFrei = [aw.x, aw.z]; aus.innen = [iw.x, iw.z, g.id];
+    return aus;
+  }, { h: hilfe2 });
+
+  // ---------------------------------------------------------------- Nässe im Lauf von Regen und Trocknen
+  const verlauf = await z(s2, ({ h, o }) => {
+    const s = window.__spiel, H2 = eval(h), W = s.wetter, wi = s.wirkung, aus = [];
+    H2.jahr(0.55, 12); W.halteFest('regen'); W.setzeSofort('regen'); W.zustand.bodenNass = 0; W.zustand.matsch = 0; W.zustand.schneedecke = 0;
+    const lies = (t, phase) => { const b = (p) => wi.boden(p[0], p[1]); aus.push({ t, phase, nass: W.zustand.bodenNass, matsch: W.zustand.matsch, weg: b(o.weg).nass, eben: b(o.eben).nass, mulde: b(o.mulde).nass, kuppe: b(o.kuppe).nass, wegMatsch: b(o.weg).matsch }); };
+    lies(0, 'regen');
+    for (let t = 0.05; t <= 1.2001; t += 0.05) { W.aktualisiere(0.05, 0); lies(t, 'regen'); }
+    W.halteFest('sonne'); W.setzeSofort('sonne');
+    for (let t = 1.3; t <= 6.0001; t += 0.1) { W.aktualisiere(0.1, 0); lies(t, 'danach'); }
+    W.halteFest(null);
+    return aus;
+  }, { h: hilfe2, o: orte2 });
+  const regenTeil = verlauf.filter((q) => q.phase === 'regen'), danachTeil = verlauf.filter((q) => q.phase === 'danach');
+  const steigt = (a, k) => a.every((q, i) => i === 0 || q[k] >= a[i - 1][k] - 1e-9), faellt = (a, k) => a.every((q, i) => i === 0 || q[k] <= a[i - 1][k] + 1e-9);
+  const erst = (k, wert) => { const q = regenTeil.find((p) => p[k] >= wert); return q ? q.t : 99; };
+  const ende2 = danachTeil[danachTeil.length - 1];
+  console.log(`    Nässe bei Dauerregen (Stunden: Bodennässe / Weg / Wiese eben / Mulde / Kuppe): ${[0, 0.2, 0.4, 0.6, 0.8, 1.2].map((t) => { const q = regenTeil.find((p) => Math.abs(p.t - t) < 0.026); return `${t}: ${[q.nass, q.weg, q.eben, q.mulde, q.kuppe].map((v) => v.toFixed(2)).join('/')}`; }).join('; ')}; nach 4,8 h Sonne ${[ende2.nass, ende2.weg, ende2.eben].map((v) => v.toFixed(2)).join('/')}`);
+  pruefe('N2.2 a Nässe steigt bei Dauerregen stetig und fällt danach langsam (nach Zeit, Sonne und Wind)', ['nass', 'weg', 'eben', 'mulde', 'kuppe'].every((k) => steigt(regenTeil, k) && faellt(danachTeil, k)) && regenTeil[regenTeil.length - 1].nass > 0.9 && ende2.nass < 0.3 && danachTeil[5].nass > 0.6, `voll nach ${erst('nass', 0.9).toFixed(2)} h Regen; nach 0,6 h Sonne ${danachTeil[5].nass.toFixed(2)}, nach 4,8 h ${ende2.nass.toFixed(2)}`);
+  pruefe('N2.2 a Wege werden schneller nass als die Wiese, Mulden schneller als Kuppen', erst('weg', 0.9) < erst('eben', 0.9) && erst('mulde', 0.9) < erst('kuppe', 0.9), `0,9 erreicht nach Stunden: Weg ${erst('weg', 0.9).toFixed(2)}, Wiese eben ${erst('eben', 0.9).toFixed(2)}, Mulde ${erst('mulde', 0.9).toFixed(2)}, Kuppe ${erst('kuppe', 0.9).toFixed(2)}`);
+
+  // ---------------------------------------------------------------- Boden im Bild: Matsch, Farbe des Wegs, Pfützenfläche
+  const bild2 = await z(s2, ({ h, o }) => {
+    const s = window.__spiel, H2 = eval(h), G = s.gelaende, aus = {};
+    const [wx, wz, wg] = o.weg, y = G.hoehe(wx, wz);
+    s.setzeFigur(wx + 25, wz + 25, 0); s.simuliere(0.1, {}, null, 1 / 30);
+    // Weg schräg von oben, mit der Mittagssonne (Süden, +z) im Rücken: Ihr Spiegelpunkt liegt nicht im Bild; Mitte auf dem Weg
+    const p = [wx, y + 3.2, wz + 2.2], q = [wx, y, wz];
+    aus.farbe = [];
+    for (const n of [0, 0.5, 1]) {
+      // (dasselbe gleichmäßige Licht für alle drei Stufen, bedeckt ohne Glanzpunkt der Sonne: nur Nässe und Matsch ändern sich)
+      H2.wetter('wolken', n, n);
+      const m = H2.bild(p, q, 1), b = H2.bild(p, q, 0), mt = H2.bild(p, q, 2);
+      const a = H2.auswerte(b, 0.42, 0.58, 0.42, 0.58, m), am = H2.auswerte(mt, 0.42, 0.58, 0.42, 0.58);
+      // (Matsch: mittlere Helligkeit der Matschansicht = Anteil)
+      let sm = 0, k = 0; for (let yy = Math.floor(mt.H * 0.42); yy < mt.H * 0.58; yy++) for (let xx = Math.floor(mt.W * 0.42); xx < mt.W * 0.58; xx++) { sm += mt.px[(yy * mt.W + xx) * 4]; k++; }
+      aus.farbe.push({ n, farbe: a.farbe, frei: a.frei, matsch: sm / k / 255 });
+    }
+    // Pfützenfläche über dem Dorf von oben (40 × 27 m) bei wachsender Regendauer und danach
+    const D = s.DORF.mitte, yD = G.hoehe(D.x, D.z), oben = [D.x, yD + 34, D.z + 0.01], ziel = [D.x, yD, D.z];
+    aus.flaeche = [];
+    for (const [t, art, n, m] of [[0, 'regen', 0.3, 0], [0.2, 'regen', 0.5, 0.05], [0.3, 'regen', 0.7, 0.2], [0.45, 'regen', 0.9, 0.4], [0.6, 'gewitter', 1, 0.7], [1.5, 'sonne', 0.75, 0.7], [3, 'sonne', 0.5, 0.45]]) {
+      H2.wetter(art, n, m);
+      const b = H2.bild(oben, ziel, 1, 60);
+      aus.flaeche.push({ t, art, n, anteil: H2.auswerte(b, 0, 1, 0, 1).anteil });
+    }
+    H2.wetter('sonne', 0, 0);
+    return aus;
+  }, { h: hilfe2, o: orte2 });
+  const [f0, f05, f1] = bild2.farbe, hell2 = (c) => 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2], rb = (c) => c[0] / Math.max(1, c[2]);
+  console.log(`    Mittelfarbe des Wegstücks ohne Pfützen (R/G/B, Helligkeit, Rot/Blau, Matschanteil): ${bild2.farbe.map((q) => `Nässe ${q.n}: ${q.farbe.map((v) => v.toFixed(1)).join('/')}, ${hell2(q.farbe).toFixed(1)}, ${rb(q.farbe).toFixed(2)}, Matsch ${q.matsch.toFixed(2)} (frei ${(q.frei * 100).toFixed(0)} %)`).join('; ')}`);
+  pruefe('N2.6 Weg bei voller Nässe überwiegend Matsch (mindestens 80 Prozent)', f1.matsch >= 0.8 && f0.matsch < 0.05, `Matsch ${f0.matsch.toFixed(2)} → ${f05.matsch.toFixed(2)} → ${f1.matsch.toFixed(2)}`);
+  pruefe('N2.6 Weg bei voller Nässe mindestens ein Drittel dunkler und brauner (Rot zu Blau mindestens +15 Prozent)', hell2(f1.farbe) <= hell2(f0.farbe) * 2 / 3 && rb(f1.farbe) >= rb(f0.farbe) * 1.15 && hell2(f05.farbe) < hell2(f0.farbe), `Helligkeit ${hell2(f0.farbe).toFixed(1)} → ${hell2(f05.farbe).toFixed(1)} → ${hell2(f1.farbe).toFixed(1)} (${((1 - hell2(f1.farbe) / hell2(f0.farbe)) * 100).toFixed(0)} % dunkler), Rot/Blau ${rb(f0.farbe).toFixed(2)} → ${rb(f1.farbe).toFixed(2)} (+${((rb(f1.farbe) / rb(f0.farbe) - 1) * 100).toFixed(0)} %)`);
+  const fl = bild2.flaeche;
+  console.log(`    Pfützenfläche über dem Dorf (Anteil des Bildes): ${fl.map((q) => `${q.art} Nässe ${q.n}: ${(q.anteil * 100).toFixed(1)} %`).join(', ')}`);
+  pruefe('N2.2 b Pfützen wachsen mit der Regendauer und schrumpfen nach dem Regen', fl.slice(0, 5).every((q, i) => i === 0 || q.anteil >= fl[i - 1].anteil) && fl[0].anteil < 0.005 && fl[4].anteil > 0.08 && fl[5].anteil < fl[4].anteil && fl[6].anteil < fl[5].anteil, fl.map((q) => (q.anteil * 100).toFixed(1)).join(' → ') + ' %');
+
+  // ---------------------------------------------------------------- Bewegung, Spuren, Ton
+  const spiel2 = await z(s2, ({ h, o }) => {
+    const s = window.__spiel, H2 = eval(h), G = s.gelaende, NB = s.erweiterungen.nassboden, aus = {};
+    H2.jahr(0.55, 12);
+    // Tempo auf einem geraden Wegstück: trocken, halb nass, voller Matsch (ohne Regen, damit keine Pfützen im Weg stehen)
+    const [gx, gz, gg] = o.gerade, lauf = (n, m) => {
+      H2.wetter('sonne', n, m); s.wetter.halteFest('sonne');
+      s.setzeFigur(gx, gz, gg); s.kam.zustand.gier = gg; s.simuliere(0.3, {}, null, 1 / 60);
+      const t = [], arten = new Set(); s.simuliere(2.4, { y: 1 }, (f) => { t.push(f.tempo); arten.add(f.untergrund); }, 1 / 60);
+      const spur = s.spuren.liste().filter((e) => e.art === 'fuss').slice(-3);
+      return { tempo: t.slice(-60).reduce((a, b) => a + b, 0) / 60, arten: [...arten], spur: spur.length ? spur.reduce((a, e) => a + e.tiefe, 0) / spur.length : 0 };
+    };
+    aus.trocken = lauf(0, 0); aus.halb = lauf(0.55, 0.5); aus.matsch = lauf(1, 1);
+    aus.spurWerte = [0.3, 0.6, 1].map((n) => s.spuren.tiefe('weg', n)).concat([0.5, 1].map((n) => s.spuren.tiefe('matsch', n)));
+    // Ton: Schmatzen im Matsch (zu Fuß), Platschen in einer Pfütze, Klatschen auf nassem Fels im Regen, Pferd im Matsch
+    const z0 = { ...NB.zustand }, tritte0 = s.umweltton.zaehler.schritt;
+    H2.wetter('sonne', 0.6, 0.9); s.setzeFigur(gx, gz, gg); s.simuliere(2, { y: 1 }, null, 1 / 60);
+    aus.schmatzen = NB.zustand.schmatzen - z0.schmatzen; aus.nassTritte = aus.schmatzen + NB.zustand.platschen - z0.platschen; aus.tritte = s.umweltton.zaehler.schritt - tritte0; aus.schmatzenLetztes = NB.zustand.letztes;
+    // Pfütze: Stelle mit voller Pfütze bei voller Nässe suchen, Figur darüber gehen lassen
+    H2.wetter('gewitter', 1, 0.9);
+    let pf = null; const nb = {};
+    for (let r = 0; r < 40 && !pf; r += 0.5) for (let k = 0; k < 16; k++) { const x = o.weg[0] + Math.cos(k * 0.39) * r, zz = o.weg[1] + Math.sin(k * 0.39) * r; s.wirkung.boden(x, zz, nb); if (nb.pfuetze > 0.95 && nb.tiefe > 0.02) { pf = [x, zz]; break; } }
+    aus.pfuetze = pf;
+    const z1 = { ...NB.zustand };
+    if (pf) { s.setzeFigur(pf[0] - 1.2, pf[1], Math.PI / 2); s.kam.zustand.gier = Math.PI / 2; s.simuliere(1.2, { y: 1 }, null, 1 / 60); }
+    aus.platschen = NB.zustand.platschen - z1.platschen; aus.spritzer = NB.zustand.spritzer - z1.spritzer; aus.platschenLetztes = NB.zustand.letztes;
+    // Klatschen: Tritte auf Fels im Regen (Ereignisse wie beim Gehen)
+    const z2 = { ...NB.zustand }, fy = G.hoehe(o.fels[0], o.fels[1]);
+    for (let i = 0; i < 4; i++) s.ereignisse.melde('tritt', { x: o.fels[0] + i * 0.4, y: fy, z: o.fels[1], seite: 1, staerke: 0.6, untergrund: 'fels', imHaus: false });
+    aus.klatschen = NB.zustand.klatschen - z2.klatschen;
+    H2.wetter('sonne', 0.9, 0.9);
+    const z3 = { ...NB.zustand };
+    for (let i = 0; i < 4; i++) s.ereignisse.melde('tritt', { x: o.fels[0] + i * 0.4, y: fy, z: o.fels[1], seite: 1, staerke: 0.6, untergrund: 'fels', imHaus: false });
+    aus.klatschenTrocken = NB.zustand.klatschen - z3.klatschen;
+    // Pferd im Matsch: dumpfer
+    s.setzePferd(gx, gz, gg, true); const z4 = { ...NB.zustand }; s.simuliere(2.5, { y: 1 }, null, 1 / 60);
+    aus.pferd = NB.zustand.pferd - z4.pferd; aus.pferdLetztes = NB.zustand.letztes;
+    s.setzePferd(gx + 60, gz + 60, 0, false);
+    // Innen bleibt es trocken: im Haus bei Starkregen 20 s stehen und gehen
+    H2.wetter('gewitter', 1, 1);
+    const [ix, iz] = o.innen; s.setzeFigur(ix, iz, 0); s.wirkung.zustand.nass = 0;
+    const z5 = { ...NB.zustand }, t5 = s.tageslauf.zustand.stunden;
+    s.simuliere(10, {}, null, 1 / 30); s.simuliere(2, { y: 1 }, null, 1 / 30);
+    aus.innen = { drinnen: !!s.dorf.innen(s.f.pos.x, s.f.pos.z), nass: s.wirkung.zustand.nass, klang: NB.zustand.schmatzen + NB.zustand.platschen - z5.schmatzen - z5.platschen, spuren: s.spuren.liste().filter((e) => e.zeit >= t5 && s.dorf.innen(e.x, e.z)).length };
+    // Traufe und Tür: Pfützenfeld vor der Tür höher; bei mittlerer Nässe steht dort Wasser, weiter draußen nicht
+    const ft = G.nassFeld(o.tuer[0], o.tuer[1]).feld, ff = G.nassFeld(o.vorTuerFrei[0], o.vorTuerFrei[1]).feld;
+    const ab = (p) => { for (let n = 0.3; n <= 1.0001; n += 0.02) { H2.wetter('sonne', n, 0.3); if (s.wirkung.boden(p[0], p[1]).pfuetze > 0.5) return n; } return 9; };
+    aus.tuer = { feldTuer: ft, feldFrei: ff, abTuer: ab(o.tuer), abFrei: ab(o.vorTuerFrei) };
+    // „einfach“: wenige große Pfützenflächen; sonst keine; Spritzer je Stufe
+    H2.wetter('gewitter', 1, 0.8); s.setzeFigur(o.weg[0], o.weg[1], 0);
+    aus.stufen = {};
+    for (const st of ['einfach', 'niedrig', 'mittel', 'hoch']) { s.qualitaet.setzeModus(st); s.simuliere(0.05, {}, null, 1 / 30); NB.legeFlaechenJetzt(); aus.stufen[st] = { flaechen: NB.zustand.flaechen, spritzer: NB.zustand.spritzerMax }; }
+    s.qualitaet.setzeModus('mittel'); NB.legeFlaechenJetzt();
+    H2.wetter('sonne', 0, 0);
+    return aus;
+  }, { h: hilfe2, o: orte2 });
+  console.log(`    Tempo auf dem Weg (m/s, Untergrund): trocken ${spiel2.trocken.tempo.toFixed(2)} (${spiel2.trocken.arten}), Nässe 0,55 ${spiel2.halb.tempo.toFixed(2)} (${spiel2.halb.arten}), Matsch ${spiel2.matsch.tempo.toFixed(2)} (${spiel2.matsch.arten}); Spurtiefe Weg bei Nässe 0,3/0,6/1 und Matsch bei 0,5/1: ${spiel2.spurWerte.map((v) => (v * 1000).toFixed(1)).join('/')} mm`);
+  pruefe('N2.2 d Matsch stuft die Untergrundwerte nach der Nässe ein (trockener Weg schneller als halb nasser, der schneller als Matsch)', spiel2.trocken.tempo > spiel2.halb.tempo + 0.05 && spiel2.halb.tempo > spiel2.matsch.tempo + 0.05 && spiel2.matsch.tempo < spiel2.trocken.tempo * 0.85 && spiel2.matsch.arten.includes('matsch'), `${spiel2.trocken.tempo.toFixed(2)} → ${spiel2.halb.tempo.toFixed(2)} → ${spiel2.matsch.tempo.toFixed(2)} m/s`);
+  pruefe('N2.2 d Fußspuren tiefer bei Nässe (Weg und Matsch; gemessen am Abdruck beim Gehen)', spiel2.spurWerte[0] < spiel2.spurWerte[1] && spiel2.spurWerte[1] < spiel2.spurWerte[2] && spiel2.spurWerte[3] < spiel2.spurWerte[4] && spiel2.matsch.spur > spiel2.halb.spur && spiel2.halb.spur >= spiel2.trocken.spur, `Abdruck beim Gehen trocken ${(spiel2.trocken.spur * 1000).toFixed(1)} mm, halb nass ${(spiel2.halb.spur * 1000).toFixed(1)} mm, Matsch ${(spiel2.matsch.spur * 1000).toFixed(1)} mm`);
+  pruefe('N2.2 e Ton je Untergrund: Schmatzen im Matsch, Platschen mit Spritzern in Pfützen, Klatschen auf nassem Fels nur bei Regen, Pferd dumpfer', spiel2.schmatzen >= 1 && spiel2.tritte >= 3 && spiel2.nassTritte >= spiel2.tritte - 1 && !!spiel2.pfuetze && spiel2.platschen >= 1 && spiel2.spritzer > 0 && spiel2.klatschen === 4 && spiel2.klatschenTrocken === 0 && spiel2.pferd >= 3 && spiel2.pferdLetztes && spiel2.pferdLetztes.dumpf === 1, `${spiel2.tritte} Schritte im Matsch: ${spiel2.schmatzen} Schmatzen, ${spiel2.nassTritte - spiel2.schmatzen} Platschen; in der Pfütze Platschen ${spiel2.platschen} (Spritzer ${spiel2.spritzer}), Klatschen im Regen ${spiel2.klatschen}, trocken ${spiel2.klatschenTrocken}; Pferd ${spiel2.pferd} (dumpf ${spiel2.pferdLetztes ? spiel2.pferdLetztes.dumpf : '-'})`);
+  pruefe('N2.3 Im Haus bleibt es trocken: keine Nässe der Figur, kein Schmatzen, keine Spuren', spiel2.innen.drinnen && spiel2.innen.nass < 0.01 && spiel2.innen.klang === 0 && spiel2.innen.spuren === 0, JSON.stringify(spiel2.innen));
+  pruefe('N2.3 Vor Türen und an Traufen sammelt sich das Wasser früher', spiel2.tuer.feldTuer > spiel2.tuer.feldFrei + 0.15 && spiel2.tuer.abTuer < spiel2.tuer.abFrei, `Pfützenfeld vor der Tür ${spiel2.tuer.feldTuer.toFixed(2)}, 6 m weiter ${spiel2.tuer.feldFrei.toFixed(2)}; erste Pfütze bei Bodennässe ${spiel2.tuer.abTuer.toFixed(2)} gegen ${spiel2.tuer.abFrei > 1 ? 'keine bis 1,0' : spiel2.tuer.abFrei.toFixed(2)}`);
+  pruefe('N2.4 Obergrenzen je Stufe: Pfützenflächen nur auf „einfach“ (höchstens 6), Spritzer 0/3/6/10 je Tritt', spiel2.stufen.einfach.flaechen > 0 && spiel2.stufen.einfach.flaechen <= 6 && ['niedrig', 'mittel', 'hoch'].every((st) => spiel2.stufen[st].flaechen === 0) && spiel2.stufen.einfach.spritzer === 0 && spiel2.stufen.hoch.spritzer === 10, JSON.stringify(spiel2.stufen));
+
+  // ---------------------------------------------------------------- Kodex, Konsole, Bildreihe
+  const kodex2 = EINTRAEGE.find((e) => e.id === 'wege-im-regen');
+  const ausl2 = await z(s2, () => window.__spiel.erweiterungen.kodex.pruefeAusloeser());
+  pruefe('N2.5 Kodex „Wege im Regen“ mit Quellenstatus und gültigem Auslöser', !!kodex2 && !!kodex2.status && !ausl2.some((a) => a.startsWith('wege-im-regen')), kodex2 ? kodex2.status : 'fehlt');
+  const bilder2 = await z(s2, ({ h, o }) => {
+    const s = window.__spiel, H2 = eval(h), G = s.gelaende, aus = [];
+    const [wx, wz, wg] = o.weg, y = G.hoehe(wx, wz);
+    s.setzeFigur(wx + 25, wz + 25, 0); s.simuliere(0.1, {}, null, 1 / 30);
+    const blick = [wx + Math.sin(wg + 0.5) * 7, y + 1.8, wz + Math.cos(wg + 0.5) * 7], ziel = [wx, y + 0.2, wz], oben = [wx - Math.sin(wg) * 2.2, y + 3.2, wz - Math.cos(wg) * 2.2];
+    for (const [n, art, nass, m] of [['trocken', 'sonne', 0, 0], ['leichter-regen', 'regen', 0.5, 0.15], ['starker-regen', 'gewitter', 1, 0.85], ['danach', 'sonne', 0.6, 0.6]]) {
+      H2.wetter(art, nass, m);
+      aus.push([n, H2.bild(blick, ziel, 0, 50, true).url]);
+      aus.push([`${n}-nah`, H2.bild(oben, [wx, y, wz], 0, 50, true).url]);
+    }
+    H2.wetter('sonne', 0, 0);
+    return aus;
+  }, { h: hilfe2, o: orte2 });
+  pruefe('Keine Konsolenfehler (N2)', r2.fehler.length === 0, r2.fehler.slice(0, 3).join(' | '));
+  await r2.browser.close();
+  const ordner2 = `${process.env.BILDER_ROH || (await import('node:os')).tmpdir() + '/mega-n2'}/`;
+  fs2.mkdirSync(ordner2, { recursive: true });
+  bilder2.forEach(([n, u], i) => fs2.writeFileSync(`${ordner2}regen-${i}-${n}.jpg`, Buffer.from(u.split(',')[1], 'base64')));
+  }
 } catch (f) {
   abbruch = f;
 } finally {

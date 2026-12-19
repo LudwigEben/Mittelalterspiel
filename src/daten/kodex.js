@@ -484,6 +484,12 @@ export const EINTRAEGE = [
     ausloeser: { art: 'zustand', was: 'laub' },
   },
   {
+    id: 'wege-im-regen', titel: 'Wege im Regen', rubrik: 'alltag', status: 'ungeprueft',
+    text: 'Wege und Höfe waren meist festgetretene Erde. Nach Regen wurden sie zu Matsch, in Spuren, Mulden und unter den Traufen stand das Wasser. Fuhrwerke blieben stecken, wer konnte, ging am Rand. Gepflastert waren vor allem Straßen und Plätze in Städten, und auch dort nicht überall.',
+    abweichung: 'Nässe und Trocknen gehen im Spiel schneller.',
+    ausloeser: { art: 'zustand', was: 'matschweg' },
+  },
+  {
     id: 'kinderspiele', titel: 'Kinderspiele', rubrik: 'alltag', status: 'ungeprueft',
     text: 'Aus mittelalterlichen Siedlungen kennt man Spielzeug aus Holz, Ton und Knochen, etwa Kreisel und Puppen. Laufspiele wie Fangen, Verstecken und Wettlauf sind kaum überliefert, liegen aber nahe. Im Weiler helfen Kinder früh mit: Tiere hüten, Wasser tragen, Holz sammeln.',
     abweichung: 'Hanno, Jutta und Kuno, ihre Spiele und der Dank der Eltern sind erfunden.',

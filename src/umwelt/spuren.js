@@ -29,11 +29,14 @@ export function erzeugeSpuren(szene = null, gelaende = null) {
 
   // Hinterlässt dieser Untergrund einen Abdruck? Liefert die Eindrücktiefe (m) oder 0.
   // Feuchter Boden (Gras, Waldboden, Weg) nimmt erst ab einer gewissen Nässe Abdrücke an.
-  function tiefe(untergrund) {
+  // nass (Mega-Auftrag N2): Nässe an der Stelle (src/umwelt/naesse.js); ohne Angabe die Bodennässe des Wetters
+  function tiefe(untergrund, nass = wetter.bodenNass) {
+    // (N2: Matsch nimmt mit der Nässe tiefere Abdrücke an, bis zum Faktor CONFIG.naesse.spurMatsch)
+    if (untergrund === 'matsch') return S.tiefe.matsch * (1 + (CONFIG.naesse.spurMatsch - 1) * Math.max(0, Math.min(1, (nass - 0.4) / 0.6)));
     if (S.tiefe[untergrund]) return S.tiefe[untergrund];
     if (istHart(untergrund) && untergrund !== 'weg') return 0;
-    if ((untergrund === 'gras' || untergrund === 'waldboden' || untergrund === 'weg') && wetter.bodenNass >= S.feuchtAb) {
-      return S.tiefeFeucht * (wetter.bodenNass - S.feuchtAb) / (1 - S.feuchtAb) * (untergrund === 'weg' ? 0.6 : 1);
+    if ((untergrund === 'gras' || untergrund === 'waldboden' || untergrund === 'weg') && nass >= S.feuchtAb) {
+      return S.tiefeFeucht * (nass - S.feuchtAb) / (1 - S.feuchtAb) * (untergrund === 'weg' ? 0.6 : 1);
     }
     return 0;
   }
@@ -41,8 +44,8 @@ export function erzeugeSpuren(szene = null, gelaende = null) {
 
   // art: 'huf' | 'fuss'; seite: +1 links, −1 rechts; gewicht: kg Ausrüstung (drückt tiefer ein)
   // groesse: Maßstab des Abdrucks (nur Tiere); tier: Kennung des Tiers (um einer Fährte folgen zu können)
-  function melde({ art, x, y, z, gier = 0, seite = 1, untergrund, gewicht = 0, zeit = 0, groesse = 1, tier = null }) {
-    let t = tiefe(untergrund);
+  function melde({ art, x, y, z, gier = 0, seite = 1, untergrund, gewicht = 0, zeit = 0, groesse = 1, tier = null, nass }) {
+    let t = tiefe(untergrund, nass);
     if (t <= 0) return null;
     t *= (1 + gewicht * S.gewichtProKg) * (art === 'huf' ? S.pferdFaktor : 1);
     const eintrag = { art, x, y, z, gier, seite, untergrund, tiefe: t, gewicht, zeit, staerke: Math.min(1, t / S.tiefeVoll), nx: 0, nz: 0, groesse, tier };

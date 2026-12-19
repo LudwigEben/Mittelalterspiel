@@ -2,7 +2,7 @@
 // Etappe M9: Axthieb und brechender Strauch.
 // Ohne laufenden Ton-Kontext (vor der ersten Berührung, stumm) geschieht nichts; gezählt wird trotzdem (Tests).
 export function erzeugeKurzton(ton) {
-  const zaehler = { stahl: 0, pfiff: 0, platsch: 0, stein: 0, seil: 0, hieb: 0, knack: 0, rascheln: 0 };
+  const zaehler = { stahl: 0, pfiff: 0, platsch: 0, stein: 0, seil: 0, hieb: 0, knack: 0, rascheln: 0, schmatzen: 0, platschen: 0, klatschen: 0 };
   let puffer = null;
   const kontext = () => { const k = ton.kontext; return !k || ton.zustand.stumm || k.state !== 'running' ? null : k; };
   function rausch(k, t, { dauer, typ = 'bandpass', freq, q = 0.8, pegel }) {
@@ -38,6 +38,31 @@ export function erzeugeKurzton(ton) {
       rausch(k, t, { dauer: 0.08, typ: 'lowpass', freq: 650, pegel: 0.3 * staerke });
       klang(k, t, { punkte: [[0, 190], [0.06, 110]], dauer: 0.08, pegel: 0.1 * staerke, form: 'triangle' });
       rausch(k, t + 0.02, { dauer: 0.32, freq: 3000, q: 0.6, pegel: 0.06 * staerke });
+    },
+    // Nasser Boden (Mega-Auftrag N2): Schmatzen und Knatschen im Matsch: der Fuß saugt sich los (Rauschen, das erst sinkt
+    // und dann steigt), dazu ein tiefer Laut; matsch 0 … 1 macht es tiefer und dichter, dumpf (Pferd) tiefer und länger
+    schmatzen(staerke = 1, matsch = 0.5, dumpf = 0) {
+      zaehler.schmatzen++; const k = kontext(); if (!k) return; const t = k.currentTime, h = (1 - 0.35 * matsch) * (1 - 0.4 * dumpf);
+      const zahl = 1 + Math.round(1.5 * matsch + Math.random() * 0.6);
+      for (let i = 0; i < zahl; i++) {
+        const t0 = t + i * (0.045 + 0.03 * Math.random());
+        rausch(k, t0, { dauer: 0.09 + 0.05 * dumpf, typ: 'lowpass', freq: 520 * h, q: 1.2, pegel: 0.16 * staerke });
+        rausch(k, t0 + 0.04, { dauer: 0.06, typ: 'bandpass', freq: 900 * h, q: 2.5, pegel: 0.08 * staerke });
+      }
+      klang(k, t, { punkte: [[0, 150 * h], [0.05, 85 * h], [0.11, 170 * h]], dauer: 0.12 + 0.05 * dumpf, pegel: 0.07 * staerke });
+    },
+    // Tritt in eine Pfütze: Platschen und ein paar helle Tropfen; dumpf (Pferd) tiefer, tiefe (m) macht es voller
+    platschen(staerke = 1, dumpf = 0, tiefe = 0.02) {
+      zaehler.platschen++; const k = kontext(); if (!k) return; const t = k.currentTime, h = 1 - 0.35 * dumpf, voll = Math.min(1, tiefe / 0.05);
+      rausch(k, t, { dauer: 0.16 + 0.12 * voll + 0.06 * dumpf, typ: 'bandpass', freq: (1300 - 400 * voll) * h, q: 0.9, pegel: 0.2 * staerke });
+      rausch(k, t + 0.01, { dauer: 0.1, typ: 'lowpass', freq: 600 * h, pegel: 0.1 * staerke * (0.5 + voll) });
+      for (let i = 0; i < 2 + Math.round(2 * staerke); i++) klang(k, t + 0.04 + i * 0.03 + Math.random() * 0.04, { punkte: [[0, (1800 + Math.random() * 1400) * h], [0.025, (2600 + Math.random() * 900) * h]], dauer: 0.035, pegel: 0.025 * staerke, form: 'sine' });
+    },
+    // Schritt auf hartem, nassem Stein oder Pflaster bei Regen: helles, kurzes Klatschen
+    klatschen(staerke = 1) {
+      zaehler.klatschen++; const k = kontext(); if (!k) return; const t = k.currentTime;
+      rausch(k, t, { dauer: 0.035, typ: 'highpass', freq: 3000, q: 0.8, pegel: 0.18 * staerke });
+      rausch(k, t + 0.005, { dauer: 0.05, typ: 'bandpass', freq: 1700, q: 1.5, pegel: 0.09 * staerke });
     },
     // Schritt durch Laub (Mega-Auftrag N1): leises Knistern trockener Blätter und kurzes Rauschen; dumpf (Pferd, nasses
     // Laub): tiefer und weicher

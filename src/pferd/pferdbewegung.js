@@ -6,9 +6,10 @@ import { CONFIG } from '../config.js';
 import { klemme, glattstufe, winkelDiff } from '../kern/rauschen.js';
 import { hangTempo, hangKosten } from '../physik/hang.js';
 import { hyp } from '../kern/mathe.js';
+import { stufeNass } from '../umwelt/naesse.js';
 
 export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
-  const griffAuf = (art) => (umwelt ? umwelt.griff(art) : 1);
+  const griffAuf = (art) => (umwelt ? umwelt.griff(art, nb && nb.art ? nb.film : undefined) : 1);
   const P = CONFIG.pferd, A = P.ausdauer, Wa = P.wasser, SP = P.sprung, U = CONFIG.untergrund, TR = P.treppe;
   // Höhe des Bodens in der Entfernung ab vor (+) oder hinter (−) der Körpermitte, wie sie das Pferd Stufe für
   // Stufe erreicht (jede Stufe höchstens stufeMax): So trägt eine Treppe, ein hoher Block aber nicht.
@@ -62,9 +63,12 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
     return D.trab + (D.galopp - D.trab) * Math.min(1.2, (v - P.trab) / (P.galopp - P.trab));
   }
 
+  // (Mega-Auftrag N2) Nässe, Matsch und Pfütze an derselben Stelle (src/umwelt/naesse.js)
+  const nb = { art: null, nass: 0, film: 0, matsch: 0, pfuetze: 0, tiefe: 0 };
   function untergrundHier() {
     if (hyp(z.pos.x - artX, z.pos.z - artZ) > U.pruefAbstand) {
       art = gelaende.untergrund(z.pos.x, z.pos.z);
+      if (umwelt && umwelt.boden) umwelt.boden(z.pos.x, z.pos.z, nb);
       artX = z.pos.x; artZ = z.pos.z;
     }
     return art;
@@ -136,6 +140,9 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
       z.untergrund = tiefeHier > 0.03 ? 'flachwasser' : untergrundHier();
       werte = U.arten[z.untergrund] || U.fest;
       anteil = z.untergrund === 'flachwasser' ? Math.min(1, tiefeHier / Wa.schwimmTiefe) : 1;
+      // (Mega-Auftrag N2: Matsch und tiefe Pfützen stufen die Werte nach der Nässe an dieser Stelle ein)
+      const st = stufeNass(z.untergrund, nb);
+      if (st) { werte = st.werte; anteil = st.anteil; }
       z.griff = griffAuf(z.untergrund);
       // (auf dem Gelände wirken Hang und Untergrund, auf Stufen geht es Schritt für Schritt)
       // (vor einer Treppe bremst es rechtzeitig ab: Blick so weit voraus, wie der Bremsweg reicht)

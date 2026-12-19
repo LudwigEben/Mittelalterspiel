@@ -117,6 +117,8 @@ export default {
       teich: () => (K.WELT.teiche || []).some((t) => hyp(f.pos.x - t.x, f.pos.z - t.z) < t.radius + 5),
       schritte: () => schritte >= C.schritte,
       // (Mega-Auftrag N1: die Figur steht in einer Laubschicht, nicht unter Schnee)
+      // (Mega-Auftrag N2: die Figur steht auf einem Weg oder Hof im Matsch)
+      matschweg: () => { if (lageDrinnen || !K.wirkung.boden) return false; const b = K.wirkung.boden(f.pos.x, f.pos.z); return (b.art === 'weg' || b.art === 'hof') && b.matsch >= 0.5; },
       laub: () => !lageDrinnen && !!K.erweiterungen.laubschicht && (K.wetter.zustand.schneedecke || 0) < 0.25 && K.erweiterungen.laubschicht.dichteBei(f.pos.x, f.pos.z) >= 0.3,
       faehrte: () => {
         const liste = K.spuren.listeTiere ? K.spuren.listeTiere() : [];

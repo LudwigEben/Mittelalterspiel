@@ -952,6 +952,19 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   }
 
   const gebaeude = D.gebaeude.map(baue);
+  // (Mega-Auftrag N2.3) An den Traufen und vor den Türen sammelt sich Regenwasser früher: Das Pfützenfeld des Geländes
+  // steigt dort (je Gebäude Stellen gut einen Meter vor den Wänden, vor der Tür mehr)
+  if (gelaende.verstaerkePfuetzen) {
+    const stellen = [], NP = CONFIG.naesse.traufe;
+    for (const g of gebaeude) {
+      if (!g.b || !g.t) continue;
+      const ab = NP.abstand;
+      for (let lx = -g.b / 2; lx <= g.b / 2 + 0.01; lx += NP.schritt) for (const lz of [g.t / 2 + ab, -g.t / 2 - ab]) { const w = welt(g, lx, lz); stellen.push({ x: w.x, z: w.z, r: NP.halbmesser, staerke: NP.staerke }); }
+      for (let lz = -g.t / 2; lz <= g.t / 2 + 0.01; lz += NP.schritt) for (const lx of [g.b / 2 + ab, -g.b / 2 - ab]) { const w = welt(g, lx, lz); stellen.push({ x: w.x, z: w.z, r: NP.halbmesser, staerke: NP.staerke * 0.7 }); }
+      if (g.tuer) { const w = welt(g, g.tuer.x || 0, g.t / 2 + NP.tuerAbstand); stellen.push({ x: w.x, z: w.z, r: NP.halbmesser * 1.2, staerke: NP.tuer }); }
+    }
+    gelaende.verstaerkePfuetzen(stellen);
+  }
   D.aussen.forEach(baueAussen);
   // Türen und Läden je Gebäude (für die Sichtbarkeit der Innenräume)
   for (const q of objekte.values()) if (q.g && (q.art === 'tuer' || q.art === 'laden')) (q.g.oeffnungen = q.g.oeffnungen || []).push(q);

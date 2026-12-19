@@ -2,7 +2,7 @@
 // gezeichnet und jeweils bis zum Ende der Grafikbefehle gewartet (ein Bildpunkt wird zurückgelesen). Das trennt die Grafiklast von der
 // Rechenlast der Spielschleife und schwankt deutlich weniger als die Bildrate. Wahlweise mit ausgeblendeten Teilen.
 // Aufruf (nach „npm run build“): [JAHR=0.79] node werkzeuge/zeichenzeit.mjs [Stufen, Komma] [Ort] [Varianten, Komma]
-// Varianten: alles, ohneLaub, ohneLaubBoden, ohneLaubBaeume, ohneLaubBlaetter, ohneWege, ohneGras, ohneUnterwuchs, ohneBewohner, ohneBoden, ohneFernWiese, ohneDorf, ohneWald
+// Varianten: alles, nass, ohneLaub, ohneLaubBoden, ohneLaubBaeume, ohneLaubBlaetter, ohneWege, ohneGras, ohneUnterwuchs, ohneBewohner, ohneBoden, ohneFernWiese, ohneDorf, ohneWald
 import { starteServer, oeffne } from '../tests/hilfe.mjs';
 
 const [stufenArg = 'niedrig,mittel,hoch', ortArg = 'dorfmitte', variantenArg = 'alles'] = process.argv.slice(2);
@@ -25,7 +25,7 @@ try {
       const s = window.__spiel, sz = s.szene, gl = s.renderer.getContext(), px = new Uint8Array(4);
       let U = null; sz.traverse((o) => { if (!U && o.material && o.material.userData && o.material.userData.uniformen && o.material.userData.uniformen.uBodenFerne) U = o.material.userData.uniformen; });
       const alt = U ? { f: U.uBodenFerne.value.clone(), b: U.uBodenBlumen.value } : null;
-      let laubAlt = null;
+      let laubAlt = null, nassAlt = null;
       const AUS = { ohneWege: ['wege'], ohneGras: ['gras'], ohneUnterwuchs: ['unterwuchs'], ohneBewohner: ['bewohner', 'bewohner-personen'], ohneBoden: ['gelaende-gruppe'], ohneDorf: ['dorf'], ohneWald: ['wald-nah', 'wald-fern'] };
       const setze = (v, an) => {
         for (const n of AUS[v] || []) { const o = sz.getObjectByName(n); if (o) o.visible = !an; }
@@ -33,6 +33,15 @@ try {
         // (Mega-Auftrag N1: Laubschicht im Boden und liegende Blätter aus)
         if ((v === 'ohneLaub' || v === 'ohneLaubBoden') && U && U.uLaubZahl) {
           if (an) { laubAlt = [U.uLaubZahl.value, U.uLaubBoden.value]; U.uLaubZahl.value = 0; U.uLaubBoden.value = 0; } else if (laubAlt) { U.uLaubZahl.value = laubAlt[0]; U.uLaubBoden.value = laubAlt[1]; }
+        }
+        // (Mega-Auftrag N2: Boden voll nass mit Matsch, Starkregen und Pfützen)
+        if ((v === 'nassOhneRegen' || v === 'nassOhnePfuetzen' || v === 'nassOhneMatsch') && U && U.uBodenNass) {
+          if (an) { nassAlt = ['uBodenNass', 'uBodenMatsch', 'uBodenStark', 'uBodenRegen', 'uBodenPfuetzeAn'].map((k) => U[k].value); U.uBodenNass.value = 1; U.uBodenMatsch.value = v === 'nassOhneMatsch' ? 0 : 0.9; U.uBodenStark.value = v === 'nassOhneRegen' ? 0 : 1; U.uBodenRegen.value = 0; U.uBodenPfuetzeAn.value = v === 'nassOhnePfuetzen' || v === 'nassOhneMatsch' ? 0 : 1; }
+          else if (nassAlt) ['uBodenNass', 'uBodenMatsch', 'uBodenStark', 'uBodenRegen', 'uBodenPfuetzeAn'].forEach((k, i) => { U[k].value = nassAlt[i]; });
+        }
+        if (v === 'nass' && U && U.uBodenNass) {
+          if (an) { nassAlt = ['uBodenNass', 'uBodenMatsch', 'uBodenStark', 'uBodenRegen', 'uBodenPfuetzeAn'].map((k) => U[k].value); U.uBodenNass.value = 1; U.uBodenMatsch.value = 0.9; U.uBodenStark.value = 1; U.uBodenRegen.value = 1; U.uBodenPfuetzeAn.value = 1; }
+          else if (nassAlt) ['uBodenNass', 'uBodenMatsch', 'uBodenStark', 'uBodenRegen', 'uBodenPfuetzeAn'].forEach((k, i) => { U[k].value = nassAlt[i]; });
         }
         if (v === 'ohneLaubBaeume' && U && U.uLaubZahl) { if (an) { laubAlt = [U.uLaubZahl.value, U.uLaubBoden.value]; U.uLaubZahl.value = 0; } else if (laubAlt) U.uLaubZahl.value = laubAlt[0]; }
         if (v === 'ohneLaub' || v === 'ohneLaubBlaetter') { const n = sz.getObjectByName('laubschicht'); if (n) n.visible = !an && n.count > 0; }

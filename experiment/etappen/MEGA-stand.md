@@ -324,9 +324,47 @@ fortgeschrieben, damit der Lauf nach einem Sitzungsende ohne Verlust weitergehen
   20/20, `x-kodex` 43/43, `x-himmel` 23/23 (fallendes Laub 13 Blätter in 6 s), `x-dickicht` 15/15, `x-klang` 44/44,
   `x-fehler` 34/34, `x-dorf-optik` 31/31, `x-gelaende` 18/18, `x-tiere` 28/28.
 
+- N2 Regen, Pfützen, Matsch und Ton (Mega-Auftrag N2.1 bis N2.6). Befund nachgestellt: Stufe 2 führt Bodennässe und Matsch
+  als je einen Wert für die ganze Welt (CONFIG.wetter: Zunahme mit dem Regen, Trocknen nach Zeit, Sonne und Wind). Der
+  Bodenshader dunkelte damit alles gleich ab, Matsch und Pfützen gab es nur auf Hof und Wegsaum nach festen Schwellen, der
+  Weg wurde grau statt braun: Mittelfarbe eines Wegstücks an derselben Kamerastelle (bedeckt) bei Nässe 0 / 0,5 / 1
+  vorher 86,7/68,5/26,1 → 60,9/47,1/23,6 → 38,4/29,1/22,8 (Rot zu Blau 3,32 → 1,68). Die Bewegung kannte nur „Matsch ja oder
+  nein“ für alle weichen Böden ab Matsch 0,45, die Spurtiefe nur die Nässe des Wetters.
+  Aufgebaut auf Stufe 2 (nichts doppelt): Örtliche Verteilung in `src/umwelt/naesse.js` (dieselben Formeln im Spiel und in
+  den Shadern, Stellschrauben `CONFIG.naesse`): Nässe und Matsch an einer Stelle = Wert des Wetters × Faktor des
+  Untergrunds (Weg 1,35, Hof 1,3, Wiese 0,95, Waldboden 0,8, Sand 0,6) × (1 + 0,5 · Mulde); die Mulde (−1 Kuppe … 1 Mulde)
+  und ein Pfützenfeld (Mulde, ebener fester Boden, Flecken) stehen je Eckpunkt im Gelände und im Wegenetz. Pfützen stehen,
+  wo das Pfützenfeld über einer Schwelle liegt, die mit der Nässe sinkt (wachsen mit der Regendauer, schrumpfen beim
+  Trocknen), bei Starkregen auf Wegen tiefer (Abschnitte stehen flach unter Wasser); vor Türen und an Traufen steigt das
+  Pfützenfeld (Dorf, N2.3). Shader: Matsch bis 92 % auf Weg, Wegsaum und Hof, auf der Wiese nur an kahlen Stellen, mit
+  eigener Farbwelt (warmes Braun auf der Matschtextur, Glanz als Licht der Sonne, Rillen, Wasserlinsen); nasse Erde dunkler
+  (nassDunkel 0,15/0,42 statt 0,12/0,34) und brauner (nassBraun); Regenringe in Pfützen (klein, nur aus der Nähe); die
+  Spiegelung der Pfützen bleibt; Pfützen und Feinheiten nur im Umkreis der Kamera (niedrig 30 m, mittel 50 m, hoch 80 m).
+  Bewegung: Matsch stuft die vorhandenen Werte ein (`CONFIG.untergrund.arten.matsch` anteilig zwischen Matsch 0,2 und 1),
+  tiefe Pfützen wirken wie Flachwasser ihrer Tiefe, flache nicht; der stärkere Widerstand gilt; Haftung nach der Nässe der
+  Oberfläche (auch auf Kuppen nass). Hof zählt jetzt zu den Böden, die matschig werden. Spuren tiefer nach örtlicher Nässe.
+  Ton (Erweiterung `nassboden`, prozedural): Schmatzen im Matsch (Dichte und Tonlage nach Matsch, Lautstärke nach Tempo),
+  Platschen mit Spritzern (0/3/6/10 je Tritt) und Ring in Pfützen, helles Klatschen auf nassem Fels und Pflaster bei Regen,
+  das Pferd dumpfer; der trockene Grundklang tritt auf nassem Boden zurück. „einfach“: Abdunklung wie bisher, dazu höchstens
+  sechs große Pfützenflächen an den nassesten Stellen um die Figur.
+  Ergebnis `tests/x-umwelt.mjs` (N2): 13 von 13. Nässe bei Dauerregen nach 0,2/0,4/0,6 h: Bodennässe 0,34/0,67/1,00, Weg
+  0,41/0,82/1,00, Wiese 0,33/0,65/0,97, Mulde 0,48/0,96/1,00, Kuppe 0,19/0,38/0,56; nach 0,6 h Sonne 0,73, nach 4,8 h 0.
+  Wegfarbe nachher bei Nässe 0 / 0,5 / 1: 86,7/68,5/26,1 → 62,4/43,4/10,9 → 50,9/32,8/6,4 (Helligkeit −49 %, Rot zu Blau
+  3,32 → 7,99), Matschanteil 0 → 0,85 → 0,93. Pfützenfläche über dem Dorf bei Nässe 0,3/0,5/0,7/0,9/Gewitter 1, danach
+  0,75 und 0,5: 0/0/0,2/0,8/11,0 %, 9,7 %, 0 %. Tempo auf dem Weg trocken / halb nass / Matsch 4,74 / 3,62 / 3,36 m/s;
+  Spurtiefe beim Gehen trocken 0, halb nass 77 mm, Matsch 81 mm (Kettenhemd). Ton: 6 Schritte im Matsch alle mit
+  Schmatzen oder Platschen, Klatschen nur im Regen (4/0), Pferd dumpf. Im Haus bei Starkregen keine Nässe, kein Klang,
+  keine Spuren. Vor der Tür erste Pfütze bei Bodennässe 0,78, 6 m weiter keine bis 1,0. Kodex „Wege im Regen“ (ungeprüft).
+  Bildreihe `experiment/notizen/mega-bilder/n2-regen.jpg` (trocken, leichter Regen, starker Regen, danach; schräg und nah).
+  Kosten beim Zeichnen (`werkzeuge/zeichenzeit.mjs`): trocken gegenüber dem Stand nach N1 0 bis 4 %; bei Starkregen mit
+  vollem Matsch gegenüber trocken in derselben Sitzung Dorfmitte „niedrig“ +10 bis +15 %, „mittel“ +29 % (Wald +3 bis
+  +10 %), davon Pfützen nach der Begrenzung auf den Umkreis kaum noch; das meiste kostet die Nässe selbst.
+  Nach den Änderungen bestanden: `stufe2` 44/44 (nach der Haftung nach der Oberfläche ohne Teständerung), `stufe1b` 84/84,
+  `x-gelaende` 18/18, `x-himmel` 23/23, `x-klang` 44/44, `x-wasser` 22/22, `x-uebergaenge` 16/16, `x-tiere` 28/28.
+
 ## Offen (Reihenfolge nach 0.4)
 
-N2 Regen, Pfützen, Matsch, Ton · N3 Dorfkirche und Pfarrer · N4 Getreide mit Schneise ·
+N3 Dorfkirche und Pfarrer · N4 Getreide mit Schneise ·
 N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
 
 ## Entscheidungen
@@ -414,6 +452,13 @@ N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stad
   Bodens. Die nächsten Bäume bekommen ihre Blätter zuerst ganz, statt alle gleichmäßig weniger.
 - N1 Der Zufallswert je Baum kommt jetzt aus dem Standort (ganzzahlig gerechnet) statt aus dem Shader: Welcher Baum
   zuerst kahl wird, ändert sich dadurch einmalig.
+
+- N2 Die durchweichte Wiese ist für Schritt, Klang und Spuren schwerer Boden (Matschfaktor 0,75), sichtbar schlammig wird
+  sie nur an kahlen Stellen; ganz zu Matsch wird sie nicht (Wiese bleibt Wiese).
+- N2 Haftung nach der Nässe der Oberfläche ohne Mulde (bei Regen sind auch Kuppen nass); Mulde und Kuppe wirken auf
+  Pfützen, Matsch und Abdunklung.
+- N2 Wegfarbe nach N2.6 bei bedecktem Himmel und mit der Sonne im Rücken gemessen: Sonst liegt der Spiegelpunkt der Sonne
+  auf dem nassen Weg in der Messfläche.
 
 ## Offene Fragen
 

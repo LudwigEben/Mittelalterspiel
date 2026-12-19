@@ -6,11 +6,12 @@ import { CONFIG } from '../config.js';
 import { klemme, winkelDiff } from '../kern/rauschen.js';
 import { hangTempo, hangKosten } from './hang.js';
 import { hyp } from '../kern/mathe.js';
+import { stufeNass } from '../umwelt/naesse.js';
 
 // umwelt (optional): Wirkung von Wetter und Jahreszeit: griff(untergrund) sowie zustand.erholung, .tempo
 export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
   const UW = umwelt ? umwelt.zustand : { erholung: 1, tempo: 1 };
-  const griffAuf = (art) => (umwelt ? umwelt.griff(art) : 1);
+  const griffAuf = (art) => (umwelt ? umwelt.griff(art, nb && nb.art ? nb.film : undefined) : 1);
   const B = CONFIG.bewegung, A = CONFIG.ausdauer, F = CONFIG.figur;
   const Wa = CONFIG.wasser, U = CONFIG.untergrund, LAST = CONFIG.last;
   const maxSteigung = Math.tan((B.maxNeigungGrad * Math.PI) / 180);
@@ -92,9 +93,12 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
   }
 
   // Untergrundart am Standort (wird nur nach einer kurzen Strecke neu bestimmt)
+  // (Mega-Auftrag N2) Nässe, Matsch und Pfütze an derselben Stelle (src/umwelt/naesse.js)
+  const nb = { art: null, nass: 0, film: 0, matsch: 0, pfuetze: 0, tiefe: 0 };
   function untergrundHier() {
     if (hyp(z.pos.x - artX, z.pos.z - artZ) > U.pruefAbstand) {
       art = gelaende.untergrund(z.pos.x, z.pos.z);
+      if (umwelt && umwelt.boden) umwelt.boden(z.pos.x, z.pos.z, nb);
       artX = z.pos.x; artZ = z.pos.z;
     }
     return art;
@@ -185,6 +189,10 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
         z.untergrund = z.wattiefe > 0.03 ? 'flachwasser' : untergrundHier();
         werte = U.arten[z.untergrund] || U.fest;
         anteil = z.untergrund === 'flachwasser' ? Math.min(1, z.wattiefe / Wa.schwimmTiefe) : 1;
+        // (Mega-Auftrag N2: Matsch und tiefe Pfützen stufen die Werte nach der Nässe an dieser Stelle ein)
+        const st = stufeNass(z.untergrund, nb);
+        if (st) { werte = st.werte; anteil = st.anteil; }
+        z.nassBoden = nb;
       } else z.untergrund = 'hindernis';
 
       // Gangart: Laufen ist der Standard, dazu Schleichen und Sprint.

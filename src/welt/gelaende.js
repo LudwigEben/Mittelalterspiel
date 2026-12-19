@@ -171,7 +171,7 @@ export function erzeugeGelaende(W) {
   }
 
   // Höhe, auf der Figur und Pferd stehen: das Gelände, über zugefrorenen Gewässern das tragende Eis
-  let eisTraegt = false, eisAnteil = 0, ueberzug = null;
+  let eisTraegt = false, eisAnteil = 0, ueberzug = null, nassFBereit = false;
   function hoehe(x, z) {
     const h = grundhoehe(x, z);
     if (!eisTraegt) return h;
@@ -188,6 +188,35 @@ export function erzeugeGelaende(W) {
     const ha = hoehen[i], hd = hoehen[i + 1], hb = hoehen[i + n1], hc = hoehen[i + n1 + 1];
     if (fx + fz <= 1) return ha + (hd - ha) * fx + (hb - ha) * fz;
     return hc + (hb - hc) * (1 - fx) + (hd - hc) * (1 - fz);
+  }
+
+  // (Mega-Auftrag N2) Mulde und Pfützenfeld an einer Stelle, genau wie das Netz sie zwischen den Eckpunkten ergänzt
+  function nassFeld(x, z, aus = { mulde: 0, feld: 0 }) {
+    const gx = (x + halb) / zelle, gz = (z + halb) / zelle;
+    if (!nassFBereit || gx < 0 || gz < 0 || gx >= n || gz >= n) { aus.mulde = 0; aus.feld = 0; return aus; }
+    const ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz, i = iz * n1 + ix;
+    for (let k = 0; k < 2; k++) {
+      const va = nassF[i * 2 + k], vd = nassF[(i + 1) * 2 + k], vb = nassF[(i + n1) * 2 + k], vc = nassF[(i + n1 + 1) * 2 + k];
+      const v = fx + fz <= 1 ? va + (vd - va) * fx + (vb - va) * fz : vc + (vb - vc) * (1 - fx) + (vd - vc) * (1 - fz);
+      if (k === 0) aus.mulde = v; else aus.feld = v;
+    }
+    return aus;
+  }
+
+  // (Mega-Auftrag N2.3) Stellen, an denen sich Wasser leichter sammelt (Traufen, vor Türen): erhöht das Pfützenfeld der
+  // Eckpunkte im Umkreis r um bis zu staerke (zur Mitte hin mehr); Netz und Wegenetz übernehmen es
+  function verstaerkePfuetzen(stellen) {
+    for (const st of stellen) {
+      const i0 = Math.max(0, Math.floor((st.x - st.r + halb) / zelle)), i1 = Math.min(n, Math.ceil((st.x + st.r + halb) / zelle));
+      const k0 = Math.max(0, Math.floor((st.z - st.r + halb) / zelle)), k1 = Math.min(n, Math.ceil((st.z + st.r + halb) / zelle));
+      for (let iz = k0; iz <= k1; iz++) for (let ix = i0; ix <= i1; ix++) {
+        const d = hyp(-halb + ix * zelle - st.x, -halb + iz * zelle - st.z) / st.r;
+        if (d >= 1) continue;
+        const i = (iz * n1 + ix) * 2 + 1;
+        nassF[i] = Math.min(1, nassF[i] + st.staerke * (1 - d) * (1 - d));
+      }
+    }
+    if (netz && netz.geometry.attributes.nassFeld) netz.geometry.attributes.nassFeld.needsUpdate = true;
   }
 
   function gefaelle(x, z, aus) {
@@ -318,6 +347,9 @@ export function erzeugeGelaende(W) {
   // Anteile der Untergrundarten je Eckpunkt für den Boden mit Texturen (Experiment, src/welt/boden.js):
   // boden = (Wald, Hof, Wegsaum, Sand), boden2 = (Höhe unter dem Wasserpegel in m, Matschfläche)
   const bod = new Float32Array(n1 * n1 * 4), bod2 = new Float32Array(n1 * n1 * 2), bod3 = new Float32Array(n1 * n1 * 2);
+  // (Mega-Auftrag N2) nassFeld = (Mulde −1 … 1, Pfützenfeld 0 … 1) je Eckpunkt, siehe CONFIG.naesse
+  const NC = CONFIG.naesse;
+  const nassF = new Float32Array(n1 * n1 * 2);
   const neig = { x: 0, z: 0 };
   const c = new THREE.Color();
   for (let iz = 0; iz < n1; iz++) {
@@ -349,6 +381,15 @@ export function erzeugeGelaende(W) {
       }
       const p = wasserpegel(x, z);
       bod[i * 4] = aWald; bod[i * 4 + 1] = aHof; bod[i * 4 + 2] = aWeg; bod[i * 4 + 3] = aSand;
+      // (Mega-Auftrag N2) Mulde gegen das Mittel der Umgebung; Pfützenfeld aus Mulde, ebenem festem Boden und Flecken
+      {
+        const a = Math.max(0, ix - 2), b = Math.min(n, ix + 2), c2 = Math.max(0, iz - 2), d = Math.min(n, iz + 2);
+        const umg = (hoehen[iz * n1 + a] + hoehen[iz * n1 + b] + hoehen[c2 * n1 + ix] + hoehen[d * n1 + ix]) / 4;
+        const mulde = klemme((umg - h) / NC.muldeTiefe, -1, 1), flach = 1 - glattstufe(0.04, 0.15, hyp(g.x, g.z));
+        const fleck = R.fbm(x / NC.feld.fleckMeter + 11.3, z / NC.feld.fleckMeter - 5.7, 2) * 0.5 + 0.5, fest = Math.max(aHof, aWeg);
+        nassF[i * 2] = mulde;
+        nassF[i * 2 + 1] = klemme(NC.feld.mulde * Math.max(0, mulde) + flach * (NC.feld.fleck * fleck + NC.feld.fest * fest) + NC.feld.wald * aWald + NC.feld.sand * aSand, 0, 1);
+      }
       bod2[i * 2] = p === -Infinity ? -3 : klemme(p - h, -3, 3); bod2[i * 2 + 1] = aMatsch;
       // (boden3: Gefälle der Tiefe, nur nahe am Wasser; s. tiefeNeigung)
       if (p !== -Infinity && Math.abs(p - h) < 2.9) { tiefeNeigung(x, z, neig); bod3[i * 2] = neig.x; bod3[i * 2 + 1] = neig.z; }
@@ -361,6 +402,7 @@ export function erzeugeGelaende(W) {
       col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     }
   }
+  nassFBereit = true;
   const idx = new Uint32Array(n * n * 6);
   let k = 0;
   for (let iz = 0; iz < n; iz++) {
@@ -376,6 +418,7 @@ export function erzeugeGelaende(W) {
   geo.setAttribute('boden', new THREE.BufferAttribute(bod, 4));
   geo.setAttribute('boden2', new THREE.BufferAttribute(bod2, 2));
   geo.setAttribute('boden3', new THREE.BufferAttribute(bod3, 2));
+  geo.setAttribute('nassFeld', new THREE.BufferAttribute(nassF, 2));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
@@ -403,7 +446,7 @@ export function erzeugeGelaende(W) {
   const pl = { x: 0, z: 0, rx: 0, rz: 0, f: 1 };
   // (alle Wege in einem Netz: ein Zeichenaufruf; weg = Abstand von der Mitte in m, Strecke in m, halbe Breite)
   // (Etappe M4: Unter Wasser endet der Weg; aNass = Wassertiefe am Eckpunkt in m, über dem Pegel negativ)
-  const p3 = [], c4 = [], ind = [], wq = [], wn = [];
+  const p3 = [], c4 = [], ind = [], wq = [], wn = [], wf = [], nf = { mulde: 0, feld: 0 };
   for (const w of wege) {
     // (Mega-Auftrag 8.3: Dorfwege dichter abgetastet, damit die Kurven rund bleiben; Breite je Stelle)
     const schritte = Math.ceil(w.linie.laenge / (w.glatt ? 0.75 : 1.5)), basis = p3.length / 3;
@@ -420,6 +463,7 @@ export function erzeugeGelaende(W) {
         c4.push(FARBEN.weg.r * ton, FARBEN.weg.g * ton, FARBEN.weg.b * ton, alpha[q] * (1 - glattstufe(-0.05, 0.08, nass)));
         wq.push(quer[q], strecke, hb);
         wn.push(nass);
+        nassFeld(x, z, nf); wf.push(nf.mulde, nf.feld);    // (Mega-Auftrag N2: Mulde und Pfützenfeld wie das Gelände)
       }
       if (i > 0) {
         for (let q = 0; q < 4; q++) {
@@ -434,6 +478,7 @@ export function erzeugeGelaende(W) {
   wg.setAttribute('color', new THREE.Float32BufferAttribute(c4, 4));
   wg.setAttribute('weg', new THREE.Float32BufferAttribute(wq, 3));
   wg.setAttribute('wegNass', new THREE.Float32BufferAttribute(wn, 1));
+  wg.setAttribute('nassFeld', new THREE.Float32BufferAttribute(wf, 2));
   wg.setIndex(ind);
   wg.computeVertexNormals();
   const wegNetz = new THREE.Mesh(wg, wegMat);
@@ -495,5 +540,6 @@ export function erzeugeGelaende(W) {
     setzeUeberzug(fn) { ueberzug = fn; },
     get eisTraegt() { return eisTraegt; }, get eis() { return eisAnteil; },
     hoehe, gefaelle, wasserpegel, wassertiefe, wegAbstand, wegBaumfrei, inEbene, waldwert, untergrund, flaechenart: flaeche,
+    grunduntergrund, nassFeld, verstaerkePfuetzen,
   };
 }

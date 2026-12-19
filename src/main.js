@@ -122,10 +122,14 @@ async function baue() {
   // Dorf (erfundener Weiler): Gebäude, Feuerstellen, Gegenstände, Bewohner und ihre Geräusche
   const dorfton = erzeugeDorfton(ton);
   const naeheZu = (p, weite) => Math.max(0, 1 - hyp(p.x - f.pos.x, p.z - f.pos.z) / weite);
+  // (Mega-Auftrag N2) Nässe an einer Stelle für Spuren und Klang (die Wirkung entsteht weiter unten)
+  const nassStelle = { art: null, nass: 0, matsch: 0, pfuetze: 0, tiefe: 0 };
+  const glattNass = (nb) => { const v = Math.max(0, Math.min(1, (Math.max(nb.nass * 0.75, nb.matsch) - CONFIG.naesse.klang.schmatzenAb) / (1 - CONFIG.naesse.klang.schmatzenAb))); return v * v * (3 - 2 * v); };
+  let wirkungRef = null;
   const dorf = erzeugeDorf(DORF, gelaende, physik, (art, d) => { dorfton.spiele(art, naeheZu(d, 16), d.auf, d); ereignisse.melde(art, d); });
   const bewohner = erzeugeBewohner(DORF, dorf, gelaende, physik, (art, d) => {
     // (Etappe M3: Schritte der Bewohner hinterlassen im Schnee, Matsch und Sand Spuren, wie die der Figur)
-    if (art === 'tritt') { if (naeheZu(d, CONFIG.spuren.leuteWeite) > 0 && !dorf.innen(d.x, d.z)) spuren.melde({ art: 'leute', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.seite, untergrund: gelaende.untergrund(d.x, d.z), groesse: d.groesse, zeit: tageslauf.zustand.stunden }); return; }
+    if (art === 'tritt') { if (naeheZu(d, CONFIG.spuren.leuteWeite) > 0 && !dorf.innen(d.x, d.z)) spuren.melde({ art: 'leute', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.seite, untergrund: gelaende.untergrund(d.x, d.z), groesse: d.groesse, zeit: tageslauf.zustand.stunden, nass: wirkungRef ? wirkungRef.boden(d.x, d.z, nassStelle).nass : undefined }); return; }
     dorfton.spiele(art, naeheZu(d, 30), true, d);
   });
   szene.add(dorf.gruppe, bewohner.gruppe);
@@ -142,6 +146,7 @@ async function baue() {
   const wz = wetter.zustand;
   const wirkung = erzeugeUmweltwirkung(wetter, tageslauf);
   gelaende.setzeUeberzug((art, x, z) => wirkung.untergrund(art, x, z));
+  wirkung.setzeGelaende(gelaende); wirkungRef = wirkung;
   const niederschlag = erzeugeNiederschlag(szene);
 
   // Figur: Bewegung und Kamera; Modell, Beinanimation, Fackel und Reiten hängen von Aussehen und
@@ -198,9 +203,13 @@ async function baue() {
     // (im Haus: Holzboden, keine Abdrücke)
     const imHaus = !!dorf.innen(d.x, d.z);
     const art = tiefe > 0.03 ? 'flachwasser' : imHaus || d.y > gelaende.hoehe(d.x, d.z) + 0.06 ? 'hindernis' : gelaende.untergrund(d.x, d.z);
-    umweltton.schritt(art, f.schleicht ? 0.12 : d.staerke);
+    // (Mega-Auftrag N2: Auf nassem Boden tritt der trockene Grundklang zurück; Schmatzen und Platschen legt die Erweiterung
+    // „nassboden“ darüber)
+    const nbT = wirkung.boden(d.x, d.z, nassStelle), nassT = imHaus ? 0 : glattNass(nbT);
+    umweltton.schritt(art, (f.schleicht ? 0.12 : d.staerke) * (1 - CONFIG.naesse.klang.grundLeiser * nassT));
     ereignisse.melde('tritt', { x: d.x, y: d.y, z: d.z, seite: d.seite, staerke: d.staerke, untergrund: art, imHaus });
-    if (tiefe <= 0.03 && !imHaus) spuren.melde({ art: 'fuss', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.seite, untergrund: art, gewicht: bewegung.last().kg, zeit: tageslauf.zustand.stunden });
+    // (Mega-Auftrag N2: die Nässe an der Stelle bestimmt die Tiefe des Abdrucks)
+    if (tiefe <= 0.03 && !imHaus) spuren.melde({ art: 'fuss', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.seite, untergrund: art, gewicht: bewegung.last().kg, zeit: tageslauf.zustand.stunden, nass: nbT.nass });
     if (tiefe <= WE.ringAb) return;
     const pegel = gelaende.wasserpegel(d.x, d.z);
     ringe.ring(d.x, pegel, d.z, 0.4 + 0.6 * d.staerke, 0.6 + 0.5 * d.staerke);
@@ -259,9 +268,11 @@ async function baue() {
       const tiefe = gelaende.wassertiefe(d.x, d.z);
       const art = tiefe > 0.03 ? 'flachwasser' : gelaende.untergrund(d.x, d.z);
       const nah = naehe();
-      pferdeton.huf(art, d.staerke, nah);
+      // (Mega-Auftrag N2: auf nassem Boden dumpfer; Schmatzen und Platschen legt die Erweiterung „nassboden“ darüber)
+      const nbH = wirkung.boden(d.x, d.z, nassStelle);
+      pferdeton.huf(art, d.staerke * (1 - CONFIG.naesse.klang.grundLeiser * glattNass(nbH)), nah);
       ereignisse.melde('huf', { x: d.x, y: d.y, z: d.z, staerke: d.staerke, untergrund: art, bein: d.bein });
-      if (tiefe <= 0.03) spuren.melde({ art: 'huf', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.bein % 2 === 0 ? 1 : -1, untergrund: art, zeit: tageslauf.zustand.stunden });
+      if (tiefe <= 0.03) spuren.melde({ art: 'huf', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.bein % 2 === 0 ? 1 : -1, untergrund: art, zeit: tageslauf.zustand.stunden, nass: nbH.nass });
       if (tiefe > P.wasser.spritzerAb && tiefe < P.wasser.schwimmTiefe) {
         const pegel = gelaende.wasserpegel(d.x, d.z);
         spritzer.spritze(d.x, pegel, d.z, Math.round(P.wasser.spritzerJeHuf * (0.5 + d.staerke)), d.staerke);

@@ -573,7 +573,7 @@ export const CONFIG = {
     griffMin: 0.1,
     schneeAb: 0.2,          // ab dieser Schneedecke gilt der Boden als Schnee (schwieriger Untergrund)
     matschAb: 0.45,         // ab diesem Wert gilt weicher Boden als Matsch
-    matschBoden: ['gras', 'waldboden', 'weg', 'ufer'],   // Untergründe, die matschig werden
+    matschBoden: ['gras', 'waldboden', 'weg', 'ufer', 'hof'],   // Untergründe, die matschig werden (Mega-Auftrag N2: auch der Hof)
     // Auskühlen der Figur: Kälte, Nässe und Wind kühlen aus, Kleidung schützt
     kaelteAb: 9,            // °C gefühlte Temperatur, unter der die Figur auskühlt
     kaelteProGradSek: 0.0006, // Auskühlen je Sekunde und Grad darunter
