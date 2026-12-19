@@ -135,9 +135,38 @@ fortgeschrieben, damit der Lauf nach einem Sitzungsende ohne Verlust weitergehen
   Prüfung zählt diese nicht mehr als Bildtexturen (Messung angepasst: 1 Textur, dazu 8 Knochentexturen). x-figur-f:
   die zwei aus R2 bekannten Prüfungen.
 
+- R6 Pferd führen, lenken, rückwärts: 7.1 Die Figur geht links neben dem Kopf des Pferdes (Platz des Kopfs 0,7 m
+  rechts neben ihr, auf Höhe der Schulter; `CONFIG.fuehren`); das Pferd verfolgt diesen Platz (Tempo der Figur plus
+  Rückstand, Zielpunkt voraus auf der Bahn), im Schritt, bei laufender Figur (Sprint-Knopf, 4,2 m/s ohne Ausdauer) im
+  Trab, es hält mit ihr (Auslauf am Zügel halb so lang, die Figur hält am Zügel weicher an) und beschreibt in Kurven
+  einen Bogen; nach dem Nehmen der Zügel steht es 0,6 s und wendet nur den Kopf. Wo es nicht hinkann (Tür, Hindernis,
+  Hang, Wasser), bleibt es ruhig stehen. „Am Zügel nehmen“ stellt die Figur gleich auf diesen Platz. Der Zügel ist ein
+  eigenes Band fester Länge (0,75 m), das im Bogen hängt (Durchhang so berechnet, dass die gezeichnete Länge stimmt); die
+  rechte Hand liegt vor der Brust (genaue Armführung im Rahmen des Schultergürtels), gibt zum Kopf hin nach, wenn er
+  weiter weg ist, nie nach hinten. Gemessen: geradeaus Kopf 0,11 bis 0,20 m vor der Figur und 0,70 m seitlich, Winkel 0°;
+  weite Kurve ebenso; enge Kurve (Halbmesser etwa 2 m) Winkel 12 bis 13°; Trab 4,6 m/s neben 4,5 m/s; nach dem Halt aus
+  dem Trab Kopf 0,21 m vor der Figur (vorher 0,67 m); Zügel 0,750 bis 0,816 m (höchstens 9 % Schwankung); an der Haustür
+  bleibt es draußen stehen. 7.2 Kopf und Hals folgen zu 60 % der Lenkabsicht (vor dem Körper) und wenden doppelt so weit
+  (Anteile 1,1 und 1,2 statt 0,55 und 0,6), begrenzt auf 35 Grad: gemessen 15,3° → 34,6° Kopf gegen Rumpf, Kopf nach
+  0,033 s, Körper nach 0,133 s; der Reiter nimmt den Zügel der Lenkseite an (Hand 12,5 cm zurück). 7.3 Ursache des
+  Hakens (gemessen): Die Schwelle „Stick nach hinten“ (y < −0,3) hatte keine Hysterese; an der Schwelle wechselte das
+  Pferd bis zu 55-mal in 4 s zwischen Zurücktreten und Stehen (0,24 m Weg), schräg nach hinten zwischen Zurücktreten und
+  Antreten. Bei gleichmäßig gehaltenem Stick trat es dagegen ohne Stillstand zurück; dort hakte die Beinfolge, die wie im
+  Vorwärtsschritt lief (Hufe griffen nach vorn). Jetzt: Zurücktreten ab y < −0,3 innerhalb eines Kegels von etwa 55°,
+  weiter bis y > −0,15 oder mehr als 70° zur Seite; weich anfahren (1,5 m/s²) und anhalten (1,8 m/s², vorher 6,5);
+  eigene Fußfolge `CONFIG.pferd.gang.rueck` (diagonale Paare im Zweitakt ohne Schwebe, kurze Tritte, Hufe gehoben, Rumpf
+  ruhig, Hals etwas gehoben, Nase etwas herangenommen, kein Nicken). Quellenstatus der Fußfolge: gesichert (Reitlehre:
+  Rückwärtsrichten als diagonale Bewegung im Zweitakt ohne Schwebe; britishdressage.co.uk „Halt & rein back“,
+  en.wikipedia.org „Rein-back“). Gemessen: kein Stillstand (0 s) gleichmäßig, an der Schwelle und schräg; Paare zugleich
+  (0 s), um einen halben Takt versetzt (0,50); Gleiten 0 mm; Rumpf 0,8 cm; Hals 0 rad Nicken. Am Zügel nie rückwärts.
+  Ergebnis `tests/x-rueckmeldung.mjs` (R6): 14 von 14. Bild: `experiment/notizen/mega-bilder/r6-pferd.jpg`. Kodex: neuer
+  Eintrag „Am Zügel führen“ (ungeprüft), „Schritt, Trab, Galopp“ um das Rückwärtsrichten ergänzt.
+  Angepasste ältere Prüfung: `tests/x-fehler.mjs` „Die Zügel laufen in die rechte Hand“ misst beim Führen das Ende des
+  neuen Zügelbands (`reiten.fuehrEnden`), weil 7.1 einen Zügel fester Länge im Bogen verlangt.
+
 ## Offen (Reihenfolge nach 0.4)
 
-R6 Pferd führen, lenken, rückwärts · R7 Gelände, Wasser, Wege, Linie · R8 Bewohner aus dem
+R7 Gelände, Wasser, Wege, Linie · R8 Bewohner aus dem
 Figurbau · N1 Herbstlaub · N2 Regen, Pfützen, Matsch, Ton · N3 Dorfkirche und Pfarrer · N4 Getreide mit Schneise ·
 N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
 
@@ -198,6 +227,10 @@ N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stad
 - R5 Abbrechen: Der Knopf zeigt während des Ablaufs „Abbrechen“; ein Stickdruck (nachdem der Stick losgelassen war)
   wirkt gleich. Ein Abbruch beendet den laufenden Teil (Eimer, Gefäß, Wendung) und führt über „einholen“ bzw.
   „zurueck“ und „aufnehmen“ in die Ausgangslage; ein harter Abbruch (Laden, Versetzen) stellt alles sofort zurück.
+
+- R6 Führen von links: Der Platz des Pferdekopfs liegt rechts neben der Figur (7.1 „geht links neben dem Kopf“). Mit dem
+  Sprint-Knopf läuft die Figur am Zügel 4,2 m/s, ohne Ausdauer zu verbrauchen; das Pferd trabt daneben. Enge Kurven zur
+  Pferdeseite hin (Halbmesser unter etwa 2 m) gelingen nur angenähert; dort bleibt das Pferd notfalls stehen.
 
 ## Offene Fragen
 

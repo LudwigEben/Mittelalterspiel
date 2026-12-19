@@ -2,6 +2,7 @@
 // aus der Bewegung mit Sturzrolle, Sitz der Figur im Sattel, Abstand der Figur zum Pferd zu Fuß.
 // Kampf vom Pferd, Pflege und Ausrüstung folgen in Stufe 8.
 import * as THREE from 'three';
+import { erzeugeZuegelBogen } from './zuegelbogen.js';
 import { CONFIG } from '../config.js';
 import { klemme, mische, glattstufe, winkelDiff } from '../kern/rauschen.js';
 import { hyp } from '../kern/mathe.js';
@@ -36,7 +37,7 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
   const SEITE_HOCH = 0.54 * k;                                  // so weit neben der Pferdemitte steht das Becken im Steigbügel
   const stand = [new THREE.Vector3(), new THREE.Vector3()], haenge = new THREE.Vector3(), p0 = new THREE.Vector3();
   const sitz = {
-    x: 0, y: 0, z: 0, gier: 0, neigung: 0, spreiz: 1, arm: 0, wippen: 0,
+    x: 0, y: 0, z: 0, gier: 0, neigung: 0, spreiz: 1, arm: 0, wippen: 0, zug: 0,
     fuss: [{ x: 0, y: 0, z: 0, neigung: 0 }, { x: 0, y: 0, z: 0, neigung: 0 }],
     hand: [zwiesel[0], zwiesel[1]], handGewicht: [0, 0],
   };
@@ -173,6 +174,8 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     sitz.spreiz = 1.9; sitz.arm = 1;
     sitz.handGewicht[0] = 0; sitz.handGewicht[1] = 0;
     sitz.wippen = klemme(pferd.animation.wippen * 2.2, -0.2, 0.2);
+    // (Mega-Auftrag 7.2: Der Reiter nimmt den Zügel der Seite an, in die das Pferd den Kopf wendet; links positiv)
+    sitz.zug = klemme(pferd.animation.lenk / P.kopf.lenken, -1, 1);
     // (Mega-Auftrag 5.1: Der Kopf des Reiters nickt höchstens halb so weit wie der Kopf des Pferdes in dieser Gangart)
     const KO = P.kopf, schritt = klemme(pz.tempo / 1.2, 0, 1) * Math.max(0, 1 - trab - galopp);
     sitz.kopfMax = CONFIG.figurdetail.bewegung.kopf.reiten.anteilPferd * (KO.nickenSchritt * schritt + KO.nickenTrab * trab + KO.nickenGalopp * galopp);
@@ -213,7 +216,7 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     }
     sitz.x = bx; sitz.y = by; sitz.z = bz; sitz.gier = gier;
     sitz.neigung = mische(mische(mische(mische(0, 0.16, w1), 0.28, w2), 0.52, w3), 0.14, w4) * (1 - 0.7 * w5);
-    sitz.spreiz = mische(1, 1.9, weich(klemme(u4 * 1.7, 0, 1))); sitz.arm = w5; sitz.wippen = 0;
+    sitz.spreiz = mische(1, 1.9, weich(klemme(u4 * 1.7, 0, 1))); sitz.arm = w5; sitz.wippen = 0; sitz.zug = 0;
     // Hände: beide an den Sattel (die Hand zum Pferdekopf hin an den vorderen, die andere an den hinteren
     // Zwiesel); die hintere Hand löst sich, bevor das Bein hinüberschwingt
     const vorn = s > 0 ? 0 : 1;
@@ -415,8 +418,10 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
   // Zügel: vom Gebiss des Pferdes zu den Händen des Reiters; ohne Reiter liegen sie am Sattel.
   // Sie folgen dem Kopf des Pferdes.
   const zA = new THREE.Vector3(), zB = new THREE.Vector3(), zH = new THREE.Vector3(), UNTEN = new THREE.Vector3(0, -1, 0);
-  // Etappe M3: Wer das Pferd am Zügel führt, hält die Zügel in der Hand: fn(i, aus) → Weltpunkt oder null
-  let zuegelHand = null;
+  // Etappe M3: Wer das Pferd am Zügel führt, hält die Zügel in der Hand: fn(i, aus) → Weltpunkt oder null.
+  // Mega-Auftrag 7.1: Dann hat der Zügel eine feste Länge und hängt im Bogen (src/pferd/zuegelbogen.js).
+  let zuegelHand = null, bogen = null;
+  const fuehrLaenge = [0, 0], fuehrEnden = [new THREE.Vector3(), new THREE.Vector3()];
   function zeichneZuegel() {
     const mo = pferd.modell;
     mo.kopf.updateWorldMatrix(true, false);
@@ -424,15 +429,25 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     for (let i = 0; i < 2; i++) {
       zA.copy(MP.gebiss[i]).applyMatrix4(mo.kopf.matrixWorld);
       pferd.animation.punkt(MP.zuegelRuhe[i], zB);
+      let gefuehrt = false;
       if (inHand > 0) {
         const e = figur.arme[i].ellbogen;
         e.updateWorldMatrix(true, false);
         zB.lerp(zH.set(0, -0.165 * GR, 0).applyMatrix4(e.matrixWorld), inHand);
       } else if (zuegelHand) {
         const h = zuegelHand(i, zH);
-        if (h) zB.copy(h);
+        if (h) { zB.copy(h); gefuehrt = true; }
       }
-      const m = mo.zuegel[i], lang = zA.distanceTo(zB);
+      const m = mo.zuegel[i];
+      if (gefuehrt) {
+        if (!bogen) bogen = [0, 1].map((j) => erzeugeZuegelBogen(mo.zuegel[j].material, mo.zuegel[j].parent));
+        fuehrLaenge[i] = bogen[i].setze(zA, zB, CONFIG.fuehren.zuegelLaenge); fuehrEnden[i].copy(zB);
+        bogen[i].netz.visible = true; m.visible = false;
+        continue;
+      }
+      if (bogen) bogen[i].netz.visible = false;
+      m.visible = true; fuehrLaenge[i] = 0;
+      const lang = zA.distanceTo(zB);
       m.position.copy(zA); m.scale.y = lang;
       m.quaternion.setFromUnitVectors(UNTEN, zB.sub(zA).multiplyScalar(1 / Math.max(lang, 1e-4)));
     }
@@ -526,5 +541,5 @@ export function erzeugeReiten({ figur, beine, figurbewegung, pferd, gelaende, ph
     } else { z.zustand = 'frei'; z.anteil = 0; }
   }
 
-  return { zustand: z, pruefeAufsitzen, sitzeAuf, steigeAb, aktualisiere, stossAb, setze, sitz, setzeZuegelHand(fn) { zuegelHand = fn; } };
+  return { zustand: z, pruefeAufsitzen, sitzeAuf, steigeAb, aktualisiere, stossAb, setze, sitz, setzeZuegelHand(fn) { zuegelHand = fn; }, fuehrLaenge, fuehrEnden, zeichneZuegel };
 }

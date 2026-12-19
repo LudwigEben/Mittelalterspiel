@@ -35,7 +35,7 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik, maul = null,
     // Trinken (Etappe M5): Höhe, auf die die Animation die Maulspitze führt (null: frei), Phase und Zahl der Züge
     tauchZiel: null, trinkPhase: null, trinkRunden: 0, trinkUhr: 0, tauchTiefe: 0.13, getaucht: 0,
   };
-  const eingabe = { x: 0, y: 0, trab: false, galopp: false, springen: false, tempoMax: 0, wendeEng: false };
+  const eingabe = { x: 0, y: 0, trab: false, galopp: false, springen: false, tempoMax: 0, wendeEng: false, auslaufFaktor: 1, zurueck: false };
   const g = { x: 0, z: 0 };
   let dauer = 4, blickUhr = 0, fest = 0, seitTrinken = 0;
 
@@ -236,42 +236,63 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik, maul = null,
     else { setzeMitte(pz.pos.x, pz.pos.z); }
   }
   function fuettere(sek) { z.gabe = Math.max(z.gabe, sek); }
-  // Etappe M3: am Zügel geführt. Das Pferd folgt der Figur, ohne herumzuspringen: Solange der Zügel locker ist,
-  // bleibt es stehen und wendet nur den Kopf zur Figur; spannt er sich, folgt nach einem Augenblick der Körper,
-  // zuerst gemächlich wendend, dann im Schritt (fällt es weit zurück, im Trab). Überall, wo es gehen kann.
-  let zug = 0;
+  // Am Zügel geführt (Etappe M3; Mega-Auftrag 7.1): Die Figur geht links neben dem Kopf des Pferdes (Kopf auf Höhe ihrer
+  // Schulter, Seitenabstand F.seite), das Pferd geht immer neben ihr her: im Schritt, läuft sie schneller, im Trab; es
+  // hält, wenn sie hält, und beschreibt in Kurven einen Bogen (es zielt auf einen Punkt voraus auf der Bahn seines
+  // Platzes). Nach dem Nehmen der Zügel steht es zuerst und wendet nur den Kopf (F.anlauf s), dann nimmt es seinen Platz
+  // ein. Wo es nicht hinkann (Hindernis, Tür, zu steil, tiefes Wasser), bleibt es ruhig stehen. Rückwärts geht es am Zügel
+  // nicht.
+  let fuehrZeit = 0, fGier = null, warten = 0;
+  const fAlt = { x: 0, z: 0, da: false };
   function fuehre(an) {
     if (!!an === !!z.gefuehrt) return;
-    z.gefuehrt = !!an; zug = 0;
+    z.gefuehrt = !!an; fuehrZeit = 0; fGier = null; fAlt.da = false; warten = 0; z.platz = null;
     if (!an) setzeMitte(pz.pos.x, pz.pos.z);
   }
-  function amZuegel(dt, figurPos, figurTempo) {
+  function amZuegel(dt, figurPos) {
     const F = CONFIG.fuehren;
     z.aktiv = true; z.kopfTief = 0; z.kauen = 0; z.wachsam = false;
     if (pz.schwimmt || pz.springt) return null;
-    const dx = figurPos.x - pz.pos.x, dz = figurPos.z - pz.pos.z, d = hyp(dx, dz) || 1e-3;
-    const dw = winkelDiff(pz.gier, Math.atan2(dx, dz));
-    // erst der Kopf: Er wendet sich zur Figur (weich, in pferdanimation.js geglättet)
-    z.blick = klemme(-dw / F.kopfWinkel, -1, 1);
+    fuehrZeit += dt;
+    // Gehrichtung der Figur aus ihrer Bewegung (steht sie, bleibt die letzte; zu Beginn die des Pferdes)
+    if (!fAlt.da) { fAlt.x = figurPos.x; fAlt.z = figurPos.z; fAlt.da = true; }
+    const vx = (figurPos.x - fAlt.x) / Math.max(dt, 1e-3), vz = (figurPos.z - fAlt.z) / Math.max(dt, 1e-3);
+    fAlt.x = figurPos.x; fAlt.z = figurPos.z;
+    const vf = hyp(vx, vz);
+    if (fGier === null) fGier = pz.gier;
+    if (vf > 0.3) fGier += winkelDiff(fGier, Math.atan2(vx, vz)) * (1 - Math.exp(-dt * 6));
+    const ux = Math.sin(fGier), uz = Math.cos(fGier), rx = -Math.cos(fGier), rz = Math.sin(fGier);
+    // Platz: der Kopfpunkt rechts neben der Figur, die Mitte des Pferdes dahinter
+    const cx = figurPos.x + rx * F.seite + ux * (F.kopfVor - F.kopfAbstand), cz = figurPos.z + rz * F.seite + uz * (F.kopfVor - F.kopfAbstand);
+    z.platz = { x: cx, z: cz, gier: fGier };
+    const ex = cx - pz.pos.x, ez = cz - pz.pos.z, d = hyp(ex, ez);
+    const laengs = ex * Math.sin(pz.gier) + ez * Math.cos(pz.gier);
     const e = eingabe;
-    e.trab = false; e.galopp = false; e.wendeEng = false;
-    if (d < F.lose) {
-      // Zügel locker: stehen bleiben; zeigt der Kopf weit zur Seite, gemächlich hinterherwenden
-      zug = Math.max(0, zug - dt * 2);
-      if (Math.abs(dw) < F.wendenAb || d < F.nahStehen) return null;
-      e.x = (-dx / d) * V.auslenkung; e.y = (dz / d) * V.auslenkung; e.wendeEng = true; e.tempoMax = F.wendeTempo;
-      return e;
-    }
-    // Zügel gespannt: nach einem Augenblick folgt der Körper
-    zug += dt;
-    if (zug < F.verzug) return null;
-    // (volle Auslenkung: Das Tempo begrenzt tempoMax; ohne Trab-Wunsch bleibt es im Schritt)
-    e.x = -dx / d; e.y = dz / d;
+    e.trab = false; e.galopp = false; e.wendeEng = false; e.zurueck = false; e.auslaufFaktor = F.auslauf;
+    // (stehen: keine Richtung, aber der kürzere Auslauf)
+    const halt = () => { e.x = 0; e.y = 0; e.tempoMax = 0; return e; };
+    // Kopf: zur Figur, solange es steht; im Gehen in die Richtung, in die es geht
+    const bx = figurPos.x - pz.pos.x, bz = figurPos.z - pz.pos.z;
+    const zurFigur = winkelDiff(pz.gier, Math.atan2(bx, bz));
+    // Anlauf: stehen und nur den Kopf wenden
+    if (fuehrZeit < F.anlauf) { z.blick = klemme(-zurFigur / F.kopfWinkel, -1, 1) * 0.7; return halt(); }
+    // steht die Figur und das Pferd ist an seinem Platz: stehen
+    if (vf < 0.25 && d < F.platzNah) { z.blick = klemme(-zurFigur / F.kopfWinkel, -1, 1) * 0.4; return halt(); }
+    // Tempo: das der Figur, dazu der Rückstand längs (vor seinem Platz langsamer, nie rückwärts)
+    const v = klemme(vf + laengs * F.nachziehen, 0, R.trabTempo);
+    // kommt es nicht an seinen Platz (Hindernis, Tür, Hang, Wasser): ruhig stehen bleiben
+    const frei = stelleFrei(cx, cz, R.wasserMax);
+    warten = !frei || pz.blockiert ? warten + dt : Math.max(0, warten - dt * 2);
+    if (warten > 0.3 || v < 0.1) { z.blick = klemme(-zurFigur / F.kopfWinkel, -1, 1) * 0.6; return halt(); }
+    // Richtung: auf einen Punkt voraus auf der Bahn des Platzes
+    const vor = F.voraus + v * 0.4;
+    const px = cx + ux * vor - pz.pos.x, pq = cz + uz * vor - pz.pos.z, pd = hyp(px, pq) || 1;
+    const dw = winkelDiff(pz.gier, Math.atan2(px, pq));
+    z.blick = klemme(-dw / F.kopfWinkel, -1, 1) * 0.85;
+    e.x = -px / pd; e.y = pq / pd;
     e.wendeEng = Math.abs(dw) > V.wendeAb;
-    const zurueck = d - F.lose;
-    e.trab = !e.wendeEng && zurueck > F.trabAb;
-    // (im Schritt so schnell wie die Figur plus ein Zuschlag je Meter Rückstand; Trab nur, wenn es weit zurückliegt)
-    e.tempoMax = e.wendeEng ? F.wendeTempo : klemme(zurueck * F.nachziehen + figurTempo, 0.35, e.trab ? R.trabTempo : P.schritt);
+    e.trab = !e.wendeEng && v > P.schritt * 1.05;
+    e.tempoMax = e.wendeEng ? Math.max(F.wendeTempo, Math.min(v, P.schritt)) : Math.max(0.3, v);
     return e;
   }
   // Geführte Bewegung: zum Standplatz am Balken bzw. im Trab zur Figur. Liefert die Eingabe oder null.
@@ -280,7 +301,7 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik, maul = null,
     z.aktiv = z.an;
     if (!z.an || pz.schwimmt || pz.springt) return null;
     const e = eingabe;
-    e.trab = false; e.galopp = false; e.wendeEng = false;
+    e.trab = false; e.galopp = false; e.wendeEng = false; e.auslaufFaktor = 1;
     dauer -= dt;
     if (z.angebunden) {
       // am Balken: ruhig stehen, gelegentlich den Kopf wenden
@@ -324,8 +345,9 @@ export function erzeugePferdverhalten({ bewegung, gelaende, physik, maul = null,
   // Liefert die Bewegungseingabe für das Pferd oder null (es bleibt stehen).
   function aktualisiere(dt, figurPos, zuFuss, figurTempo = 0) {
     const abstand = hyp(figurPos.x - pz.pos.x, figurPos.z - pz.pos.z);
+    eingabe.auslaufFaktor = 1; eingabe.zurueck = false;
     if (z.gabe > 0) z.gabe -= dt;
-    if (z.gefuehrt) return zuFuss ? amZuegel(dt, figurPos, figurTempo) : null;
+    if (z.gefuehrt) return zuFuss ? amZuegel(dt, figurPos) : null;
     if (z.angebunden || z.art === 'kommt') { const e = gefuehrt(dt, figurPos, zuFuss, abstand); if (z.gabe > 0 && !e) { z.kopfTief = R.gabeKopf; z.kauen = 1; } return e; }
     z.aktiv = z.an && abstand < V.aktivRadius;
     if (!z.aktiv || pz.schwimmt || pz.springt) { ruhe(); return null; }

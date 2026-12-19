@@ -319,6 +319,9 @@ export const CONFIG = {
       schritt: { zyklus: 1.6, stand: 0.60, aufsetzen: [0.25, 0.75, 0.0, 0.5],  hub: 0.11, wippen: 0.012, nicken: 0.05 },  // Viertakt
       trab:    { zyklus: 2.6, stand: 0.36, aufsetzen: [0.5, 1.0, 0.0, 0.5],    hub: 0.17, wippen: 0.045, nicken: 0.015 }, // Zweitakt, diagonale Beinpaare
       galopp:  { zyklus: 4.4, stand: 0.21, aufsetzen: [0.2, 1.38, 0.0, 0.18],  hub: 0.26, wippen: 0.075, nicken: 0.085 }, // Dreitakt mit Schwebephase
+      // Zurücktreten (Mega-Auftrag 7.3): diagonale Beinpaare im Zweitakt ohne Schwebe (beide Paare stehen kurz zugleich),
+      // kurze Tritte, Hufe deutlich angehoben, der Rumpf ruhig
+      rueck:   { zyklus: 0.7, stand: 0.62, aufsetzen: [0.5, 0.0, 0.0, 0.5],    hub: 0.06, wippen: 0.004, nicken: 0.0 },
     },
     beinStreckung: 1.09,    // um so viel dürfen sich die Beine über ihre Länge hinaus strecken (Fesselgelenk)
     gangRate: 5,            // 1/s, wie schnell die Gangwerte dem Tempo folgen (weiche Wechsel)
@@ -376,6 +379,12 @@ export const CONFIG = {
       kopfNach: 0.55,       // Anteil, mit dem der Kopf dem Hals leicht verzögert nachschwingt
       kopfVerzug: 0.09,     // Anteil des Zyklus, um den der Kopf dem Hals nachläuft
       lenken: 0.42,         // rad, größte Wendung von Hals und Kopf in die Kurve
+      // Zurücktreten (Mega-Auftrag 7.3): Hals etwas gehoben, Nase etwas herangenommen (rad)
+      rueckHals: 0.1, rueckKopf: 0.1,
+      // Lenken (Mega-Auftrag 7.2): Kopf und Hals folgen zum Anteil lenkVoraus der Lenkabsicht (voll bei lenkVoll rad
+      // Abweichung) und sonst dem Drehen des Körpers; Anteile von Hals und Kopf an der Wendung (vorher 0,55 und 0,6);
+      // größte Wendung des Kopfes gegen den Rumpf (rad, etwa 35 Grad)
+      lenkVoraus: 0.6, lenkVoll: 0.9, lenkHals: 1.1, lenkKopf: 1.2, lenkMax: 0.61,
       lenkRate: 4.5,        // 1/s
       bremsen: 0.022,       // rad je m/s² Verzögerung: Kopf und Hals gehen beim Anhalten hoch und zurück
       bremsenMax: 0.3,      // rad

@@ -225,7 +225,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
       // (auf nassem Boden, Matsch, Schnee und Eis greifen die Füße schlechter: Die Figur rutscht)
       z.griff = z.amBoden && !z.schwimmt ? griffAuf(z.untergrund) : 1;
       const rate = z.schwimmt ? (staerke > 0.01 ? Wa.schwimmBeschleunigung : Wa.schwimmBremsen)
-        : z.amBoden ? (staerke > 0.01 ? B.beschleunigung : B.bremsen) * z.griff : B.beschleunigungLuft;
+        : z.amBoden ? (staerke > 0.01 ? B.beschleunigung : Math.min(B.bremsen, e.bremsenMax || Infinity)) * z.griff : B.beschleunigungLuft;
       const dvx = wx * ziel - v.x, dvz = wz * ziel - v.z;
       const dv = hyp(dvx, dvz), maxDv = rate * dt;
       if (dv <= maxDv) { v.x += dvx; v.z += dvz; } else { v.x += (dvx / dv) * maxDv; v.z += (dvz / dv) * maxDv; }

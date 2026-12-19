@@ -5,7 +5,8 @@
 // allen begehbaren Gebäuden (tests/kopffreiheit.mjs), Kollision mit Pferd, Tieren und Personen; R4 Kopf der Spielfigur
 // (tests/kopfbewegung.mjs) und Bewegung der Dorfbewohner (Gehen, Tragen, Arbeiten, Übergänge, Zeichenaufrufe); R5 Brunnen
 // (Phasenfolge, Handpunkte an Kurbel, Henkel und Gefäß, Abbruch in jeder Phase, Tragen des vollen Eimers) und Ablegen
-// bzw. Einstecken (Eimer, Spielstand, Obergrenze, Knopf bei gehaltenem Stick).
+// bzw. Einstecken (Eimer, Spielstand, Obergrenze, Knopf bei gehaltenem Stick); R6 Pferd am Zügel (Lage neben der Figur,
+// Zügellänge, Hand, Haustür), Lenken (Wendung des Kopfes, Zügel der Lenkseite) und Rückwärtsrichten (Glätte, Fußfolge).
 // Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4186 node tests/x-rueckmeldung.mjs
 // (nur einzelne Teilschritte: TEIL=R3 oder TEIL=R2,R3)
 import { starteServer, oeffne } from './hilfe.mjs';
@@ -765,6 +766,175 @@ try {
   pruefe('„Ablegen“ löst bei der Berührung aus, während ein Finger den Stick hält', ab[2] > 0 && sofort === 0, `Eimer danach in der Tasche: ${sofort}`);
   pruefe('Keine Konsolenfehler (R5, Touch)', t5.fehler.length === 0, t5.fehler.slice(0, 3).join(' | '));
   await t5.browser.close();
+  }
+  if (teil('R6')) {
+  console.log('\n— R6 Pferd führen, lenken, rückwärts —');
+  const r6 = await oeffne({ breite: 900, hoehe: 640, steuerung: 'neu' });
+  const s6 = r6.seite;
+  await s6.click('#s-neu'); await s6.click('#b-start');
+  await s6.waitForFunction(() => window.__spiel.spiel.laeuft, null, { timeout: 60000 });
+  await z(s6, () => { const s = window.__spiel; s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.wetter.halteFest('sonne'); });
+  // 7.1 Führen: Lage des Pferdekopfs (Mitte des Gebisses) zur Figur, Winkel, Zügellänge, Hand, Ruck
+  const fuehr = await z(s6, () => {
+    const S = window.__spiel, pz = S.pferd.zustand, mo = S.pferd.modell, MP = mo.masse, V = S.f.pos.constructor, F = S.CONFIG.fuehren;
+    S.pferd.verhalten.zustand.an = true;
+    S.setzePferd(-200, 200, 0, false); S.simuliere(0.5, {});
+    S.setzeFigur(pz.pos.x + Math.cos(pz.gier) * 1.0 + Math.sin(pz.gier) * 1.2, pz.pos.z - Math.sin(pz.gier) * 1.0 + Math.cos(pz.gier) * 1.2, pz.gier + 0.5); S.simuliere(0.3, {});
+    S.interaktion.suche();
+    const i = S.interaktion.angebote.findIndex((t) => S.interaktion.beschrifte(t) === 'Am Zügel nehmen');
+    const aus = { angebot: i >= 0 };
+    S.interaktion.waehle(i);
+    for (let t = 0; t < 6 && S.interaktion.aktiv; t += 1 / 60) S.simuliere(1 / 60, {});
+    aus.fuehrt = S.erweiterungen.fuehren.fuehrt;
+    const a = new V(), b = new V(), kopf = new V(), sch = new V(), hand = new V();
+    const lage = () => {
+      mo.kopf.updateWorldMatrix(true, false);
+      a.copy(MP.gebiss[0]).applyMatrix4(mo.kopf.matrixWorld); b.copy(MP.gebiss[1]).applyMatrix4(mo.kopf.matrixWorld); kopf.addVectors(a, b).multiplyScalar(0.5);
+      const g = S.f.gier, ux = Math.sin(g), uz = Math.cos(g), rx = -Math.cos(g), rz = Math.sin(g);
+      const dx = kopf.x - S.f.pos.x, dz = kopf.z - S.f.pos.z;
+      let w = pz.gier - g; w = Math.atan2(Math.sin(w), Math.cos(w));
+      S.figur.armRechts.schulter.getWorldPosition(sch); hand.copy(S.reiten.fuehrEnden[0]);
+      return { laengs: dx * ux + dz * uz, seit: dx * rx + dz * rz, winkel: w * 180 / Math.PI, zuegel: Math.max(S.reiten.fuehrLaenge[0], S.reiten.fuehrLaenge[1]),
+        handUnter: sch.y - hand.y, handVor: (hand.x - S.f.pos.x) * ux + (hand.z - S.f.pos.z) * uz };
+    };
+    const abschnitte = [['anlauf', 1.0, {}], ['gerade', 6, { y: 1 }], ['kurveLinks', 5, { y: 1, x: -0.15 }], ['gerade2', 4, { y: 1 }], ['kurveRechts', 5, { y: 1, x: 0.15 }], ['eng', 4, { y: 1, x: -0.35 }], ['gerade3', 4, { y: 1 }], ['halt', 3, {}], ['wieder', 3, { y: 1 }], ['trab', 4, { y: 1, sprint: true }], ['halt2', 3, {}]];
+    let zMin = 9, zMax = 0, ruck = 0, vAlt = pz.tempo, rueck = false, anlaufTempo = 0, handUnter = [9, 0], handVor = 9;
+    for (const [name, dauer, e] of abschnitte) {
+      const m = { laengs: [9, -9], seit: [9, -9], winkel: [999, -999], pferdV: 0, figurV: 0 };
+      for (let t = 0; t < dauer; t += 1 / 60) {
+        S.simuliere(1 / 60, e);
+        ruck = Math.max(ruck, Math.abs(pz.tempo - vAlt) * 60); vAlt = pz.tempo;
+        rueck = rueck || pz.rueckwaerts;
+        if (name === 'anlauf' && t < F.anlauf) anlaufTempo = Math.max(anlaufTempo, pz.tempo);
+        const l = lage();
+        zMin = Math.min(zMin, l.zuegel); zMax = Math.max(zMax, l.zuegel); m.zMax = Math.max(m.zMax || 0, l.zuegel);
+        if (t < Math.min(1.5, dauer * 0.4)) continue;     // eingeschwungen messen
+        for (const k of ['laengs', 'seit', 'winkel']) { m[k][0] = Math.min(m[k][0], l[k]); m[k][1] = Math.max(m[k][1], l[k]); }
+        if (e.y) { handUnter[0] = Math.min(handUnter[0], l.handUnter); handUnter[1] = Math.max(handUnter[1], l.handUnter); handVor = Math.min(handVor, l.handVor); m.handVor = Math.min(m.handVor ?? 9, l.handVor); }
+        m.pferdV = Math.max(m.pferdV, pz.tempo); m.figurV = Math.max(m.figurV, S.f.tempo);
+      }
+      m.gang = pz.gang; m.tempoEnde = +pz.tempo.toFixed(2);
+      aus[name] = m;
+    }
+    Object.assign(aus, { zMin, zMax, ruck, rueck, anlaufTempo, handUnter, handVor, fuehrtNoch: S.erweiterungen.fuehren.fuehrt });
+    // Wo es nicht hinkann: Die Figur geht in ein Haus, das Pferd bleibt ruhig stehen
+    const g = S.dorf.gebaeude.find((q) => q.id === 'wohnhaus1'), tuer = S.dorf.ziele.find((q) => q.art === 'tuer' && q.obj && q.obj.g === g);
+    aus.haus = null;
+    if (tuer) {
+      S.dorf.setzeOffen(tuer.obj.id, 1, true);
+      const [ax] = tuer.anker, aussen = S.dorf.innen(ax.x, ax.z) ? tuer.anker[1] : ax, innen = aussen === ax ? tuer.anker[1] : ax;
+      const w = Math.atan2(innen.x - aussen.x, innen.z - aussen.z);
+      S.setzePferd(aussen.x - Math.sin(w) * 1.4 - Math.cos(w) * 0.7, aussen.z - Math.cos(w) * 1.4 + Math.sin(w) * 0.7, w, false); S.simuliere(0.3, {});
+      S.setzeFigur(pz.pos.x + Math.cos(pz.gier) * 0.7 + Math.sin(pz.gier) * 1.2, pz.pos.z - Math.sin(pz.gier) * 0.7 + Math.cos(pz.gier) * 1.2, pz.gier); S.simuliere(0.3, {});
+      S.interaktion.suche();
+      const j = S.interaktion.angebote.findIndex((t) => S.interaktion.beschrifte(t) === 'Am Zügel nehmen');
+      if (j >= 0) { S.interaktion.waehle(j); for (let t = 0; t < 6 && S.interaktion.aktiv; t += 1 / 60) S.simuliere(1 / 60, {}); }
+      const p0 = pz.pos.clone(); let vMaxSpaet = 0, innenPferd = false;
+      S.kam.zustand.gier = w;
+      for (let t = 0; t < 5; t += 1 / 60) {
+        // (Figur geht durch die Tür ins Haus)
+        S.simuliere(1 / 60, { y: 1 });
+        if (t > 2.5) vMaxSpaet = Math.max(vMaxSpaet, pz.tempo);
+        innenPferd = innenPferd || !!S.dorf.innen(pz.pos.x, pz.pos.z);
+      }
+      aus.haus = { gefuehrt: j >= 0, figurInnen: !!S.dorf.innen(S.f.pos.x, S.f.pos.z), innenPferd, vMaxSpaet: +vMaxSpaet.toFixed(2), weg: +p0.distanceTo(pz.pos).toFixed(2), losgelassen: S.erweiterungen.fuehren.zustand.losgelassen };
+    }
+    return aus;
+  });
+  const bereich = (m) => `längs ${m.laengs[0].toFixed(2)}…${m.laengs[1].toFixed(2)} m, seitlich ${m.seit[0].toFixed(2)}…${m.seit[1].toFixed(2)} m, Winkel ${m.winkel[0].toFixed(1)}…${m.winkel[1].toFixed(1)}°`;
+  console.log(`    Führen: gerade ${bereich(fuehr.gerade)}; Kurve ${bereich(fuehr.kurveLinks)}; eng ${bereich(fuehr.eng)}; Halt ${bereich(fuehr.halt)}; Trab ${bereich(fuehr.trab)} (${fuehr.trab.pferdV} m/s, ${fuehr.trab.gang}); Halt aus dem Trab ${bereich(fuehr.halt2)}`);
+  const ruhig = (m, wMax) => m.laengs[0] >= -0.35 && m.laengs[1] <= 0.45 && m.seit[0] >= 0.55 && m.seit[1] <= 0.92 && Math.abs(m.winkel[0]) <= wMax && Math.abs(m.winkel[1]) <= wMax;
+  pruefe('Führen: „Am Zügel nehmen“ links neben dem Kopf; zu Beginn steht das Pferd und wendet nur den Kopf', fuehr.angebot && fuehr.fuehrt && fuehr.anlaufTempo < 0.05, `Tempo im Anlauf ${f2(fuehr.anlaufTempo)} m/s`);
+  const ruhigListe = ['gerade', 'kurveLinks', 'kurveRechts', 'gerade2', 'gerade3', 'wieder', 'halt'];
+  pruefe('Geradeaus, in weiten Kurven und nach dem Anhalten: Kopf des Pferdes neben der Schulter der Figur (längs −0,35 bis 0,45 m, seitlich 0,55 bis 0,92 m, Winkel unter 3°)', ruhigListe.every((k) => ruhig(fuehr[k], 3)), ruhigListe.filter((k) => !ruhig(fuehr[k], 3)).map((k) => `${k}: ${bereich(fuehr[k])}`).join('; ') || 'alle Abschnitte');
+  pruefe('Enge Kurve: das Pferd bleibt in der Seitenlage und beschreibt einen Bogen (Winkel unter 15°)', ruhig(fuehr.eng, 15), bereich(fuehr.eng));
+  pruefe('Läuft die Figur (Sprint-Knopf), trabt das Pferd daneben; hält sie, hält es neben ihr', fuehr.trab.gang === 'trab' && ruhig(fuehr.trab, 3) && fuehr.halt2.tempoEnde === 0 && ruhig(fuehr.halt2, 3), `Trab ${fuehr.trab.pferdV} m/s neben ${fuehr.trab.figurV} m/s; danach ${bereich(fuehr.halt2)}`);
+  pruefe('Zügel konstant lang (Schwankung höchstens 10 %), hängt im Bogen; die Hand vor der Brust, nie nach hinten', fuehr.zMax / fuehr.zMin <= 1.1 && fuehr.handUnter[0] > 0.05 && fuehr.handUnter[1] < 0.5 && fuehr.handVor > 0.08, `Zügel ${f2(fuehr.zMin)}…${f2(fuehr.zMax)} m (je Abschnitt bis ${['anlauf', 'gerade', 'eng', 'halt', 'trab', 'halt2'].map((k) => `${k} ${f2(fuehr[k].zMax)}`).join(', ')}); Hand ${f2(fuehr.handUnter[0])}…${f2(fuehr.handUnter[1])} m unter der Schulter, mindestens ${f2(fuehr.handVor)} m vor der Figur (${['gerade', 'eng', 'wieder', 'trab'].map((k) => `${k} ${f2(fuehr[k].handVor)}`).join(', ')})`);
+  pruefe('Ohne Ruck, am Zügel nie rückwärts', fuehr.ruck < 9 && !fuehr.rueck, `größte Tempoänderung ${f2(fuehr.ruck)} m/s²`);
+  pruefe('Durch eine Haustür kommt es nicht mit: Es bleibt ruhig draußen stehen', fuehr.haus && fuehr.haus.gefuehrt && fuehr.haus.figurInnen && !fuehr.haus.innenPferd && fuehr.haus.vMaxSpaet < 0.15, JSON.stringify(fuehr.haus));
+
+  // 7.2 Lenken: Wendung des Kopfes gegen den Rumpf (vorher und nachher), Kopf vor dem Körper, Zügel der Lenkseite
+  const lenk = await z(s6, () => {
+    const S = window.__spiel, pz = S.pferd.zustand, mo = S.pferd.modell, KO = S.CONFIG.pferd.kopf, V = S.f.pos.constructor;
+    S.pferd.verhalten.zustand.an = false;
+    const wd = (a, b) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
+    const kopfGier = () => { mo.kopf.updateWorldMatrix(true, false); const w = mo.kopf.localToWorld(new V().copy(mo.masse.maul)); const h = new V(); mo.hals.getWorldPosition(h); return Math.atan2(w.x - h.x, w.z - h.z); };
+    const hand = (i) => { const e = S.figur.arme[i].ellbogen; e.updateWorldMatrix(true, false); return e.localToWorld(new V(0, -0.165 * S.figur.masse.groesse, 0)); };
+    const neu = { lenkHals: KO.lenkHals, lenkKopf: KO.lenkKopf, lenkVoraus: KO.lenkVoraus, lenkMax: KO.lenkMax };
+    const lauf = (wie) => {
+      Object.assign(KO, wie);
+      S.setzePferd(-200, 200, Math.PI / 2, true); S.simuliere(0.5);
+      S.simuliere(2.5, { y: 0.45 });
+      const g0 = pz.gier, k0 = wd(g0, kopfGier());
+      const links = S.figur.arme.findIndex((a) => a.seite === 1);
+      // Hand links gegenüber dem Sattel vor dem Lenken
+      const vorH = hand(links), sattelVor = (vorH.x - pz.pos.x) * Math.sin(pz.gier) + (vorH.z - pz.pos.z) * Math.cos(pz.gier);
+      let maxRel = 0, tKopf = null, tKoerper = null, handZurueck = 0;
+      for (let t = 0; t < 1.5; t += 1 / 60) {
+        S.simuliere(1 / 60, { y: 0.45, x: -1 });
+        maxRel = Math.max(maxRel, Math.abs(wd(pz.gier, kopfGier()) - k0));
+        if (tKopf === null && Math.abs(wd(g0, kopfGier())) > 0.15) tKopf = t;
+        if (tKoerper === null && Math.abs(wd(g0, pz.gier)) > 0.15) tKoerper = t;
+        const h = hand(links), vor = (h.x - pz.pos.x) * Math.sin(pz.gier) + (h.z - pz.pos.z) * Math.cos(pz.gier);
+        handZurueck = Math.max(handZurueck, sattelVor - vor);
+      }
+      return { maxRel, tKopf, tKoerper, handZurueck };
+    };
+    const vorher = lauf({ lenkHals: 0.55, lenkKopf: 0.6, lenkVoraus: 0, lenkMax: 99 });
+    const nachher = lauf(neu);
+    Object.assign(KO, neu);
+    return { vorher, nachher };
+  });
+  console.log(`    Lenken: Kopf gegen Rumpf vorher ${grad(lenk.vorher.maxRel)}°, nachher ${grad(lenk.nachher.maxRel)}°; Kopf ${f2(lenk.nachher.tKopf)} s, Körper ${f2(lenk.nachher.tKoerper)} s; linke Hand ${f2(lenk.nachher.handZurueck * 100)} cm zurück`);
+  pruefe('Lenken: Kopf und Hals wenden sich deutlich in die Lenkrichtung (etwa doppelt, höchstens etwa 35°), zuerst der Kopf, dann der Körper', lenk.nachher.maxRel >= 1.8 * lenk.vorher.maxRel && lenk.nachher.maxRel <= 0.62 && lenk.nachher.tKopf !== null && lenk.nachher.tKoerper !== null && lenk.nachher.tKopf < lenk.nachher.tKoerper, `${grad(lenk.vorher.maxRel)}° → ${grad(lenk.nachher.maxRel)}°`);
+  pruefe('Der Reiter nimmt den Zügel der Lenkseite an (Hand zurück)', lenk.nachher.handZurueck > 0.02, `${f2(lenk.nachher.handZurueck * 100)} cm`);
+
+  // 7.3 Rückwärts: Glätte des Wegs, Fußfolge, Gleiten, Hufhub, ruhiger Rumpf, kein Nicken, weiche Übergänge
+  const rueck = await z(s6, () => {
+    const S = window.__spiel, pz = S.pferd.zustand, B = S.pferd.animation.beine, mo = S.pferd.modell;
+    S.pferd.verhalten.zustand.an = false;
+    const aus = {};
+    for (const [name, eing] of [['gleich', () => ({ y: -1 })], ['schwelle', (i) => ({ y: -0.32 + 0.05 * Math.sin(i * 0.7) })], ['schraeg', (i) => ({ x: 0.7, y: -0.62 + 0.04 * Math.sin(i * 0.9) })]]) {
+      S.setzePferd(-200, 200, Math.PI / 2, true); S.simuliere(1.0);
+      const auf = [[], [], [], []], start = B.map((b) => b.pos.clone()), war = B.map((b) => b.schwingt), boden = B.map((b) => b.pos.y);
+      let gleiten = 0, still = 0, stillMax = 0, t = 0, hub = 0, vSprung = 0, vAlt = 0, yMin = 9, yMax = -9, nMin = 9, nMax = -9;
+      for (let i = 0; i < 300; i++) {
+        const ax = pz.pos.x, az = pz.pos.z;
+        S.simuliere(1 / 60, eing(i)); t += 1 / 60;
+        const d = Math.hypot(pz.pos.x - ax, pz.pos.z - az);
+        if (i > 40) { if (d < 0.0005) still += 1 / 60; else { stillMax = Math.max(stillMax, still); still = 0; } }
+        vSprung = Math.max(vSprung, Math.abs(pz.tempo - vAlt)); vAlt = pz.tempo;
+        if (i > 90) { const y = mo.koerper.position.y - pz.pos.y; yMin = Math.min(yMin, y); yMax = Math.max(yMax, y); nMin = Math.min(nMin, mo.hals.rotation.x); nMax = Math.max(nMax, mo.hals.rotation.x); }
+        B.forEach((b, j) => {
+          if (war[j] && !b.schwingt) { auf[j].push(t); start[j].copy(b.pos); }
+          if (!war[j] && !b.schwingt && i > 40) gleiten = Math.max(gleiten, Math.hypot(b.pos.x - start[j].x, b.pos.z - start[j].z));
+          if (!b.schwingt) boden[j] = b.pos.y; else hub = Math.max(hub, b.pos.y - boden[j]);
+          war[j] = b.schwingt;
+        });
+      }
+      stillMax = Math.max(stillMax, still);
+      const paar = (a, b) => { let m = 0; for (const ta of auf[a].slice(1, -1)) { let best = 9; for (const tb of auf[b]) best = Math.min(best, Math.abs(tb - ta)); m = Math.max(m, best); } return m; };
+      // (eingeschwungen: vorletzter und letzter Tritt vorn links; dazwischen der nächste Tritt vorn rechts)
+      const n0 = auf[0].length, t1 = auf[0][n0 - 2], t2 = auf[0][n0 - 1];
+      const takt = n0 > 3 ? t2 - t1 : 1, zwischen = auf[1].find((x) => x > t1 && x < t2);
+      const versatz = n0 > 3 && zwischen !== undefined ? zwischen - t1 : 0;
+      aus[name] = { stillMax, weg: Math.hypot(pz.pos.x + 200, pz.pos.z - 200), schritte: auf.map((q) => q.length), paarA: paar(0, 3), paarB: paar(1, 2), versatzAnteil: versatz / takt, gleiten, hub, vSprung, rumpfHub: yMax - yMin, halsNicken: nMax - nMin, rw: pz.rueckwaerts };
+    }
+    // Übergang zurück in den Stand: weich (kein Sprung im Tempo), danach steht es
+    S.setzePferd(-200, 200, Math.PI / 2, true); S.simuliere(0.5); S.simuliere(3, { y: -1 });
+    let vSprung = 0, vAlt = pz.tempo, tStand = null;
+    for (let t = 0; t < 2; t += 1 / 60) { S.simuliere(1 / 60, {}); vSprung = Math.max(vSprung, Math.abs(pz.tempo - vAlt)); vAlt = pz.tempo; if (tStand === null && pz.tempo === 0) tStand = t; }
+    aus.anhalten = { vSprung, tStand };
+    return aus;
+  });
+  const g = rueck.gleich;
+  console.log(`    Rückwärts: ${f2(g.weg)} m in 5 s, Stillstand höchstens ${f2(g.stillMax)} s (Schwelle ${f2(rueck.schwelle.stillMax)} s, schräg ${f2(rueck.schraeg.stillMax)} s); Paare vorn links/hinten rechts ${f2(g.paarA)} s, vorn rechts/hinten links ${f2(g.paarB)} s auseinander, Versatz der Paare ${f2(g.versatzAnteil)} Takt; Gleiten ${f2(g.gleiten * 1000)} mm; Hufhub ${f2(g.hub * 100)} cm; Rumpf ${f2(g.rumpfHub * 100)} cm, Hals ${f2(g.halsNicken)} rad`);
+  pruefe('Rückwärts: Weg glatt, kein Stillstand über 0,1 s bei durchgehender Eingabe (auch an der Schwelle und schräg nach hinten)', ['gleich', 'schwelle', 'schraeg'].every((k) => rueck[k].stillMax <= 0.1 && rueck[k].weg > 2.5 && rueck[k].rw), ['gleich', 'schwelle', 'schraeg'].map((k) => `${k} ${f2(rueck[k].stillMax)} s, ${f2(rueck[k].weg)} m`).join('; '));
+  pruefe('Rückwärts: diagonale Beinpaare im Zweitakt (Paare zugleich, die Paare um einen halben Takt versetzt)', g.paarA < 0.05 && g.paarB < 0.05 && Math.abs(g.versatzAnteil - 0.5) < 0.1 && g.schritte.every((n) => n >= 3), `Paare ${f2(g.paarA)} / ${f2(g.paarB)} s, Versatz ${f2(g.versatzAnteil)} Takt, Tritte ${g.schritte.join(', ')}`);
+  pruefe('Rückwärts: Hufe heben sich (kein Schleifen), kein Gleiten in der Standphase, Rumpf ruhig, kein Nicken', g.hub > 0.05 && g.gleiten < 0.005 && g.rumpfHub < 0.02 && g.halsNicken < 0.03, `Hub ${f2(g.hub * 100)} cm, Gleiten ${f2(g.gleiten * 1000)} mm, Rumpf ${f2(g.rumpfHub * 100)} cm, Hals ${f2(g.halsNicken)} rad`);
+  pruefe('Rückwärts: weich anfahren und anhalten (Tempo ändert sich je Bild höchstens um 0,05 m/s)', g.vSprung <= 0.05 && rueck.anhalten.vSprung <= 0.05 && rueck.anhalten.tStand !== null, `anfahren ${f2(g.vSprung)} m/s je Bild, anhalten ${f2(rueck.anhalten.vSprung)} m/s je Bild, steht nach ${f2(rueck.anhalten.tStand)} s`);
+  pruefe('Keine Konsolenfehler (R6)', r6.fehler.length === 0, r6.fehler.slice(0, 3).join(' | '));
+  await r6.browser.close();
   }
 } catch (f) {
   abbruch = f;

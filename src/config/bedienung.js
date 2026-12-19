@@ -39,6 +39,11 @@ export default {
     kameraRate: 2.6,        // 1/s, Nachführen der Kamera hinter die Figur
     kameraPauseSek: 1.2,    // s nach dem Wischen, in denen die Kamera nicht nachgeführt wird
     pferdRueckwaerts: 0.7,  // m/s, das Pferd tritt langsam zurück
+    // (Mega-Auftrag 7.3) Zurücktreten beginnt, wenn der Stick weiter als vorAb nach hinten zeigt und höchstens
+    // rueckKegel × |nach hinten| zur Seite; es bleibt, solange er weiter als vorAb × rueckHalten nach hinten und höchstens
+    // rueckKegelHalten zur Seite zeigt (Hysterese: kein Springen zwischen Zurücktreten und Antreten an der Schwelle).
+    // Anfahren und Anhalten beim Zurücktreten (m/s²)
+    pferdRueckHalten: 0.5, pferdRueckKegel: 1.4, pferdRueckKegelHalten: 2.8, pferdRueckAnfahren: 1.5, pferdRueckBremsen: 1.8,
     pferdDreh: 1.6,         // Lenkausschlag des Pferdes bei voller Auslenkung zur Seite (rad Abweichung)
   },
 };

@@ -203,8 +203,10 @@ try {
     // Zügel in der rechten Hand
     s.simuliere(0.2, {});
     const hand = s.figur.armRechts.ellbogen.localToWorld(new pz.pos.constructor(0, -0.165 * s.figur.masse.groesse, 0));
+    // (Mega-Auftrag 7.1: Beim Führen hängt der Zügel im Bogen und ist ein eigenes Band; sein Ende liegt in
+    // s.reiten.fuehrEnden; angepasst)
     const z0 = s.pferd.modell.zuegel[0];
-    const ende = z0.localToWorld(new pz.pos.constructor(0, -1, 0));
+    const ende = z0.visible ? z0.localToWorld(new pz.pos.constructor(0, -1, 0)) : s.reiten.fuehrEnden[0].clone();
     aus.zuegelHand = ende.distanceTo(hand);
     // weggehen nach Osten: zuerst nur der Kopf, dann folgt der Körper
     const g0 = pz.gier; let kopf = null, koerper = null, maxVorher = 0, tempoAnfang = 0;

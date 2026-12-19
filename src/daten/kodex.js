@@ -286,8 +286,14 @@ export const EINTRAEGE = [
   },
   {
     id: 'gangarten', titel: 'Schritt, Trab, Galopp', rubrik: 'pferd', status: 'ungeprueft',
-    text: 'Im Schritt setzt das Pferd die vier Hufe einzeln nacheinander auf, im Trab je zwei schräg gegenüberliegende zugleich. Im Galopp folgt auf drei Hufschläge ein Augenblick, in dem es ganz in der Luft ist. Schnell, aber kein Pferd hält das lange durch.',
+    text: 'Im Schritt setzt das Pferd die vier Hufe einzeln nacheinander auf, im Trab je zwei schräg gegenüberliegende zugleich. Im Galopp folgt auf drei Hufschläge ein Augenblick, in dem es ganz in der Luft ist. Schnell, aber kein Pferd hält das lange durch. Rückwärts tritt es in denselben schrägen Paaren, ohne Schwebe.',
     ausloeser: { art: 'zustand', was: 'galopp' },
+  },
+  {
+    id: 'fuehren', titel: 'Am Zügel führen', rubrik: 'pferd', status: 'ungeprueft',
+    text: 'Geführt wird von links, neben dem Kopf des Pferdes. Die rechte Hand hält die Zügel kurz unter dem Kinn: So bleibt es nah, geht im gleichen Takt und man sieht, wohin es tritt.',
+    abweichung: 'Dass man von links führt und aufsitzt, wird oft mit dem Schwert an der linken Hüfte erklärt; belegt ist das nicht.',
+    ausloeser: { art: 'ereignis', name: 'pferd', wenn: { art: 'gefuehrt' } },
   },
   {
     id: 'absprung', titel: 'Abspringen', rubrik: 'pferd', status: 'erfunden',

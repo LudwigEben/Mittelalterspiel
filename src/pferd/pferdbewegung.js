@@ -165,6 +165,8 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
       const ab = Math.abs(abweichung);
       if (!z.schwimmt) ziel *= 1 - (1 - P.wendeAnteil) * glattstufe(P.wendeBremsAb, P.wendeBremsBis, ab);
     } else { z.drehrate *= Math.exp(-dt * 8); wendeSeite = 0; }
+    // (Mega-Auftrag 7.2: Lenkabsicht −1 … 1, links positiv; Kopf und Hals folgen ihr vor dem Körper)
+    z.lenkWunsch = lenkt && !sprung && !zurueck ? klemme(abweichung / P.kopf.lenkVoll, -1, 1) : 0;
     z.gier += z.drehrate * dt;
 
     // Tempo nähert sich dem Ziel. Ohne Bewegungseingabe läuft das Pferd zügig und ohne Ruck aus:
@@ -172,13 +174,15 @@ export function erzeugePferdbewegung(gelaende, physik, umwelt = null) {
     const vorher = z.tempo;
     if (zurueck || z.rueckwaerts) {
       // Zurücktreten: langsamer Schritt rückwärts; ohne Eingabe bleibt es gleich stehen
-      const zielR = zurueck ? CONFIG.steuerung.pferdRueckwaerts : 0;
-      z.tempo += klemme(zielR - z.tempo, -P.bremsen * dt, 1.5 * dt);
+      // (Mega-Auftrag 7.3: weich anfahren und anhalten)
+      const SG = CONFIG.steuerung, zielR = zurueck ? SG.pferdRueckwaerts : 0;
+      z.tempo += klemme(zielR - z.tempo, -SG.pferdRueckBremsen * dt, SG.pferdRueckAnfahren * dt);
       if (z.tempo <= 0.02 && !zurueck) { z.tempo = 0; z.rueckwaerts = false; } else z.rueckwaerts = true;
       auslauf = null;
     } else if (!sprung) {
       if (ziel === 0 && !z.schwimmt && z.tempo > 0) {
-        if (!auslauf) auslauf = { v0: z.tempo, t: 0, dauer: auslaufDauer(z.tempo) / Math.max(0.35, z.griff) };
+        // (Mega-Auftrag 7.1: am Zügel hält es auf kürzerem Weg an, e.auslaufFaktor)
+        if (!auslauf) auslauf = { v0: z.tempo, t: 0, dauer: (auslaufDauer(z.tempo) * ((e && e.auslaufFaktor) || 1)) / Math.max(0.35, z.griff) };
         auslauf.t += dt;
         const u = Math.min(1, auslauf.t / auslauf.dauer);
         z.tempo = Math.min(z.tempo, auslauf.v0 * (1 - u * u * (3 - 2 * u)));

@@ -623,9 +623,12 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
     figur.arme.forEach((a, i) => {
       // Grundhaltung (Zügel), darüber wahlweise die Hand per IK an einen Punkt (Sattel)
       if (a.basisX === undefined) { a.basisX = a.schulter.rotation.x; a.basisE = a.ellbogen.rotation.x; }
-      a.basisX += (mische(0, -0.55 + s.wippen, s.arm) - a.basisX) * Math.min(1, dt * 10);
-      a.basisE += (mische(-0.18, -1.15 - s.wippen, s.arm) - a.basisE) * Math.min(1, dt * 10);
-      a.schulter.rotation.set(a.basisX, 0, a.seite * mische(0.09, 0.05, s.arm));
+      // (Mega-Auftrag 7.2: Zügel der Lenkseite annehmen: Hand etwas zurück und nach außen; zug links positiv, seite +1
+      // ist der linke Arm)
+      const zieht = s.zug ? Math.max(0, s.zug * a.seite) * s.arm : 0;
+      a.basisX += (mische(0, -0.55 + s.wippen, s.arm) + 0.32 * zieht - a.basisX) * Math.min(1, dt * 10);
+      a.basisE += (mische(-0.18, -1.15 - s.wippen, s.arm) - 0.3 * zieht - a.basisE) * Math.min(1, dt * 10);
+      a.schulter.rotation.set(a.basisX, 0, a.seite * (mische(0.09, 0.05, s.arm) + 0.12 * zieht));
       a.ellbogen.rotation.x = a.basisE;
       // (genau: die Mitte der Faust kommt ans Ziel, Mega-Auftrag 6.1)
       if (s.hand && s.hand[i] && s.handGewicht[i] > 0) greife(a, s.hand[i], s.handGewicht[i], s.genau ? (a === figur.armRechts ? figur.hand : figur.handLinks).position : null);

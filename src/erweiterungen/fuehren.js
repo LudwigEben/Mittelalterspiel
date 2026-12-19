@@ -10,6 +10,7 @@ import { hyp } from '../kern/mathe.js';
 
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
 const weich = (t) => { t = klemme(t, 0, 1); return t * t * (3 - 2 * t); };
+const mische = (a, b, t) => a + (b - a) * t;
 
 export default {
   id: 'fuehren', reihenfolge: 126,
@@ -29,12 +30,12 @@ export default {
       griff.y -= 0.12;
       return griff;
     }
-    // Standpunkt zum Greifen: links neben dem Kopf, mit Blick zum Kopf
+    // Standpunkt zum Greifen (Mega-Auftrag 7.1): dort, wo die Figur beim Führen geht, links neben dem Kopf, in
+    // Blickrichtung des Pferdes
     function anker() {
       const fx = Math.sin(pz.gier), fz = Math.cos(pz.gier), lx = Math.cos(pz.gier), lz = -Math.sin(pz.gier);
-      const hx = pz.pos.x + fx * 1.2, hz = pz.pos.z + fz * 1.2;
-      const x = hx + lx * 0.62 - fx * 0.2, z = hz + lz * 0.62 - fz * 0.2;
-      return { x, z, gier: Math.atan2(hx - x, hz - z) };
+      const hx = pz.pos.x + fx * C.kopfAbstand, hz = pz.pos.z + fz * C.kopfAbstand;
+      return { x: hx + lx * C.seite - fx * C.kopfVor, z: hz + lz * C.seite - fz * C.kopfVor, gier: pz.gier };
     }
 
     // --- Ziel am Pferdekopf: „Am Zügel nehmen“ ---
@@ -71,6 +72,8 @@ export default {
 
     function beginne() {
       zustand.fuehrt = true; zustand.gefuehrt++; zustand.losgelassen = null;
+      // (Mega-Auftrag 7.1: Die Hand hält die Zügel schon; sie gleitet vom Gebiss weich vor die Brust)
+      halten = 1; uebergang = 0;
       V.fuehre(true);
       K.ui.meldung('Sie führen das Pferd am Zügel.', 'gut', 2500);
       K.ereignisse.melde('pferd', { art: 'gefuehrt' });
@@ -89,18 +92,19 @@ export default {
     K.ereignisse.an('spiel', () => { if (zustand.fuehrt) { zustand.fuehrt = false; V.fuehre(false); } });
 
     // Hand der Figur am Zügel (rechts) und Zügel in der Hand
-    const schulter = new THREE.Vector3(), handPunkt = new THREE.Vector3(), richtung = new THREE.Vector3();
-    let halten = 0;
+    const schulter = new THREE.Vector3(), handPunkt = new THREE.Vector3();
+    let halten = 0, uebergang = 1;
     function zuegelHand(i, aus) {
       if (halten <= 0) return null;
-      const arm = K.figur.armRechts;
-      arm.ellbogen.updateWorldMatrix(true, false);
-      return aus.set(0, -0.165 * K.figur.masse.groesse, 0).applyMatrix4(arm.ellbogen.matrixWorld);
+      // (die Zügel laufen durch die Faust: Mitte der Faust, Mega-Auftrag 7.1)
+      K.figur.hand.updateWorldMatrix(true, false);
+      return K.figur.hand.getWorldPosition(aus);
     }
 
     return {
       zustand, beende,
       get fuehrt() { return zustand.fuehrt; },
+      handZiel: handPunkt,   // (Tests: Ziel der rechten Hand beim Führen)
       schritt(dt, lage) {
         // Ziel am Kopf mitführen
         const fx = Math.sin(pz.gier), fz = Math.cos(pz.gier);
@@ -115,18 +119,30 @@ export default {
         halten = klemme(halten + (zustand.fuehrt ? dt : -dt) * 4, 0, 1);
         if (halten > 0.5) K.figur.greifeMit('rechts', 'faust', { d: 0.018 });   // (Etappe F3: Zügel in der Faust)
         K.reiten.setzeZuegelHand(halten > 0 ? zuegelHand : null);
-        // Arm: Die rechte Hand hält die Zügel, zum Pferd hin gestreckt (nicht während eines anderen Ablaufs)
+        // Arm (Mega-Auftrag 7.1): Die rechte Hand hält die Zügel auf Brusthöhe leicht vor dem Körper, zur Seite des
+        // Pferdes hin; der Arm streckt sich nicht nach hinten (nicht während eines anderen Ablaufs)
         if (halten > 0 && frei() && !(I.aktiv && I.zustand.pose)) {
-          const fi = K.figur, arm = fi.armRechts;
-          kopfPunkte();
+          const fi = K.figur, arm = fi.armRechts, H = C.hand;
           arm.schulter.updateWorldMatrix(true, false);
           schulter.setFromMatrixPosition(arm.schulter.matrixWorld);
-          richtung.subVectors(griff, schulter);
-          const d = richtung.length() || 1;
-          const reich = 0.31 * fi.masse.groesse;
-          handPunkt.copy(schulter).addScaledVector(richtung, Math.min(d, reich) / d);
-          handPunkt.y = Math.min(handPunkt.y, schulter.y - 0.12 * fi.masse.groesse);
-          K.beine.greife(arm, handPunkt, 0.88 * weich(halten));
+          const gx = Math.sin(f.gier), gz = Math.cos(f.gier), rx = -Math.cos(f.gier), rz = Math.sin(f.gier);
+          handPunkt.set(f.pos.x + gx * H.vor + rx * H.seite, schulter.y - H.unter, f.pos.z + gz * H.vor + rz * H.seite);
+          // (ist der Kopf des Pferdes weiter weg, als der Zügel reicht, gibt die Hand zu ihm hin nach, nie nach hinten)
+          kopfPunkte();
+          // (nach dem Greifen: vom Gebiss her weich in die Haltung vor der Brust)
+          uebergang = Math.min(1, uebergang + dt / 0.5);
+          if (uebergang < 1) { const u = weich(uebergang); handPunkt.set(mische(griff.x, handPunkt.x, u), mische(griff.y, handPunkt.y, u), mische(griff.z, handPunkt.z, u)); }
+          const dx = griff.x - handPunkt.x, dy = griff.y + 0.12 - handPunkt.y, dz = griff.z - handPunkt.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz), frei = C.zuegelLaenge * 0.9;
+          if (d > frei) {
+            const k = Math.min(d - frei, 0.3) / d;
+            handPunkt.x += dx * k; handPunkt.y += dy * k; handPunkt.z += dz * k;
+            const vor = (handPunkt.x - f.pos.x) * gx + (handPunkt.z - f.pos.z) * gz;
+            if (vor < 0.16) { handPunkt.x += gx * (0.16 - vor); handPunkt.z += gz * (0.16 - vor); }
+          }
+          // (genaue Armführung: die Mitte der Faust ans Ziel, im Rahmen des Schultergürtels, der sich im Lauf dreht)
+          K.beine.greife(arm, handPunkt, weich(halten), fi.hand.position);
+          // (die Zügel erst jetzt zeichnen, wo die Hand steht: sonst hängen sie ein Bild hinterher)
+          if (K.reiten.zeichneZuegel) K.reiten.zeichneZuegel();
         }
       },
       neu() { if (zustand.fuehrt) beende('los'); zustand.losgelassen = null; },

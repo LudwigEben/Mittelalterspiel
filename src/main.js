@@ -305,6 +305,7 @@ async function baue() {
   }
   baueFigur();
   const pferdEingabe = { x: 0, y: 0, trab: false, galopp: false, springen: false };
+  let pferdZurueck = false;   // (Mega-Auftrag 7.3: Zurücktreten mit Hysterese)
   function faerbePferd(fell, maehne) {
     if (FELLFARBEN[fell]) pferd.farbe.fell = fell;
     if (MAEHNENFARBEN[maehne]) pferd.farbe.maehne = maehne;
@@ -727,6 +728,7 @@ async function baue() {
     const vor = Math.abs(ein.y) > ST.vorAb ? Math.sign(ein.y) : 0;
     figurEin.x = 0; figurEin.y = vor; figurEin.laufen = ein.laufen; figurEin.schleichen = ein.schleichen; figurEin.springen = ein.springen;
     figurEin.sprint = vor > 0 && ein.sprint; figurEin.tempoMax = vor < 0 ? Math.min(ST.rueckwaerts, ein.tempoMax || Infinity) : ein.tempoMax || 0;
+    figurEin.bremsenMax = ein.bremsenMax || 0;
     return figurEin;
   }
   let letzte = performance.now(), warRaffer = false;
@@ -744,8 +746,15 @@ async function baue() {
       // (Tastatur: Umschalt), Sprint-Knopf: Galopp.
       const pe = pferdEingabe, st = hyp(ein.x, ein.y), figurBezug = !!einstellungen.figurSteuerung;
       pe.x = rz.willAbsteigen ? 0 : ein.x; pe.y = rz.willAbsteigen ? 0 : ein.y; pe.zurueck = false;
-      // (figurbezogen: Stick runter lässt das Pferd zurücktreten, zur Seite lenkt es im Bogen)
-      if (figurBezug && pe.y < -CONFIG.steuerung.vorAb) { pe.x = 0; pe.y = 0; pe.zurueck = !rz.willAbsteigen; } else if (figurBezug) pe.y = Math.max(0, pe.y);
+      // (figurbezogen: Stick runter lässt das Pferd zurücktreten, zur Seite lenkt es im Bogen. Mega-Auftrag 7.3: mit
+      // Hysterese und nur in einem Kegel nach hinten, damit es an der Schwelle nicht zwischen Zurücktreten und Antreten
+      // wechselt)
+      if (figurBezug) {
+        const SG = CONFIG.steuerung, quer = Math.abs(pe.x);
+        const hinten = pferdZurueck ? pe.y < -SG.vorAb * SG.pferdRueckHalten && quer < -pe.y * SG.pferdRueckKegelHalten : pe.y < -SG.vorAb && quer < -pe.y * SG.pferdRueckKegel;
+        pferdZurueck = hinten && !rz.willAbsteigen;
+        if (hinten) { pe.x = 0; pe.y = 0; pe.zurueck = pferdZurueck; } else pe.y = Math.max(0, pe.y);
+      } else pferdZurueck = false;
       pe.trab = ein.trab !== undefined ? !!ein.trab : eingabe.zustand.geraet === 'touch' ? st >= P.trabAbAuslenkung : !!ein.laufen;
       pe.galopp = ein.galopp !== undefined ? !!ein.galopp : !!ein.sprint;
       pe.springen = !!ein.springen;
@@ -776,12 +785,13 @@ async function baue() {
           }
         }
         else {
-          // (Etappe M3: Wer das Pferd am Zügel führt, geht im Schritt; kein Sprint)
+          // (Etappe M3: Wer das Pferd am Zügel führt, geht im Schritt; Mega-Auftrag 7.1: mit dem Sprint-Knopf läuft sie
+          // langsam, das Pferd trabt daneben; das kostet keine Ausdauer)
           const fuehrt = erweiterungen && erweiterungen.nach.fuehren && erweiterungen.nach.fuehren.fuehrt;
-          if (fuehrt) { ein.tempoMax = CONFIG.fuehren.figurTempo; ein.sprint = false; }
+          if (fuehrt) { ein.tempoMax = ein.sprint ? CONFIG.fuehren.figurTempoSprint : CONFIG.fuehren.figurTempo; ein.sprint = false; ein.bremsenMax = CONFIG.fuehren.figurBremsen; }
           if (einstellungen.figurSteuerung) bewegung.aktualisiere(dt, figurEingabe(dt, ein, ego), ego ? kam.zustand.gier : f.gier, true);
           else bewegung.aktualisiere(dt, ein, steuerRichtung(), ego);
-          if (fuehrt) ein.tempoMax = 0;
+          if (fuehrt) { ein.tempoMax = 0; ein.bremsenMax = 0; }
           // (Mega-Auftrag 4.2: weiches Hinausschieben aus dem Pferd, nicht beim Führen; 4.4: Abstand zu Personen)
           bewohner.stosse(f.pos, f.pos.y); if (!fuehrt) reiten.stossAb();
         }
