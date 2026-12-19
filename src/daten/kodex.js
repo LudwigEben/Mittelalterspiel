@@ -23,6 +23,7 @@
 //   { art: 'stunde', stunde, nahe: { … } }        volle Spielstunde (außerhalb des Zeitraffers)
 import { GASTHAUS_KODEX } from './gasthaus-kodex.js';
 import { GESANG_KODEX } from './gesang-kodex.js';
+import { STADT_KODEX } from './stadt-kodex.js';
 
 export const RUBRIKEN = [
   { id: 'orte', name: 'Orte', wink: 'Wer sich im Weiler und an Bach und Teich umsieht, findet mehr.' },
@@ -543,6 +544,8 @@ export const EINTRAEGE = [
   },
   // Mega-Auftrag N5.4: je Gesang ein Eintrag (Daten in src/daten/gesang-kodex.js)
   ...GESANG_KODEX,
+  // Mega-Auftrag, Teil S: die Stadt (Daten in src/daten/stadt-kodex.js)
+  ...STADT_KODEX,
   // Mega-Auftrag N4: Getreide und Schneise
   {
     id: 'korn', titel: 'Stehendes Korn', rubrik: 'alltag', status: 'ungeprueft',

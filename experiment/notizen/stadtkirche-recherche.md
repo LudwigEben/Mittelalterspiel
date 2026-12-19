@@ -1,0 +1,27 @@
+# Recherche: Stadtkirche (Pfarrkirche einer Stadt um 1200), Teil S, ST7
+
+Stand 19.12.2026, Websuche dieser Sitzung (nur Trefferauszüge; keine Seite im Volltext geöffnet). Darum ist der Status
+höchstens „ungeprüft (Trefferauszug)“; Einrichtung der Pfarrei, Stadtbild und Lage: `stadt-recherche.md`, Abschnitt 13.
+Die Dorfkirche (N3) folgt `kirche-recherche.md`; was dort zu Ausstattung, Wandmalerei, Altar, Gewändern und Farben
+steht, gilt für die Stadtkirche ebenso und wird hier nicht wiederholt.
+
+| Thema | Aussage | Fundstelle | Verwendung im Spiel (Vorschlag) | Quellenstatus |
+|---|---|---|---|---|
+| Grundform | Die flachgedeckte Basilika gilt als Kernform des deutschen Kirchenbaus der Romanik; Doppelchor, zweitürmige Fassade und Stützenwechsel kommen an einzelnen Bauten vor | https://digital.ub.uni-paderborn.de/download/pdf/8006573.pdf (Dehio, 1892, Trefferauszug) | dreischiffige, flachgedeckte Basilika mit Stützenwechsel (Pfeiler und Säulen), Chor mit Apsis | ungeprüft (Trefferauszug); keine Regel für Stadtpfarrkirchen |
+| Türme | Massiver Turm über der Vierung erwähnt; Westfassaden oft ohne Türme; zweitürmige Westfassade an einer Basilika im Schwarzwald | https://digital.ub.uni-paderborn.de/download/pdf/8221375.pdf ; https://www.schwarzwald-tourismus.info/attraktionen/stadtkirche-st.-marien-6cfd06c98c | ein Westturm (Turmhalle als Eingang, Glockenstube oben); Lage frei gewählt | ungeprüft (Trefferauszug) |
+| Datierung, Übergangsstil | Um 1200 bis 1220 mischen sich romanische und neue (frühgotische) Formen („Übergangsstil“) | https://archiv.ub.uni-heidelberg.de/artdok/id/eprint/8821/contents | rein romanisch; frühgotisch höchstens ein Spitzbogen am Portal; kein Strebewerk | ungeprüft (Trefferauszug) |
+| Beispiel um 1200 | Peterskirche in Straubing um 1200 errichtet (romanische Basilika) | https://wikipedia.com/wiki/St._Peter%27s_Church,_Straubing | Größenordnung einer Pfarrkirche | ungeprüft (Trefferauszug) |
+| Spätere Umbauten | Viele romanische Stadtkirchen wurden später gotisch umgebaut (z. B. Bruck an der Mur, Chorturm erst spätes 13. Jh.) | https://steiermark.com/en/Hochsteiermark/Plan-your-holiday/Excursion-destinations/Die-Stadtpfarrkirche_isd_1650764 | heutige Gestalt nicht als Vorbild | ungeprüft (Trefferauszug) |
+| Wandgliederung | Lisenen, Bogenfriese (Rundbogenfries), Blendarkaden und Ornamentbänder als bestimmendes Merkmal der Romanik; regional verschieden häufig | https://archiv.ub.uni-heidelberg.de/artdok/1922/1/Kemp_Modus_und_Modul_2005.pdf ; https://digital.ub.uni-paderborn.de/download/pdf/7744630.pdf | Lisenen und Rundbogenfries an Turm, Apsis und Obergaden | ungeprüft (Trefferauszug) |
+| Mauern | dickwandig, wenig durch Öffnungen geschwächt | https://www.kunst.realschule.bayern.de/fileadmin/user_upload/kunst_rs/1_Bildende_Kunst/Epochen/07/GW_BaukunstRomanik.pdf | Mauerstärke 1,0–1,4 m, kleine hochliegende Rundbogenfenster | ungeprüft (Trefferauszug) |
+| Glockenstube | keine Fundstelle zu Schallarkaden im Auszug | – | gekuppelte Rundbogenöffnungen (Schallarkaden) oben im Turm; begehbar bis zur Glockenstube | ungeprüft (ohne Fundstelle) |
+| Fenster | Glasmalerei vor dem 11./12. Jh. nur fragmentarisch erhalten, aus dem 12. Jh. spärlich; Zisterzienser untersagten 1134 farbiges Glas (Grisaille, Blankverglasung); im 12./13. Jh. Bandfenster mit farbigen Feldern auf Grisaille | https://www.degruyterbrill.com/document/doi/10.1524/mial.2010.0022/html ; https://journals.ub.uni-heidelberg.de/index.php/akb/article/view/32672/26380 | Glas nur an der Kirche: kleine Rundbogenfenster mit hellem, bleigefasstem Glas, im Chor farbige Felder | ungeprüft (Trefferauszug) |
+| Taufstein | Kelchform seit dem 12. Jh. verbreitet; Becken auf Löwen (Halberstadt 1195 gestiftet, Bremen; Westfalen) | https://journals.ub.uni-heidelberg.de/index.php/kchronik/article/view/74938/68614 ; https://smb.museum-digital.de/pdf/object/140456.pdf?lang=en | Taufstein in Kelchform mit vier Löwen am Sockel, nahe dem Eingang | ungeprüft (Trefferauszug) |
+| Läuten | Seit Karl dem Großen (802, Aachen 816) sollen Gebetszeiten durch Zeichen (Glocken) verkündet werden; Läuten zu Gebetszeiten wurde erst mit Uhren für das öffentliche Leben entbehrlich; Franziskaner ab dem 13. Jh. drei Gebetszeiten für das Volk | https://austria-forum.org/af/AEIOU/Glocken_und_T%C3%BCrme ; https://books.wlb-stuttgart.de/index.php/regiopen/catalog/download/236/390/1077?inline=1 | Läuten morgens, mittags, abends und zur Messe, an Festen länger; kein Stundenschlag | ungeprüft (Trefferauszug); für 1200 Rückschluss |
+| Mesner | Küster von lat. custos; im Kloster der Sakristan (Gehilfe „matricularius“); Pflichten und Lohn regelte jede Pfarrei selbst | https://wiki.genealogy.net/L%C3%A4utek%C3%BCster ; https://www.wikipedia.org/wiki/Obedientiary ; https://regionalia.blb-karlsruhe.de/files/22948/BLB_Schmider_Mesnerverband_Freiburg.pdf | Mesner: läutet, öffnet und schließt, richtet Altar und Kerzen | ungeprüft (Trefferauszug) |
+| Strebepfeiler | keine Fundstelle für Pfarrkirchen um 1200 | – | keine Strebepfeiler, kein Strebewerk (ST7.1) | ungeprüft (ohne Fundstelle) |
+
+Folgerungen für den Entwurf: Basilika mit drei Schiffen, flacher Holzdecke im Mittelschiff, Chor mit Apsis, Sakristei
+am Chor, Westturm mit Turmhalle und Treppe zur Glockenstube, Taufstein am Eingang, Nebenaltäre an den Ostenden der
+Seitenschiffe, Wandmalerei wie in der Dorfkirche, aber dichter; außen Lisenen und Rundbogenfries, Satteldächer mit
+Ziegeln, Glas nur hier. Alles Einzelne bleibt im Kodex „ungeprüft“ oder „Rekonstruktion“.

@@ -541,9 +541,38 @@ fortgeschrieben, damit der Lauf nach einem Sitzungsende ohne Verlust weitergehen
   `x-klang` 44/44, `x-figuren` 21/21, `x-alltag` 24/24, `x-auftraege` 42/42, `x-umwelt` N3 25/25, `x-rueckmeldung` R8
   18/18.
 
+- S1 Recherche und Entwurf (Mega-Auftrag ST4). Recherche: `experiment/notizen/stadt-recherche.md` (18.12., Nachtrag
+  19.12.: Torschluss, Markt, Wohnturm) und neu `experiment/notizen/stadtkirche-recherche.md` (Bauform, Turm, Fenster,
+  Taufstein, Läuten, Mesner); alle Angaben nur als Trefferauszug, darum ungeprüft. Entwurf mit Begründungen:
+  `experiment/etappen/S-stadt.md`; Grundriss `experiment/notizen/mega-bilder/s1-grundriss.jpg`.
+  Stadt „Wendelsfurt“ (erfunden) auf der Kuppe östlich des Bachs (Mitte x 218, z −162): Mauerring 132 × 144 m (Umfang
+  457 m, 1,6 ha) mit Zinnen, gedecktem Wehrgang, fünf Mauertürmen und drei Tortürmen; Hauptstraße 7 m mit Straßenmarkt
+  bis 14 m, Pferdestraßen ab 3,2 m, kleine Gassen 2,6 bis 2,8 m; 82 Gebäude (Kirche als Basilika mit Westturm,
+  Gasthaus 13 × 20 m mit drei Geschossen, Schultheiß, Kaufmann, Wohnturm, Klosterhof, Spital, Schmiede, drei Tortürme,
+  65 Vorder- und 5 Hinterhäuser), vier Ziehbrunnen, sechs Marktstände, Marktkreuz. Die Häuser entstehen aus dem Plan an
+  den Straßen (`src/stadt/plan.js`, gleiche Saat, gleiche Stadt), gebaut in 15 Netzen je Abschnitt
+  (`src/stadt/bau.js`, Erweiterung `stadt`, Schalter `CONFIG.stadt.an`).
+  Gelände und Wege (Änderungen an bestehenden Dateien): Nordosthügel flacher und breiter, Stadtfläche als glatte Kuppe
+  (4 m Fall zur Mauer) ohne Wald, Gassen und drei Zufahrten als Wege, Engstelle des Bachs an der Westmauer,
+  „ostdickicht“ verlegt (`src/daten/welt.js`, `src/welt/gelaende.js`, `src/daten/dickicht.js`).
+  Ergebnis `tests/x-stadt.mjs` (S1, neu): 11 von 11. Plan: kein Gebäude in Straße, Platz, Mauer oder anderem Gebäude;
+  jedes Tor über Pferdestraßen mit der Hauptstraße verbunden; Steigung der Pferdestraßen innen höchstens 10,2 %, vor
+  den Toren höchstens 19,4 %; zu Fuß durch das Südtor; Hauswand hält (0,28 m Abstand); Kodex „Wendelsfurt“ und
+  „Stadtmauer“; Budget am Markt einfach 52 / 427 000, niedrig 44 / 401 000, mittel 91 / 605 000, hoch 90 / 800 000
+  (Aufrufe / Dreiecke); die Stadt selbst etwa 43 000 Dreiecke in 15 Netzen, Bau 0,3 s. Kontaktbögen `s1-stadt-tag.jpg` (außen Süd und
+  West, Hauptstraße, Markt, Gasse, Übersicht) und `s1-stadt-abend.jpg`.
+  Bei den ersten Läufen fielen auf und wurden behoben: zu steile Gassen (bis 30 %: Relief und Bachtal; jetzt Kuppe,
+  Engstelle, kein Querausgleich der Stadtgassen), Lücke in der Kollision am Hang (Körper begann an der höchsten Ecke),
+  Häuser mit Ecken in der Straße am sich weitenden Markt, Kirche, Stadthof, Spital und Schmiede in Gassen.
+  Nach den Änderungen bestanden (Gelände, Wald, Bach, Kodex, Blick): `x-kodex` 43/43 (109 Einträge), `x-dickicht` 15/15
+  (das verlegte Dickicht stand zuerst bei 75/−255 in zu lichtem Wald: Waldwert 0,139 statt über 0,15; jetzt −272/−122),
+  `x-wasser` 22/22, `x-gelaende` 18/18, `x-wald` 20/20, `x-tiere` 28/28, `x-dorf-optik` 31/31, `x-uebergaenge` 16/16,
+  `x-himmel` 23/23, `stufe1` 161/161, `x-klang` 44/44, `x-robustheit` 31/31, `x-grundlage` 20/20; `x-figur-f` 44/46 mit
+  den zwei Prüfungen aus R2 (Mantel 2,07 mm/s; Gitter Trab 16,6, Galopp 9,2, Abspringen 14,2 mm).
+
 ## Offen (Reihenfolge nach 0.4)
 
-S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
+S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
 
 ## Entscheidungen
 
@@ -673,6 +702,14 @@ S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 E
 - N5 Erzeugung im Worker mit Rückfall: Gibt es keinen Worker, entsteht der Bogen wie bisher sofort; kommt ein Bogen
   nicht binnen 1,5 s, bleibt er stumm, und die Zeit läuft weiter (`CONFIG.musik.worker`, `warteSek`).
 - N5 Konsonanten bleiben an (Messwerte siehe oben); abschaltbar mit `CONFIG.musik.stimme.konsonanten`.
+- S1 Lage der Stadt: Kuppe östlich des Bachs im Nordosten (Mitte 218/−162), Begründung in `S-stadt.md`; Name
+  „Wendelsfurt“ (erfunden, kein Ort dieses Namens gefunden).
+- S1 Gelände: glatte Kuppe statt des natürlichen Reliefs (sonst Gassen bis 30 % steil); Engstelle des Bachtals an der
+  Westmauer; Gassen ohne Querausgleich (sonst Knicke an Kreuzungen). Das „ostdickicht“ liegt jetzt im dichten Wald am Westrand
+  (−272/−122; bei 75/−255 war der Wald für „tief im Wald“ zu licht).
+- S1 Häuser aus dem Plan: Grundstücke an den Straßen (zwei Durchgänge, Front an der Straßenkante), Hinterhäuser; feste
+  Bauten aus den Daten. Wäscheleinen zwischen Häusern und eine Schanktheke im Gasthaus sind gewünscht, aber für 1200
+  nicht belegt: Abweichungen zugunsten des Spiels, im Kodex vermerkt (S2, S3).
 ## Offene Fragen
 
 - S1 (aus der Recherche, `experiment/notizen/stadt-recherche.md`): Wäscheleinen zwischen den Häusern (ST2.1) sind für

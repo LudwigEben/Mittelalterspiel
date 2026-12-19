@@ -9,7 +9,7 @@ export const DICKICHTE = [
   { id: 'hirschdickung', x: -57, z: -64, r: 8, streck: 1.3, dreh: 0.6 },        // nördlich des Hirschreviers
   { id: 'huegeldickicht', x: -151, z: -195, r: 8.5, streck: 1.25, dreh: -0.4 },  // am großen Hügel
   { id: 'nordostdickicht', x: 102, z: -176, r: 9, streck: 1.2, dreh: 1.1 },
-  { id: 'ostdickicht', x: 212, z: -181, r: 7.5, streck: 1.35, dreh: 0.2 },
+  { id: 'ostdickicht', x: -272, z: -122, r: 7.5, streck: 1.35, dreh: 0.2 },   // (Mega-Auftrag S1: vorher 212/−181, dort steht die Stadt; Kennung bleibt wegen alter Spielstände)
   { id: 'suedostdickicht', x: 236, z: 203, r: 9, streck: 1.2, dreh: -0.9 },
   { id: 'suedwestdickicht', x: -120, z: 183, r: 8, streck: 1.3, dreh: 0.3 },     // beim Revier der Rehe
 ];

@@ -112,7 +112,9 @@ export function erzeugeGelaende(W) {
     let h = natur(x, z);
     for (const e of ebenen) {
       const d = hyp(x - e.x, z - e.z);
-      if (d < e.radius + e.rand) h = mische(h, e.niveau, 1 - glattstufe(e.radius, e.radius + e.rand, d));
+      // (Mega-Auftrag S1: kuppe = Fall in Metern von der Mitte zum Rand, eine glatte Kuppe statt einer Ebene, etwa die Stadt)
+      const ziel = e.kuppe ? e.niveau - e.kuppe * Math.min(1, (d / e.radius) ** 2) : e.niveau;
+      if (d < e.radius + e.rand) h = mische(h, ziel, 1 - glattstufe(e.radius, e.radius + e.rand, d));
     }
     return h;
   }
@@ -132,6 +134,7 @@ export function erzeugeGelaende(W) {
   function rohHoehe(x, z) {
     let h = mitEbenen(x, z);
     for (const w of wege) {
+      if (w.stadt) continue;      // (Mega-Auftrag S1: Gassen der Stadt liegen auf der glatten Kuppe, ohne Querausgleich)
       const a = abstandZuLinie(w.linie, x, z);
       const hb = (w.breite / 2) * a.f;
       if (a.d < hb + 4) {
@@ -152,10 +155,16 @@ export function erzeugeGelaende(W) {
       const a = abstandZuLinie(b.linie, x, z);
       const hb = b.breite / 2;
       if (a.d < hb + UFER_BREITE + 45) {
-        const { pegel, tiefe } = bachWerte(b, a);
-        const u = glattstufe(0, 1, (a.d - hb) / UFER_BREITE);
-        const profil = pegel - tiefe + (tiefe + UFER_UEBERSTAND) * u;
-        h = mische(h, profil, 1 - glattstufe(hb + UFER_BREITE, hb + UFER_BREITE + 45, a.d));
+        // Breite des Talrands (45 m); an Engstellen schmaler (Mega-Auftrag S1: an der Stadt, damit das Tal nicht über die
+        // Mauer in die Stadt reicht)
+        let tal = 45;
+        for (const e of b.engstellen || []) tal = mische(tal, e.tal, 1 - glattstufe(e.radius * 0.6, e.radius, hyp(a.px - e.x, a.pz - e.z)));
+        if (a.d < hb + UFER_BREITE + tal) {
+          const { pegel, tiefe } = bachWerte(b, a);
+          const u = glattstufe(0, 1, (a.d - hb) / UFER_BREITE);
+          const profil = pegel - tiefe + (tiefe + UFER_UEBERSTAND) * u;
+          h = mische(h, profil, 1 - glattstufe(hb + UFER_BREITE, hb + UFER_BREITE + tal, a.d));
+        }
       }
     }
     return h;

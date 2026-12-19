@@ -187,3 +187,13 @@ Quellen); die Übersetzungen im Kodex sind eigene, kurze Wiedergaben.
 | gesang-regina-caeli | früheste Fassung um 1200; Angabe 1030 nicht bestätigt | New Catholic Encyclopedia (encyclopedia.com); Aleteia | umstritten |
 | gesang-veni | Handschriften ab dem 10. Jh.; Hrabanus Maurus unsicher | Wikipedia (en) „Veni Creator Spiritus“, encyclopedia.com | gesichert (Text), Verfasser umstritten, Melodie ungeprüft |
 | gesang-ave-maris | Nachtrag des 10. Jh. in Handschriften des 9. Jh. | Wikipedia (en) „Ave maris stella“, encyclopedia.com | gesichert (Text), Melodie ungeprüft |
+
+## Mega-Auftrag S1: Stadt Wendelsfurt
+
+Fundstellen: `experiment/notizen/stadt-recherche.md` (Abschnitte 1 bis 21, nur Trefferauszüge) und
+`experiment/notizen/stadtkirche-recherche.md`.
+
+| Eintrag | Angabe im Kodex | Fundstelle | Stand |
+| --- | --- | --- | --- |
+| stadt | Stadt mit Mauer, drei Toren, Straßenmarkt, Pfarrkirche; Schultheiß und Vogt für den Stadtherrn; reale Städte um 1200 oft 1500 bis 2500 Einwohner | `stadt-recherche.md` Abschnitte 1, 9, 14 (Ableitung aus spätmittelalterlichen Zahlen) | erfunden (Ort), Größe ungeprüft |
+| stadtmauer | Bruchstein, Zinnen, hölzerner überdachter Wehrgang innen auf Streben, zur Stadt offene Mauertürme, viereckige Tortürme mit Rundbogen-Durchfahrt; vielerorts um 1200 noch Wall und Palisade | `stadt-recherche.md` Abschnitte 4 und 5 | ungeprüft (Trefferauszug), meist spätere Belege |

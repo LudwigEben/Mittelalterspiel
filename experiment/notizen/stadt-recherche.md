@@ -232,6 +232,13 @@ frühgotische Pfarrkirche) steht in einer eigenen Recherche; hier geht es nur um
 15. **Gasthaus**: Taverne des Stadtherrn mit Stall und Lager; große Stube mit Herd, Ausschank vom Fass an den Tisch
     (keine Theke), Schlafraum mit geteilten Betten, wenige Kammern; Wirt mit Nebengewerbe.
 
+## 21. Nachtrag 19.12.2026 (S1): Torschluss, Markttag, Wohnturm
+| Thema | Aussage | Fundstelle | Verwendung im Spiel (Vorschlag) | Quellenstatus |
+|---|---|---|---|---|
+| Torschluss | Tore nach Einbruch der Dunkelheit geschlossen, Schlüssel zur Wache; wer zu spät kam, blieb draußen; nachts Öffnen nur mit Erlaubnis gegen Sperrgeld (Durlach 1536, Ravensburg, Tübingen) | https://www.schule-bw.de/faecher-und-schularten/gesellschaftswissenschaftliche-und-philosophische-faecher/landeskunde-landesgeschichte/module/epochen/mittelalter/staedte/durlach/ab8.pdf ; https://www.schwaebische.de/regional/oberschwaben/ravensburg/nur-wer-bezahlte-durfte-die-ravensburger-tore-passieren-354789 ; https://www.schule-bw.de/faecher-und-schularten/gesellschaftswissenschaftliche-und-philosophische-faecher/landeskunde-landesgeschichte/module/epochen/mittelalter/staedte/tuebingen/ab1.pdf | Torschluss bei Dunkelheit, die Wache öffnet gegen einen Pfennig (S3) | ungeprüft (Trefferauszug); Belege spätmittelalterlich bis frühneuzeitlich |
+| Markt | Freiburg erhielt 1120 Marktrecht; die „Gründungsurkunde“ ist nur abschriftlich überliefert und in der Forschung umstritten; zu Wochentagen kein Treffer | https://hls-dhs-dss.ch/articles/006617 ; https://www.schule-bw.de/faecher-und-schularten/gesellschaftswissenschaftliche-und-philosophische-faecher/landeskunde-landesgeschichte/module/bp_2016/europa_im_mittelalter/stadt-buerger/freiburg/Q1%20Stadtgruendungsurkunde%201120.pdf | Markttag im Spiel frei gewählt (Kodex: ungeprüft) | ungeprüft (Trefferauszug) |
+| Wohnturm | Regensburg: Wohntürme des 11./12. Jh. von späteren unterschieden; Baumburger Turm 1246/1251 datiert; Begriff „Hausturm“ statt „Geschlechterturm“ empfohlen | https://books.ub.uni-heidelberg.de/arthistoricum/catalog/view/885/1486/98783 ; https://www.deutsche-digitale-bibliothek.de/item/6OFQ7V3D7GVNPO7EFW7YHXC64B247CEV | ein Wohnturm am Markt (Kodex: regional, ungeprüft) | ungeprüft (Trefferauszug); regional (Regensburg) |
+
 ## Nicht geöffnete Adressen
 - https://www.uni-muenster.de/Staedtegeschichte/istg_digital/EinfuehrungStaedtegeschichte/Stadtmauer.html (Host nicht auflösbar)
 - https://regionalia.blb-karlsruhe.de/files/16774/BLB_Jenisch_Stadtmauer_Villingen.pdf (Host nicht auflösbar)
