@@ -63,15 +63,15 @@ export function werkzeugLage(arm, basisY = ARM_L1) {
 // des Ellbogens beim Ausholen über den Kopf von einer Seite auf die andere; Mega-Auftrag 5.2)
 const T3 = new THREE.Vector3(), S3 = new THREE.Vector3(), U3 = new THREE.Vector3(), W3 = new THREE.Vector3(), E3 = new THREE.Vector3();
 const X3 = new THREE.Vector3(), Y3 = new THREE.Vector3(), Z3 = new THREE.Vector3(), F3 = new THREE.Vector3();
-const basis = new THREE.Matrix4(), qb = new THREE.Quaternion();
-export function greifeArm(ober, arm, welt, gewicht = 1, wurzel = null, ueberKopf = false) {
-  // (Mega-Auftrag 9.2: Längen des Arms, falls er eigene hat; sonst die der Bewohnerfigur)
-  const L1 = arm.l1 || ARM_L1, L2 = arm.l2 || ARM_L2;
-  T3.copy(welt); ober.worldToLocal(T3);
+const basis = new THREE.Matrix4(), qb = new THREE.Quaternion(), Z0 = new THREE.Vector3();
+// Lage des Arms für das Ziel T3 (im Raum von ober): Ellbogen E3, Richtungen Y3 (Oberarm zur Schulter), F3 (Unterarm),
+// Basis X3, Y3, Z3 der Schulter; ohne Seiteneffekte (arm.pol wird nur gelesen). Liefert false, wenn das Ziel in der
+// Schulter liegt
+function loeseArm(arm, L1, L2, ueberKopf) {
   S3.copy(arm.schulter.position);
   U3.subVectors(T3, S3);
   let d = U3.length();
-  if (d < 1e-4) return;
+  if (d < 1e-4) return false;
   U3.multiplyScalar(1 / d);
   d = klemme(d, Math.abs(L1 - L2) + 0.02, (L1 + L2) * 0.995);
   const anteil = (L1 * L1 - L2 * L2 + d * d) / (2 * d), hoch = Math.sqrt(Math.max(0, L1 * L1 - anteil * anteil));
@@ -85,7 +85,6 @@ export function greifeArm(ober, arm, welt, gewicht = 1, wurzel = null, ueberKopf
   W3.addScaledVector(U3, -W3.dot(U3));
   if (W3.lengthSq() < 1e-6) W3.set(arm.seite, 0, 0);
   W3.normalize();
-  if (ueberKopf) { if (!arm.pol) arm.pol = new THREE.Vector3(); arm.pol.copy(W3); }
   E3.copy(S3).addScaledVector(U3, anteil).addScaledVector(W3, hoch);
   Y3.subVectors(S3, E3).normalize();
   F3.copy(S3).addScaledVector(U3, d).sub(E3).normalize();
@@ -95,6 +94,22 @@ export function greifeArm(ober, arm, welt, gewicht = 1, wurzel = null, ueberKopf
   if (X3.lengthSq() < 1e-8) X3.set(1, 0, 0);
   X3.normalize();
   Z3.crossVectors(X3, Y3).normalize();
+  return true;
+}
+
+export function greifeArm(ober, arm, welt, gewicht = 1, wurzel = null, ueberKopf = false) {
+  // (Mega-Auftrag 9.2: Längen des Arms, falls er eigene hat; sonst die der Bewohnerfigur)
+  const L1 = arm.l1 || ARM_L1, L2 = arm.l2 || ARM_L2, mx = arm.mx || 0;
+  T3.copy(welt); ober.worldToLocal(T3);
+  if (!loeseArm(arm, L1, L2, ueberKopf)) return;
+  // (Mega-Auftrag 9.2: Die Faust sitzt um mx seitlich am Unterarm, quer zur Armebene; das Ziel gilt für die Faust, also
+  // rückt das Ende des Unterarms um ihren Versatz zurück, und der Arm wird damit noch zweimal gerechnet, weil sich die
+  // Armebene mit dem Ziel ein wenig dreht)
+  if (mx) {
+    Z0.copy(T3);
+    for (let i = 0; i < 2; i++) { T3.copy(Z0).addScaledVector(X3, -mx); if (!loeseArm(arm, L1, L2, ueberKopf)) return; }
+  }
+  if (ueberKopf) { if (!arm.pol) arm.pol = new THREE.Vector3(); arm.pol.copy(W3); }
   qb.setFromRotationMatrix(basis.makeBasis(X3, Y3, Z3));
   arm.schulter.quaternion.slerp(qb, gewicht);
   // (stetig: der Ellbogen mischt mit seiner bisherigen Beugung wie bei der Spielfigur, statt bei kleinem Gewicht gestreckt

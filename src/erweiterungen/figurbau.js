@@ -37,7 +37,9 @@ export default {
     const C = K.CONFIG.figurbau, B = K.bewohner;
     if (!B || !B.alle) return {};
     const gruppe = new THREE.Group();
-    gruppe.name = 'personen';
+    // (der Name beginnt wie der der Bewohnergruppe: Was die Bewohner ausblendet, etwa Messungen ohne Menschen im Bild,
+    // trifft auch ihre Gestalten)
+    gruppe.name = 'bewohner-personen';
     K.szene.add(gruppe);
     let stufeName = 'mittel', nahMax = C.nahHoechstens.mittel, mittelMax = C.mittelHoechstens.mittel, an = true, zeit = 0;
     const zustaende = new Map();
