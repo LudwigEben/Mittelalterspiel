@@ -316,7 +316,8 @@ try {
   pruefe('Leiter: „Hinabsteigen“, unterwegs „Umkehren“; am Ende steht die Figur unten frei', leiter.text3 === 'Hinabsteigen' && leiter.um && leiter.knopf === 'Umkehren' && Math.abs(leiter.nachUmkehr - leiter.soll) < 0.02 && leiter.unten < 0.1 && leiter.untenFrei, `nach dem Umkehren wieder auf ${f2(leiter.nachUmkehr)} m, zuletzt unten auf ${f2(leiter.unten)} m`);
 
   // ----- Brunnen -----
-  // (Etappe M5: Kurbel statt Ziehen Hand über Hand; der Eimer kommt auf den Rand, getrunken wird daraus bzw. mit dem Becher)
+  // (Etappe M5: Kurbel statt Ziehen Hand über Hand; der Eimer kommt auf den Rand, getrunken wird daraus bzw. mit dem Becher.
+  // Mega-Auftrag 6.1: neue Abschnitte ab, auf statt kurbeln, ziehen; angepasst)
   const brunnen = await z(seite, () => {
     const s = window.__spiel, T = window.T, aus = {}, b = s.dorf.brunnen, a = s.dorf.ziele.find((q) => q.art === 'brunnen');
     s.setzeFigur(a.ax, a.az, a.gier); s.kam.zustand.gier = a.gier; s.simuliere(0.2); T.warteAuf('brunnen');
@@ -326,7 +327,7 @@ try {
     aus.phasen = phasen.join('>'); aus.sek = t; aus.tief = tief; aus.hoch = hoch; aus.ruhe = Math.hypot(b.eimer.position.x - b.x, b.eimer.position.y - b.ruhe, b.eimer.position.z - b.z); aus.ton = [s.dorfton.zaehler.brunnen, s.dorfton.zaehler.platsch];
     return aus;
   });
-  pruefe('Brunnen: „Wasser schöpfen“ – Eimer mit der Kurbel hinab und herauf, auf den Rand, trinken, zurück', brunnen.text === 'Wasser schöpfen' && brunnen.phasen.includes('kurbeln>ziehen>greifen') && brunnen.phasen.includes('trinken>zurueck') && brunnen.tief < -0.5 && brunnen.hoch > 0.1 && brunnen.ruhe < 0.001 && brunnen.ton[0] >= 1 && brunnen.ton[1] >= 1, `${brunnen.text} (${brunnen.kandidat}): ${brunnen.phasen}, ${f2(brunnen.sek)} s`);
+  pruefe('Brunnen: „Wasser schöpfen“ – Eimer mit der Kurbel hinab und herauf, auf den Rand, trinken, zurück', brunnen.text === 'Wasser schöpfen' && brunnen.phasen.includes('ab>auf>greifen') && brunnen.phasen.includes('trinken>zurueck') && brunnen.tief < -0.5 && brunnen.hoch > 0.1 && brunnen.ruhe < 0.001 && brunnen.ton[0] >= 1 && brunnen.ton[1] >= 1, `${brunnen.text} (${brunnen.kandidat}): ${brunnen.phasen}, ${f2(brunnen.sek)} s`);
 
   // ----- Sitzen am Feuer im Freien -----
   const amFeuer = await z(seite, () => {

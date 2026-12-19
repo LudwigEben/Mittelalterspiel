@@ -542,6 +542,18 @@ export default {
       farbig(new THREE.TorusGeometry(0.13, 0.008, 4, 10, Math.PI).rotateY(Math.PI / 2).translate(0, -0.13, 0), 0x3a3a3e)]), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
     const wasser = new THREE.Mesh(farbig(new THREE.CircleGeometry(0.118, 9).rotateX(-Math.PI / 2).translate(0, -0.16, 0), 0x5d7f8c), material);
     eimer.add(wasser); eimer.visible = false; eimer.castShadow = true;
+    // Mega-Auftrag 6.1: Am Brunnen stellt die Figur ihren Eimer auf den Rand (beide Hände frei), füllt ihn dort und nimmt
+    // ihn wieder auf. abgestellt: { x, y, z, gier } (y: Boden des Eimers) oder null
+    let abgestellt = null;
+    const qEimer = new THREE.Quaternion(), qSenk = new THREE.Quaternion(), OBEN_Y = new THREE.Vector3(0, 1, 0);
+    if (K.interaktion && K.interaktion.setzeEimerHilfe) K.interaktion.setzeEimerHilfe({
+      art: () => (hat('wassereimer') > 0 ? 'wassereimer' : hat('eimer') > 0 ? 'eimer' : null),
+      stelleAb(x, y, z, gier) { abgestellt = { x, y, z, gier }; },
+      fuelle() { if (hat('eimer') > 0) { gib('eimer'); nimm('wassereimer'); melde(TEXTE.eimerVoll, 'gut'); ereignis('eimerVoll'); return true; } return false; },
+      nimmAuf() { abgestellt = null; },
+      get abgestellt() { return abgestellt; },
+      netz: eimer,
+    });
     function verschuette() {
       gib('wassereimer'); nimm('eimer');
       const a = nach.wasser;
@@ -580,8 +592,10 @@ export default {
       if (d.phase === 'start' && d.art === 'bett') {
         const haus = K.dorf.innen(d.ziel.x, d.ziel.z);
         if (haus && haus.id === 'leiterhaus' && !stufeAb(C.ruf.bettAb)) { K.interaktion.abbrechen(); melde(TEXTE.bett, 'schlecht', 6000); }
-      } else if (d.phase === 'ende' && d.art === 'brunnen' && d.fertig && hat('eimer')) {
-        gib('eimer'); nimm('wassereimer'); melde(TEXTE.eimerVoll, 'gut'); ereignis('eimerVoll');
+      } else if (d.phase === 'ende' && d.art === 'brunnen') {
+        // (Mega-Auftrag 6.1: Der Ablauf füllt den Eimer beim Umgießen; abgebrochen nimmt die Figur ihn wieder auf)
+        abgestellt = null;
+        if (d.fertig && hat('eimer') && !K.interaktion.eimerHilfeAktiv) { gib('eimer'); nimm('wassereimer'); melde(TEXTE.eimerVoll, 'gut'); ereignis('eimerVoll'); }
       }
     });
     K.ereignisse.an('jahreszeit', faerbeBaeume);
@@ -686,6 +700,9 @@ export default {
       // Hirte (und weitere Leute) ansprechen, auch vom Pferd aus (Etappe M3)
       sprichLeute(b) { sage(b, TEXTE[b.rolle][b.satz++ % TEXTE[b.rolle].length]); anstehend = b; },
       schritt(dt, lage) {
+        // (Mega-Auftrag 6.1: Der Eimer zieht an der rechten Hand; der Körper gleicht aus, src/figur/beine.js)
+        const traegtEimer = hat('wassereimer') > 0 || hat('eimer') > 0;
+        K.f.last = traegtEimer && !abgestellt ? { arm: 'rechts', kg: hat('wassereimer') > 0 ? SACHEN.wassereimer.kg : SACHEN.eimer.kg } : null;
         while (spaeter.length) spaeter.shift()();
         if (anstehend) { const b = anstehend; anstehend = null; beginne(b); }
         // Gespräch: Der Bewohner bleibt zugewandt, die Sprechblase bleibt stehen; wer weggeht, beendet es
@@ -730,9 +747,21 @@ export default {
         if (m.visible && d < 5) { let w = Math.atan2(dx, dz) - m.rotation.y; w = Math.atan2(Math.sin(w), Math.cos(w)); m.rotation.y += w * Math.min(1, dt * 4); }
         // Eimer in der rechten Hand
         const traegt = hat('wassereimer') > 0 || hat('eimer') > 0, hand = K.figur && K.figur.hand;
-        if (hand && eimer.parent !== hand && traegt) hand.add(eimer);
+        if (abgestellt && traegt) {
+          // (abgestellt: steht mit dem Boden auf dem Punkt; der Ursprung des Netzes ist der Scheitel des Bügels)
+          if (eimer.parent !== K.szene) K.szene.add(eimer);
+          eimer.position.set(abgestellt.x, abgestellt.y + 0.37, abgestellt.z); eimer.rotation.set(0, abgestellt.gier, 0);
+        } else {
+          if (hand && eimer.parent !== hand && traegt) { hand.add(eimer); eimer.position.set(0, 0, 0); eimer.rotation.set(0, 0, 0); }
+          if (traegt) K.figur.greifeMit('rechts', 'faust', { d: 0.016 });   // (Etappe F3: Bügel des Eimers)
+          // (Mega-Auftrag 6.1: Der Eimer hängt am Bügel senkrecht, in Blickrichtung, wie die Hand auch schwingt)
+          if (traegt && hand && eimer.parent === hand) {
+            hand.updateWorldMatrix(true, false); hand.getWorldQuaternion(qEimer);
+            eimer.quaternion.copy(qEimer.invert()).multiply(qSenk.setFromAxisAngle(OBEN_Y, K.figur.wurzel.rotation.y));
+          }
+        }
         if (eimer.visible !== traegt) eimer.visible = traegt;
-        if (traegt) { wasser.visible = hat('wassereimer') > 0; K.figur.greifeMit('rechts', 'faust', { d: 0.016 }); }   // (Etappe F3: Bügel des Eimers)
+        if (traegt) wasser.visible = hat('wassereimer') > 0;
       },
       neu() { z = frisch(); schliesse(); tritte = []; hudAlt = null; faerbeBaeume(); },
       // (v 2 seit Etappe M7: Ruf auf der Skala −10 … +10)

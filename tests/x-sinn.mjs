@@ -154,24 +154,26 @@ try {
       s.f.ausdauer = 20; T.stelle(a.ax, a.az, a.gier); s.simuliere(0.3);
       const text = T.angebote().includes('Wasser schöpfen') ? 'Wasser schöpfen' : T.text(); T.waehle('Wasser schöpfen');
       const w0 = b.winkel, v = new s.figur.hand.position.constructor(), g = new s.figur.hand.position.constructor();
-      let drehung = 0, griff = 9, rand = false, mund = 9, kipp = 0, eimerHoch = -9;
+      let drehung = 0, griff = 9, rand = false, mund = 9, kipp = 0, eimerHoch = -9, kelle = false;
       const l = T.lauf(30, () => {
         const ph = s.interaktion.zustand.phase;
         drehung = Math.max(drehung, Math.abs(b.winkel - w0));
-        if (ph === 'ziehen') { s.dorf.kurbelGriff(g); s.figur.hand.getWorldPosition(v); griff = Math.min(griff, v.distanceTo(g)); }
-        if (ph === 'trinken') { rand = rand || b.frei; kipp = Math.max(kipp, ta.zustand.kippen); eimerHoch = Math.max(eimerHoch, b.eimer.position.y - s.f.pos.y); s.figur.hand.getWorldPosition(v); mund = Math.min(mund, Math.abs(v.y - (s.f.pos.y + s.figur.masse.augen))); }
+        if (ph === 'auf') { s.dorf.kurbelGriff(g); s.figur.hand.getWorldPosition(v); griff = Math.min(griff, v.distanceTo(g)); }
+        if (ph === 'trinken') { rand = rand || b.frei; kipp = Math.max(kipp, ta.zustand.kippen); eimerHoch = Math.max(eimerHoch, b.eimer.position.y - s.f.pos.y); s.figur.hand.getWorldPosition(v); mund = Math.min(mund, Math.abs(v.y - (s.f.pos.y + s.figur.masse.augen))); kelle = kelle || b.kelleInHand; }
       });
-      return { text, phasen: l.phasen.join('>'), sek: l.t, drehung, griff, rand, kipp, eimerHoch, mund, ausdauer: s.f.ausdauer, ruhe: Math.hypot(b.eimer.position.x - b.x, b.eimer.position.y - b.ruhe, b.eimer.position.z - b.z), frei: b.frei, hand: ta.zustand.hand };
+      return { text, phasen: l.phasen.join('>'), sek: l.t, drehung, griff, rand, kipp, eimerHoch, mund, kelle, kelleZurueck: !b.kelleInHand, ausdauer: s.f.ausdauer, ruhe: Math.hypot(b.eimer.position.x - b.x, b.eimer.position.y - b.ruhe, b.eimer.position.z - b.z), frei: b.frei, hand: ta.zustand.hand };
     };
     aus.mit = versuch(true); aus.ohne = versuch(false);
     return aus;
   });
-  pruefe('Brunnen: An der Kurbel dreht die Hand die Welle (Hand am Griff), der Eimer geht hinab und herauf', brunnen.mit.text === 'Wasser schöpfen' && brunnen.mit.phasen.includes('kurbeln>ziehen>greifen') && brunnen.mit.drehung > 2 * Math.PI && brunnen.mit.griff < 0.16,
+  // (Mega-Auftrag 6.1: Abschnitte ab, auf statt kurbeln, ziehen; zum Mund führen ist ein eigener Abschnitt; ohne Becher
+  // schöpft die Figur mit der Kelle vom Haken am Pfosten, statt den Eimer zu heben; angepasst)
+  pruefe('Brunnen: An der Kurbel dreht die Hand die Welle (Hand am Griff), der Eimer geht hinab und herauf', brunnen.mit.text === 'Wasser schöpfen' && brunnen.mit.phasen.includes('ab>auf>greifen') && brunnen.mit.drehung > 2 * Math.PI && brunnen.mit.griff < 0.16,
     `${brunnen.mit.phasen}; Welle ${f2(brunnen.mit.drehung)} rad gedreht, Hand ${f2(brunnen.mit.griff)} m vom Griff`);
-  pruefe('Mit Becher: Eimer auf dem Rand, Becher eintauchen, zum Mund, neigen, trinken; der Eimer hängt danach wieder', brunnen.mit.phasen.includes('greifen>schoepfen>trinken>zurueck') && brunnen.mit.rand && brunnen.mit.kipp > 1 && brunnen.mit.mund < 0.25 && brunnen.mit.ausdauer > 50 && brunnen.mit.ruhe < 0.001 && !brunnen.mit.frei && !brunnen.mit.hand,
+  pruefe('Mit Becher: Eimer auf dem Rand, Becher eintauchen, zum Mund, neigen, trinken; der Eimer hängt danach wieder', brunnen.mit.phasen.includes('greifen>schoepfen>heben>trinken>zurueck') && brunnen.mit.rand && brunnen.mit.kipp > 1 && brunnen.mit.mund < 0.25 && brunnen.mit.ausdauer > 50 && brunnen.mit.ruhe < 0.001 && !brunnen.mit.frei && !brunnen.mit.hand,
     `Neigung ${f2(brunnen.mit.kipp)} rad, Ausdauer ${f2(brunnen.mit.ausdauer)}, ${f2(brunnen.mit.sek)} s`);
-  pruefe('Ohne Becher: den Eimer mit beiden Händen zum Mund heben und daraus trinken', brunnen.ohne.phasen.includes('greifen>heben>trinken>zurueck') && brunnen.ohne.eimerHoch > 1.1 && brunnen.ohne.ausdauer > 50 && brunnen.ohne.ruhe < 0.001,
-    `Eimer bis ${f2(brunnen.ohne.eimerHoch)} m über dem Boden`);
+  pruefe('Ohne Becher: mit der Kelle vom Haken schöpfen und daraus trinken; sie hängt danach wieder am Haken', brunnen.ohne.phasen.includes('greifen>schoepfen>heben>trinken>zurueck') && brunnen.ohne.kelle && brunnen.ohne.kelleZurueck && brunnen.ohne.ausdauer > 50 && brunnen.ohne.ruhe < 0.001,
+    `${brunnen.ohne.phasen}`);
   await z(seite, () => { const s = window.__spiel, T = window.T, a = s.dorf.ziele.find((q) => q.art === 'brunnen'); T.gib('becher'); T.stelle(a.ax, a.az, a.gier); T.waehle('Wasser schöpfen'); T.lauf(3.2); s.spiel.pausiert = true; s.kam.zustand.gier = a.gier + 1.9; s.kam.zustand.neigung = -0.12; });
   await warte(700); await seite.screenshot({ path: `${AUFNAHMEN}/m5-03-brunnen-kurbel.png` });
   await z(seite, () => { const s = window.__spiel; s.spiel.pausiert = false; window.T.lauf(8, () => s.interaktion.zustand.phase === 'trinken' && s.erweiterungen.tasche.zustand.kippen > 1.2 && (s.spiel.pausiert = true)); });

@@ -102,8 +102,8 @@ export const EINTRAEGE = [
   },
   {
     id: 'brunnen', titel: 'Der Brunnen', rubrik: 'bauen', status: 'ungeprueft',
-    text: 'Ein Schacht bis zum Grundwasser, oben ein Kranz, darüber Seil und Eimer. Der Brunnen gehört allen im Weiler. Wer Wasser holt, erfährt nebenbei, was es Neues gibt.',
-    abweichung: 'Trinken ist hier nur eine Geste: Durst gibt es nicht.',
+    text: 'Ein Schacht bis zum Grundwasser, oben ein Kranz, darüber eine Welle mit Kurbel, Seil und Eimer. Am Pfosten hängt eine Kelle für alle. Wer Wasser holt, erfährt nebenbei, was es Neues gibt.',
+    abweichung: 'Das Seil läuft nahe der Kurbel, damit eine Hand kurbeln und die andere den Eimer greifen kann. Trinken erfrischt, Durst gibt es nicht.',
     ausloeser: { art: 'benutzt', was: 'brunnen' },
   },
   {

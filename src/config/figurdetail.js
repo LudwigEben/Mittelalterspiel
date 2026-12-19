@@ -76,12 +76,16 @@ export default {
       atemHub: 0.014, atemRate: 0.25,
       blinzelnSek: [3, 6], lidschlagSek: 0.13,
       // Kopf (Mega-Auftrag 5.1): Nicken (rad) und Wippen gegen den Rumpf (m), zweimal je Doppelschritt, je
-      // [Schleichen, Laufen, Sprint]; der Kopf folgt dem Aufsetzen um verzug (Anteil des Doppelschritts). In Kurven
+      // [Schleichen, Laufen, Sprint]; der Kopf folgt dem Aufsetzen um verzug (Anteil des Doppelschritts). (Wippen im
+      // Sprint höchstens etwa 1,2 cm: tiefer drückt die vorgeneigte Haltung die Haarkappe in den Mantelkragen.) In Kurven
       // dreht er voraus: Drehrate × vorausZeit (s) plus vorausAnteil der Abweichung zur Wunschrichtung, höchstens
       // vorausMax (rad), angenähert mit vorausRate (1/s). Im Sattel: gedämpfte Feder (Eigenfrequenz rad/s, Dämpfungsmaß),
       // angeregt vom Auf und Ab des Sattels (rad/s² je m/s²), weich begrenzt auf anteilPferd × Nicken des Pferdekopfs; hub (m)
+      // Last in einer Hand (Mega-Auftrag 6.1, voller Eimer): Neigung des Rumpfs zur Gegenseite (rad) bei vollKg und mehr,
+      // Abspreizen des tragenden und des freien Arms (rad)
+      last: { neigung: 0.09, vollKg: 9, spreizen: 0.17, gegenarm: 0.28 },
       kopf: {
-        nicken: [0.017, 0.03, 0.06], hub: [0.005, 0.01, 0.02], verzug: 0.05,
+        nicken: [0.017, 0.03, 0.06], hub: [0.005, 0.01, 0.0115], verzug: 0.05,
         vorausZeit: 0.3, vorausAnteil: 0.5, vorausMax: 0.44, vorausRate: 8,
         reiten: { feder: 11, daempfung: 0.5, anregung: 0.45, anteilPferd: 0.5, hub: 0.01 },
       },

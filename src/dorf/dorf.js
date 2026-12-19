@@ -863,7 +863,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       welle.position.set(w0.x, g.y0 + WH, w0.z); welle.rotation.y = g.dreh; welle.add(dreh);
       dreh.add(new THREE.Mesh(mergeGeometries([
         faerbe(new THREE.CylinderGeometry(0.07, 0.07, 1.62, 8).rotateZ(P / 2), 'balken', 1.1, { eigen: [0.3, 1] }),
-        faerbe(new THREE.CylinderGeometry(0.088, 0.088, 0.34, 8).rotateZ(P / 2), FARBE.stoff, 0.9),
+        faerbe(new THREE.CylinderGeometry(0.088, 0.088, 0.34, 8).rotateZ(P / 2).translate(B.seil, 0, 0), FARBE.stoff, 0.9),
         faerbe(box(0.05, KA + 0.06, 0.06, 0.95, -KA / 2, 0), 'balken', 0.9),
         faerbe(new THREE.CylinderGeometry(0.024, 0.024, 0.2, 6).rotateZ(P / 2).translate(1.05, -KA, 0), 'balken', 1.05),
       ]), matInnen));
@@ -875,10 +875,23 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
       ]), matInnen));
       const fuellung = new THREE.Mesh(faerbe(walze(0.135, 0.135, 0.01, 0, 0.22, 0, 8), FARBE.wasser, 1), matInnen);
       fuellung.visible = false; eimer.add(fuellung);
-      eimer.position.set(g.wx, g.y0 + 0.86, g.wz); seil.position.copy(eimer.position);
+      // (Mega-Auftrag 6.1: Das Seil läuft nahe der Kurbel von der Welle, damit die Figur den Eimer mit einer Hand erreicht,
+      // während die andere die Kurbel hält; x, z: über dieser Stelle hängt der Eimer, mx, mz: Mitte des Brunnens)
+      const sp = welt(g, B.seil, 0);
+      eimer.position.set(sp.x, g.y0 + 0.86, sp.z); seil.position.copy(eimer.position);
       gruppe.add(eimer, seil);
-      brunnen = { eimer, seil, welle, dreh, fuellung, g, oben: g.y0 + WH, ruhe: g.y0 + 0.86, tief: g.y0 + 0.2, hoch: g.y0 + B.eimerHoch, x: g.wx, z: g.wz, winkel: 0, kurbelArm: KA, frei: false };
-      setzeEimer(brunnen.ruhe);
+      // Schöpfkelle aus Holz am Haken des Pfostens (für den, der keinen Becher dabei hat): Ursprung im Griff am Stielende,
+      // der Stiel hängt nach unten, die Schale darunter; in der Hand zeigt die Schale nach vorn
+      const kelle = new THREE.Mesh(mergeGeometries([
+        faerbe(new THREE.CylinderGeometry(0.06, 0.045, 0.06, 9, 1, true).translate(0, -0.105, 0.11), 'balken', 1.15),
+        faerbe(new THREE.CircleGeometry(0.045, 9).rotateX(-P / 2).translate(0, -0.135, 0.11), 'balken', 1.0),
+        faerbe(new THREE.CylinderGeometry(0.009, 0.011, 0.114, 5).rotateX(-0.586).translate(0, -0.0275, 0.0185), 'balken', 1.05),
+      ]), matInnen.clone());
+      kelle.material.side = THREE.DoubleSide; kelle.castShadow = true;
+      kelle.userData.schale = new THREE.Vector3(0, -0.105, 0.11);    // Mitte der Schale
+      gruppe.add(kelle);
+      brunnen = { eimer, seil, welle, dreh, fuellung, kelle, g, oben: g.y0 + WH, ruhe: g.y0 + 0.86, tief: g.y0 + 0.2, hoch: g.y0 + B.eimerHoch, x: sp.x, z: sp.z, mx: g.wx, mz: g.wz, y0: g.y0, winkel: 0, kurbelArm: KA, frei: false, kelleInHand: false };
+      setzeEimer(brunnen.ruhe); haengeKelle();
       // Standplatz an der Kurbel: neben dem Rand auf der Seite der Kurbel, Blick quer zur Welle (lokal −z)
       zielBei(g, 'brunnen', 'brunnen', 0, 0, 0, B.stand[0], B.stand[1], P, { r: 1.9, brunnen });
     }
@@ -898,7 +911,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   function setzeEimer(y) {
     const b = brunnen;
     b.frei = false; b.eimer.position.set(b.x, y, b.z); b.eimer.rotation.set(0, 0, 0);
-    b.winkel = (b.ruhe - y) / 0.088; b.dreh.rotation.x = b.winkel;
+    b.winkel = CONFIG.dorf.brunnen.kurbelNull + (b.ruhe - y) / 0.088; b.dreh.rotation.x = b.winkel;
     setzeSeil();
   }
   function setzeEimerFrei(x, y, z, kipp = 0, gier = 0) {
@@ -906,11 +919,36 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
     b.frei = true; b.eimer.position.set(x, y, z); b.eimer.rotation.set(kipp, gier, 0, 'YXZ');
     setzeSeil();
   }
-  // Griff der Kurbel in der Welt (beim Winkel der Welle)
-  function kurbelGriff(aus) {
+  // Griff der Kurbel in der Welt (beim Winkel der Welle); versatz längs des Griffs (Mega-Auftrag 6.1: zwei Hände,
+  // die rechte außen, die linke innen)
+  function kurbelGriff(aus, versatz = 0) {
     const b = brunnen, w = b.winkel;
-    aus.set(1.1, -b.kurbelArm * Math.cos(w), -b.kurbelArm * Math.sin(w));
+    aus.set(1.1 + versatz, -b.kurbelArm * Math.cos(w), -b.kurbelArm * Math.sin(w));
     return b.welle.localToWorld(aus);
+  }
+  // Scheitel des Henkels in der Welt (dort greift die Hand)
+  function henkelPunkt(aus) {
+    const e = brunnen.eimer;
+    e.updateMatrixWorld(true);
+    return e.localToWorld(aus.set(0, 0.42, 0));
+  }
+  // Punkt im Raum des Brunnens (x längs der Welle, Kurbel bei +x; y über dem Boden) in der Welt
+  function brunnenPunkt(aus, lx, ly, lz) {
+    const g = brunnen.g, w = welt(g, lx, lz);
+    return aus.set(w.x, g.y0 + ly, w.z);
+  }
+  // Schöpfkelle: am Haken des Pfostens (Stiel senkrecht, Schale zum Brunnen hin) bzw. in der Hand (eltern: Hand der
+  // Figur; die Interaktion richtet sie dann aus)
+  function haengeKelle() {
+    const b = brunnen, K = CONFIG.dorf.brunnen, h = K.haken;
+    if (b.kelle.parent !== gruppe) gruppe.add(b.kelle);
+    brunnenPunkt(b.kelle.position, h[0], h[1], h[2]); b.kelle.rotation.set(0.6, b.g.dreh, 0, 'YXZ');
+    b.kelleInHand = false;
+  }
+  function nimmKelle(eltern) {
+    const b = brunnen;
+    eltern.add(b.kelle); b.kelle.position.set(0, 0, 0); b.kelle.rotation.set(0, 0, 0);
+    b.kelleInHand = true;
   }
 
   const gebaeude = D.gebaeude.map(baue);
@@ -996,7 +1034,8 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   function legeSache(art, x, y, z) {
     if (!SACHEN[art]) return null;
     const abgelegt = sachen.filter((s) => !s.fest && s.da);
-    if (abgelegt.length >= K.abgelegtMax) nimmSache(abgelegt[0]);
+    // (der älteste geht; Gegenstände eines Auftrags bleiben, Mega-Auftrag 6.2)
+    if (abgelegt.length >= K.abgelegtMax) { const weg = abgelegt.find((s) => !SACHEN[s.art].auftrag); if (weg) nimmSache(weg); }
     return neueSache(`a-${++abgelegtNr}`, art, x, y, z, false);
   }
 
@@ -1190,7 +1229,7 @@ export function erzeugeDorf(D, gelaende, physik, ereignis = () => {}) {
   const ankunft = { x: M.x + D.ankunft.x, z: M.z + D.ankunft.z, gier: D.ankunft.gier };
   return {
     gruppe, daten: D, gebaeude, ziele, feuer, rauchloecher, materialien: { aussen: matAussen, innen: matInnen }, netz, schein: scheinNetz, objekte, sachen, sitze, brunnen, ankunft, welt, lokal,
-    innen, registriereInnen, trogWasser, trogNah, feuerBei, aktualisiere, setzeOffen, setzeEimer, setzeEimerFrei, kurbelGriff, nimmSache, legeSache, lies, wende,
+    innen, registriereInnen, trogWasser, trogNah, feuerBei, aktualisiere, setzeOffen, setzeEimer, setzeEimerFrei, kurbelGriff, henkelPunkt, brunnenPunkt, haengeKelle, nimmKelle, nimmSache, legeSache, lies, wende,
     setzeQualitaet(name) { stufe = K.stufen[name] || K.stufen.mittel; },
     get stufe() { return stufe; },
   };

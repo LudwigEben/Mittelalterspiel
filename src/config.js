@@ -653,8 +653,31 @@ export const CONFIG = {
     // Rand von 0,8 m), Standplatz der Figur an der Kurbel (lokal),
     // Abstand des abgesetzten Eimers von der Mitte (auf dem Rand), Erfrischung, Dauer der Abschnitte (s)
     brunnen: {
-      wellenHoehe: 1.5, kurbelArm: 0.26, eimerHoch: 1.02, stand: [1.2, 0.85], randAbstand: 0.62, ausdauer: 35,
-      dauer: { ab: 2.2, auf: 3.4, greifen: 1.3, schoepfen: 0.9, heben: 0.8, trinken: 1.8, zurueck: 1.2 },
+      wellenHoehe: 1.5, kurbelArm: 0.26, eimerHoch: 1.02, randAbstand: 0.62, ausdauer: 35,
+      // Mega-Auftrag 6.1. Alle Punkte im Raum des Brunnens (x längs der Welle, Kurbel bei +x; Höhe über dem Boden, m):
+      // stand: Platz an der Kurbel (Blick quer zur Welle, lokal −z); seil: dort läuft das Seil von der Welle (der Eimer
+      // hängt über dieser Stelle); rand: Platz des Brunnen-Eimers auf dem Rand (vor der Figur, wenn sie sich zum Brunnen
+      // wendet); eigen: Platz des mitgebrachten Eimers auf dem Rand (neben dem Pfosten); fackel: Stelle am Boden, an der die
+      // Fackel steckt (abseits des Brunnens); haken: Haken der Schöpfkelle am Pfosten (Höhe des Griffs)
+      stand: [1.0, 0.55], seil: 0.38, rand: [0.54, 0.3], randHoehe: 0.8, eigen: [0.618, -0.03], fackel: [1.3, 0.26], haken: [0.85, 1.14, 0.075],
+      // Winkel der Kurbel (rad), wenn der Eimer in der Ruhelage hängt; so liegt der Griff vorn unten, wenn der Eimer oben
+      // ist und eine Hand die Kurbel hält
+      kurbelNull: 2.72,
+      // Wendungen der Figur (rad, links positiv): zum Rand (Schöpfen, Trinken, eigener Eimer) und zur Fackel
+      wendeRand: 0.95, wendeFackel: -0.95,
+      // Abschnitte (s): Hände frei machen (wenden, Fackel stecken, Eimer abstellen, zurückwenden), hinab- und
+      // hinaufkurbeln (beide Hände), Eimer am Henkel auf den Rand, beim Auftrag in den eigenen Eimer gießen, Becher bzw.
+      // Kelle nehmen und eintauchen, zum Mund, trinken, zurück und hinablassen, Abgelegtes wieder aufnehmen; einholen: beim
+      // Abbrechen den Eimer zurückkurbeln (s je m Seil)
+      dauer: { wenden: 0.45, stecken: 1.0, abstellen: 0.7, einstecken: 0.5, ab: 2.2, auf: 3.2, greifen: 2.0, giessen: 1.5, schoepfen: 1.4, heben: 0.8, trinken: 1.5, zurueck: 3.4, einholen: 2.4 },
+      // Griff der Hände an der Kurbel (m längs des Griffs, rechts außen, links innen); Kurbeln: Vorbeugen (rad) und
+      // Vorschieben des Beckens (m), beides wächst, je weiter der Griff vorn ist (Mitschwingen)
+      griff: [0.0, -0.1], beugen: [0.12, 0.42], schieben: 0.08,
+      // Der Körper folgt den Händen: Anteil der Armlänge, bis zu dem die Hand ihr Ziel erreicht, ohne dass sich der
+      // Körper nachbeugt; Grenzen für Becken (vor, seitlich, m), Neigung (rad) und Kniebeuge (m)
+      reichweite: 0.9, folgen: { vor: [-0.12, 0.2], seit: 0.12, neigung: [-0.1, 1.0], knie: 0.45 },
+      // beim Stecken der Fackel in den Boden (tief bücken: mehr in die Knie, Arm ganz gestreckt)
+      folgenBoden: { vor: [-0.12, 0.3], seit: 0.12, neigung: [-0.1, 1.05], knie: 0.55, reichweite: 0.99 },
     },
     // Licht der Feuer (Etappe M4): Wechselt ein Licht das Feuer, blendet es aus und am neuen Feuer ein (s);
     // die Auswahl wird alle wahlTakt s erneuert; ein Feuer mit Licht zählt so viel näher (halten), damit es nicht

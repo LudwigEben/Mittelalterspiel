@@ -35,11 +35,25 @@ export function erzeugeFackel(figur) {
 
   // Durchmesser des Stiels an der Hand (Etappe F3: die Finger schließen sich um ihn)
   const GRIFF = { d: 2 * (0.016 - 0.004 * (0.07 / 0.3)) * H };
-  const zustand = { an: false };
+  // gefuehrt (Mega-Auftrag 6.1): Ein Ablauf führt den linken Arm (etwa am Brunnen); dann steht die Fackel nur aufrecht
+  const zustand = { an: false, abgelegt: false, gefuehrt: false };
+  const qHand = new THREE.Quaternion(), qSoll = new THREE.Quaternion(), achseY = new THREE.Vector3(0, 1, 0);
   let zeit = 0, staerke = 0;
 
   function setze(an) { zustand.an = !!an; teile.visible = zustand.an; return zustand.an; }
   function schalte() { return setze(!zustand.an); }
+  // Mega-Auftrag 6.1: Die Fackel kurz abstellen (aufrecht in den Boden gesteckt, sie brennt weiter), damit beide Hände frei
+  // sind, und wieder aufnehmen. szene: Elternobjekt in der Welt
+  function ablegen(szene, x, y, z) {
+    if (zustand.abgelegt) return;
+    zustand.abgelegt = true;
+    szene.add(gruppe); gruppe.position.set(x, y, z); gruppe.rotation.set(0.12, 0, 0);
+  }
+  function aufnehmen() {
+    if (!zustand.abgelegt) return;
+    zustand.abgelegt = false;
+    (figur.handLinks || figur.hand).add(gruppe); gruppe.position.set(0, 0, 0); gruppe.rotation.set(0, 0, 0);
+  }
 
   // Nach der Körperanimation aufrufen: hebt den linken Arm und lässt das Licht flackern
   function aktualisiere(dt, ego = false) {
@@ -47,8 +61,17 @@ export function erzeugeFackel(figur) {
     const ziel = zustand.an ? 1 : 0;
     staerke += (ziel - staerke) * (1 - Math.exp(-dt * 7));
     if (staerke < 0.004) { licht.intensity = 0; return; }
-    // Arm nach vorn oben, die Fackel steht etwa senkrecht
+    // Arm nach vorn oben, die Fackel steht etwa senkrecht (abgestellt: nur das Licht)
     const arm = figur.armLinks || figur.armRechts;
+    if (zustand.abgelegt) { const fl = 1 + K.flackern * 0.55 * Math.sin(zeit * K.flackerTempo); licht.intensity = K.staerke * staerke * fl; return; }
+    if (zustand.gefuehrt) {
+      const hand = gruppe.parent;
+      hand.updateWorldMatrix(true, false); hand.getWorldQuaternion(qHand);
+      gruppe.quaternion.copy(qHand.invert()).multiply(qSoll.setFromAxisAngle(achseY, figur.wurzel.rotation.y));
+      if (staerke > 0.4) figur.greifeMit(figur.armLinks ? 'links' : 'rechts', 'faust', GRIFF);
+      const fl = 1 + K.flackern * 0.55 * Math.sin(zeit * K.flackerTempo); licht.intensity = K.staerke * staerke * fl;
+      return;
+    }
     // (in der Ego-Sicht tiefer und weiter außen, damit sie nicht die Sicht verdeckt)
     const h = ego ? K.armEgo : K.arm;
     arm.schulter.rotation.x += (h.schulter - arm.schulter.rotation.x) * staerke;
@@ -63,5 +86,5 @@ export function erzeugeFackel(figur) {
     kern.scale.y = 0.9 + 0.2 * Math.sin(zeit * 23 + 1);
   }
 
-  return { zustand, licht, gruppe, setze, schalte, aktualisiere };
+  return { zustand, licht, gruppe, setze, schalte, aktualisiere, ablegen, aufnehmen };
 }

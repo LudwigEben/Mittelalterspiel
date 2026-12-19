@@ -3,7 +3,9 @@
 // nach Bewegung am Stück, Wisch bricht ab, Zoom, Kamerakollision, Dämpfung); R2 Abstand der Stoffschichten je Lage und
 // Grafikstufe (tests/schichten.mjs), Schultern, Waffenrock mit Schlitzen, Mantel beim Reiten, Löffel; R3 Kopffreiheit in
 // allen begehbaren Gebäuden (tests/kopffreiheit.mjs), Kollision mit Pferd, Tieren und Personen; R4 Kopf der Spielfigur
-// (tests/kopfbewegung.mjs) und Bewegung der Dorfbewohner (Gehen, Tragen, Arbeiten, Übergänge, Zeichenaufrufe).
+// (tests/kopfbewegung.mjs) und Bewegung der Dorfbewohner (Gehen, Tragen, Arbeiten, Übergänge, Zeichenaufrufe); R5 Brunnen
+// (Phasenfolge, Handpunkte an Kurbel, Henkel und Gefäß, Abbruch in jeder Phase, Tragen des vollen Eimers) und Ablegen
+// bzw. Einstecken (Eimer, Spielstand, Obergrenze, Knopf bei gehaltenem Stick).
 // Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4186 node tests/x-rueckmeldung.mjs
 // (nur einzelne Teilschritte: TEIL=R3 oder TEIL=R2,R3)
 import { starteServer, oeffne } from './hilfe.mjs';
@@ -591,6 +593,178 @@ try {
   pruefe('Sitzen am Feuer (Hüfte und Knie gebeugt, Hände auf den Oberschenkeln); beim Sprechen erklärt eine Hand', Math.abs(ruhe.huefte - 1.5) < 0.1 && Math.abs(ruhe.knie - 1.45) < 0.1 && ruhe.hand < -0.3 && ruhe.sprechen < -0.3, JSON.stringify(Object.fromEntries(Object.entries(ruhe).map(([k, v]) => [k, +v.toFixed(2)]))));
   pruefe('Keine Konsolenfehler (R4)', r4.fehler.length === 0, r4.fehler.slice(0, 3).join(' | '));
   await r4.browser.close();
+  }
+  if (teil('R5')) {
+  console.log('\n— R5 Brunnen und Ablegen —');
+  const r5 = await oeffne({ breite: 900, hoehe: 640 });
+  const s5 = r5.seite;
+  await s5.click('#s-neu'); await s5.click('#b-start');
+  await s5.waitForFunction(() => window.__spiel.spiel.laeuft, null, { timeout: 60000 });
+  await z(s5, () => {
+    const s = window.__spiel; s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false; s.wetter.halteFest('sonne');
+    // Ein Gang zum Brunnen mit Messung: Abstände der Handpunkte zu Kurbelgriff, Henkel und Gefäß (mm), Lage der Schale
+    // im Eimer, Lippe des Gefäßes am Mund; mit: { eimer, fackel, becher }; abbruch: { phase, anteil, art: 'knopf'|'hart' }
+    window.__brunnen = (mit, abbruch = null) => {
+      const S = window.__spiel, I = S.interaktion, D = S.dorf, b = D.brunnen, B = S.CONFIG.dorf.brunnen, V = S.f.pos.constructor, ta = S.erweiterungen.tasche;
+      const inv = S.inventar.zustand.sachen;
+      for (const a of ['eimer', 'wassereimer']) while (inv[a]) S.inventar.gib(a);
+      if (mit.eimer) S.inventar.nimm(mit.eimer);
+      if (mit.becher === false) { while (inv.becher) S.inventar.gib('becher'); } else if (!inv.becher) S.inventar.nimm('becher');
+      const q = D.ziele.find((t) => t.art === 'brunnen');
+      S.setzeFigur(q.ax, q.az, q.gier); S.kam.zustand.gier = q.gier; S.simuliere(0.3);
+      if (!!mit.fackel !== S.fackel.zustand.an) S.aktion('fackel');
+      S.simuliere(0.2);
+      S.aktion('aktion');
+      const m = { kurbel: 0, henkel: 0, gefaess: 0, schaleTief: 9, schaleMitte: 9, lippeMund: 0, kipp: 0, t: 0, abgebrochen: false, eimerRand: false, fackelGesteckt: false, eimerAbgestellt: false };
+      const k = new V(), h = new V(), p = new V(), mund = new V();
+      const handR = () => S.figur.hand.getWorldPosition(h), handL = () => S.figur.handLinks.getWorldPosition(h);
+      for (let n = 0; n < 60 * 45 && I.aktiv; n++) {
+        S.simuliere(1 / 60); m.t += 1 / 60;
+        const ph = I.zustand.phase, t = I.zustand.t, W = I.zustand.wb;
+        if (!W) continue;
+        if (abbruch && !m.abgebrochen && ph === abbruch.phase && t >= abbruch.anteil * (B.dauer[ph] || 1)) {
+          m.abgebrochen = true; m.abbruchBei = ph;
+          if (abbruch.art === 'hart') { I.abbrechen(); break; }
+          S.aktion('aktion');
+          continue;
+        }
+        S.figur.wurzel.updateMatrixWorld(true);
+        if (W.gepflanzt) m.fackelGesteckt = true;
+        if (W.abgestellt) m.eimerAbgestellt = true;
+        if (b.frei) m.eimerRand = true;
+        // Kurbel: beide Hände, sobald sie gegriffen haben
+        if ((ph === 'ab' && t > 0.45) || ph === 'auf') {
+          D.kurbelGriff(k, B.griff[0]); m.kurbel = Math.max(m.kurbel, handR().distanceTo(k));
+          D.kurbelGriff(k, B.griff[1]); m.kurbel = Math.max(m.kurbel, handL().distanceTo(k));
+        }
+        // Henkel: die linke Hand, wenn sie den Eimer hält
+        if ((ph === 'greifen' && t >= 0.3 * B.dauer.greifen) || ph === 'giessen' || ph === 'schoepfen') { D.henkelPunkt(k); m.henkel = Math.max(m.henkel, handL().distanceTo(k)); }
+        // Gefäß: in der Hand (Haltepunkt), Schale im Eimer, Lippe am Mund
+        const netz = W.gefaess === 'kelle' ? (b.kelleInHand ? b.kelle : null) : ta.netz;
+        if (netz && W.genommen && (ph === 'schoepfen' || ph === 'heben' || ph === 'trinken')) {
+          netz.updateWorldMatrix(true, false); netz.getWorldPosition(p);
+          m.gefaess = Math.max(m.gefaess, handR().distanceTo(p));
+          const g = I.GEFAESS[W.gefaess];
+          if (ph === 'schoepfen') {
+            // (nur über der Öffnung des Eimers: Halbmesser innen etwa 0,14 m)
+            netz.localToWorld(p.copy(g.schale)); b.eimer.updateWorldMatrix(true, false); b.eimer.worldToLocal(p);
+            if (Math.hypot(p.x, p.z) < 0.14 && p.y < m.schaleTief) { m.schaleTief = p.y; m.schaleMitte = Math.hypot(p.x, p.z); }
+          }
+          if (ph === 'trinken' && t > 0.1) { netz.localToWorld(p.copy(g.lippe)); I.mundPunkt(mund); m.lippeMund = Math.max(m.lippeMund, p.distanceTo(mund)); m.kipp = Math.max(m.kipp, W.kipp || 0); }
+        }
+      }
+      // Lage danach: Ablauf beendet, Eimer hängt in Ruhe, Fackel und eigener Eimer in der Hand, Kelle am Haken; die Figur
+      // steht frei und geht weg (Stick zur Seite, fort vom Brunnen)
+      m.aktiv = I.aktiv; m.phasen = (I.zustand.phasen || []).join('>');
+      if (!m.phasen && I.zustand.wb === null) m.phasen = '';
+      m.ruhe = Math.abs(b.eimer.position.y - b.ruhe) * 1000; m.frei = b.frei; m.kelle = b.kelleInHand;
+      m.fackelHand = !S.fackel.zustand.abgelegt; m.fackelAn = S.fackel.zustand.an;
+      m.eimerHand = !(S.interaktion.eimerAbgestellt); m.eimerInv = (inv.eimer || 0) + (inv.wassereimer || 0);
+      m.hand = ta.zustand.hand;
+      m.blockiert = S.physik.blockiert(S.f.pos.x, S.f.pos.z, S.f.pos.y, 0.25);
+      const x0 = S.f.pos.x, z0 = S.f.pos.z, wx = x0 - b.mx, wz = z0 - b.mz, wl = Math.hypot(wx, wz);
+      S.kam.zustand.gier = Math.atan2(wx / wl, wz / wl);
+      S.simuliere(1.2, { x: 0, y: 1 });
+      m.weg = Math.hypot(S.f.pos.x - x0, S.f.pos.z - z0);
+      for (const a of ['kurbel', 'henkel', 'gefaess', 'lippeMund']) m[a] = +(m[a] * 1000).toFixed(2);
+      return m;
+    };
+  });
+  const voll = await z(s5, () => window.__brunnen({ eimer: 'eimer', fackel: true }));
+  const leer = await z(s5, () => window.__brunnen({}));
+  const kelle = await z(s5, () => window.__brunnen({ becher: false, fackel: false }));
+  console.log(`    mit Eimer und Fackel: ${voll.phasen}, ${voll.t.toFixed(1)} s; ohne alles: ${leer.phasen}, ${leer.t.toFixed(1)} s; ohne Becher: ${kelle.phasen}`);
+  console.log(`    Handpunkte (mm): Kurbel ${voll.kurbel} / ${leer.kurbel} / ${kelle.kurbel}, Henkel ${voll.henkel} / ${leer.henkel} / ${kelle.henkel}, Gefäß ${voll.gefaess} / ${leer.gefaess} / ${kelle.gefaess}; Schale im Eimer ${f2(voll.schaleTief)} m (Wasser 0,22), Lippe am Mund ${voll.lippeMund} / ${kelle.lippeMund} mm`);
+  pruefe('Phasenfolge mit Eimer und Fackel: ablegen > ab > auf > greifen > giessen > schoepfen > heben > trinken > zurueck > aufnehmen', voll.phasen === 'ablegen>ab>auf>greifen>giessen>schoepfen>heben>trinken>zurueck>aufnehmen' && voll.fackelGesteckt && voll.eimerAbgestellt && voll.eimerRand, voll.phasen);
+  pruefe('Phasenfolge ohne Mitgebrachtes: ablegen > ab > auf > greifen > schoepfen > heben > trinken > zurueck', leer.phasen === 'ablegen>ab>auf>greifen>schoepfen>heben>trinken>zurueck', `${leer.phasen}, ${leer.t.toFixed(1)} s`);
+  pruefe('Beide Hände an der Kurbel (Faustmitte am Griff unter 3 mm, über den ganzen Kurbelweg)', Math.max(voll.kurbel, leer.kurbel, kelle.kurbel) < 3, `${voll.kurbel} / ${leer.kurbel} / ${kelle.kurbel} mm`);
+  pruefe('Linke Hand am Henkel, solange sie den Eimer hält (unter 3 mm)', Math.max(voll.henkel, leer.henkel, kelle.henkel) < 3, `${voll.henkel} / ${leer.henkel} / ${kelle.henkel} mm`);
+  pruefe('Becher bzw. Kelle in der rechten Hand (Haltepunkt unter 3 mm)', Math.max(voll.gefaess, leer.gefaess, kelle.gefaess) < 3, `${voll.gefaess} / ${leer.gefaess} / ${kelle.gefaess} mm`);
+  pruefe('Das Gefäß taucht in den Eimer (Schale unter der Wasserlinie, nahe der Mitte)', voll.schaleTief < 0.22 && voll.schaleMitte < 0.08 && kelle.schaleTief < 0.22 && kelle.schaleMitte < 0.08, `Becher ${f2(voll.schaleTief)} m, ${f2(voll.schaleMitte)} m von der Mitte; Kelle ${f2(kelle.schaleTief)} m`);
+  pruefe('Beim Trinken liegt die Lippe des Gefäßes am Mund (unter 15 mm), das Gefäß ist geneigt', voll.lippeMund < 15 && kelle.lippeMund < 15 && voll.kipp > 1 && kelle.kipp > 0.8, `${voll.lippeMund} / ${kelle.lippeMund} mm, Neigung ${f2(voll.kipp)} / ${f2(kelle.kipp)} rad`);
+  pruefe('Ohne Becher nimmt die Figur die Kelle vom Haken und hängt sie zurück', kelle.phasen.includes('schoepfen>heben>trinken>zurueck') && !kelle.kelle && kelle.kipp > 0.8);
+  pruefe('Ende: Eimer hängt in Ruhe, Fackel brennt in der Hand, eigener Eimer (gefüllt) wieder in der Hand, die Figur geht frei weg', !voll.aktiv && voll.ruhe < 1 && !voll.frei && voll.fackelHand && voll.fackelAn && voll.eimerHand && voll.eimerInv === 1 && !voll.blockiert && voll.weg > 0.5 && !leer.blockiert && leer.weg > 0.5,
+    `Ruhe ${f2(voll.ruhe)} mm, weg ${f2(voll.weg)} m`);
+  // Abbruch in jeder Phase: über den Knopf (sauber zurück) und hart (etwa beim Laden); danach nichts festgesteckt
+  const phasen = ['ablegen', 'ab', 'auf', 'greifen', 'giessen', 'schoepfen', 'heben', 'trinken', 'zurueck', 'aufnehmen'];
+  const abbr = [];
+  for (const ph of phasen) for (const art of ['knopf', 'hart']) {
+    if (art === 'knopf' && (ph === 'zurueck' || ph === 'aufnehmen')) continue;
+    const e = await z(s5, ([ph, art]) => window.__brunnen({ eimer: 'eimer', fackel: true }, { phase: ph, anteil: 0.5, art }), [ph, art]);
+    abbr.push({ ph, art, ok: e.abgebrochen && !e.aktiv && e.ruhe < 1 && !e.frei && e.fackelHand && e.fackelAn && e.eimerHand && e.eimerInv === 1 && !e.kelle && !e.blockiert && e.weg > 0.5 && e.hand !== 'becher', e });
+  }
+  const schlecht = abbr.filter((a) => !a.ok);
+  pruefe(`Abbruch in jeder Phase (${abbr.length} Fälle, Knopf und hart): Eimer in Ruhe, alles wieder in der Hand, die Figur steckt nicht fest`, schlecht.length === 0,
+    schlecht.length ? schlecht.slice(0, 3).map((a) => `${a.ph}/${a.art}: ${JSON.stringify({ ab: a.e.abgebrochen, aktiv: a.e.aktiv, ruhe: +a.e.ruhe.toFixed(1), frei: a.e.frei, fackel: a.e.fackelHand, eimer: a.e.eimerHand, kelle: a.e.kelle, block: a.e.blockiert, weg: +a.e.weg.toFixed(2), hand: a.e.hand })}`).join(' | ') : `${abbr.length} Fälle`);
+  // Auftragseimer: voll mit einer Hand getragen, der Körper gleicht aus
+  const tragen = await z(s5, () => {
+    const S = window.__spiel, inv = S.inventar.zustand.sachen, aus = {};
+    for (const a of ['eimer', 'wassereimer']) while (inv[a]) S.inventar.gib(a);
+    const M = S.DORF.mitte; S.setzeFigur(M.x + 3, M.z + 6, 0); S.simuliere(0.4);
+    const miss = () => { let r = 0, sp = 0, n = 0; S.simuliere(1.2, { x: 0, y: 1 }, () => { r += S.figur.rumpf.rotation.z; sp += S.figur.armRechts.schulter.rotation.z; n++; }); return { r: r / n, sp: sp / n }; };
+    aus.ohne = miss();
+    S.inventar.nimm('wassereimer'); S.simuliere(0.5);
+    aus.mit = miss();
+    S.inventar.gib('wassereimer');
+    return aus;
+  });
+  pruefe('Voller Eimer in der rechten Hand: Der Oberkörper neigt sich zur Gegenseite, der Arm ist abgespreizt', tragen.mit.r < -0.04 && Math.abs(tragen.ohne.r) < 0.01 && tragen.mit.sp < tragen.ohne.sp - 0.05, `Neigung ${grad(tragen.mit.r)}° (ohne ${grad(tragen.ohne.r)}°), Abspreizen ${grad(tragen.mit.sp)}° (ohne ${grad(tragen.ohne.sp)}°)`);
+
+  // 6.2 Ablegen und Einstecken
+  const ablegen = await z(s5, () => {
+    const S = window.__spiel, T = S.erweiterungen.tasche, D = S.dorf, aus = {};
+    // (nach dem Laden ist das Inventar ein neues Objekt: jedes Mal neu lesen)
+    const inv = () => S.inventar.zustand.sachen;
+    const M = S.DORF.mitte; S.setzeFigur(M.x + 3, M.z + 6, 0); S.simuliere(0.3);
+    for (const a of ['eimer', 'wassereimer']) while (inv()[a]) S.inventar.gib(a);
+    // voller Eimer: Knopf „Ablegen“ (das Wasser bleibt drin), wieder aufnehmen
+    S.inventar.nimm('wassereimer'); S.simuliere(0.3);
+    T.zeigeHand(0.016);
+    aus.knopfSichtbar = !document.querySelector('#k-hand').classList.contains('versteckt') && !document.querySelector('#k-ablegen').classList.contains('versteckt');
+    aus.einsteckenVerborgen = document.querySelector('#k-einstecken').classList.contains('versteckt');
+    T.handKnopf('ablegen');
+    const s = D.sachen.filter((q) => !q.fest && q.da && q.art === 'wassereimer');
+    aus.liegt = s.length; aus.inv = inv().wassereimer || 0;
+    const stand = S.standDaten(); aus.gespeichert = (stand.dorf.abgelegt || []).filter((a) => (a.art || a[0]) === 'wassereimer').length;
+    // Laden: der abgelegte Eimer liegt wieder da
+    S.wendeStandAn(JSON.parse(JSON.stringify(stand)));
+    aus.nachLaden = D.sachen.filter((q) => !q.fest && q.da && q.art === 'wassereimer').length;
+    const e = D.sachen.find((q) => !q.fest && q.da && q.art === 'wassereimer');
+    if (e) { S.setzeFigur(e.x, e.z - 0.9, 0); S.simuliere(0.2); const t = D.ziele.find((q) => q.sache === e) || null; aus.ziel = !!t; S.interaktion.suche(); S.aktion('aktion'); S.simuliere(3); }
+    aus.wieder = inv().wassereimer || 0;
+    // Obergrenze: 30 Brote ablegen, der Auftragseimer bleibt liegen
+    T.handKnopf('ablegen');
+    for (let i = 0; i < 30; i++) { S.inventar.nimm('brot'); S.interaktion.lege('brot'); }
+    aus.zahl = D.sachen.filter((q) => !q.fest && q.da).length; aus.max = S.CONFIG.dorf.abgelegtMax;
+    aus.eimerNoch = D.sachen.filter((q) => !q.fest && q.da && q.art === 'wassereimer').length;
+    // Einstecken: ein Brot in der Hand geht zurück in die Tasche
+    S.inventar.nimm('brot'); T.nimmInHand('brot'); S.simuliere(0.2); T.handKnopf('einstecken'); aus.eingesteckt = T.zustand.hand === null && (inv().brot || 0) >= 1;
+    return aus;
+  });
+  pruefe('Voller Eimer: Knopf „Ablegen“ neben dem Aktionsknopf (kein „Einstecken“); er steht vor den Füßen, das Wasser bleibt drin', ablegen.knopfSichtbar && ablegen.einsteckenVerborgen && ablegen.liegt === 1 && ablegen.inv === 0 && ablegen.wieder === 1, JSON.stringify(ablegen));
+  pruefe('Abgelegter Eimer im Spielstand, nach dem Laden wieder da; Obergrenze der abgelegten Dinge bleibt', ablegen.gespeichert === 1 && ablegen.nachLaden === 1 && ablegen.zahl <= ablegen.max && ablegen.eimerNoch === 1, `${ablegen.zahl} von höchstens ${ablegen.max}`);
+  pruefe('„Einstecken“ steckt den Gegenstand in die Tasche', ablegen.eingesteckt);
+  pruefe('Keine Konsolenfehler (R5)', r5.fehler.length === 0, r5.fehler.slice(0, 3).join(' | '));
+  await r5.browser.close();
+
+  // Knopf „Ablegen“ bei gehaltenem Stick (Berührung, nicht Klick)
+  const t5 = await oeffne({ touch: true, breite: 1180, hoehe: 820 });
+  const cdp = await t5.kontext.newCDPSession(t5.seite);
+  const touch = (type, punkte) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: punkte.map(([x, y, id]) => ({ x, y, id })) });
+  await t5.seite.tap('#s-neu'); await t5.seite.tap('#b-start');
+  await t5.seite.waitForFunction(() => window.__spiel.spiel.laeuft, null, { timeout: 60000 });
+  await z(t5.seite, () => { const s = window.__spiel; s.einstellungen.hinweise = false; s.ui.verbergeHinweis(); s.pferd.verhalten.zustand.an = false; const M = s.DORF.mitte; s.setzeFigur(M.x + 3, M.z + 6, 0); s.inventar.nimm('eimer'); s.simuliere(0.3); });
+  await new Promise((r) => setTimeout(r, 300));
+  const sr = await z(t5.seite, () => { const r = document.querySelector('#stick').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  const ab = await z(t5.seite, () => { const r = document.querySelector('#k-ablegen').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; });
+  await touch('touchStart', [[sr.x, sr.y - 30, 1]]);
+  await touch('touchMove', [[sr.x, sr.y - 45, 1]]);
+  await touch('touchStart', [[sr.x, sr.y - 45, 1], [ab[0], ab[1], 2]]);
+  const sofort = await z(t5.seite, () => (window.__spiel.inventar.zustand.sachen.eimer || 0));
+  await touch('touchEnd', [[sr.x, sr.y - 45, 1]]); await touch('touchEnd', []);
+  pruefe('„Ablegen“ löst bei der Berührung aus, während ein Finger den Stick hält', ab[2] > 0 && sofort === 0, `Eimer danach in der Tasche: ${sofort}`);
+  pruefe('Keine Konsolenfehler (R5, Touch)', t5.fehler.length === 0, t5.fehler.slice(0, 3).join(' | '));
+  await t5.browser.close();
   }
 } catch (f) {
   abbruch = f;

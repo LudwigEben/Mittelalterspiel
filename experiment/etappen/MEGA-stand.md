@@ -104,9 +104,40 @@ fortgeschrieben, damit der Lauf nach einem Sitzungsende ohne Verlust weitergehen
   Ältere Tests nach R4: x-figur-f (die zwei aus R2 bekannten), x-bedienung, x-alltag, x-auftraege, x-figuren,
   x-taetigkeiten, x-kodex, stufe1b, stufe4a, x-fehler grün.
 
+- R5 Brunnen und Ablegen: 6.1 neuer Ablauf (Abschnitte in `CONFIG.dorf.brunnen.dauer`): ablegen (zur Seite wenden
+  und die Fackel in den Boden stecken, zum Brunnen wenden und den eigenen Eimer auf den Rand stellen bzw. was die
+  rechte Hand hält in den Gürtel stecken, zurückwenden), ab und auf (beide Hände an der Kurbel, der Körper schwingt mit
+  dem Griff vor und zurück), greifen (die rechte Hand hält die Kurbel, die linke greift den Henkel und stellt den Eimer
+  auf den Rand, dann Wendung zum Brunnen), giessen (nur mit leerem Auftragseimer), schoepfen (Becher vom Gürtel, ohne
+  Becher die Kelle vom Haken am Pfosten; die linke Hand am Henkel, vorgebeugt 0,30 bis 0,36 rad), heben, trinken,
+  zurueck (Gefäß zurück, zur Kurbel wenden, Eimer über den Schacht, hinablassen), aufnehmen. „Abbrechen“ (Knopf oder
+  Stick) führt sauber zurück: beim Kurbeln über „einholen“, sonst über „zurueck“. Dauer ohne Mitgebrachtes 15,1 s, mit
+  Eimer und Fackel 23,6 s (vorher etwa 16 s). Ursache des Fehlbilds: Die Hand erreichte die Kurbel nicht (Schulter bis
+  Griff bis 1,0 m bei 0,6 m Armlänge; gemessen 0,40 m Abstand) und die Armführung zielte mit dem Handgelenk statt mit der
+  Faust (2,5 cm). Jetzt: Standplatz an der Kurbel, genaue Armführung auf die Faustmitte (`beine.greife` mit Spitze, nur
+  wenn die Haltung `genau` verlangt), der Körper folgt den Händen (Becken, Neigung, Knie in Grenzen, Neigung ohne
+  Nachlauf), Seil nahe der Kurbel, Ruhelage der Kurbel so, dass der Griff bei oben hängendem Eimer vorn unten liegt;
+  Becher, Kelle und Fackel stehen in der Hand aufrecht, der Eimer hängt senkrecht; der Lastausgleich wird im
+  Simulationsschritt gesetzt. Messung (`tests/x-rueckmeldung.mjs`, R5): Faust an Kurbel und Henkel 0,18 mm, am Gefäß
+  0 mm; Schale im Eimer 0,20 m (Wasserlinie 0,22 m), Lippe am Mund 2,2 mm (Becher) und 2,7 mm (Kelle); voller Eimer:
+  Rumpf 5,1° zur Gegenseite (ohne 0,1°), Arm abgespreizt; 18 Abbruchfälle (Knopf und hart in jeder Phase) enden mit
+  Eimer in Ruhe, allem wieder in der Hand und freier Figur. 6.2: Knöpfe „Einstecken“ und „Ablegen“ links neben dem
+  Aktionsknopf (lösen bei Berührung aus, auch bei gehaltenem Stick; während eines Ablaufs verborgen); Eimer ablegbar
+  (voll bleibt voll), abgelegte Dinge im Spielstand, Obergrenze 24 bleibt (Auftragseimer werden nicht verdrängt).
+  17 von 17 Prüfungen. Bild: `experiment/notizen/mega-bilder/r5-brunnen.jpg`. Kodex „Der Brunnen“ ergänzt.
+  Angepasste ältere Prüfungen (Ablauf nach 6.1 ausdrücklich ersetzt): `tests/stufe4a.mjs` „Brunnen“ (Abschnitte ab, auf
+  statt kurbeln, ziehen); `tests/x-sinn.mjs` drei Brunnenprüfungen (Abschnittsnamen, zum Mund führen als eigener
+  Abschnitt; „ohne Becher“ schöpft jetzt mit der Kelle, statt den Eimer zum Mund zu heben, nach 6.1 (4)).
+  Nachgezogen aus dem Gesamtlauf nach R4 (3 von 32 Läufen gescheitert): R2-Schichten im Sprint (alle Stufen): Das
+  Wippen des Kopfes aus R4 (2 cm) drückte die Haarkappe in den Mantelkragen; Wippen im Sprint jetzt 1,15 cm (Grenze nach
+  Messung zwischen 1,2 und 1,3 cm; Laufen unverändert 1,0 cm, der Sprint bleibt kräftiger). `tests/x-wald.mjs`
+  „einfach: keine Texturen“: Seit R4 hält three.js die Knochen jedes Bewohners in einer kleinen Datentextur; die
+  Prüfung zählt diese nicht mehr als Bildtexturen (Messung angepasst: 1 Textur, dazu 8 Knochentexturen). x-figur-f:
+  die zwei aus R2 bekannten Prüfungen.
+
 ## Offen (Reihenfolge nach 0.4)
 
-R5 Brunnen und Ablegen · R6 Pferd führen, lenken, rückwärts · R7 Gelände, Wasser, Wege, Linie · R8 Bewohner aus dem
+R6 Pferd führen, lenken, rückwärts · R7 Gelände, Wasser, Wege, Linie · R8 Bewohner aus dem
 Figurbau · N1 Herbstlaub · N2 Regen, Pfützen, Matsch, Ton · N3 Dorfkirche und Pfarrer · N4 Getreide mit Schneise ·
 N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stadtkirche · S4 Einbau und Abschluss
 
@@ -158,6 +189,15 @@ N5 Choräle · S1 Recherche und Entwurf · S2 Bau · S3 Bewohner, Gasthaus, Stad
   neuen Gelenke unter dem bisherigen Rahmen. Kinder, Räuber und Hirte bleiben ohne Änderung (eigene Abläufe).
 - R4 Werkzeug mit zwei Händen: Es hängt am rechten Unterarm, der dafür zur Körpermitte geführt und nach innen gedreht
   wird; die linke Hand greift per Armrechnung an den Stiel (stetige Ellbogenebene, beim Lösen des Griffs gebremst).
+
+- R5 Hände frei: Die Fackel steckt die Figur seitlich in den Boden (tief gebückt; auf den Rand oder an den Pfosten
+  hätte die Flamme Holz oder die Hände am Eimer berührt), den Auftragseimer stellt sie neben dem Pfosten auf den Rand,
+  Gehaltenes steckt sie in den Gürtel. Rechte Hand: Becher (am rechten Gürtel) bzw. Kelle; linke Hand: Henkel. Das Seil
+  läuft 0,38 m neben der Mitte von der Welle (Spielzugeständnis im Kodex), damit eine Hand die Kurbel hält, während die
+  andere den Eimer greift. Ohne Becher schöpft die Figur mit einer Kelle, die am Pfosten hängt (6.1 (4) „Schöpfgefäß“).
+- R5 Abbrechen: Der Knopf zeigt während des Ablaufs „Abbrechen“; ein Stickdruck (nachdem der Stick losgelassen war)
+  wirkt gleich. Ein Abbruch beendet den laufenden Teil (Eimer, Gefäß, Wendung) und führt über „einholen“ bzw.
+  „zurueck“ und „aufnehmen“ in die Ausgangslage; ein harter Abbruch (Laden, Versetzen) stellt alles sofort zurück.
 
 ## Offene Fragen
 

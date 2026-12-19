@@ -12,8 +12,8 @@ const mische = (a, b, t) => a + (b - a) * t;
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
 const winkelDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
-// teile: { dorf, bewegung, physik, inventar, figur(), beine(), fackelAn(), rufe(name, daten) }
-export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, beine, fackelAn, rufe }) {
+// teile: { dorf, bewegung, physik, inventar, figur(), beine(), fackelAn(), rufe(name, daten), fackel(), szene() }
+export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, beine, fackelAn, rufe, fackel = () => null, szene = () => null }) {
   const I = CONFIG.interaktion, D = I.dauer, KD = CONFIG.dorf, f = bewegung.zustand;
   const z = {
     ablauf: null,       // Art des laufenden Ablaufs (wie die Art des Ziels) oder null
@@ -50,7 +50,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     }
   }
   function stehpose() {
-    S.x = f.pos.x; S.y = f.pos.y + M().huefte; S.z = f.pos.z; S.gier = f.gier; S.neigung = 0; S.spreiz = 1;
+    S.x = f.pos.x; S.y = f.pos.y + M().huefte; S.z = f.pos.z; S.gier = f.gier; S.neigung = 0; S.spreiz = 1; S.genau = false; S.direkt = false;
     S.handGewicht[0] = 0; S.handGewicht[1] = 0;
     fuesseStand(f.pos.x, f.pos.y, f.pos.z, f.gier);
   }
@@ -71,7 +71,7 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
   // (Etappe M1: Was die Figur in der Hand hält, reicht sie zuerst; siehe setzeReichQuelle)
   let reichQuelle = null;
   // (Etappe M5: Becher oder Krug für den Brunnen; die Tasche stellt ihn in die Hand und neigt ihn zum Trinken)
-  let gefaessHilfe = null;
+  let gefaessHilfe = null, eimerHilfe = null;
   // (Etappe M5: Ein Wachhund kann die Tür seines Hauses versperren: tuerSperre(gebaeude) → true, solange er davorsteht)
   let tuerSperre = null;
   function reichbares() {
@@ -257,17 +257,135 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     if (z.ablauf === null) return;
     const hatte = z.pose, art = z.ablauf, ziel = z.ziel;
     if (eigene[art] && eigene[art].ende) { try { eigene[art].ende(ctx, fertig !== true); } catch (f) { console.error(`Interaktion „${art}“, ende:`, f); } }
-    // (Etappe M5: Ein abgebrochener Gang zum Brunnen hängt den Eimer zurück und gibt den Becher in die Tasche)
+    // (Etappe M5: Ein abgebrochener Gang zum Brunnen hängt den Eimer zurück und gibt den Becher in die Tasche; Mega-Auftrag
+    // 6.1: Abgestelltes und Eingestecktes kommt in jeder Lage zurück in die Hände, die Kelle an den Haken)
     if (art === 'brunnen' && ziel && ziel.brunnen) {
       dorf.setzeEimer(ziel.brunnen.ruhe); ziel.brunnen.fuellung.visible = false; z.getrunken = false;
-      if (gefaessHilfe && z.gefaess !== undefined) gefaessHilfe.zurueck();
-      z.gefaess = undefined;
+      const W = z.wb;
+      if (W) {
+        if (W.genommen && W.gefaess !== 'kelle' && gefaessHilfe) { gefaessHilfe.kippe(0); gefaessHilfe.zurueck(); }
+        if (W.gepflanzt && fackel()) fackel().aufnehmen();
+        if (eimerHilfe && eimerHilfe.abgestellt) eimerHilfe.nimmAuf();
+        if (W.gesteckt && gefaessHilfe) gefaessHilfe.nimmGesteckt();
+      }
+      if (ziel.brunnen.kelleInHand) dorf.haengeKelle();
+      if (fackel()) fackel().zustand.gefuehrt = false;
+      z.wb = null;
     }
     if (z.ego) { z.ego = false; rufe('ego', { an: false }); }
     z.ablauf = null; z.phase = null; z.ziel = null; z.pose = false; z.schlaeft = false; z.text = null; gedrueckt = false;
     if (hatte) { bewegung.setze(f.pos.x, f.pos.z, f.gier, f.pos.y); sichere(); beine().setzeZurueck(f); }
     rufe('ende', { art, ziel, fertig: fertig === true });
     suche();
+  }
+
+  // --- Brunnen (Mega-Auftrag 6.1): Hilfen für Haltung, Gefäße und Wendungen ---
+  const bR = new THREE.Vector3(), bE = new THREE.Vector3(), bF = new THREE.Vector3(), bH = new THREE.Vector3(), u = new THREE.Vector3();
+  // Gefäße: Punkt der Schale (taucht ins Wasser) und der Lippe (an den Mund) im Rahmen des Gefäßes (aufrecht, vorn +z,
+  // Haltepunkt im Ursprung; Becher und Krug: src/figur/handgegenstaende.js, Kelle: src/dorf/dorf.js), größte Neigung
+  // beim Trinken (rad)
+  const GEFAESS = {
+    becher: { schale: new THREE.Vector3(0.012, -0.03, 0), lippe: new THREE.Vector3(0.012, 0.049, -0.036), kipp: 1.35 },
+    krug: { schale: new THREE.Vector3(0.112, -0.09, 0), lippe: new THREE.Vector3(0.112, 0.08, -0.04), kipp: 1.0 },
+    kelle: { schale: new THREE.Vector3(0, -0.105, 0.11), lippe: new THREE.Vector3(0, -0.075, 0.05), kipp: 1.1 },
+  };
+  const qG = new THREE.Quaternion(), qH2 = new THREE.Quaternion(), eG = new THREE.Euler(), vG = new THREE.Vector3();
+  // Haltepunkt der Hand, damit der Punkt (schale oder lippe) des Gefäßes bei (x, y, z) liegt; das Gefäß steht aufrecht in
+  // Blickrichtung der Figur und ist um kipp zum Mund geneigt
+  function gefaessZiel(art, x, y, zz, punkt, kipp, aus) {
+    const g = GEFAESS[art] || GEFAESS.becher;
+    qG.setFromEuler(eG.set(-kipp, S.gier, 0, 'YXZ'));
+    vG.copy(g[punkt]).applyQuaternion(qG);
+    return aus.set(x - vG.x, y - vG.y, zz - vG.z);
+  }
+  // Kelle in der Hand: aufrecht in Blickrichtung (um kipp geneigt); zum Aufhängen (haken 0 … 1) in die Lage am Haken
+  function richteKelle(b, kipp, haken) {
+    const k = b.kelle, hand = k.parent;
+    if (!hand) return;
+    hand.updateWorldMatrix(true, false); hand.getWorldQuaternion(qH2);
+    qG.setFromEuler(eG.set(-kipp, S.gier, 0, 'YXZ'));
+    if (haken > 0) qG.slerp(new THREE.Quaternion().setFromEuler(eG.set(0.6, b.g.dreh, 0, 'YXZ')), haken);
+    k.quaternion.copy(qH2.invert()).multiply(qG);
+  }
+  // Gürtel rechts (dort steckt der Becher): aus der Haltung des Beckens
+  function guertel(aus) {
+    const lx = Math.cos(S.gier), lz = -Math.sin(S.gier), fx = Math.sin(S.gier), fz = Math.cos(S.gier);
+    return aus.set(S.x - lx * 0.19 + fx * 0.07, S.y + 0.03, S.z - lz * 0.19 + fz * 0.07);
+  }
+  // Mund (Mitte der Mundspalte vorn am Gesicht) aus den Maßen des Kopfes (src/figur/gesicht.js)
+  let mundGeo = null;
+  const mundLokal = new THREE.Vector3(0, -0.06, 0.1);
+  function mundPunkt(aus) {
+    const fig = figur(), k = fig.kopf, netz = k.children.find((c) => c.name === 'kopf' && c.geometry);
+    if (netz && netz.geometry !== mundGeo) {
+      mundGeo = netz.geometry;
+      const y = fig.details.gesicht.mund, p = mundGeo.attributes.position;
+      let zMax = -1;
+      for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 0.008 && Math.abs(p.getY(i) - y) < 0.008) zMax = Math.max(zMax, p.getZ(i));
+      if (zMax > 0) mundLokal.set(0, y, zMax);
+    }
+    k.updateWorldMatrix(true, false);
+    return k.localToWorld(aus.copy(mundLokal));
+  }
+  // Wenden auf dem Platz: Das Becken dreht sich um den Anker, die Füße treten nacheinander nach (in Drehrichtung zuerst,
+  // leicht angehoben). von, nach: Wendung gegenüber der Blickrichtung am Anker (rad, links positiv)
+  function wendeAmPlatz(von, nach, k) {
+    const m = M(), gv = f.gier + von, gn = f.gier + nach;
+    S.gier = f.gier + mische(von, nach, weich(k));
+    const links = nach > von;
+    for (let i = 0; i < 2; i++) {
+      const zuerst = (seite(i) > 0) === links, uu = zuerst ? weich(k / 0.6) : weich((k - 0.4) / 0.6), q = S.fuss[i];
+      q.x = mische(f.pos.x + Math.cos(gv) * seite(i) * m.hueftBreite, f.pos.x + Math.cos(gn) * seite(i) * m.hueftBreite, uu);
+      q.z = mische(f.pos.z - Math.sin(gv) * seite(i) * m.hueftBreite, f.pos.z - Math.sin(gn) * seite(i) * m.hueftBreite, uu);
+      q.y = f.pos.y + m.knoechel + 0.05 * Math.sin(Math.PI * uu); q.neigung = 0; q.knieHoch = 0;
+    }
+  }
+  // Der Körper folgt den Händen: Ausgehend von der Haltung der Phase schiebt er das Becken (vor, seitlich), beugt den
+  // Oberkörper und geht in die Knie, bis jede Hand mit Gewicht ihr Ziel mit leicht gebeugtem Arm erreicht (Anteil
+  // reichweite der Armlänge); zu nahe Ziele schieben ihn zurück. Das Becken bleibt mindestens frei m von (mx, mz).
+  const SR = [new THREE.Vector3(), new THREE.Vector3()], SP = new THREE.Vector3(), SD = new THREE.Vector3(), SJ = new THREE.Vector3();
+  function schulterWelt(i, x, y, zz, nb, aus) {
+    const s = SR[i], c = Math.cos(nb), sn = Math.sin(nb), ly = s.y * c - s.z * sn, lz = s.y * sn + s.z * c, cg = Math.cos(S.gier), sg = Math.sin(S.gier);
+    return aus.set(x + s.x * cg + lz * sg, y + ly, zz - s.x * sg + lz * cg);
+  }
+  function folgeHaenden(G, mx, mz, frei) {
+    const fig = figur(), arme = fig.arme, R = G.reichweite || KD.brunnen.reichweite;
+    for (let i = 0; i < 2; i++) SR[i].copy(arme[i].schulter.position).add(fig.schultergurt.position);
+    const Fx = Math.sin(S.gier), Fz = Math.cos(S.gier), Lx = Math.cos(S.gier), Lz = -Math.sin(S.gier);
+    let vor = 0, seit = 0, nb = S.neigung, knie = 0;
+    for (let it = 0; it < 10; it++) {
+      let ruhig = true;
+      for (let i = 0; i < 2; i++) {
+        const wgt = S.handGewicht[i];
+        if (wgt < 0.2) continue;
+        const a = arme[i], hp = (a === fig.armRechts ? fig.hand : fig.handLinks).position, lo = -a.ellbogen.position.y;
+        const reich = Math.sqrt(hp.x * hp.x + (lo + Math.abs(hp.y)) ** 2), dmax = reich * R, dmin = reich * 0.2;
+        schulterWelt(i, S.x + Fx * vor + Lx * seit, S.y - knie, S.z + Fz * vor + Lz * seit, nb, SP);
+        SD.subVectors(S.hand[i], SP);
+        const d = SD.length();
+        let e = d > dmax ? d - dmax : d < dmin ? d - dmin : 0;
+        if (Math.abs(e) < 0.001 || d < 1e-6) continue;
+        ruhig = false; e *= Math.min(1, wgt * 1.25);
+        SD.multiplyScalar(e / d);
+        // tiefe Ziele: zuerst in die Knie (bis zur Hälfte des Wegs nach unten), dann Neigung (Ableitung der Schulterlage),
+        // Becken vor/zurück, wieder Knie, seitlich
+        if (SD.y < 0) { const k0 = knie; knie = klemme(knie - 0.5 * SD.y, 0, G.knie); SD.y += knie - k0; }
+        const s = SR[i], c = Math.cos(nb), sn = Math.sin(nb), dly = -s.y * sn - s.z * c, dlz = s.y * c - s.z * sn;
+        SJ.set(dlz * Fx, dly, dlz * Fz);
+        const nb0 = nb; nb = klemme(nb + SJ.dot(SD) / (SJ.lengthSq() + 0.05), G.neigung[0], G.neigung[1]); SD.addScaledVector(SJ, -(nb - nb0));
+        const v0 = vor; vor = klemme(vor + 0.8 * (SD.x * Fx + SD.z * Fz), G.vor[0], G.vor[1]); SD.x -= Fx * (vor - v0); SD.z -= Fz * (vor - v0);
+        const k0 = knie; knie = klemme(knie - 0.9 * SD.y, 0, G.knie); SD.y += knie - k0;
+        const s0 = seit; seit = klemme(seit + 0.8 * (SD.x * Lx + SD.z * Lz), -G.seit, G.seit); SD.x -= Lx * (seit - s0); SD.z -= Lz * (seit - s0);
+      }
+      // Becken nicht in die Mauer
+      const px = S.x + Fx * vor + Lx * seit, pz = S.z + Fz * vor + Lz * seit, dx = px - mx, dz = pz - mz, dd = hyp(dx, dz);
+      if (dd < frei && dd > 1e-6) {
+        const k = (frei - dd) / dd, ox = dx * k, oz = dz * k;
+        vor = klemme(vor + ox * Fx + oz * Fz, G.vor[0], G.vor[1]); seit = klemme(seit + ox * Lx + oz * Lz, -G.seit, G.seit);
+      }
+      if (ruhig) break;
+    }
+    S.x += Fx * vor + Lx * seit; S.z += Fz * vor + Lz * seit; S.y -= knie; S.neigung = nb;
   }
 
   // --- Abläufe (nach dem Weg zum Anker); Rückgabe true: fertig ---
@@ -449,87 +567,236 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
       return false;
     },
 
-    // Brunnen (Etappe M5): An der Kurbel stehend dreht die rechte Hand die Welle, der Eimer sinkt in den Schacht
-    // (Platschen) und kommt voll wieder herauf; die Figur beugt sich über den Rand, zieht ihn am Henkel herüber und
-    // setzt ihn auf den Rand. Mit Becher: eintauchen, zum Mund, neigen, trinken. Ohne: den Eimer mit beiden Händen an
-    // den Mund heben und trinken. Danach schiebt sie den Eimer zurück über den Schacht.
+    // Brunnen (Mega-Auftrag 6.1; vorher Etappe M5). Platz an der Kurbel (Anker), Blick quer zur Welle. Abschnitte
+    // (Dauer in CONFIG.dorf.brunnen.dauer):
+    //  ablegen    Hände frei machen: zur Seite wenden und die Fackel in den Boden stecken, zum Brunnen wenden und den
+    //             eigenen Eimer auf den Rand stellen bzw. was die rechte Hand hält in den Gürtel stecken, zurückwenden
+    //  ab, auf    vorgebeugt, beide Hände an der Kurbel: Die Welle dreht sich, das Seil wickelt sich ab und auf, der Eimer
+    //             sinkt und steigt; der Körper schwingt mit dem Griff vor und zurück
+    //  greifen    die rechte Hand hält die Kurbel, die linke greift den Eimer am Henkel und stellt ihn auf den Rand; dann
+    //             lässt die rechte die Kurbel los, die Figur wendet sich zum Brunnen
+    //  giessen    nur mit leerem eigenem Eimer: in ihn umgießen
+    //  schoepfen  die rechte Hand nimmt den Becher vom Gürtel (ohne Becher die Kelle vom Haken am Pfosten) und taucht ihn
+    //             in den Eimer; die linke hält den Henkel, der Oberkörper bleibt vorgebeugt
+    //  heben, trinken   zum Mund führen und trinken
+    //  zurueck    das Gefäß zurück (Gürtel bzw. Haken), zur Kurbel wenden, die rechte Hand an die Kurbel, den Eimer mit der
+    //             linken über den Schacht hängen, beide Hände an die Kurbel, hinablassen
+    //  aufnehmen  das Abgelegte in umgekehrter Folge wieder aufnehmen
+    //  einholen   (nur nach „Abbrechen“ beim Kurbeln) den Eimer zurück in die Ruhelage kurbeln
+    // „Abbrechen“ (Knopf, oder den Stick drücken, nachdem er losgelassen war) führt sauber zurück: beim Kurbeln über
+    // einholen, sonst über zurueck, dann aufnehmen.
     brunnen() {
-      const b = z.ziel.brunnen, m = M(), r = rechts(), l = 1 - r, B = KD.brunnen, BD = B.dauer;
-      const fx = Math.sin(f.gier), fz = Math.cos(f.gier), qx = Math.cos(f.gier), qz = -Math.sin(f.gier);
-      stehpose();
+      const b = z.ziel.brunnen, B = KD.brunnen, BD = B.dauer, r = rechts(), l = 1 - r, fig = figur();
+      stehpose(); S.genau = true; S.direkt = true;
       if (z.phase === 'runter') {
-        z.gefaess = gefaessHilfe ? gefaessHilfe.nimm() : null;
-        rufe('ton', { art: 'brunnen', x: b.x, z: b.z });
-        weiter('kurbeln');
+        const fk = fackel();
+        z.wb = {
+          hand: gefaessHilfe && !(eimerHilfe && eimerHilfe.art()) ? gefaessHilfe.hand : null, eimer: eimerHilfe ? eimerHilfe.art() : null,
+          fackel: !!(fk && fk.zustand.an && !fk.zustand.abgelegt), gesteckt: null, abgestellt: false, gepflanzt: false,
+          dreh: 0, liste: null, gefaess: null, genommen: false, gefuellt: false, abbruch: false, stickFrei: false, start: zeit, einY: 0, letzte: new THREE.Vector3(),
+        };
+        z.phasen = [];
+        weiter('ablegen');
       }
-      // Punkt auf dem Rand zur Figur hin (dort setzt sie den Eimer ab)
-      const dx = f.pos.x - b.x, dz = f.pos.z - b.z, dl = Math.max(0.01, hyp(dx, dz));
-      const randX = b.x + (dx / dl) * B.randAbstand, randZ = b.z + (dz / dl) * B.randAbstand, randY = b.g.y0 + 0.8;
-      const mundX = f.pos.x + fx * 0.14, mundZ = f.pos.z + fz * 0.14, mundY = f.pos.y + m.augen - 0.12;
-      const griff = (k) => { dorf.kurbelGriff(S.hand[r]); S.handGewicht[r] = k; S.neigung = 0.12 * k; };
-      if (z.phase === 'kurbeln') {
-        // hinab: die Welle dreht sich zurück, der Eimer sinkt
-        const a = weich(z.t / BD.ab);
-        dorf.setzeEimer(mische(b.ruhe, b.tief, a));
-        griff(Math.min(1, z.t * 4));
-        if (z.t >= BD.ab) { rufe('ton', { art: 'platsch', x: b.x, z: b.z }); b.fuellung.visible = true; weiter('ziehen'); }
-      } else if (z.phase === 'ziehen') {
-        // herauf: langsamer, der volle Eimer ist schwer
-        const a = weich(z.t / BD.auf);
-        dorf.setzeEimer(mische(b.tief, b.hoch, a));
-        griff(1); S.neigung = 0.14 + 0.06 * Math.sin(b.winkel);
-        if (z.t >= BD.auf) weiter('greifen');
-      } else if (z.phase === 'greifen') {
-        // über den Rand greifen, den Eimer am Henkel herüberziehen und auf den Rand setzen
-        const a = z.t / BD.greifen, hin = weich(Math.min(1, a / 0.4)), her = weich(klemme((a - 0.4) / 0.6, 0, 1));
-        const ex = mische(b.x, randX, her), ez = mische(b.z, randZ, her), ey = mische(b.hoch, randY + 0.02, her);
-        if (her > 0) dorf.setzeEimerFrei(ex, ey, ez); else dorf.setzeEimer(b.hoch);
-        S.hand[r].set(mische(f.pos.x + fx * 0.35, ex, hin), mische(f.pos.y + m.huefte + 0.2, ey + 0.27, hin), mische(f.pos.z + fz * 0.35, ez, hin));
-        S.handGewicht[r] = Math.max(hin, 0.3); S.neigung = 0.45 * hin * (1 - 0.5 * her);
-        if (z.t >= BD.greifen) weiter(z.gefaess ? 'schoepfen' : 'heben');
-      } else if (z.phase === 'schoepfen') {
-        // den Becher in den Eimer tauchen
-        const k = Math.sin(Math.PI * klemme(z.t / BD.schoepfen, 0, 1));
-        dorf.setzeEimerFrei(randX, randY + 0.02, randZ);
-        S.hand[r].set(mische(f.pos.x + fx * 0.32, randX, k), mische(f.pos.y + m.huefte + 0.15, randY + 0.2, k), mische(f.pos.z + fz * 0.32, randZ, k));
-        S.handGewicht[r] = 1; S.neigung = 0.3 * k;
-        if (z.t >= BD.schoepfen) weiter('trinken');
-      } else if (z.phase === 'heben') {
-        // ohne Becher: den Eimer mit beiden Händen anheben und zum Mund führen
-        const k = weich(z.t / BD.heben);
-        const ex = mische(randX, mundX + fx * 0.12, k), ez = mische(randZ, mundZ + fz * 0.12, k), ey = mische(randY + 0.02, mundY - 0.2, k);
-        dorf.setzeEimerFrei(ex, ey, ez, 0, f.gier);
-        for (const i of [r, l]) { const sd = (i === r ? 1 : -1) * 0.15; S.hand[i].set(ex + qx * sd, ey + 0.16, ez + qz * sd); S.handGewicht[i] = 1; }
-        S.neigung = 0.25 * (1 - k);
-        if (z.t >= BD.heben) weiter('trinken');
-      } else if (z.phase === 'trinken') {
-        const k = weich(Math.min(1, z.t / (BD.trinken * 0.35))), aus = weich(klemme((z.t - BD.trinken * 0.75) / (BD.trinken * 0.25), 0, 1));
-        if (z.gefaess) {
-          dorf.setzeEimerFrei(randX, randY + 0.02, randZ);
-          const h = mische(k, 0, aus);
-          S.hand[r].set(mische(f.pos.x + fx * 0.32, mundX, h), mische(f.pos.y + m.huefte + 0.15, mundY, h), mische(f.pos.z + fz * 0.32, mundZ, h));
-          S.handGewicht[r] = 1;
-          if (gefaessHilfe) gefaessHilfe.kippe(h * (z.gefaess === 'krug' ? 1.0 : 1.35));
-        } else {
-          const kipp = 0.55 * k * (1 - aus);
-          const ex = mundX + fx * 0.12, ez = mundZ + fz * 0.12, ey = mundY - 0.2 + 0.04 * k;
-          dorf.setzeEimerFrei(ex, ey, ez, kipp, f.gier + Math.PI);
-          for (const i of [r, l]) { const sd = (i === r ? 1 : -1) * 0.15; S.hand[i].set(ex + qx * sd, ey + 0.16, ez + qz * sd); S.handGewicht[i] = 1; }
+      const W = z.wb;
+      if (z.phasen && z.phasen[z.phasen.length - 1] !== z.phase) z.phasen.push(z.phase);
+      const fk = fackel();
+      if (fk) fk.zustand.gefuehrt = !fk.zustand.abgelegt && (W.fackel || W.gepflanzt);
+      // Punkte im Raum des Brunnens: Platz des Brunnen-Eimers (Boden) auf dem Rand, des eigenen Eimers, Fackel, Haken
+      dorf.brunnenPunkt(bR, B.rand[0], B.randHoehe + 0.02, B.rand[1]);
+      dorf.brunnenPunkt(bE, B.eigen[0], B.randHoehe, B.eigen[1]);
+      dorf.brunnenPunkt(bF, B.fackel[0], 0, B.fackel[1]); bF.y = physik.bodenhoehe(bF.x, bF.z, f.pos.y + 0.5) + 0.07 * M().groesse - 0.045;
+      dorf.brunnenPunkt(bH, B.haken[0], B.haken[1], B.haken[2]);
+      const kurbel = (i, aus) => dorf.kurbelGriff(aus, B.griff[i === r ? 0 : 1]);
+      const anKurbel = (k, nur = null) => { for (const j of nur === null ? [r, l] : [nur]) { kurbel(j, S.hand[j]); S.handGewicht[j] = k; } };
+      // Kurbeln: der Körper schwingt mit dem Griff (je weiter vorn, desto tiefer gebeugt und weiter vorgeschoben)
+      const schwinge = () => {
+        const vor = (1 + Math.sin(b.winkel)) / 2;
+        S.neigung = mische(B.beugen[0], B.beugen[1], vor);
+        S.x += Math.sin(S.gier) * B.schieben * vor; S.z += Math.cos(S.gier) * B.schieben * vor; S.y -= 0.03 * vor;
+      };
+      const gewendet = (d) => { W.dreh = d; S.gier = f.gier + d; fuesseStand(f.pos.x, f.pos.y, f.pos.z, S.gier); };
+      const wende = (von, nach, k) => { wendeAmPlatz(von, nach, k); W.dreh = mische(von, nach, weich(k)); };
+      // Abbrechen: Knopf, oder den Stick drücken, nachdem er einmal losgelassen war
+      const st = hyp(E.ex, E.ey);
+      if (st < 0.2) W.stickFrei = true;
+      const abbrechbar = ['ablegen', 'ab', 'auf', 'greifen', 'giessen', 'schoepfen', 'heben', 'trinken'].includes(z.phase) && !W.abbruch;
+      z.text = abbrechbar ? 'Abbrechen' : null;
+      if (abbrechbar && (gedrueckt || (W.stickFrei && st > 0.5 && zeit - W.start > 0.6))) {
+        W.abbruch = true; z.text = null;
+        if (z.phase === 'ab' || z.phase === 'auf') { W.einY = b.eimer.position.y; weiter('einholen'); }
+        else if (z.phase === 'schoepfen' || z.phase === 'heben' || z.phase === 'trinken') weiter('zurueck');
+        // (ablegen, greifen und giessen beenden erst ihren Schritt, dann geht es zurück)
+      }
+      const nochAbgelegt = () => W.abgestellt || W.gesteckt || W.gepflanzt;
+
+      if (z.phase === 'ablegen' || z.phase === 'aufnehmen') {
+        // Schrittfolge einmal festlegen (aufnehmen: in umgekehrter Folge, was abgelegt ist)
+        if (!W.liste) {
+          const s = []; let d = W.dreh;
+          const dreh = (nach) => { if (Math.abs(nach - d) > 1e-3) s.push({ art: 'wende', von: d, nach, dauer: BD.wenden * Math.max(0.7, Math.abs(nach - d) / 0.9) }); d = nach; };
+          if (z.phase === 'ablegen') {
+            if (W.fackel) { dreh(B.wendeFackel); s.push({ art: 'stecken', dauer: BD.stecken }); }
+            if (W.eimer) { dreh(B.wendeRand); s.push({ art: 'abstellen', dauer: BD.abstellen }); } else if (W.hand) s.push({ art: 'einstecken', dauer: BD.einstecken });
+          } else {
+            if (W.abgestellt) { dreh(B.wendeRand); s.push({ art: 'nehmen', dauer: BD.abstellen }); } else if (W.gesteckt) s.push({ art: 'herausnehmen', dauer: BD.einstecken });
+            if (W.gepflanzt) { dreh(B.wendeFackel); s.push({ art: 'ziehen', dauer: BD.stecken }); }
+          }
+          dreh(0);
+          if (!s.length && z.phase === 'ablegen') s.push({ art: 'warte', dauer: 0.25 });
+          W.liste = s;
         }
-        S.neigung = -0.08 * k;
-        if (z.t > BD.trinken * 0.5 && !z.getrunken) { z.getrunken = true; rufe('getrunken', { wo: 'brunnen' }); }
-        if (z.t >= BD.trinken) weiter('zurueck');
-      } else {
-        // den Eimer zurück über den Schacht schieben (ohne Becher: erst absetzen) und loslassen
-        const a = z.t / BD.zurueck, ab = weich(Math.min(1, a / 0.35)), schieb = weich(klemme((a - 0.35) / 0.45, 0, 1)), los = weich(klemme((a - 0.8) / 0.2, 0, 1));
-        if (gefaessHilfe) gefaessHilfe.kippe(0);
-        const sx = z.gefaess ? randX : mische(mundX + fx * 0.12, randX, ab), sz = z.gefaess ? randZ : mische(mundZ + fz * 0.12, randZ, ab), sy = z.gefaess ? randY + 0.02 : mische(mundY - 0.2, randY + 0.02, ab);
-        const ex = mische(sx, b.x, schieb), ez = mische(sz, b.z, schieb), ey = mische(sy, b.hoch, schieb);
-        if (schieb >= 1) dorf.setzeEimer(mische(b.hoch, b.ruhe, los)); else dorf.setzeEimerFrei(ex, ey, ez);
-        S.hand[r].set(ex, ey + 0.27, ez); S.handGewicht[r] = 1 - los; S.neigung = 0.4 * schieb * (1 - los);
-        if (!z.gefaess) { S.hand[l].set(ex - qx * 0.15, ey + 0.16, ez - qz * 0.15); S.handGewicht[l] = 1 - ab; }
-        if (z.t >= BD.zurueck) { dorf.setzeEimer(b.ruhe); b.fuellung.visible = false; z.getrunken = false; return true; }
+        let t0 = 0, schritt = null, nr = 0;
+        for (const s of W.liste) { if (z.t < t0 + s.dauer) { schritt = s; break; } t0 += s.dauer; nr++; }
+        // Abbruch beim Ablegen: den laufenden Schritt beenden, dann aufnehmen
+        if (z.phase === 'ablegen' && W.abbruch) { if (W.abbruchBei === undefined) W.abbruchBei = nr; if (nr > W.abbruchBei) schritt = null; }
+        if (!schritt) {
+          W.liste = null; gewendet(W.dreh);
+          if (z.phase === 'ablegen') { weiter(W.abbruch ? 'aufnehmen' : 'ab'); return false; }
+          if (fk) fk.zustand.gefuehrt = false;
+          z.wb = null; return true;
+        }
+        const k = klemme((z.t - t0) / schritt.dauer, 0, 1), auf = (a) => weich(k / a), ab = (a) => 1 - weich((k - a) / (1 - a));
+        if (schritt.art === 'wende') wende(schritt.von, schritt.nach, k); else gewendet(W.dreh);
+        if (schritt.art === 'stecken' || schritt.art === 'ziehen') {
+          // Fackel: tief bücken, mit der linken Hand in den Boden stecken bzw. herausziehen
+          S.hand[l].copy(bF); S.handGewicht[l] = k < 0.5 ? auf(0.45) : ab(0.55);
+          S.neigung = 0.5 * Math.sin(Math.PI * k); W.boden = true;
+          if (k >= 0.5) {
+            if (schritt.art === 'stecken' && !W.gepflanzt && fk && szene()) { W.gepflanzt = true; fk.ablegen(szene(), bF.x, bF.y, bF.z); }
+            if (schritt.art === 'ziehen' && W.gepflanzt && fk) { fk.aufnehmen(); W.gepflanzt = false; }
+          }
+        } else if (schritt.art === 'abstellen' || schritt.art === 'nehmen') {
+          // eigener Eimer: am Bügel auf den Rand stellen bzw. von dort nehmen (der Scheitel des Bügels liegt in der Faust)
+          S.hand[r].set(bE.x, bE.y + 0.37, bE.z); S.handGewicht[r] = k < 0.6 ? auf(0.55) : ab(0.6);
+          S.neigung = 0.3 * Math.sin(Math.PI * k);
+          if (k >= 0.6 && schritt.art === 'abstellen' && !W.abgestellt && eimerHilfe) { W.abgestellt = true; eimerHilfe.stelleAb(bE.x, bE.y, bE.z, S.gier); }
+          if (k >= 0.6 && schritt.art === 'nehmen' && W.abgestellt && eimerHilfe) { eimerHilfe.nimmAuf(); W.abgestellt = false; }
+        } else if (schritt.art === 'einstecken' || schritt.art === 'herausnehmen') {
+          guertel(S.hand[r]); S.handGewicht[r] = Math.sin(Math.PI * k);
+          if (k >= 0.5 && schritt.art === 'einstecken' && !W.gesteckt && gefaessHilfe) W.gesteckt = gefaessHilfe.stecke();
+          if (k >= 0.5 && schritt.art === 'herausnehmen' && W.gesteckt && gefaessHilfe) { gefaessHilfe.nimmGesteckt(); W.gesteckt = null; }
+        }
+      } else if (z.phase === 'ab' || z.phase === 'auf' || z.phase === 'einholen') {
+        // Kurbeln: erst greifen beide Hände die Kurbel, dann dreht sie sich (ab: hinab; auf: herauf, langsamer, der volle
+        // Eimer ist schwer; einholen: nach dem Abbrechen zurück in die Ruhelage)
+        gewendet(0);
+        const vonY = z.phase === 'ab' ? b.ruhe : z.phase === 'auf' ? b.tief : W.einY, nachY = z.phase === 'ab' ? b.tief : z.phase === 'auf' ? b.hoch : b.ruhe;
+        const dauer = z.phase === 'einholen' ? Math.max(0.6, Math.abs(nachY - vonY) * BD.einholen) : BD[z.phase], g0 = z.phase === 'ab' ? 0.4 : 0;
+        if (z.phase !== 'einholen' && z.t >= g0 && !W.klang) { W.klang = true; rufe('ton', { art: 'brunnen', x: b.x, z: b.z }); }
+        dorf.setzeEimer(mische(vonY, nachY, weich((z.t - g0) / (dauer - g0))));
+        anKurbel(g0 > 0 ? weich(z.t / g0) : 1);
+        schwinge();
+        if (z.t >= dauer) {
+          W.klang = false;
+          if (z.phase === 'ab') { rufe('ton', { art: 'platsch', x: b.x, z: b.z }); b.fuellung.visible = true; weiter('auf'); }
+          else if (z.phase === 'auf') weiter('greifen');
+          else { b.fuellung.visible = false; if (nochAbgelegt()) weiter('aufnehmen'); else { z.wb = null; if (fk) fk.zustand.gefuehrt = false; return true; } }
+        }
+      } else if (z.phase === 'greifen') {
+        // die rechte Hand hält die Kurbel; die linke greift den Henkel und stellt den Eimer auf den Rand; dann lässt die
+        // rechte los und die Figur wendet sich zum Brunnen
+        const a = z.t / BD.greifen, hin = weich(a / 0.28), her = weich((a - 0.28) / 0.34);
+        if (a < 0.28) dorf.setzeEimer(b.hoch);
+        else if (her < 1) dorf.setzeEimerFrei(mische(b.x, bR.x, her), mische(b.hoch, bR.y, her) + 0.08 * Math.sin(Math.PI * her), mische(b.z, bR.z, her));
+        else dorf.setzeEimerFrei(bR.x, bR.y, bR.z);
+        anKurbel(a < 0.62 ? 1 : 1 - weich((a - 0.62) / 0.13), r);
+        kurbel(l, v); dorf.henkelPunkt(w);
+        S.hand[l].set(mische(v.x, w.x, hin), mische(v.y, w.y, hin), mische(v.z, w.z, hin)); S.handGewicht[l] = 1;
+        if (a >= 0.7) wende(0, B.wendeRand, (a - 0.7) / 0.3); else gewendet(0);
+        S.neigung = 0.35;
+        if (W.abbruch && a < 0.28) { W.einY = b.hoch; weiter('einholen'); }
+        else if (W.abbruch && a >= 0.62) weiter('zurueck');
+        else if (z.t >= BD.greifen) weiter(W.eimer === 'eimer' && W.abgestellt ? 'giessen' : 'schoepfen');
+      } else if (z.phase === 'giessen') {
+        // in den eigenen Eimer gießen: am Henkel anheben, zum anderen Eimer hin kippen, zurückstellen
+        gewendet(B.wendeRand);
+        const a = klemme(z.t / BD.giessen, 0, 1), hoch = Math.sin(Math.PI * a), kipp = 1.15 * Math.sin(Math.PI * klemme((a - 0.15) / 0.7, 0, 1));
+        const gierE = Math.atan2(bE.x - bR.x, bE.z - bR.z);
+        dorf.setzeEimerFrei(mische(bR.x, (bR.x + bE.x) / 2, hoch * 0.6), bR.y + 0.25 * hoch, mische(bR.z, (bR.z + bE.z) / 2, hoch * 0.6), kipp, gierE);
+        dorf.henkelPunkt(S.hand[l]); S.handGewicht[l] = 1;
+        S.neigung = 0.3;
+        if (a >= 0.6 && !W.gefuellt && eimerHilfe) W.gefuellt = eimerHilfe.fuelle() || true;
+        if (z.t >= BD.giessen) { dorf.setzeEimerFrei(bR.x, bR.y, bR.z); weiter(W.abbruch ? 'zurueck' : 'schoepfen'); }
+      } else if (z.phase === 'schoepfen') {
+        // Gefäß nehmen (Becher vom Gürtel, sonst die Kelle vom Haken), in den Eimer tauchen; die linke hält den Henkel
+        gewendet(B.wendeRand);
+        dorf.setzeEimerFrei(bR.x, bR.y, bR.z);
+        if (!W.gefaess) W.gefaess = gefaessHilfe && gefaessHilfe.welches() ? gefaessHilfe.welches() : 'kelle';
+        const a = klemme(z.t / BD.schoepfen, 0, 1);
+        if (a < 0.3) {
+          if (W.gefaess === 'kelle') S.hand[r].copy(bH); else guertel(S.hand[r]);
+          S.handGewicht[r] = weich(a / 0.3);
+        } else {
+          if (!W.genommen) { W.genommen = true; if (W.gefaess === 'kelle') dorf.nimmKelle(fig.hand); else gefaessHilfe.nimm(); W.von = W.gefaess === 'kelle' ? bH.clone() : guertel(new THREE.Vector3()); }
+          // die Schale des Gefäßes: über den Eimer, hinab ins Wasser, wieder herauf
+          const ty = a < 0.55 ? bR.y + 0.42 : a < 0.8 ? mische(bR.y + 0.42, bR.y + 0.2, weich((a - 0.55) / 0.25)) : mische(bR.y + 0.2, bR.y + 0.4, weich((a - 0.8) / 0.2));
+          gefaessZiel(W.gefaess, bR.x, ty, bR.z, 'schale', 0, S.hand[r]);
+          if (a < 0.55) { const k = weich((a - 0.3) / 0.25); S.hand[r].set(mische(W.von.x, S.hand[r].x, k), mische(W.von.y, S.hand[r].y, k), mische(W.von.z, S.hand[r].z, k)); }
+          S.handGewicht[r] = 1;
+        }
+        dorf.henkelPunkt(S.hand[l]); S.handGewicht[l] = 1;
+        S.neigung = 0.3;
+        if (z.t >= BD.schoepfen) { W.letzte.copy(S.hand[r]); weiter('heben'); }
+      } else if (z.phase === 'heben' || z.phase === 'trinken') {
+        // zum Mund führen (die linke Hand lässt den Henkel los, aufrichten), dann trinken: das Gefäß neigen
+        gewendet(B.wendeRand);
+        dorf.setzeEimerFrei(bR.x, bR.y, bR.z);
+        const heben = z.phase === 'heben', a = heben ? weich(z.t / BD.heben) : 1;
+        const kipp = heben ? 0 : (GEFAESS[W.gefaess] || GEFAESS.becher).kipp * weich(z.t / (BD.trinken * 0.35)) * (1 - weich((z.t - BD.trinken * 0.75) / (BD.trinken * 0.25)));
+        W.kipp = kipp;
+        mundPunkt(v);
+        gefaessZiel(W.gefaess, v.x, v.y, v.z, 'lippe', kipp, w);
+        S.hand[r].set(mische(W.letzte.x, w.x, a), mische(W.letzte.y, w.y, a), mische(W.letzte.z, w.z, a)); S.handGewicht[r] = 1;
+        if (W.gefaess !== 'kelle' && gefaessHilfe) gefaessHilfe.kippe(kipp);
+        if (heben) { dorf.henkelPunkt(S.hand[l]); S.handGewicht[l] = 1 - a; S.neigung = 0.3 * (1 - a); }
+        else {
+          S.neigung = -0.06 * weich(z.t / 0.5);
+          if (z.t > BD.trinken * 0.5 && !z.getrunken) { z.getrunken = true; rufe('getrunken', { wo: 'brunnen' }); }
+        }
+        if (heben && z.t >= BD.heben) weiter('trinken');
+        else if (!heben && z.t >= BD.trinken) { W.letzte.copy(S.hand[r]); weiter('zurueck'); }
+      } else if (z.phase === 'zurueck') {
+        // Gefäß zurück, zur Kurbel wenden, rechte Hand an die Kurbel, den Eimer über den Schacht hängen, linke Hand an die
+        // Kurbel, hinablassen
+        const a = klemme(z.t / BD.zurueck, 0, 1);
+        if (W.dreh0 === undefined) { W.dreh0 = W.dreh; W.glStart = W.gl || 0; W.vonZ = S.hand[r].clone(); }
+        const d0 = W.dreh0;
+        W.kipp = 0; if (gefaessHilfe && W.gefaess !== 'kelle') gefaessHilfe.kippe(0);
+        // (1) zur Kurbel wenden (nachdem das Gefäß zurück ist); die linke Hand hält den Eimer auf dem Rand
+        if (a < 0.22) gewendet(d0); else if (a < 0.45) wende(d0, 0, (a - 0.22) / 0.23); else gewendet(0);
+        // (2) Gefäß zurück an den Gürtel bzw. an den Haken (nur wenn es genommen wurde)
+        if (W.genommen) {
+          const k = weich(a / 0.2), ziel = W.gefaess === 'kelle' ? bH : guertel(u);
+          S.hand[r].set(mische(W.vonZ.x, ziel.x, k), mische(W.vonZ.y, ziel.y, k), mische(W.vonZ.z, ziel.z, k)); S.handGewicht[r] = 1;
+          if (W.gefaess === 'kelle') W.kelleHaken = weich((a - 0.1) / 0.1);
+          if (a >= 0.2) { W.genommen = false; W.weg = true; if (W.gefaess === 'kelle') dorf.haengeKelle(); else if (gefaessHilfe) gefaessHilfe.zurueck(); }
+        } else if (W.weg && a < 0.3) { S.hand[r].copy(W.gefaess === 'kelle' ? bH : guertel(u)); S.handGewicht[r] = 1 - weich((a - 0.2) / 0.1); }
+        // (3) rechte Hand an die Kurbel; (4) den Eimer über den Schacht hängen; (5) linke Hand an die Kurbel; (6) hinab
+        if (a >= 0.42) anKurbel(weich((a - 0.42) / 0.13), r);
+        if (a < 0.8) {
+          const her = weich((a - 0.55) / 0.17);
+          if (her <= 0) dorf.setzeEimerFrei(bR.x, bR.y, bR.z);
+          else if (her < 1) dorf.setzeEimerFrei(mische(bR.x, b.x, her), mische(bR.y, b.hoch, her) + 0.08 * Math.sin(Math.PI * her), mische(bR.z, b.z, her));
+          else dorf.setzeEimer(b.hoch);
+          dorf.henkelPunkt(w);
+          if (a < 0.72) { S.hand[l].copy(w); S.handGewicht[l] = Math.max(W.glStart, weich(a / 0.15)); }
+          else { kurbel(l, v); const k = weich((a - 0.72) / 0.08); S.hand[l].set(mische(w.x, v.x, k), mische(w.y, v.y, k), mische(w.z, v.z, k)); S.handGewicht[l] = 1; }
+        } else {
+          if (!W.klang) { W.klang = true; rufe('ton', { art: 'brunnen', x: b.x, z: b.z }); }
+          dorf.setzeEimer(mische(b.hoch, b.ruhe, weich((a - 0.8) / 0.18)));
+          anKurbel(1 - weich((a - 0.96) / 0.04));
+        }
+        if (a >= 0.45) schwinge(); else S.neigung = 0.3;
+        if (z.t >= BD.zurueck) {
+          dorf.setzeEimer(b.ruhe); b.fuellung.visible = false; z.getrunken = false; W.klang = false;
+          if (nochAbgelegt()) weiter('aufnehmen'); else { z.wb = null; if (fk) fk.zustand.gefuehrt = false; return true; }
+        }
       }
+      if (W.gefaess === 'kelle' && b.kelleInHand) richteKelle(b, W.kipp || 0, W.kelleHaken || 0);
+      // der Körper folgt den Händen; das Becken bleibt außerhalb der Brunnenmauer
+      folgeHaenden(W.boden ? B.folgenBoden : B.folgen, b.mx, b.mz, B.randAbstand + 0.4);
+      W.boden = false; W.gl = S.handGewicht[l];
       return false;
     },
 
@@ -641,6 +908,12 @@ export function erzeugeInteraktion({ dorf, bewegung, physik, inventar, figur, be
     angebote, waehle, registriereAktion, aktionen, beschrifte, symbolVon, personen,
     setzeReichQuelle(fn) { reichQuelle = fn; },
     setzeGefaessHilfe(h) { gefaessHilfe = h; },
+    setzeEimerHilfe(h) { eimerHilfe = h; },
+    get eimerHilfeAktiv() { return !!eimerHilfe; },
+    // (Mega-Auftrag 6.1: Der Eimer des Auftrags steht gerade auf dem Brunnenrand, die rechte Hand ist frei)
+    get eimerAbgestellt() { return !!(eimerHilfe && eimerHilfe.abgestellt); },
+    // (Tests: Mund der Figur in der Welt; Punkte der Gefäße)
+    mundPunkt, GEFAESS,
     setzeTuerSperre(fn) { tuerSperre = fn; },
     setzeZiele(liste) { extra = liste; },
     get aktiv() { return z.ablauf !== null; },

@@ -75,9 +75,10 @@ export const SACHEN = {
   seil:       { name: 'Seil',       kg: 1.1 },
   beutel:     { name: 'Beutel',     kg: 0.3 },
   // Experiment (Etappe E8, Aufträge): essbar = lässt sich im Inventar essen; die drei folgenden gehören zu Aufträgen
-  // (fest: lässt sich nicht ablegen, damit ein Auftrag nicht an einem liegengelassenen Eimer hängt)
-  eimer:       { name: 'Eimer (leer)',         kg: 1.4, fest: true },
-  wassereimer: { name: 'Eimer voll Wasser',    kg: 9.5, fest: true },
+  // (fest: lässt sich nicht ablegen). Mega-Auftrag 6.2: Die Eimer lassen sich ablegen (der volle bleibt voll);
+  // auftrag: Ein abgelegter Eimer verschwindet nie durch die Obergrenze der abgelegten Gegenstände
+  eimer:       { name: 'Eimer (leer)',         kg: 1.4, auftrag: true },
+  wassereimer: { name: 'Eimer voll Wasser',    kg: 9.5, auftrag: true },
   fundbeutel:  { name: 'Beutel der Mechthild', kg: 0.4, fest: true },
   // Experiment (Etappe E9, Tätigkeiten): Angel und Fang. Der Fisch lässt sich an jedem Feuer braten.
   angel:     { name: 'Angel',            kg: 0.6 },

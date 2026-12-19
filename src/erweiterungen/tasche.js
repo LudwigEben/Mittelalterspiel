@@ -6,6 +6,7 @@
 // Sinn: Was die Figur in der Hand hält, öffnet am Aktionsknopf passende Aktionen: Brot oder Apfel essen, mit Becher oder
 // Krug am Wasser trinken (erfrischt die Ausdauer), mit dem Holzscheit ein Feuer anlegen; einem Dorfbewohner wird
 // zuerst gereicht, was die Figur in der Hand hält.
+import * as THREE from 'three';
 import './tasche.css';
 import { SACHEN, SACHEN_SYMBOL, KLEIDUNG, RUESTUNG, WAFFEN, AUSSTATTUNG_KNAPPE } from '../daten/gegenstaende.js';
 import { HALTEN, HALTUNGEN, handNetz, kannHalten } from '../figur/handgegenstaende.js';
@@ -30,7 +31,8 @@ export default {
     const nameVon = (art) => (art === 'axt' ? WAFFEN.axt.name : art === 'fackel' ? 'Fackel' : SACHEN[art] ? SACHEN[art].name : art);
     const melde = (text, art = '', dauer = 3000) => K.ui.meldung(text, art, dauer);
     // (die Eimer der Aufträge belegen die rechte Hand: Dann bleibt der gewählte Gegenstand in der Tasche)
-    const eimerInHand = () => hat('eimer') > 0 || hat('wassereimer') > 0;
+    // (Mega-Auftrag 6.1: nicht, solange er am Brunnen auf dem Rand steht)
+    const eimerInHand = () => (hat('eimer') > 0 || hat('wassereimer') > 0) && !I.eimerAbgestellt;
 
     // ------------------------------------------------------------------ Hand
     function nimmInHand(art) {
@@ -64,8 +66,15 @@ export default {
         arm.schulter.rotation.z = mische(arm.schulter.rotation.z, arm.seite * h.aussen, gewicht);
         arm.ellbogen.rotation.x = mische(arm.ellbogen.rotation.x, h.ellbogen, gewicht);
       }
-      netz.rotation.set(-(arm.schulter.rotation.x + arm.ellbogen.rotation.x) - figur.rumpf.rotation.x + ((HALTEN[art] || {}).neigung || 0) - zustand.kippen, 0, -arm.schulter.rotation.z);
+      if (ablauf) {
+        // (Mega-Auftrag 6.1: Während eines Ablaufs führt die IK den Arm frei im Raum; dann steht der Gegenstand genau
+        // aufrecht in Blickrichtung, um kippen zum Mund geneigt)
+        figur.hand.updateWorldMatrix(true, false); figur.hand.getWorldQuaternion(qHand);
+        qSoll.setFromEuler(eSoll.set(((HALTEN[art] || {}).neigung || 0) - zustand.kippen, figur.wurzel.rotation.y, 0, 'YXZ'));
+        netz.quaternion.copy(qHand.invert()).multiply(qSoll);
+      } else netz.rotation.set(-(arm.schulter.rotation.x + arm.ellbogen.rotation.x) - figur.rumpf.rotation.x + ((HALTEN[art] || {}).neigung || 0) - zustand.kippen, 0, -arm.schulter.rotation.z);
     }
+    const qHand = new THREE.Quaternion(), qSoll = new THREE.Quaternion(), eSoll = new THREE.Euler();
 
     // ------------------------------------------------------------------ Aktionen mit dem Gegenstand in der Hand
     // (Ziele an der Figur: Sie erscheinen am Aktionsknopf bzw. in der Auswahlleiste, solange sie möglich sind)
@@ -191,15 +200,60 @@ export default {
     // (Etappe M5: Am Brunnen stellt die Tasche den Becher bzw. Krug in die Hand und neigt ihn zum Trinken)
     if (I.setzeGefaessHilfe) {
       let vorher;
+      let gesteckt = null;
       I.setzeGefaessHilfe({
         nimm() { const art = gefaess(); vorher = zustand.hand; if (art) zustand.hand = art; return art; },
+        welches() { return gefaess(); },
         kippe(w) { zustand.kippen = w; },
         zurueck() { zustand.kippen = 0; if (vorher !== undefined && zustand.hand !== vorher && (zustand.hand === 'becher' || zustand.hand === 'krug')) zustand.hand = vorher; vorher = undefined; },
+        // (Mega-Auftrag 6.1: Was die rechte Hand hält, steckt die Figur am Brunnen kurz ein und nimmt es danach wieder)
+        stecke() { const a = zustand.hand; if (a) { gesteckt = a; zustand.hand = null; } return a; },
+        nimmGesteckt() { if (gesteckt && hat(gesteckt)) zustand.hand = gesteckt; gesteckt = null; },
+        get hand() { return zustand.hand; },
       });
     }
 
     // Einem Dorfbewohner reicht die Figur zuerst, was sie in der Hand hält
     if (I.setzeReichQuelle) I.setzeReichQuelle(() => (zustand.hand && SACHEN[zustand.hand] && SACHEN[zustand.hand].reichbar && hat(zustand.hand) ? zustand.hand : null));
+
+    // ------------------------------------------------------------------ Einstecken und Ablegen (Mega-Auftrag 6.2)
+    // Zwei Knöpfe links neben dem Aktionsknopf, sobald die Figur etwas in der Hand hält: „Einstecken“ (zurück in die
+    // Tasche; nicht für die Eimer) und „Ablegen“ (vor die Füße; der volle Eimer bleibt voll). Sie lösen bei der
+    // Berührung aus, auch wenn ein anderer Finger den Stick hält.
+    const handLeiste = document.createElement('div');
+    handLeiste.id = 'k-hand'; handLeiste.className = 'versteckt';
+    handLeiste.innerHTML = '<button id="k-einstecken" type="button">Einstecken</button><button id="k-ablegen" type="button">Ablegen</button>';
+    K.ui.hud.appendChild(handLeiste);
+    const einKnopf = handLeiste.querySelector('#k-einstecken'), abKnopf = handLeiste.querySelector('#k-ablegen');
+    const inDerHand = () => (hat('wassereimer') > 0 ? 'wassereimer' : hat('eimer') > 0 ? 'eimer' : zustand.hand && hat(zustand.hand) ? zustand.hand : null);
+    const darf = () => frei() && !I.aktiv && !f.schwimmt && f.amBoden && K.spiel.laeuft && !K.spiel.pausiert;
+    function handKnopf(was) {
+      const art = inDerHand();
+      if (!art || !darf()) return;
+      if (was === 'einstecken') {
+        if (art === 'eimer' || art === 'wassereimer') return;
+        leereHand(); melde(`${nameVon(art)} eingesteckt.`, '', 1800);
+      } else {
+        if (SACHEN[art] && SACHEN[art].fest) { melde(`${nameVon(art)}: bleibt am Gürtel.`, '', 2200); return; }
+        K.aktion('ablegen', art);
+        pruefeHand();
+      }
+      zeigeHandKnoepfe(true);
+    }
+    beiBeruehrung(einKnopf, () => handKnopf('einstecken'));
+    beiBeruehrung(abKnopf, () => handKnopf('ablegen'));
+    let handSichtbar = null;
+    function zeigeHandKnoepfe(sofort = false) {
+      const art = darf() ? inDerHand() : null, eimer = art === 'eimer' || art === 'wassereimer';
+      const an = !!art;
+      if (an !== handSichtbar || sofort) { handSichtbar = an; handLeiste.classList.toggle('versteckt', !an); }
+      if (!an) return;
+      einKnopf.classList.toggle('versteckt', eimer);
+      abKnopf.classList.toggle('versteckt', !!(SACHEN[art] && SACHEN[art].fest));
+      // links neben dem Aktionsknopf (der seine Breite mit der Beschriftung ändert)
+      const aktion = K.ui.tasten && K.ui.tasten.aktion, breit = aktion && !aktion.classList.contains('versteckt') ? aktion.offsetWidth : BD.aktion.breiteMin;
+      handLeiste.style.right = `calc(${BD.aktion.rechts + breit + 12}px + var(--sr))`;
+    }
 
     // ------------------------------------------------------------------ Knopf im Spielbild
     const knopf = document.createElement('button');
@@ -289,7 +343,7 @@ export default {
     function ausstatten() { for (const [art, n] of Object.entries(AUSSTATTUNG_KNAPPE.sachen || {})) while (hat(art) < n) inv.nimm(art); }
 
     return {
-      zustand, knopf, nimmInHand, leereHand, schalte, zeigeHand, sucheWasser,
+      zustand, knopf, nimmInHand, leereHand, schalte, zeigeHand, sucheWasser, handKnopf, inDerHand, get netz() { return netz; },
       get netz() { return netz; },
       schritt(dt) {
         while (spaeter.length) spaeter.shift()();
@@ -307,6 +361,7 @@ export default {
         // anderen Angeboten wie dem Angeln, in der Auswahlleiste)
         trinkZiel.vorrang = zustand.hand === 'becher' || zustand.hand === 'krug' ? 0.2 : -2.5;
         zeigeHand(dt);
+        zeigeHandKnoepfe();
       },
       neu() { zustand.hand = null; zustand.gewaehlt = null; ausstatten(); },
       lies: () => ({ v: 1, hand: zustand.hand }),

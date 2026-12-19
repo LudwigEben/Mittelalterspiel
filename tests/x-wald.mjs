@@ -31,8 +31,12 @@ try {
         const w = s.erweiterungen.wald.zustand, k = s.kam.kamera.position;
         let aufrufe = 0, dreiecke = 0;
         for (const n of s.wald.netze) if (n.visible) { aufrufe++; dreiecke += n.count * n.geometry.attributes.position.count / 3; }
+        // (Mega-Auftrag 5.2: Die Dorfbewohner sind seit R4 Netze mit Knochen; three.js hält deren Lage je Skelett in einer
+        // kleinen Datentextur. Sie zählen nicht als Bildtexturen; angepasst)
+        const skelette = new Set();
+        s.szene.traverse((o) => { if (o.isSkinnedMesh && o.skeleton && o.skeleton.boneTexture) skelette.add(o.skeleton); });
         return { ...w, stufe: s.qualitaet.zustand.stufe, texturenAn: s.medien.zustand.texturenAn, einfachAufrufe: aufrufe, einfachDreiecke: dreiecke, kamera: [k.x, k.z],
-          nahNetze: s.szene.getObjectByName('wald-nah').children.length, gpuTexturen: s.renderer.info.memory.textures };
+          nahNetze: s.szene.getObjectByName('wald-nah').children.length, gpuTexturen: s.renderer.info.memory.textures - skelette.size, knochenTexturen: skelette.size };
       },
     };
     window.T.jahr(0.55, 13); window.T.wetter('sonne');
@@ -92,7 +96,7 @@ try {
   for (const n of ['einfach', 'mittel', 'hoch', 'niedrig']) S[n] = await stufe(n);
   const C = await z(seite, () => window.__spiel.CONFIG.wald);
   pruefe('„einfach“: nur die einfachen Baumformen, keine Texturen', S.einfach.radius === 0 && S.einfach.baeume === 0 && S.einfach.nahNetze === 0 && !S.einfach.texturenAn && S.einfach.gpuTexturen <= 3 && S.einfach.einfachAufrufe > 4,
-    `${S.einfach.einfachAufrufe} Aufrufe, ${S.einfach.einfachDreiecke} Dreiecke, ${S.einfach.gpuTexturen} Texturen`);
+    `${S.einfach.einfachAufrufe} Aufrufe, ${S.einfach.einfachDreiecke} Dreiecke, ${S.einfach.gpuTexturen} Texturen (ohne ${S.einfach.knochenTexturen} Knochentexturen)`);
   // (Etappe M4: „nah“ ist das Ende des Übergangs zur Fernstufe; angelegt werden die Bäume etwas weiter)
   pruefe('„niedrig“, „mittel“, „hoch“: ausgearbeitete Bäume im Umkreis nach Stufe', ['niedrig', 'mittel', 'hoch'].every((n) => S[n].aussen === C.nah[n] && S[n].radius > S[n].aussen && S[n].baeume > 5 && S[n].nahNetze >= 8) && S.niedrig.baeume < S.mittel.baeume && S.mittel.baeume < S.hoch.baeume,
     ['niedrig', 'mittel', 'hoch'].map((n) => `${n}: ${S[n].baeume} Bäume bis ${S[n].aussen} m, ${S[n].dreiecke} Dreiecke`).join('; '));

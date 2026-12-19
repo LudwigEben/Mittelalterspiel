@@ -156,7 +156,7 @@ async function baue() {
   let egoVor = null, drinnen = null, feuerWaerme = 0, feuerAbstand = Infinity;
   let reitAngebot = null;   // Etappe M3: () => { text, symbol, tu } oder null (Aktion beim Reiten)
   const interaktion = erzeugeInteraktion({
-    dorf, bewegung, physik, inventar, figur: () => figur, beine: () => beine, fackelAn: () => fackel.zustand.an,
+    dorf, bewegung, physik, inventar, figur: () => figur, beine: () => beine, fackelAn: () => fackel.zustand.an, fackel: () => fackel, szene: () => szene,
     rufe: (name, d) => interaktionsEreignis(name, d),
   });
   interaktion.setzeZiele(bewohner.ziele);

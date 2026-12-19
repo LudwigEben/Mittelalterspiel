@@ -48,6 +48,8 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
   const FB = CONFIG.figurdetail.bewegung;
   // Mega-Auftrag 5.1: Kopf dreht in Kurven voraus; im Sattel federt er mit dem Auf und Ab des Sattels
   let kopfVoraus = 0, reitY = null, reitVy = 0, reitNick = 0, reitNickV = 0;
+  // Mega-Auftrag 6.1: Last in einer Hand (z.last = { arm: 'rechts' | 'links', kg }): Anteil 0 … 1, weich
+  let lastAnteil = 0, lastArm = 'rechts';
   const RG = { becken: 0, schultern: 0 }, KG = { nick: 0, hub: 0 };
   const kopfY0 = () => (figur.kopf.userData.y0 !== undefined ? figur.kopf.userData.y0 : figur.kopf.position.y);
   let z = null, lx = 1, lz = 0, schrittlaenge = 0.6, hockeNach = 0, sprintAnteil = 0;
@@ -525,6 +527,14 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
     beckenGier += (RG.becken - beckenGier) * (1 - Math.exp(-dt * 16));
     schulterGier += (RG.schultern - schulterGier) * (1 - Math.exp(-dt * 16));
     figur.rumpf.rotation.y = nach + rollen + beckenGier;
+    {
+      const L = z.last, ziel = L && L.kg > 0 && !imWasser ? klemme(L.kg / FB.last.vollKg, 0, 1) : 0;
+      if (L && L.arm) lastArm = L.arm;
+      lastAnteil += (ziel - lastAnteil) * (1 - Math.exp(-dt * 5));
+      // (Rollen um die Längsachse: positiv neigt den Oberkörper zur rechten Seite der Figur, die bei −x liegt; der Eimer
+      // rechts zieht ihn also mit negativem Winkel nach links)
+      figur.rumpf.rotation.z = lastAnteil * FB.last.neigung * (lastArm === 'rechts' ? -1 : 1);
+    }
     if (figur.schultergurt) { figur.schultergurt.rotation.y = schulterGier - beckenGier; figur.stoff.setzeDrehung(schulterGier - beckenGier); }
     // Kopf bleibt aufgerichtet (beim Ducken und Schwimmen nach vorn blicken). Mega-Auftrag 5.1: Er nickt und wippt im
     // Takt der Schritte (kurz nach dem Aufsetzen nach vorn und unten, im Sprint kräftiger) und dreht in Kurven voraus,
@@ -556,6 +566,16 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
       a.schulter.rotation.x = mische(gehX, kraulX, sw);
       a.schulter.rotation.z = a.seite * mische(mische(0.09, S.sprintArmEng, sprintAnteil), 0.2, sw);
       a.ellbogen.rotation.x = mische(gehE, kraulE, sw);
+      // (Mega-Auftrag 6.1: Last in einer Hand, etwa der volle Eimer: Der Arm hängt gestreckt und abgespreizt und schwingt
+      // kaum; der andere Arm spreizt zum Ausgleich ab)
+      if (lastAnteil > 0.001 && !imWasser) {
+        const traegt = (lastArm === 'rechts') === (a === figur.armRechts), k = lastAnteil * (1 - sw);
+        if (traegt) {
+          a.schulter.rotation.x = mische(a.schulter.rotation.x, gehX * 0.25, k);
+          a.schulter.rotation.z = mische(a.schulter.rotation.z, a.seite * FB.last.spreizen, k);
+          a.ellbogen.rotation.x = mische(a.ellbogen.rotation.x, -0.05, k);
+        } else a.schulter.rotation.z = mische(a.schulter.rotation.z, a.seite * FB.last.gegenarm, k);
+      }
     }
     for (const f of fuesse) {
       f.knieEigen = false;
@@ -576,8 +596,9 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
     figur.wurzel.position.set(s.x, s.y - M.huefte, s.z);
     figur.wurzel.rotation.set(0, s.gier, 0);
     figur.rumpf.position.set(0, M.huefte, 0);
-    figur.rumpf.rotation.x += (s.neigung - figur.rumpf.rotation.x) * (1 - Math.exp(-dt * 10));
-    figur.rumpf.rotation.y = 0;
+    // (Mega-Auftrag 6.1: direkt = die Haltung gibt die Neigung schon weich vor; ohne Nachlauf stimmt die Lage der Schultern)
+    if (s.direkt) figur.rumpf.rotation.x = s.neigung; else figur.rumpf.rotation.x += (s.neigung - figur.rumpf.rotation.x) * (1 - Math.exp(-dt * 10));
+    figur.rumpf.rotation.y = 0; figur.rumpf.rotation.z = 0; lastAnteil = 0;
     if (figur.schultergurt) { figur.schultergurt.rotation.y = 0; figur.stoff.setzeDrehung(0); } beckenGier = 0; schulterGier = 0;
     // (Mega-Auftrag 5.1: Der Kopf federt gedämpft mit dem Auf und Ab des Sattels, nie stärker als der Pferdekopf nickt)
     const KR = FB.kopf.reiten, kmax = s.kopfMax !== undefined ? s.kopfMax : 0.03;
@@ -606,7 +627,8 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
       a.basisE += (mische(-0.18, -1.15 - s.wippen, s.arm) - a.basisE) * Math.min(1, dt * 10);
       a.schulter.rotation.set(a.basisX, 0, a.seite * mische(0.09, 0.05, s.arm));
       a.ellbogen.rotation.x = a.basisE;
-      if (s.hand && s.hand[i] && s.handGewicht[i] > 0) greife(a, s.hand[i], s.handGewicht[i]);
+      // (genau: die Mitte der Faust kommt ans Ziel, Mega-Auftrag 6.1)
+      if (s.hand && s.hand[i] && s.handGewicht[i] > 0) greife(a, s.hand[i], s.handGewicht[i], s.genau ? (a === figur.armRechts ? figur.hand : figur.handLinks).position : null);
     });
     fuesse.forEach((f, i) => {
       const q = s.fuss[i];
@@ -622,11 +644,14 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
   }
 
   // Arm per IK zu einem Punkt führen (Hand am Sattel). gewicht 0 … 1 mischt mit der Grundhaltung.
+  // spitze (wahlweise, Mega-Auftrag 6.1): Punkt im Raum des Unterarms (Ellbogengelenk), der genau ans Ziel kommt, etwa die
+  // Mitte der Faust; ohne spitze zielt die IK wie bisher mit dem Handgelenk.
   const LO = 0.17 * GR, LU = 0.165 * GR;
   const S3 = new THREE.Vector3(), T3 = new THREE.Vector3(), U3 = new THREE.Vector3(), W3 = new THREE.Vector3(), E3 = new THREE.Vector3();
   const X3 = new THREE.Vector3(), Y3 = new THREE.Vector3(), Z3 = new THREE.Vector3(), F3 = new THREE.Vector3();
-  const basis = new THREE.Matrix4(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
-  function greife(a, weltZiel, gewicht) {
+  const basis = new THREE.Matrix4(), basis2 = new THREE.Matrix4(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+  function greife(a, weltZiel, gewicht, spitze = null) {
+    if (spitze) { greifeGenau(a, weltZiel, gewicht, spitze); return; }
     T3.copy(weltZiel); figur.rumpf.worldToLocal(T3);
     S3.copy(a.schulter.position);
     U3.subVectors(T3, S3);
@@ -651,6 +676,38 @@ export function erzeugeBeinanimation(figur, physik, gelaende, ereignis = () => {
     qa.copy(a.schulter.quaternion).slerp(qb, gewicht);
     a.schulter.quaternion.copy(qa);
     a.ellbogen.rotation.x = mische(a.ellbogen.rotation.x, beugung, gewicht);
+  }
+  // Genaue Lösung für einen Punkt g = (gx, gy, 0) am Unterarm (Scharnier um die x-Achse des Ellbogens, Ellbogen bei
+  // (0, −lo, 0) unter der Schulter): Die Beugung β folgt aus dem Abstand d, |q(β)|² = gx² + lo² + gy² − 2·lo·gy·cos β;
+  // dann dreht die Schulter q(β) auf die Zielrichtung, der Ellbogen zeigt dabei nach unten, hinten und außen.
+  function greifeGenau(a, weltZiel, gewicht, g) {
+    const eltern = a.schulter.parent;
+    T3.copy(weltZiel); eltern.worldToLocal(T3);
+    S3.copy(a.schulter.position);
+    U3.subVectors(T3, S3);
+    let d = U3.length();
+    if (d < 1e-4) return;
+    U3.multiplyScalar(1 / d);
+    const lo = -a.ellbogen.position.y, gx = g.x, gy = g.y, rest = gx * gx + lo * lo + gy * gy;
+    const dMax = Math.sqrt(gx * gx + (lo + Math.abs(gy)) * (lo + Math.abs(gy))) * 0.9995, dMin = Math.sqrt(gx * gx + (lo - Math.abs(gy)) * (lo - Math.abs(gy))) + 0.01;
+    d = klemme(d, dMin, dMax);
+    const beta = -Math.acos(klemme((d * d - rest) / (-2 * lo * gy), -1, 1));
+    // Spitze und Ellbogen im Raum der Schulter (vor ihrer Drehung)
+    X3.set(gx, -lo + gy * Math.cos(beta), gy * Math.sin(beta)).normalize();
+    E3.set(0, -lo, 0); E3.addScaledVector(X3, -E3.dot(X3));
+    if (E3.lengthSq() < 1e-8) E3.set(0, 0, -1).addScaledVector(X3, X3.z);
+    Y3.copy(E3).normalize(); Z3.crossVectors(X3, Y3);
+    basis.makeBasis(X3, Y3, Z3);
+    // Ziel: Spitze in Richtung U, Ellbogen zur Seite des Hinweises
+    W3.set(a.seite * 0.5, -1, -0.6); W3.addScaledVector(U3, -W3.dot(U3));
+    if (W3.lengthSq() < 1e-6) W3.set(a.seite, 0, 0).addScaledVector(U3, -U3.x * a.seite);
+    W3.normalize(); F3.crossVectors(U3, W3);
+    basis2.makeBasis(U3, W3, F3);
+    basis.transpose(); basis2.multiply(basis);
+    qb.setFromRotationMatrix(basis2);
+    qa.copy(a.schulter.quaternion).slerp(qb, gewicht);
+    a.schulter.quaternion.copy(qa);
+    a.ellbogen.rotation.set(mische(a.ellbogen.rotation.x, beta, gewicht), 0, 0);
   }
 
   // Freie Körperhaltung (Sturzrolle beim Abspringen): Becken und Drehung des ganzen Körpers sind vorgegeben.
