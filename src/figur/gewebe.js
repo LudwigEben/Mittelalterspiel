@@ -12,6 +12,7 @@
 // den Schenkeln und folgt ihnen. Das Obergewand hält von den Beinen mehr Abstand, als er braucht; so durchstößt er es nicht.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { hyp, hyp3 } from '../kern/mathe.js';
 import { stoffMaterial, vergissMaterial } from './gestalt.js';
 
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -62,7 +63,7 @@ export function erzeugeGewebe(figur, K) {
     // Bedingungen: Längs zuerst von oben nach unten, dann quer, schräg und über zwei Maschen (Biegung)
     const [aD, aS, aB] = C.nachgiebig[art], ab = [], l = [], al = [];
     const idx = (i, j) => j * nx + (ring ? (i + nx) % nx : i);
-    const fuege = (p, q, a, s = 1) => { if (!g.w[p] && !g.w[q]) return; ab.push(p, q); l.push(s * Math.hypot(R[p * 3] - R[q * 3], R[p * 3 + 1] - R[q * 3 + 1], R[p * 3 + 2] - R[q * 3 + 2])); al.push(a); };
+    const fuege = (p, q, a, s = 1) => { if (!g.w[p] && !g.w[q]) return; ab.push(p, q); l.push(s * hyp3(R[p * 3] - R[q * 3], R[p * 3 + 1] - R[q * 3 + 1], R[p * 3 + 2] - R[q * 3 + 2])); al.push(a); };
     const nxQ = ring ? nx : nx - 1;
     for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx; i++) fuege(idx(i, j), idx(i, j + 1), aD);
     for (let j = 0; j < ny; j++) for (let i = 0; i < nxQ; i++) fuege(idx(i, j), idx(i + 1, j), aD);
@@ -82,10 +83,10 @@ export function erzeugeGewebe(figur, K) {
     g.boen = new Float64Array(n); g.welle = new Float64Array(n);
     g.nahK = new Int32Array(n); g.vor = new Float64Array(n * 3);
     g.weg = new Float64Array(n * 3); g.weg0 = new Float64Array(n * 3);      // waagrechte Richtung vom Körper weg (Welt und Anker)
-    for (let k = 0; k < n; k++) { const q = Math.hypot(R[k * 3], R[k * 3 + 2]) || 1; g.weg0[k * 3] = R[k * 3] / q; g.weg0[k * 3 + 2] = R[k * 3 + 2] / q; }
+    for (let k = 0; k < n; k++) { const q = hyp(R[k * 3], R[k * 3 + 2]) || 1; g.weg0[k * 3] = R[k * 3] / q; g.weg0[k * 3 + 2] = R[k * 3 + 2] / q; }
     // größter Weg jeder Ecke zu ihrer Befestigung (Summe der Längskanten): hält den Stoff auch bei Rucken in seiner Länge
     g.weit = new Float64Array(n);
-    for (let i = 0; i < nx; i++) { let s = 0; for (let j = fest; j < ny; j++) { const p = idx(i, j) * 3, q = idx(i, j - 1) * 3; s += Math.hypot(R[p] - R[q], R[p + 1] - R[q + 1], R[p + 2] - R[q + 2]); g.weit[idx(i, j)] = s * 1.02; } }
+    for (let i = 0; i < nx; i++) { let s = 0; for (let j = fest; j < ny; j++) { const p = idx(i, j) * 3, q = idx(i, j - 1) * 3; s += hyp3(R[p] - R[q], R[p + 1] - R[q + 1], R[p + 2] - R[q + 2]); g.weit[idx(i, j)] = s * 1.02; } }
     // Gezeichnete Lage: die gerechnete, auf Abstand zu den Schichten darunter gebracht (schichten). Sie wirkt nicht auf die
     // Rechnung zurück; sonst zerrte jede Verschiebung am Stoff und er verknotete sich
     g.sicht = { P: new Float64Array(n * 3), N: new Float32Array(n * 3), R, nx, ny, n, ring, fest, anker };
@@ -103,7 +104,7 @@ export function erzeugeGewebe(figur, K) {
     const uv = new Float32Array(zahl * 2), farbe = new Float32Array(zahl * 3).fill(1), index = [];
     const kachelM = 0.07;
     let umfang = 0;
-    for (let i = 0; i < (ring ? nx : nx - 1); i++) { const p = ((ny - 1) * nx + i) * 3, q = ((ny - 1) * nx + ((i + 1) % nx)) * 3; umfang += Math.hypot(R[p] - R[q], R[p + 1] - R[q + 1], R[p + 2] - R[q + 2]); }
+    for (let i = 0; i < (ring ? nx : nx - 1); i++) { const p = ((ny - 1) * nx + i) * 3, q = ((ny - 1) * nx + ((i + 1) % nx)) * 3; umfang += hyp3(R[p] - R[q], R[p + 1] - R[q + 1], R[p + 2] - R[q + 2]); }
     const uW = Math.max(1, Math.round((umfang * 0.8) / kachelM));
     const lagen = [];
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; uv[k * 2] = (i / (ring ? nx : nx - 1)) * uW; uv[k * 2 + 1] = (R[1] - R[k * 3 + 1]) / kachelM; lagen.push(k); }
@@ -300,11 +301,11 @@ export function erzeugeGewebe(figur, K) {
       for (let r = 0; r < 3; r++) { g.D[r] = (m4[r] - (r === 0 ? 1 : 0)) / dt; g.D[3 + r] = (m4[4 + r] - (r === 1 ? 1 : 0)) / dt; g.D[6 + r] = (m4[8 + r] - (r === 2 ? 1 : 0)) / dt; g.D[9 + r] = m4[12 + r] / dt; }
       const o = g.anker.matrixWorld.elements, a = g.M0.elements;
       g.vx = (o[12] - a[12]) / dt; g.vy = (o[13] - a[13]) / dt; g.vz = (o[14] - a[14]) / dt;
-      tempo = Math.max(tempo, Math.hypot(g.vx, g.vy, g.vz));
+      tempo = Math.max(tempo, hyp3(g.vx, g.vy, g.vz));
       for (let k = 0; k < g.n * 3; k += 3) { const x = g.weg0[k], z = g.weg0[k + 2], a = o[0] * x + o[8] * z, b = o[2] * x + o[10] * z, q = 1 / (Math.sqrt(a * a + b * b) || 1); g.weg[k] = a * q; g.weg[k + 2] = b * q; }
     }
     // (setzt sich die Figur, nimmt sie den Stoff mit, statt dass er stehen bleibt und sich über den Schoß legt)
-    zustand.sinkt = lage.kannSitzen && gitter.length ? klemme((Math.abs(gitter[0].vy) - 0.15) / 0.3, 0, 1) * (1 - klemme((Math.hypot(gitter[0].vx, gitter[0].vz) - 0.6) / 0.8, 0, 1)) : 0;
+    zustand.sinkt = lage.kannSitzen && gitter.length ? klemme((Math.abs(gitter[0].vy) - 0.15) / 0.3, 0, 1) * (1 - klemme((hyp(gitter[0].vx, gitter[0].vz) - 0.6) / 0.8, 0, 1)) : 0;
     if (zustand.sinkt > 0) schenkel(dt);
     sitzflaeche(lage, dt);
     // Ruhe: 0 bis 1 schwingt der Stoff aus, 1 bis 2 legt er sich. Ein Windhauch hebt sie gleitend auf (keine Schwelle, an
@@ -478,7 +479,7 @@ export function erzeugeGewebe(figur, K) {
   function sitzflaeche(lage, dt) {
     sitz.an = false;
     let ziel = 0;
-    if (lage.kannSitzen) { const h = Math.max(...[0, 18].map((o) => Math.abs(K1[o + 4] - K1[o + 1]) / (Math.hypot(K1[o + 3] - K1[o], K1[o + 4] - K1[o + 1], K1[o + 5] - K1[o + 2]) || 1))); ziel = klemme((0.75 - h) / 0.35, 0, 1); }
+    if (lage.kannSitzen) { const h = Math.max(...[0, 18].map((o) => Math.abs(K1[o + 4] - K1[o + 1]) / (hyp3(K1[o + 3] - K1[o], K1[o + 4] - K1[o + 1], K1[o + 5] - K1[o + 2]) || 1))); ziel = klemme((0.75 - h) / 0.35, 0, 1); }
     sitz.anteil = Math.max(0, sitz.anteil + klemme(ziel - sitz.anteil, -dt * 4, dt * 6));
     if (sitz.anteil < 0.002) sitz.anteil = 0;
     if (sitz.anteil > 0) for (const g of gitter) if (g.art !== 'mantel') {
@@ -500,9 +501,9 @@ export function erzeugeGewebe(figur, K) {
       }
     }
     if (!lage.kannSitzen) return;
-    const l = Math.hypot(K1[3] - K1[0], K1[5] - K1[2]), r = Math.hypot(K1[21] - K1[18], K1[23] - K1[20]);
+    const l = hyp(K1[3] - K1[0], K1[5] - K1[2]), r = hyp(K1[21] - K1[18], K1[23] - K1[20]);
     if (Math.abs(K1[4] - K1[1]) > 0.35 * l || Math.abs(K1[22] - K1[19]) > 0.35 * r || l < 0.2) return;
-    const dx = K1[3] - K1[0] + K1[21] - K1[18], dz = K1[5] - K1[2] + K1[23] - K1[20], d = Math.hypot(dx, dz) || 1;
+    const dx = K1[3] - K1[0] + K1[21] - K1[18], dz = K1[5] - K1[2] + K1[23] - K1[20], d = hyp(dx, dz) || 1;
     Object.assign(sitz, { an: true, x: (K1[0] + K1[18]) / 2, z: (K1[2] + K1[20]) / 2, y: Math.min(K1[1] - KR[0], K1[19] - KR[6]) + C.abstand.boden, vx: dx / d, vz: dz / d, weit: Math.min(l, r) * 0.75 });
   }
   // Punkt aus der Hülle des Rumpfs schieben (waagrecht, senkrecht zur Ellipse in seiner Höhe); gibt die Tiefe zurück
@@ -575,7 +576,7 @@ export function erzeugeGewebe(figur, K) {
   const AB = [0, 0, 0];
   function amBein(sp, me, lang, s, o, q) {
     const P = kette.P, b = sp.bein, g = s > lang[b] ? 1 : 0, u = b * 18 + g * 6, m4 = KM[b * 2 + g].elements;
-    const l = g ? Math.hypot(K1[u + 3] - K1[u], K1[u + 4] - K1[u + 1], K1[u + 5] - K1[u + 2]) : lang[b], t = klemme((g ? s - lang[b] : s) / (l || 1), 0, 1), c = u / 3, r = mische(KR[c], KR[c + 1], t) + C.abstand.ketteBein;
+    const l = g ? hyp3(K1[u + 3] - K1[u], K1[u + 4] - K1[u + 1], K1[u + 5] - K1[u + 2]) : lang[b], t = klemme((g ? s - lang[b] : s) / (l || 1), 0, 1), c = u / 3, r = mische(KR[c], KR[c + 1], t) + C.abstand.ketteBein;
     const qx = me[0] * sp.s + me[8] * sp.c, qy = me[1] * sp.s + me[9] * sp.c, qz = me[2] * sp.s + me[10] * sp.c;
     for (let d = 0; d < 3; d++) { AB[d] = mische(K1[u + d], K1[u + 3 + d], t) + (m4[d] * qx + m4[4 + d] * qy + m4[8 + d] * qz) * r; if (o >= 0) P[o + d] = mische(P[o + d], AB[d], q); }
   }
@@ -589,7 +590,7 @@ export function erzeugeGewebe(figur, K) {
       let d = bi[1] * P[o] + bi[5] * P[o + 1] + bi[9] * P[o + 2] + bi[13] - hoch;
       if (d <= 0) continue;
       const x = bi[0] * P[o] + bi[4] * P[o + 1] + bi[8] * P[o + 2] + bi[12], z = bi[2] * P[o] + bi[6] * P[o + 1] + bi[10] * P[o + 2] + bi[14];
-      d *= 1 - glatt(1.1, 1.45, Math.hypot(x / rx, z / (z > 0 ? zv : zh)));      // (nur am Körper; über dem Schenkel liegt er frei)
+      d *= 1 - glatt(1.1, 1.45, hyp(x / rx, z / (z > 0 ? zv : zh)));      // (nur am Körper; über dem Schenkel liegt er frei)
       { P[o] -= me[4] * d; P[o + 1] -= me[5] * d; P[o + 2] -= me[6] * d; }
     }
   }
@@ -600,7 +601,7 @@ export function erzeugeGewebe(figur, K) {
     const bi = BI.elements;
     for (let b = 0; b < 2; b++) {
       const o = b * 18;
-      lang[b] = Math.hypot(K1[o + 3] - K1[o], K1[o + 4] - K1[o + 1], K1[o + 5] - K1[o + 2]); hy[b] = bi[1] * K1[o] + bi[5] * K1[o + 1] + bi[9] * K1[o + 2] + bi[13];
+      lang[b] = hyp3(K1[o + 3] - K1[o], K1[o + 4] - K1[o + 1], K1[o + 5] - K1[o + 2]); hy[b] = bi[1] * K1[o] + bi[5] * K1[o + 1] + bi[9] * K1[o + 2] + bi[13];
       for (let g = 0; g < 2; g++) { const u = o + g * 6; SA.set(-me[4], -me[5], -me[6]).normalize(); SC.set(K1[u + 3] - K1[u], K1[u + 4] - K1[u + 1], K1[u + 5] - K1[u + 2]).normalize(); KM[b * 2 + g].makeRotationFromQuaternion(SQ.setFromUnitVectors(SA, SC)); }
     }
     const los = kette.los, ende = Math.max(0, hy[0] - zeilen[ny - 1]);
