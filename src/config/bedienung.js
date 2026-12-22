@@ -33,6 +33,8 @@ export default {
   steuerung: {
     drehRate: 2.4,          // rad/s bei voller Auslenkung nach links oder rechts (zu Fuß)
     drehRateEgo: 2.0,       // rad/s in der Ego-Sicht
+    drehForm: 1.3,          // über 1: kleine Ausschläge zur Seite drehen feiner (voller Ausschlag unverändert)
+    drehEinsatz: 18, drehEnde: 75, // 1/s, so weich setzt die Drehung ein und klingt sie aus
     rueckwaerts: 1.7,       // m/s, Tempo beim Rückwärtsgehen (kein Sprint rückwärts)
     seitAb: 0.25,           // Anteil der Auslenkung zur Seite, ab dem sich die Figur dreht
     vorAb: 0.3,             // Anteil nach vorn oder hinten, ab dem sie geht

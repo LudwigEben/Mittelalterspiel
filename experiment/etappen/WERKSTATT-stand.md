@@ -7,7 +7,7 @@ Ausgebaut wird nur die Grafikstufe „hoch“; die niedrigeren bleiben bestehen 
 | Schritt | Inhalt | Stand |
 | --- | --- | --- |
 | W1 | Prüfseite | fertig (0.18.0) |
-| W2 | Bedienung | offen |
+| W2 | Bedienung | fertig (0.18.1) |
 | W3 | Körperbewegung | offen |
 | W4 | Stoff | offen |
 | W5 | Gesicht, Haare, Hände | offen |
@@ -38,3 +38,17 @@ Ausgebaut wird nur die Grafikstufe „hoch“; die niedrigeren bleiben bestehen 
   (Trab 16,6 mm; Mantel auf dem Pferd, nach Auftrag außen vor).
 - FABLE-BEDARF Eintrag 1 besteht: In der Laufserie kippen die vorderen Teile des Waffenrocks um, Kettenhemd und Oberschenkel
   liegen frei.
+
+## W2 Bedienung: Kennzahlen (`node werkzeuge/werkstatt/bedienung.mjs`)
+
+| Größe | vorher | nachher |
+| --- | --- | --- |
+| Lauf: 90 % des Tempos nach | 0,333 s | 0,317 s |
+| Bremsweg Lauf / Sprint | 0,73 / 1,91 m | 0,67 / 1,71 m |
+| Ruck beim Stehenbleiben | 15 m/s² | 1,7 bis 2,5 m/s² |
+| Drehen, Rate im ersten Bild | 2,4 rad/s (sofort voll) | 0,6 rad/s, nach 0,1 s 2,0 |
+| Kehrtwende: volle Fahrt nach | 0,833 s | 0,783 s |
+| Kamera: Einsetzen des Rückschwenks | 96 rad/s² | 24 rad/s² |
+| Kamera: Rückstand in der Dauerkurve | 93° | 52° |
+| Perspektivwechsel, größter Weg je Bild | 3,14 m (Sprung) | 0,25 m, Dauer 0,32 s |
+| Geduckt unter 1,50 m hindurch | nein | ja (Figur bleibt darunter geduckt) |

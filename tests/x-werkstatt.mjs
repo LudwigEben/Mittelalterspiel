@@ -1,6 +1,7 @@
 // Browsertest der Figurenwerkstatt (werkstatt.html): Start ohne Fehler, Spielstand nur gelesen, Spielstand-Code,
 // Umschalter, Prüfwerkzeuge, Bedienung per Berührung, jeder Prüfkörper einmal begangen.
 // Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4210 node tests/x-werkstatt.mjs
+import { messeBedienung } from '../werkzeuge/werkstatt/bedienung.mjs';
 import { starteServer, AUFNAHMEN } from './hilfe.mjs';
 import { oeffneWerkstatt } from './werkstatt-hilfe.mjs';
 import { mkdirSync } from 'node:fs';
@@ -113,7 +114,20 @@ try {
     pruefe('Keine Konsolenfehler', !fehler.length, fehler.slice(0, 3).join(' | '));
     await browser.close();
   };
-  await Promise.all([teilA(), teilB()]);
+  // ----- W2: Kennzahlen der Bedienung (ohne Browser, Module des Spiels) -----
+  const teilC = async () => {
+    const m = await messeBedienung(), f3 = (v) => (v === null ? '–' : v.toFixed(2));
+    pruefe('Anlaufen: 90 % des Lauftempos nach höchstens 0,35 s, des Sprinttempos nach höchstens 0,52 s', m.lauf.bis90 <= 0.35 && m.sprint.bis90 <= 0.52, `${f3(m.lauf.bis90)} s / ${f3(m.sprint.bis90)} s`);
+    pruefe('Bremsen: kurzer Weg (Lauf bis 0,75 m, Sprint bis 1,95 m), beim Stehenbleiben kein Ruck (höchstens 4 m/s²)', m.lauf.bremsWeg < 0.75 && m.sprint.bremsWeg < 1.95 && m.lauf.bremsBeimStehen < 4 && m.sprint.bremsBeimStehen < 4, `${f3(m.lauf.bremsWeg)} m / ${f3(m.sprint.bremsWeg)} m; ${f3(m.lauf.bremsBeimStehen)} / ${f3(m.sprint.bremsBeimStehen)} m/s²`);
+    pruefe('Drehen: setzt weich ein (kein Sprung auf die volle Rate), nach 0,1 s mindestens 80 %, nach dem Loslassen kein Nachdrehen über 5°', Math.abs(m.drehen.erstesBild) < 1 && Math.abs(m.drehen.bei100ms) > 0.8 * Math.abs(m.drehen.voll) && Math.abs(m.drehen.nachlauf) < 0.087, `${f3(m.drehen.erstesBild)} → ${f3(m.drehen.bei100ms)} → ${f3(m.drehen.voll)} rad/s, Nachlauf ${(m.drehen.nachlauf * 57.3).toFixed(1)}°`);
+    pruefe('Kehrtwende im Lauf: gedreht nach höchstens 0,65 s, volle Fahrt nach höchstens 0,85 s', m.kehrtwende.gedreht <= 0.65 && m.kehrtwende.volleFahrt <= 0.85, `${f3(m.kehrtwende.gedreht)} s / ${f3(m.kehrtwende.volleFahrt)} s`);
+    pruefe('Sprung: Absprung nach höchstens 0,15 s', m.sprung.absprung <= 0.15, `${f3(m.sprung.absprung)} s, ${f3(m.sprung.hoehe)} m`);
+    pruefe('Balken: aufrecht kein Durchgang, geduckt schon; darunter bleibt die Figur geduckt und richtet sich dahinter auf', !m.balken.aufrecht && m.balken.geduckt && m.balken.bleibtGeduckt && m.balken.richtetSichAuf, JSON.stringify(m.balken));
+    pruefe('Kamera: der Rückschwenk setzt weich ein (vorher 96 rad/s²)', m.kameraZurueck.beschlMax < 40 && m.kameraZurueck.hinterDerFigurNach < 3.3, `${f3(m.kameraZurueck.beschlMax)} rad/s², hinter der Figur nach ${f3(m.kameraZurueck.hinterDerFigurNach)} s`);
+    pruefe('Kamera: beim Kurvenlauf bleibt sie höchstens 60° zurück', Math.abs(m.kamera.rueckstandGrad) < 60, `${m.kamera.rueckstandGrad.toFixed(0)}°`);
+    pruefe('Perspektivwechsel: gleitet in höchstens 0,4 s hinüber (vorher ein Sprung von 3,1 m in einem Bild)', m.perspektive.groessterSprung < 0.4 && m.perspektive.dauer < 0.4, `${f3(m.perspektive.groessterSprung)} m je Bild, ${f3(m.perspektive.dauer)} s`);
+  };
+  await Promise.all([teilA(), teilB(), teilC()]);
 } catch (f) { abbruch = f; } finally { server.kill(); }
 if (abbruch) { console.error('ABBRUCH:', abbruch); process.exitCode = 1; }
 const n = ergebnisse.filter((e) => e.ok).length;

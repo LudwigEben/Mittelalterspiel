@@ -42,6 +42,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
     gelandet: 0,                    // Fallgeschwindigkeit beim Aufsetzen (ein Bild lang)
     gesprungen: false,
     klettert: false,
+    unterBalken: false,             // geduckt unter etwas, das kein Aufrichten zulässt
     sprintLeer: false,              // Sprint endete in diesem Bild, weil die Ausdauer leer ist
     gerettet: false,                // Figur wurde in diesem Bild ans Ufer zurückgesetzt
     strecke: 0,
@@ -70,6 +71,9 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
       schwimmTempo: Math.max(0.3, LAST.tempo[i - 1] + (LAST.tempo[i] - LAST.tempo[i - 1]) * t),
     };
   }
+
+  // Höhe des Scheitels über den Füßen, je nachdem, wie weit die Figur geduckt ist (0 … 1)
+  const kopfHoehe = (duck) => F.groesse * (1 - B.duckKopf * (duck > 0.85 ? 1 : 0));
 
   // Stufen und niedrige Hindernisse in Laufrichtung erkennen (Höhensprünge im Boden)
   function erkenneStufen(rx, rz) {
@@ -197,7 +201,9 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
 
       // Gangart: Laufen ist der Standard, dazu Schleichen und Sprint.
       // Ohne Ausdauer ist kein Sprint möglich: Die Figur läuft dann im normalen Lauftempo.
-      z.schleicht = !!e.schleichen;
+      // (geduckt unter einem Balken bleibt die Figur geduckt, bis über ihr wieder Platz ist)
+      z.unterBalken = z.duck > 0.3 && physik.haengtUeber(z.pos.x, z.pos.z, z.pos.y + kopfHoehe(1) - 0.1, z.pos.y + F.groesse, F.radius * 0.9);
+      z.schleicht = !!e.schleichen || z.unterBalken;
       z.sprintet = staerke > 0 && !z.schleicht && !!e.sprint && !z.erschoepft;
       z.laeuft = staerke > 0 && !z.schleicht && !z.sprintet;
       z.gang = z.schleicht ? 'schleichen' : z.sprintet ? 'sprint' : 'laufen';
@@ -235,7 +241,8 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
       const rate = z.schwimmt ? (staerke > 0.01 ? Wa.schwimmBeschleunigung : Wa.schwimmBremsen)
         : z.amBoden ? (staerke > 0.01 ? B.beschleunigung : Math.min(B.bremsen, e.bremsenMax || Infinity)) * z.griff : B.beschleunigungLuft;
       const dvx = wx * ziel - v.x, dvz = wz * ziel - v.z;
-      const dv = hyp(dvx, dvz), maxDv = rate * dt;
+      // (kurz vor dem Zieltempo klingt die Beschleunigung aus: kein Ruck beim Erreichen und beim Stehenbleiben)
+      const dv = hyp(dvx, dvz), maxDv = rate * dt * (z.amBoden ? klemme(dv / B.sanftAb, B.sanftMin, 1) : 1);
       if (dv <= maxDv) { v.x += dvx; v.z += dvz; } else { v.x += (dvx / dv) * maxDv; v.z += (dvz / dv) * maxDv; }
     }
 
@@ -243,7 +250,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
     sprungPuffer = e.springen ? 0.15 : Math.max(0, sprungPuffer - dt);
     bodenNachlauf = z.amBoden ? 0.1 : Math.max(0, bodenNachlauf - dt);
     // Nach dem Antippen geht die Figur kurz in die Hocke, holt Schwung und springt dann ab
-    if (hocke < 0 && !z.schwimmt && sprungPuffer > 0 && bodenNachlauf > 0 && z.ausdauer > 2 && v.y <= 0.01) {
+    if (hocke < 0 && !z.schwimmt && !z.unterBalken && sprungPuffer > 0 && bodenNachlauf > 0 && z.ausdauer > 2 && v.y <= 0.01) {
       hocke = 0; sprungPuffer = 0;
       z.ausdauer = Math.max(0, z.ausdauer - A.sprungKosten * lf.ausdauer);
     }
@@ -280,7 +287,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
 
     // Seitliche Kollision mit allem, was höher als die Stufenhöhe aufragt
     p.x = nx; p.z = nz;
-    const beruehrt = physik.loeseSeitlich(p, F.radius, z.pos.y, z.pos.y + F.groesse, B.stufenhoehe, v);
+    const beruehrt = physik.loeseSeitlich(p, F.radius, z.pos.y, z.pos.y + kopfHoehe(z.duck), B.stufenhoehe, v);
     z.pos.x = p.x; z.pos.z = p.z;
 
     let stufe = false;                // Höhensprung an einer Stufe oder Kante (wird geglättet)

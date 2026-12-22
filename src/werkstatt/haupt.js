@@ -88,7 +88,7 @@ function uebernehme(stand, woher) {
   inventar.wende(stand.inventar || {}, AUSSTATTUNG_KNAPPE);      // (wie beim Laden im Spiel)
   herkunft = woher;
 }
-const egoSicht = () => zustand.ansicht === 'spiel' && (kam.zustand.modus === 'ego' || kam.zustand.fernblick);
+const egoSicht = () => zustand.ansicht === 'spiel' && kam.zustand.egoSicht;
 function baueFigur() {
   if (figur) { szene.remove(figur.wurzel, figur.beinGruppe); figur.entsorge(); }
   figur = erzeugeFigur(merkmale, inventar.zustand.kleidung, inventar.zustand.ausruestung);

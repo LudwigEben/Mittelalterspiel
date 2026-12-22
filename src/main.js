@@ -839,7 +839,7 @@ async function baue() {
       simSchritt(dt, e);
     }
     // Fernblick beim starken Heranzoomen: Der Kopf der Figur wird wie in der Ego-Sicht ausgeblendet
-    const egoSicht = kam.zustand.modus === 'ego' || kam.zustand.fernblick;
+    const egoSicht = kam.zustand.egoSicht;
     if (figur.kopf.visible === egoSicht) figur.setzeEgo(egoSicht);
 
     const reit = rz.anteil > 0 ? {
@@ -963,7 +963,7 @@ function aktion(name, wert) {
     case 'weiter': ui.schliesseMenue(); pausiere(false); break;
     case 'perspektive':
       if (!spiel.laeuft || spiel.pausiert) break;
-      S.figur.setzeEgo(S.kam.wechsle() === 'ego');
+      S.kam.wechsle();       // (den Kopf blendet die Bildschleife aus, sobald die Kamera bei ihm ist)
       break;
     case 'speichern': S.speichere('manuell'); break;
     case 'laden': {

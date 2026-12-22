@@ -48,7 +48,7 @@ export function erzeugeFuehrung({ kam, f, einstellungen, pferd = null, ruht = ()
     // (die Bezugsrichtung bleibt fest, solange die Kamera bei gehaltenem Stick nachschwenkt)
     if (gewicht > 0 && st >= 0.01 && !einstellungen.figurSteuerung) { if (folgeFest === null) folgeFest = kam.zustand.gier; } else folgeFest = null;
     const zielGier = reitet ? pferd.zustand.gier : f.gier;
-    if (gewicht > 0) kam.folge(echtDt, zielGier, gewicht / (einstellungen.kameraDaempfung || 1));
+    if (gewicht > 0) kam.folge(echtDt, zielGier, gewicht / (einstellungen.kameraDaempfung || 1)); else kam.ruheFolge();
     // wieder hinter der Figur: frei gedreht endet
     if (kamFrei && gewicht > 0 && Math.abs(Math.atan2(Math.sin(zielGier - kam.zustand.gier), Math.cos(zielGier - kam.zustand.gier))) < KF.hinterRad) kamFrei = false;
     folgeGewicht = gewicht;
@@ -59,9 +59,13 @@ export function erzeugeFuehrung({ kam, f, einstellungen, pferd = null, ruht = ()
 
   // Figurbezogene Steuerung (Einstellung, Etappe M1): Stick hoch vorwärts, runter rückwärts, links und rechts drehen
   const figurEin = { ...LEERE_EINGABE };
+  let drehTempo = 0;               // Anteil der Drehrate, weich nachgeführt
   function figurEingabe(dt, ein, ego) {
     const ST = CONFIG.steuerung, ax = Math.abs(ein.x);
-    const dreh = ax > ST.seitAb ? -Math.sign(ein.x) * (ax - ST.seitAb) / (1 - ST.seitAb) : 0;
+    const soll = ax > ST.seitAb ? -Math.sign(ein.x) * ((ax - ST.seitAb) / (1 - ST.seitAb)) ** ST.drehForm : 0;
+    drehTempo += (soll - drehTempo) * (1 - Math.exp(-dt * (Math.abs(soll) > Math.abs(drehTempo) ? ST.drehEinsatz : ST.drehEnde)));
+    if (soll === 0 && Math.abs(drehTempo) < 0.004) drehTempo = 0;
+    const dreh = drehTempo;
     if (ego) kam.zustand.gier += dreh * ST.drehRateEgo * dt; else f.gier += dreh * ST.drehRate * dt;
     const vor = Math.abs(ein.y) > ST.vorAb ? Math.sign(ein.y) : 0;
     figurEin.x = 0; figurEin.y = vor; figurEin.laufen = ein.laufen; figurEin.schleichen = ein.schleichen; figurEin.springen = ein.springen;

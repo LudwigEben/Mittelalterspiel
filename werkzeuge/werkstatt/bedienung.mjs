@@ -19,8 +19,8 @@ export async function messeBedienung() {
   const m = {};
   for (const [n, e, v] of [['lauf', { y: 1 }, 4.8], ['sprint', { y: 1, sprint: true }, 7.7]]) {
     start(); let t90 = null, erst = 0, va = 0, aMax = 0; lauf(2, e, (t) => { if (t < dt * 1.5) erst = f.tempo; if (t90 === null && f.tempo >= 0.9 * v) t90 = t; aMax = Math.max(aMax, (f.tempo - va) / dt); va = f.tempo; });
-    const z0 = f.pos.z; let steht = null, sprung = 0; va = f.tempo; lauf(2, {}, (t) => { if (steht === null && f.tempo < 0.02) steht = t; sprung = Math.max(sprung, va - f.tempo); va = f.tempo; });
-    m[n] = { bis90: t90, erstesBild: erst, beschlMax: aMax, bremsZeit: steht, bremsWeg: f.pos.z - z0, letzterRuck: sprung / dt };
+    const z0 = f.pos.z; let steht = null, sprung = 0, ende = 0; va = f.tempo; lauf(2, {}, (t) => { if (steht === null && f.tempo < 0.02) steht = t; sprung = Math.max(sprung, va - f.tempo); if (steht !== null && !ende) ende = va - f.tempo; va = f.tempo; });
+    m[n] = { bis90: t90, erstesBild: erst, beschlMax: aMax, bremsZeit: steht, bremsWeg: f.pos.z - z0, bremsMax: sprung / dt, bremsBeimStehen: ende / dt };
   }
   // Drehen: Rate über die Zeit bei vollem Stick zur Seite, im Stand und im Lauf
   start(); let g0 = f.gier, raten = []; lauf(1, { x: 1 }, () => { raten.push((f.gier - g0) / dt); g0 = f.gier; }); m.drehen = { erstesBild: raten[0], bei100ms: raten[5], voll: raten[59] };
@@ -41,7 +41,7 @@ export async function messeBedienung() {
   await lader.close();
   return m;
 }
-if (process.argv[1].endsWith('bedienung.mjs')) {
+if (process.argv[1].endsWith('/bedienung.mjs')) {
   const m = await messeBedienung();
   for (const [k, w] of Object.entries(m)) console.log(k.padEnd(14), Object.entries(w).map(([a, b]) => `${a} ${typeof b === 'number' ? b.toFixed(3) : b}`).join(' · '));
   process.exit(0);

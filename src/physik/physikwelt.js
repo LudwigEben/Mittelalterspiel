@@ -207,6 +207,13 @@ export function erzeugePhysikwelt(gelaende) {
     return d;
   }
 
+  // Hängt an dieser Stelle etwas zwischen den Höhen y0 und y1 (Balken, Sturz, Decke), unter dem man nicht aufrecht steht?
+  function haengtUeber(x, z, y0, y1, rand) {
+    const liste = kandidaten(x, z);
+    if (liste) for (const k of liste) if (!k.aus && k.y0 >= y0 && k.y0 < y1 && ueberGrundflaeche(k, x, z, rand)) return true;
+    return false;
+  }
+
   // Höchstes Hindernis (Oberkante über dem Gelände) in der Nähe, für Hinweise
   function hindernisNahe(x, z, radius) {
     const liste = kandidaten(x, z);
@@ -232,5 +239,5 @@ export function erzeugePhysikwelt(gelaende) {
     cannon.step(1 / 60, dt, 2);
   }
 
-  return { cannon, koerper, quader, zylinder, bodenhoehe, blockiert, koerperNahe, hindernisVoraus, quaderNahe, loeseSeitlich, punktVerdeckt, punktInHindernis, hindernisNahe, deckeUeber, schritt };
+  return { cannon, koerper, quader, zylinder, bodenhoehe, blockiert, koerperNahe, hindernisVoraus, quaderNahe, loeseSeitlich, punktVerdeckt, punktInHindernis, hindernisNahe, deckeUeber, haengtUeber, schritt };
 }

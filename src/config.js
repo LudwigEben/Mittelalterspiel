@@ -1,7 +1,7 @@
 // Zentrale Konfiguration: alle Stellschrauben des Spiels an einer Stelle.
 // Spielinhalte (Orte, Hindernisse, Texte) stehen in src/daten/.
 
-export const VERSION = '0.18.0';
+export const VERSION = '0.18.1';
 export const STUFE = '4a';
 export const SPIELSTAND_VERSION = 7;
 // Experiment (getrennte Fassung neben dem Hauptspiel): eigene Kennung, eigenes Format der Spielstand-Codes
@@ -33,9 +33,12 @@ export const CONFIG = {
     laufen: 4.8,            // m/s, Standard bei jeder Stickbewegung; auf festem Boden unbegrenzt möglich
     sprint: 7.7,            // m/s, kostet Ausdauer
     schleichen: 0.9,        // m/s, geduckt
-    beschleunigung: 13,     // m/s² am Boden
-    bremsen: 15,            // m/s² am Boden ohne Eingabe
+    beschleunigung: 15,     // m/s² am Boden
+    bremsen: 17,            // m/s² am Boden ohne Eingabe
     beschleunigungLuft: 2.5,// m/s² in der Luft
+    sanftAb: 1.3,           // m/s: fehlt weniger bis zum Zieltempo, klingt die Beschleunigung aus (kein Ruck am Ende) …
+    sanftMin: 0.2,          // … bis auf diesen Anteil
+    duckKopf: 0.17,         // Anteil der Körpergröße, um den der Kopf beim Schleichen tiefer liegt (Durchgang unter Balken)
     drehrate: 10,           // 1/s, Drehung der Figur in die gewünschte Richtung (Anteil der Abweichung je Sekunde)
     drehMin: 4,             // rad/s, Mindest-Drehtempo
     drehMax: 9,             // rad/s, Höchst-Drehtempo (halbe Drehung in etwa 0,4 s)
@@ -153,7 +156,7 @@ export const CONFIG = {
     fussNeigungLaufen: 1.6, // zusätzlicher Anteil der Spitzenneigung beim Anfersen im Lauf
     // Abdrücken: Steht der Fuß hinter dem Becken, hebt sich die Ferse so weit, dass das Bein gestreckt bleibt
     abrollAb: 0.04,         // Anteil der Körpergröße hinter dem Becken, ab dem die Ferse heben darf
-    abrollWinkel: 0.75,     // rad, größter Winkel des Fußes beim Abrollen
+    abrollWinkel: 1.05,     // rad, größter Winkel des Fußes beim Abrollen
     abrollStreckung: 0.985, // Anteil der Beinlänge, auf den sich das Bein beim Abdrücken streckt
     freiraum: 0.06,         // m, Abstand über Hindernissen beim Übersteigen
     standbreite: 0.1,       // m, seitlicher Abstand der Füße von der Körpermitte
@@ -173,8 +176,8 @@ export const CONFIG = {
     rumpfDrehRate: 16,      // 1/s, Nachführen des Oberkörpers
     rumpfDrehMax: 0.22,     // rad, so weit bleibt der Oberkörper höchstens zurück
     // Schleichen
-    duckTiefe: 0.14,        // Anteil der Körpergröße, um den das Becken sinkt
-    duckNeigung: 0.42,      // rad, Rumpf nach vorn
+    duckTiefe: 0.17,        // Anteil der Körpergröße, um den das Becken sinkt
+    duckNeigung: 0.5,      // rad, Rumpf nach vorn
     duckRate: 7,            // 1/s, Tempo des Duckens
     // Sprint: Arme eng angewinkelt am Körper, kräftiger Schwung
     sprintEllbogen: 0.78,   // rad, zusätzliche Beugung der Ellbogen im Sprint (über die Laufhaltung hinaus; vorher 0,62)
@@ -480,7 +483,9 @@ export const CONFIG = {
       rate: 2.2,            // 1/s, Grundrate des Schwenks (geteilt durch die Dämpfung)
       daempfung: 1.5,       // Faktor der Zeitkonstante (Mega-Auftrag 2.5: 1,5-mal so weich wie bis Etappe F); Einstellung „Kamera-Dämpfung“
       daempfungMin: 0.5, daempfungMax: 3,
-      tempoMax: 1.6,        // rad/s, höchstes Drehtempo
+      tempoMax: 2.8,        // rad/s, höchstes Drehtempo (mehr als die Drehrate der Figur, sonst bleibt die Kamera immer weiter zurück)
+      einsatz: 0.12,        // s, so weich setzt das Schwenken ein
+      aufholenAb: 0.35, aufholen: 0.9, // ab diesem Rückstand (rad) holt die Kamera stärker auf (Zuschlag je rad)
       vornAb: 0.5,          // Anteil der Stickrichtung nach vorn (Kosinus), unter dem die Kamera nicht folgt (0,5 = 60°)
       pauseSek: 1.5,        // s nach dem Wischen, in denen die Kamera nicht folgt
       rueckNachSek: 2.0,    // s Bewegung am Stück, nach denen die frei gedrehte Kamera hinter die Figur zurückschwenkt
@@ -489,6 +494,8 @@ export const CONFIG = {
       stillSek: 0.25,       // … wenn das so lange anhält (Einzelschritte und Ruckeln setzen den Zähler nicht zurück)
       hinterRad: 0.06,      // rad: so nah hinter der Figur gilt der Rückschwenk als erledigt
     },
+    wechselZeit: 0.32,      // s, Gleiten zwischen Ego- und Schulterperspektive
+    wechselKopf: 0.8,       // Anteil dieses Wegs, ab dem die Kamera im Kopf der Figur ist (er wird dann ausgeblendet)
     empfindlichkeitMaus: 0.0024,
     empfindlichkeitTouch: 0.0052,
     neigungMin: -1.25,

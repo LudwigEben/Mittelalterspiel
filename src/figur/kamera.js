@@ -9,27 +9,40 @@ export function erzeugeKamera(physik, gelaende) {
   const kamera = new THREE.PerspectiveCamera(K.sichtfeld, 1, K.nahGrenze, 600);
   // zoom: gewünschter Zoom (1 = Normalsicht), zoomIst: weich nachgeführt; fernblick: Die Kamera blickt beim starken
   // Heranzoomen aus Augenhöhe (die Figur ist dann wie in der Ego-Sicht ausgeblendet)
-  const z = { modus: 'schulter', gier: 0, neigung: -0.12, abstand: K.schulterAbstand, frei: K.schulterAbstand, seite: K.schulterSeite, hub: 0, zoom: 1, zoomIst: 1, fern: 0, fernblick: false, bildZoom: 1 };
+  const z = { modus: 'schulter', gier: 0, neigung: -0.12, abstand: K.schulterAbstand, frei: K.schulterAbstand, seite: K.schulterSeite, hub: 0, zoom: 1, zoomIst: 1, fern: 0, fernblick: false, bildZoom: 1, egoSicht: false };
+  // Wechsel der Perspektive: Die Kamera gleitet in wechselZeit vom alten zum neuen Platz (Versatz gegen die Figur)
+  const vonHier = new THREE.Vector3(); let wechselT = 1, folgeTempo = 0;
   let nah = K.nahGrenze, tempoAbstand = 0;
   const setzeNah = (wert, dt) => {
     nah += (wert - nah) * (dt > 0 ? 1 - Math.exp(-dt * K.durchblickRate) : 1);
     if (Math.abs(kamera.near - nah) > 0.004) { kamera.near = nah; kamera.updateProjectionMatrix(); }
   };
-  const blick = new THREE.Vector3(), anker = new THREE.Vector3(), ziel = new THREE.Vector3();
+  const blick = new THREE.Vector3(), anker = new THREE.Vector3(), ziel = new THREE.Vector3(), figurOrt = new THREE.Vector3();
 
   function drehe(dGier, dNeigung) {
+    if (dGier !== 0) folgeTempo = 0;
     z.gier = (z.gier + dGier) % (Math.PI * 2);
     z.neigung = klemme(z.neigung + dNeigung, K.neigungMin, K.neigungMax);
   }
-  // Gedämpft in eine Blickrichtung schwenken (staerke 0 … 1)
+  // Gedämpft in eine Blickrichtung schwenken (staerke 0 … 1). Das Drehtempo setzt weich ein (folgen.einsatz); bleibt die
+  // Kamera weit zurück (die Figur dreht sich weiter), holt sie stärker auf
   function folge(dt, zielGier, staerke) {
-    if (staerke <= 0) return;
+    if (staerke <= 0 || !(dt > 0)) { folgeTempo = 0; return; }
+    const KF = K.folgen;
     let d = zielGier - z.gier;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    const schritt = klemme(d * (1 - Math.exp(-dt * K.folgen.rate * staerke)), -K.folgen.tempoMax * dt, K.folgen.tempoMax * dt);
-    z.gier = (z.gier + schritt) % (Math.PI * 2);
+    const rate = KF.rate * staerke, soll = klemme(d * rate * (1 + KF.aufholen * Math.max(0, Math.abs(d) - KF.aufholenAb)), -KF.tempoMax, KF.tempoMax);
+    folgeTempo += (soll - folgeTempo) * (1 - Math.exp(-dt / Math.min(KF.einsatz, 0.25 / rate)));
+    const weg = folgeTempo * dt;
+    z.gier = (z.gier + (Math.abs(weg) > Math.abs(d) && weg * d > 0 ? d : weg)) % (Math.PI * 2);
   }
-  function wechsle() { z.modus = z.modus === 'ego' ? 'schulter' : 'ego'; return z.modus; }
+  const ruheFolge = () => { folgeTempo = 0; };
+  // Umschalten: Die Steuerung wechselt sofort, das Bild gleitet hinüber
+  function wechsle() {
+    z.modus = z.modus === 'ego' ? 'schulter' : 'ego';
+    vonHier.copy(kamera.position).sub(figurOrt); wechselT = 0;
+    return z.modus;
+  }
   // Zoom (Etappe M1): faktor > 1 heran, < 1 weg; in der Ego-Sicht nur heran (enger Bildwinkel)
   function zoome(faktor) { if (Number.isFinite(faktor) && faktor > 0) z.zoom = klemme(z.zoom * faktor, Z.min, Z.max); }
   function setzeZoom(wert) { z.zoom = klemme(wert, Z.min, Z.max); }
@@ -38,6 +51,7 @@ export function erzeugeKamera(physik, gelaende) {
   //   augen: Augenhöhe über dem Becken, wippen: Auf und Ab des Pferdes (m), galopp: 0 … 1 }
   function aktualisiere(dt, f, groesse, augenhoehe, reit = null) {
     const ra = reit ? reit.anteil : 0;
+    figurOrt.set(f.pos.x, f.sichtY, f.pos.z);
     // Zoom weich nachführen; die Ego-Sicht kennt nur das Heranzoomen
     z.zoomIst += (z.zoom - z.zoomIst) * (dt > 0 ? 1 - Math.exp(-dt * Z.rate) : 1);
     const zf = z.modus === 'ego' ? Math.max(1, z.zoomIst) : Math.max(z.zoomIst, ra > 0.5 ? Z.reitenMin : Z.min);
@@ -57,10 +71,11 @@ export function erzeugeKamera(physik, gelaende) {
       if (ra > 0) y = mische(y, reit.basisY + reit.augen, ra) + schwank;
       const vor = mische(0.1, Wa.augenVor, f.schwimmAnteil);
       kamera.position.set(f.pos.x + Math.sin(z.gier) * vor, y, f.pos.z + Math.cos(z.gier) * vor);
-      ziel.copy(kamera.position).add(blick);
-      kamera.lookAt(ziel);
       setzeNah(K.nahGrenze, 0); z.frei = z.abstand;
       z.fern = 0; z.fernblick = false;
+      gleite(dt);
+      ziel.copy(kamera.position).add(blick);
+      kamera.lookAt(ziel);
       return;
     }
     // Schulterperspektive: Anker über der rechten Schulter, Kamera dahinter
@@ -117,12 +132,24 @@ export function erzeugeKamera(physik, gelaende) {
       kamera.position.z = mische(kamera.position.z, f.pos.z + Math.cos(z.gier) * 0.12, z.fern);
     }
     setzeNah(z.fern > 0.5 ? K.nahGrenze : Math.max(K.nahGrenze, durch), durch > nah && z.fern <= 0.5 ? 0 : dt);
+    gleite(dt);
     ziel.copy(kamera.position).add(blick);
     kamera.lookAt(ziel);
+  }
+
+  // Gleiten zwischen den Perspektiven. egoSicht: Die Kamera ist (fast) im Kopf der Figur, er wird ausgeblendet
+  function gleite(dt) {
+    if (wechselT < 1) {
+      wechselT = dt > 0 ? Math.min(1, wechselT + dt / K.wechselZeit) : wechselT;
+      const t = wechselT * wechselT * (3 - 2 * wechselT);
+      ziel.copy(figurOrt).add(vonHier); kamera.position.lerpVectors(ziel, kamera.position, t);
+      const nahe = z.modus === 'ego' ? t > K.wechselKopf : t < 1 - K.wechselKopf;
+      z.egoSicht = nahe || z.fernblick;
+    } else z.egoSicht = z.modus === 'ego' || z.fernblick;
   }
 
   function setzeGroesse(b, h) { kamera.aspect = b / h; kamera.updateProjectionMatrix(); }
   function setzeSichtweite(w) { kamera.far = w + 40; kamera.updateProjectionMatrix(); }
 
-  return { kamera, zustand: z, drehe, folge, wechsle, aktualisiere, setzeGroesse, setzeSichtweite, zoome, setzeZoom };
+  return { kamera, zustand: z, drehe, folge, ruheFolge, wechsle, aktualisiere, setzeGroesse, setzeSichtweite, zoome, setzeZoom };
 }
