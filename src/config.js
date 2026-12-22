@@ -1,9 +1,12 @@
 // Zentrale Konfiguration: alle Stellschrauben des Spiels an einer Stelle.
 // Spielinhalte (Orte, Hindernisse, Texte) stehen in src/daten/.
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.19.0';
 export const STUFE = '4a';
-export const SPIELSTAND_VERSION = 5;
+export const SPIELSTAND_VERSION = 7;
+// Experiment (getrennte Fassung neben dem Hauptspiel): eigene Kennung, eigenes Format der Spielstand-Codes
+export const FASSUNG = 'Experiment';
+export const EXPERIMENT_FORMAT = 1;
 // Baustand: wird beim Build automatisch gesetzt (Datum, Uhrzeit, Kurzkennung des Commits)
 export const BAUSTAND = typeof __BAUSTAND__ === 'string' ? __BAUSTAND__ : 'Entwicklung';
 
@@ -30,9 +33,12 @@ export const CONFIG = {
     laufen: 4.8,            // m/s, Standard bei jeder Stickbewegung; auf festem Boden unbegrenzt möglich
     sprint: 7.7,            // m/s, kostet Ausdauer
     schleichen: 0.9,        // m/s, geduckt
-    beschleunigung: 13,     // m/s² am Boden
-    bremsen: 15,            // m/s² am Boden ohne Eingabe
+    beschleunigung: 15,     // m/s² am Boden
+    bremsen: 17,            // m/s² am Boden ohne Eingabe
     beschleunigungLuft: 2.5,// m/s² in der Luft
+    sanftAb: 1.3,           // m/s: fehlt weniger bis zum Zieltempo, klingt die Beschleunigung aus (kein Ruck am Ende) …
+    sanftMin: 0.2,          // … bis auf diesen Anteil
+    duckKopf: 0.17,         // Anteil der Körpergröße, um den der Kopf beim Schleichen tiefer liegt (Durchgang unter Balken)
     drehrate: 10,           // 1/s, Drehung der Figur in die gewünschte Richtung (Anteil der Abweichung je Sekunde)
     drehMin: 4,             // rad/s, Mindest-Drehtempo
     drehMax: 9,             // rad/s, Höchst-Drehtempo (halbe Drehung in etwa 0,4 s)
@@ -73,6 +79,7 @@ export const CONFIG = {
     max: 100,               // Startwert der maximalen Ausdauer (wächst später durch Training, Stufe 8)
     sprintProSek: 4.5,      // Verbrauch im Sprint (ohne Ausrüstung etwa 22 s)
     erholungStehen: 14,     // Erholung je Sekunde
+    erholungSitzenFaktor: 1.25,   // im Sitzen und Liegen etwas schneller (Etappe M3)
     erholungGehen: 9,       // beim Schleichen
     erholungLaufen: 4,
     sprungKosten: 7,
@@ -134,7 +141,10 @@ export const CONFIG = {
       schleichen: { schritt: 0.24, stand: 0.60, hub: 0.03,  arm: 0.08, neigung: 0.0,  wippen: 0.006, versatz: 0.0 },
       gehen:      { schritt: 0.38, stand: 0.50, hub: 0.035, arm: 0.26, neigung: 0.03, wippen: 0.010, versatz: 0.04 },
       laufen:     { schritt: 0.76, stand: 0.24, hub: 0.13,  arm: 0.5,  neigung: 0.11, wippen: 0.018, versatz: 0.1 },
-      sprint:     { schritt: 1.17, stand: 0.225, hub: 0.23, arm: 1.05, neigung: 0.31, wippen: 0.02,  versatz: 0.27 },
+      // (Etappe M3: Oberkörper weiter vorn, größere Schritte, kürzerer Bodenkontakt, kräftigerer Armschwung;
+      // vorher Schritt 1,17, Stand 0,225, Hub 0,23, Arm 1,05, Neigung 0,31. Der kürzere Bodenkontakt hält den
+      // Standfuß trotz längerer Schritte nah am Körper: kein Ausfallschritt.)
+      sprint:     { schritt: 1.25, stand: 0.2,  hub: 0.26, arm: 1.3,  neigung: 0.44, wippen: 0.02,  versatz: 0.15 },
     },
     gangRate: 9,            // 1/s, wie schnell die Gangwerte dem Tempo folgen
     bewegtAb: 0.35,         // m/s, ab diesem Tempo beginnt der Schrittzyklus …
@@ -146,12 +156,13 @@ export const CONFIG = {
     fussNeigungLaufen: 1.6, // zusätzlicher Anteil der Spitzenneigung beim Anfersen im Lauf
     // Abdrücken: Steht der Fuß hinter dem Becken, hebt sich die Ferse so weit, dass das Bein gestreckt bleibt
     abrollAb: 0.04,         // Anteil der Körpergröße hinter dem Becken, ab dem die Ferse heben darf
-    abrollWinkel: 0.75,     // rad, größter Winkel des Fußes beim Abrollen
+    abrollWinkel: 1.05,     // rad, größter Winkel des Fußes beim Abrollen
     abrollStreckung: 0.985, // Anteil der Beinlänge, auf den sich das Bein beim Abdrücken streckt
     freiraum: 0.06,         // m, Abstand über Hindernissen beim Übersteigen
     standbreite: 0.1,       // m, seitlicher Abstand der Füße von der Körpermitte
     beckenTiefMax: 0.16,    // m, so weit senkt sich das Becken höchstens, um einen Standfuß zu erreichen
     nachziehAb: 0.1,        // m, bleibt ein Standfuß so weit hinter der Standstrecke zurück, hebt er vorzeitig ab
+    aufsetzTempo: 8,        // m/s, so schnell holt der Fuß dabei höchstens auf
     aufsetzDauer: 0.09,     // s, zügiges Aufsetzen, wenn die Schwungzeit schon vorbei ist
     ruheSchwelle: 0.14,     // m, ab dieser Abweichung von seinem Platz setzt ein Fuß im Stand nach
     ruheGenau: 0.09,        // m, nach kurzem Stillstand richten sich die Füße genauer aus
@@ -166,12 +177,12 @@ export const CONFIG = {
     rumpfDrehRate: 16,      // 1/s, Nachführen des Oberkörpers
     rumpfDrehMax: 0.22,     // rad, so weit bleibt der Oberkörper höchstens zurück
     // Schleichen
-    duckTiefe: 0.14,        // Anteil der Körpergröße, um den das Becken sinkt
-    duckNeigung: 0.42,      // rad, Rumpf nach vorn
+    duckTiefe: 0.17,        // Anteil der Körpergröße, um den das Becken sinkt
+    duckNeigung: 0.5,      // rad, Rumpf nach vorn
     duckRate: 7,            // 1/s, Tempo des Duckens
     // Sprint: Arme eng angewinkelt am Körper, kräftiger Schwung
-    sprintEllbogen: 0.62,   // rad, zusätzliche Beugung der Ellbogen im Sprint (über die Laufhaltung hinaus)
-    sprintArmEng: 0.01,     // rad, Abspreizen der Arme im Sprint (Laufen: 0,09)
+    sprintEllbogen: 0.78,   // rad, zusätzliche Beugung der Ellbogen im Sprint (über die Laufhaltung hinaus; vorher 0,62)
+    sprintArmEng: 0.0,      // rad, Abspreizen der Arme im Sprint (Laufen: 0,09; vorher 0,01)
     // Sprung: kurze, tiefe Hocke vor dem Absprung
     sprungHockeTiefe: 0.2,  // Anteil der Körpergröße, um den das Becken in der Hocke sinkt
     sprungHockeNeigung: 0.4,// rad, Rumpf nach vorn
@@ -275,7 +286,9 @@ export const CONFIG = {
       umgehung: 1.8,        // m vor bzw. hinter der Pferdemitte führt der Weg um das Pferd herum
       heranMaxSek: 7,       // s, danach bricht das Herantreten ab
       seitenAbstand: 0.85,  // m neben dem Pferd steht die Figur vor dem Aufsitzen und nach dem Absteigen
-      neigungMax: 0.3,      // steilere Hänge: kein Aufsitzen
+      // steilere Hänge: kein Aufsitzen (Etappe M3, Auftrag 4.3: überall, wo das Pferd stehen kann; vorher 0,3, was
+      // etwa an Bachufern das Aufsitzen verhinderte). null = Grenze des Pferdes (maxNeigungGrad, gut 0,65)
+      neigungMax: null,
       wasserRand: 0.1,      // m: Aufsitzen und Absteigen sind im Wasser möglich, solange es so viel flacher ist als die Schwimmtiefe der Figur
       tempoMax: 0.35,       // m/s, das Pferd muss stehen
     },
@@ -310,6 +323,9 @@ export const CONFIG = {
       schritt: { zyklus: 1.6, stand: 0.60, aufsetzen: [0.25, 0.75, 0.0, 0.5],  hub: 0.11, wippen: 0.012, nicken: 0.05 },  // Viertakt
       trab:    { zyklus: 2.6, stand: 0.36, aufsetzen: [0.5, 1.0, 0.0, 0.5],    hub: 0.17, wippen: 0.045, nicken: 0.015 }, // Zweitakt, diagonale Beinpaare
       galopp:  { zyklus: 4.4, stand: 0.21, aufsetzen: [0.2, 1.38, 0.0, 0.18],  hub: 0.26, wippen: 0.075, nicken: 0.085 }, // Dreitakt mit Schwebephase
+      // Zurücktreten (Mega-Auftrag 7.3): diagonale Beinpaare im Zweitakt ohne Schwebe (beide Paare stehen kurz zugleich),
+      // kurze Tritte, Hufe deutlich angehoben, der Rumpf ruhig
+      rueck:   { zyklus: 0.7, stand: 0.62, aufsetzen: [0.5, 0.0, 0.0, 0.5],    hub: 0.06, wippen: 0.004, nicken: 0.0 },
     },
     beinStreckung: 1.09,    // um so viel dürfen sich die Beine über ihre Länge hinaus strecken (Fesselgelenk)
     gangRate: 5,            // 1/s, wie schnell die Gangwerte dem Tempo folgen (weiche Wechsel)
@@ -343,7 +359,15 @@ export const CONFIG = {
       trinkTiefe: [0.03, 0.4], // m, Wassertiefe einer Stelle zum Trinken
       trinkenAmWasser: 0.75,  // Anteil: Steht es am oder im flachen Wasser, trinkt es meist
       trinkenPause: 45,       // s, so lange trinkt es danach nicht wieder
-      trinkenNachAbsteigen: 15, // s nach dem Absteigen, bis es zur Wasserstelle geht (falls eine im Areal liegt)
+      trinkenNachAbsteigen: [20, 30], // s nach dem Absteigen, bis es zur Wasserstelle geht (falls eine im Areal liegt; Etappe M5, vorher 15)
+      // Trinken (Etappe M5): Es taucht das Maul mehrmals ein, je einige Sekunden, dazwischen hebt es den Kopf ein wenig
+      tauchRunden: [2, 5], tauchSek: [2, 3], tauchPause: [0.9, 1.8],
+      tauchTiefe: [0.12, 0.15],   // m unter der Wasserfläche: ein Fünftel bis ein Viertel des Kopfes
+      // Reicht das gesenkte Maul nicht ins Wasser (so tief muss es dort sein), tritt es mit diesem Tempo höchstens so
+      // weit näher (m/s, m)
+      maulTiefeMin: 0.18, nachrueckenTempo: 0.35, nachrueckenMax: 1.4, maulVor: 0.52,
+      // am Trog im Dorf (Wasser in halber Höhe): Maul weiter vorn, Weg zum Trog bis zu (m)
+      maulVorTrog: 1.0, nachrueckenTrog: 2.6,
       stehen: [5, 12], grasen: [9, 20], umsehen: [6, 12], trinken: [5, 9],
       wandernMax: 16,       // s, danach bricht es eine Wanderung ab
       trinkenSpaetestens: 90, // s, nach dieser Zeit ohne Trinken geht es zur Wasserstelle (falls eine im Areal liegt)
@@ -359,6 +383,12 @@ export const CONFIG = {
       kopfNach: 0.55,       // Anteil, mit dem der Kopf dem Hals leicht verzögert nachschwingt
       kopfVerzug: 0.09,     // Anteil des Zyklus, um den der Kopf dem Hals nachläuft
       lenken: 0.42,         // rad, größte Wendung von Hals und Kopf in die Kurve
+      // Zurücktreten (Mega-Auftrag 7.3): Hals etwas gehoben, Nase etwas herangenommen (rad)
+      rueckHals: 0.1, rueckKopf: 0.1,
+      // Lenken (Mega-Auftrag 7.2): Kopf und Hals folgen zum Anteil lenkVoraus der Lenkabsicht (voll bei lenkVoll rad
+      // Abweichung) und sonst dem Drehen des Körpers; Anteile von Hals und Kopf an der Wendung (vorher 0,55 und 0,6);
+      // größte Wendung des Kopfes gegen den Rumpf (rad, etwa 35 Grad)
+      lenkVoraus: 0.6, lenkVoll: 0.9, lenkHals: 1.1, lenkKopf: 1.2, lenkMax: 0.61,
       lenkRate: 4.5,        // 1/s
       bremsen: 0.022,       // rad je m/s² Verzögerung: Kopf und Hals gehen beim Anhalten hoch und zurück
       bremsenMax: 0.3,      // rad
@@ -371,6 +401,8 @@ export const CONFIG = {
   // ein Abdruck zu sehen ist. Auf hartem Untergrund gibt es keinen Abdruck, sondern ein Geräusch.
   spuren: {
     max: 600,               // Ringpuffer: so viele Abdrücke bleiben höchstens erhalten
+    leuteMax: 240,          // eigener Ringpuffer für die Spuren der Dorfbewohner und Kinder (Etappe M3)
+    leuteWeite: 45,         // m: nur so nah an der Figur hinterlassen Bewohner und Kinder Spuren
     tiefe: { sand: 0.03, matsch: 0.05, schnee: 0.07, ufer: 0.025, flachwasser: 0 },
     tiefeFeucht: 0.018,     // feuchter Boden (Gras, Waldboden, Weg) bei voller Nässe
     feuchtAb: 0.3,          // ab dieser Bodennässe entstehen dort Abdrücke
@@ -444,16 +476,27 @@ export const CONFIG = {
       schwankenMax: 0.07,   // m, größte Auslenkung der Kamera
       sichtfeldGalopp: 7,   // Grad, um die sich der Blickwinkel im vollen Galopp weitet
     },
-    // „Kamera folgt der Blickrichtung“ (Einstellungen, Standard aus): Die Kamera schwenkt gedämpft hinter die
-    // Figur bzw. das Pferd. Sie folgt nur, wenn der Stick nach vorn zeigt oder die Figur steht: Stick zur Seite
-    // oder nach hinten dreht die Kamera nicht (sonst liefe die Figur endlos im Kreis).
+    // „Kamera folgt der Blickrichtung“ (Einstellungen, seit dem Mega-Auftrag R1 Standard an): Die Kamera schwenkt
+    // gedämpft hinter die Figur bzw. das Pferd. Bei kamerabezogener Steuerung folgt sie nur, wenn der Stick nach vorn
+    // zeigt: Stick zur Seite oder nach hinten dreht die Kamera nicht (sonst liefe die Figur endlos im Kreis). Von Hand
+    // gedreht (Wischen) bleibt sie, wohin sie gedreht wurde, bis die Figur rueckNachSek am Stück in Bewegung ist.
     folgen: {
-      rate: 2.2,            // 1/s, Dämpfung des Schwenks
-      tempoMax: 1.6,        // rad/s, höchstes Drehtempo
+      rate: 2.2,            // 1/s, Grundrate des Schwenks (geteilt durch die Dämpfung)
+      daempfung: 1.5,       // Faktor der Zeitkonstante (Mega-Auftrag 2.5: 1,5-mal so weich wie bis Etappe F); Einstellung „Kamera-Dämpfung“
+      daempfungMin: 0.5, daempfungMax: 3,
+      tempoMax: 2.8,        // rad/s, höchstes Drehtempo (mehr als die Drehrate der Figur, sonst bleibt die Kamera immer weiter zurück)
+      einsatz: 0.12,        // s, so weich setzt das Schwenken ein
+      aufholenAb: 0.35, aufholen: 0.9, // ab diesem Rückstand (rad) holt die Kamera stärker auf (Zuschlag je rad)
       vornAb: 0.5,          // Anteil der Stickrichtung nach vorn (Kosinus), unter dem die Kamera nicht folgt (0,5 = 60°)
       pauseSek: 1.5,        // s nach dem Wischen, in denen die Kamera nicht folgt
-      ruheNachSek: 0.8,     // s Stillstand, nach denen sie hinter die stehende Figur schwenkt
+      rueckNachSek: 2.0,    // s Bewegung am Stück, nach denen die frei gedrehte Kamera hinter die Figur zurückschwenkt
+      rueckGewicht: 1.6,    // Stärke dieses Rückschwenks gegenüber dem gewöhnlichen Folgen (sanft, aber zügig)
+      tempoStill: 0.3,      // m/s: darunter gilt die Figur als stehend …
+      stillSek: 0.25,       // … wenn das so lange anhält (Einzelschritte und Ruckeln setzen den Zähler nicht zurück)
+      hinterRad: 0.06,      // rad: so nah hinter der Figur gilt der Rückschwenk als erledigt
     },
+    wechselZeit: 0.32,      // s, Gleiten zwischen Ego- und Schulterperspektive
+    wechselKopf: 0.8,       // Anteil dieses Wegs, ab dem die Kamera im Kopf der Figur ist (er wird dann ausgeblendet)
     empfindlichkeitMaus: 0.0024,
     empfindlichkeitTouch: 0.0052,
     neigungMin: -1.25,
@@ -538,7 +581,7 @@ export const CONFIG = {
     griffMin: 0.1,
     schneeAb: 0.2,          // ab dieser Schneedecke gilt der Boden als Schnee (schwieriger Untergrund)
     matschAb: 0.45,         // ab diesem Wert gilt weicher Boden als Matsch
-    matschBoden: ['gras', 'waldboden', 'weg', 'ufer'],   // Untergründe, die matschig werden
+    matschBoden: ['gras', 'waldboden', 'weg', 'ufer', 'hof'],   // Untergründe, die matschig werden (Mega-Auftrag N2: auch der Hof)
     // Auskühlen der Figur: Kälte, Nässe und Wind kühlen aus, Kleidung schützt
     kaelteAb: 9,            // °C gefühlte Temperatur, unter der die Figur auskühlt
     kaelteProGradSek: 0.0006, // Auskühlen je Sekunde und Grad darunter
@@ -564,12 +607,12 @@ export const CONFIG = {
   himmel: {
     wolkenTempo: 0.012,     // Zug der Wolken (mit dem Wind schneller)
     abendrot: 1.6,          // Stärke der Farben bei Sonnenauf- und -untergang
-    sterne: { niedrig: 1400, mittel: 3200, hoch: 5200 },   // Zahl der Sterne je Qualitätsstufe
+    sterne: { einfach: 700, niedrig: 1400, mittel: 3200, hoch: 5200 },   // Zahl der Sterne je Qualitätsstufe
     milchstrasse: 0.38,     // Anteil der Sterne im Band der Milchstraße
     schnuppeAlleSek: [7, 26], // Abstand zwischen zwei Sternschnuppen in klarer Nacht (Echtsekunden)
     schnuppeDauer: [0.45, 0.9],
-    wolkenOktaven: { niedrig: 2, mittel: 3, hoch: 4 },
-    niederschlag: { niedrig: 350, mittel: 800, hoch: 1500 }, // Zahl der Tropfen bzw. Flocken
+    wolkenOktaven: { einfach: 2, niedrig: 2, mittel: 3, hoch: 4 },
+    niederschlag: { einfach: 180, niedrig: 350, mittel: 800, hoch: 1500 }, // Zahl der Tropfen bzw. Flocken
   },
 
   // Nacht: Grundhelligkeit ohne Fackel. Die Werte werden mit dem Regler
@@ -602,24 +645,65 @@ export const CONFIG = {
 
   // Dorf (Stufe 4a): Gebäude, Feuerstellen, Türen, Läden, Truhen. Obergrenzen mit Blick auf das Tablet.
   dorf: {
+    // Wege im Dorf (Mega-Auftrag 8.3): Grundbreite je Art in m; die Breite schwankt entlang des Wegs um diesen Anteil
+    // (dazu die Aufweitungen der Stützpunkte vor Türen, am Brunnen und an der Kirche, src/daten/dorf.js)
+    wegBreite: { dorfweg: 2.4, dorfgasse: 1.8, gasthausweg: 1.8, zuweg: 1.3 },
+    wegSchwankung: 0.25,
     aktivRadius: 110,       // m um die Dorfmitte: nur hier werden Feuer, Rauch und Innenräume berechnet
     innenSicht: 30,         // m, bis hierhin ist ein Innenraum sichtbar
+    innenNah: 6,            // m über die halbe Hauslänge hinaus: so nah ist er auch bei geschlossener Tür sichtbar (Etappe M6)
     lichterMax: 3,          // Punktlichter der Feuer im Vorrat (die nächsten Feuer leuchten)
     rauchJeFeuerMax: 8,
     // je Qualitätsstufe: Lichter der Feuer, Rauchwolken je Feuer, Zahl der Dorfbewohner, ihre Sichtweite (m)
     stufen: {
+      einfach: { lichter: 1, rauch: 2, bewohner: 5, bewohnerSicht: 45 },
       niedrig: { lichter: 1, rauch: 3, bewohner: 6, bewohnerSicht: 60 },
       mittel:  { lichter: 2, rauch: 5, bewohner: 8, bewohnerSicht: 90 },
       hoch:    { lichter: 3, rauch: 8, bewohner: 8, bewohnerSicht: 130 },
     },
     abgelegtMax: 24,        // so viele abgelegte Gegenstände bleiben liegen (der älteste verschwindet)
-    tuer: { breite: 0.9, hoehe: 2.05, winkel: 1.62, dauer: 0.6 },   // m, m, rad, s
+    tuer: { breite: 0.9, hoehe: 2.2, winkel: 1.62, dauer: 0.6 },    // m, m, rad, s (Mega-Auftrag 4.1: Höhe 2,2 statt 2,05)
     ladenWinkel: 1.9, ladenDauer: 0.5, truheWinkel: 1.25, truheDauer: 0.5,
+    // (Etappe M4: Reichweite 13 → 22 m und Abfall 1,5 → 1,6: Das Licht läuft weich aus und erreicht die Häuser)
     feuer: {
-      staerke: 15, reichweite: 13, abfall: 1.5, farbe: 0xff9a45, flackern: 0.2, flackerTempo: 9,
+      staerke: 15, reichweite: 22, abfall: 1.6, farbe: 0xff9a45, flackern: 0.2, flackerTempo: 9,
       waermeRadius: 3.6,    // m, bis hierhin wärmt und trocknet ein Feuer (volle Wirkung bis 1 m)
       knisternWeite: 14,    // m, bis hierhin ist das Knistern zu hören
     },
+    // Brunnen (Etappe M5): Welle mit Kurbel (Höhe, Länge des Kurbelarms), höchster Stand des Eimers (Boden, über dem
+    // Rand von 0,8 m), Standplatz der Figur an der Kurbel (lokal),
+    // Abstand des abgesetzten Eimers von der Mitte (auf dem Rand), Erfrischung, Dauer der Abschnitte (s)
+    brunnen: {
+      wellenHoehe: 1.5, kurbelArm: 0.26, eimerHoch: 1.02, randAbstand: 0.62, ausdauer: 35,
+      // Mega-Auftrag 6.1. Alle Punkte im Raum des Brunnens (x längs der Welle, Kurbel bei +x; Höhe über dem Boden, m):
+      // stand: Platz an der Kurbel (Blick quer zur Welle, lokal −z); seil: dort läuft das Seil von der Welle (der Eimer
+      // hängt über dieser Stelle); rand: Platz des Brunnen-Eimers auf dem Rand (vor der Figur, wenn sie sich zum Brunnen
+      // wendet); eigen: Platz des mitgebrachten Eimers auf dem Rand (neben dem Pfosten); fackel: Stelle am Boden, an der die
+      // Fackel steckt (abseits des Brunnens); haken: Haken der Schöpfkelle am Pfosten (Höhe des Griffs)
+      stand: [1.0, 0.55], seil: 0.38, rand: [0.54, 0.3], randHoehe: 0.8, eigen: [0.618, -0.03], fackel: [1.3, 0.26], haken: [0.85, 1.14, 0.075],
+      // Winkel der Kurbel (rad), wenn der Eimer in der Ruhelage hängt; so liegt der Griff vorn unten, wenn der Eimer oben
+      // ist und eine Hand die Kurbel hält
+      kurbelNull: 2.72,
+      // Wendungen der Figur (rad, links positiv): zum Rand (Schöpfen, Trinken, eigener Eimer) und zur Fackel
+      wendeRand: 0.95, wendeFackel: -0.95,
+      // Abschnitte (s): Hände frei machen (wenden, Fackel stecken, Eimer abstellen, zurückwenden), hinab- und
+      // hinaufkurbeln (beide Hände), Eimer am Henkel auf den Rand, beim Auftrag in den eigenen Eimer gießen, Becher bzw.
+      // Kelle nehmen und eintauchen, zum Mund, trinken, zurück und hinablassen, Abgelegtes wieder aufnehmen; einholen: beim
+      // Abbrechen den Eimer zurückkurbeln (s je m Seil)
+      dauer: { wenden: 0.45, stecken: 1.0, abstellen: 0.7, einstecken: 0.5, ab: 2.2, auf: 3.2, greifen: 2.0, giessen: 1.5, schoepfen: 1.4, heben: 0.8, trinken: 1.5, zurueck: 3.4, einholen: 2.4 },
+      // Griff der Hände an der Kurbel (m längs des Griffs, rechts außen, links innen); Kurbeln: Vorbeugen (rad) und
+      // Vorschieben des Beckens (m), beides wächst, je weiter der Griff vorn ist (Mitschwingen)
+      griff: [0.0, -0.1], beugen: [0.12, 0.42], schieben: 0.08,
+      // Der Körper folgt den Händen: Anteil der Armlänge, bis zu dem die Hand ihr Ziel erreicht, ohne dass sich der
+      // Körper nachbeugt; Grenzen für Becken (vor, seitlich, m), Neigung (rad) und Kniebeuge (m)
+      reichweite: 0.9, folgen: { vor: [-0.12, 0.2], seit: 0.12, neigung: [-0.1, 1.0], knie: 0.45 },
+      // beim Stecken der Fackel in den Boden (tief bücken: mehr in die Knie, Arm ganz gestreckt)
+      folgenBoden: { vor: [-0.12, 0.3], seit: 0.12, neigung: [-0.1, 1.05], knie: 0.55, reichweite: 0.99 },
+    },
+    // Licht der Feuer (Etappe M4): Wechselt ein Licht das Feuer, blendet es aus und am neuen Feuer ein (s);
+    // die Auswahl wird alle wahlTakt s erneuert; ein Feuer mit Licht zählt so viel näher (halten), damit es nicht
+    // ständig wechselt; bis vollBis m Abstand zur Figur volles Licht, bis ausBei m weich schwächer werdend
+    feuerLicht: { blende: 0.9, wahlTakt: 0.3, halten: 0.6, vollBis: 30, ausBei: 75 },
     rauchHoehe: 5.5, rauchTempo: 0.16, rauchWind: 7,   // m, Umläufe je Sekunde, m Abdrift bei vollem Wind
     innenTon: 0.3,          // Anteil von Regen- und Windgeräusch im Haus
   },
@@ -646,6 +730,7 @@ export const CONFIG = {
   bewohner: {
     tempo: 1.15,            // m/s
     radius: 0.3,            // m
+    personenAbstand: 0.6,   // m, kleinster Mittelpunktabstand zur Spielfigur (Mega-Auftrag 4.4)
     blickAb: 4.5,           // m, ab hier wendet ein Bewohner den Kopf zur Figur
     ausweichAb: 0.95,       // m, ab hier tritt er zur Seite
     ausweichWeg: 0.7,       // m
@@ -653,36 +738,85 @@ export const CONFIG = {
     ansprechWeite: 2.0,     // m
     pauseSek: [3, 8],       // s, Pause an den Wegpunkten
     hammerSek: 0.95,        // s je Hammerschlag
+    schattenWeite: 15,      // m um die Kamera: nur so nah werfen Bewohner und Kinder Schatten (Experiment)
   },
 
   qualitaet: {
     stufen: {
-      niedrig: { name: 'niedrig', sichtweite: 190, schatten: 0,    schattenRadius: 0,  pixel: 1.0,  pflanzen: 1200, partikel: 500 },
-      mittel:  { name: 'mittel',  sichtweite: 300, schatten: 1024, schattenRadius: 36, pixel: 1.5,  pflanzen: 4500, partikel: 1200 },
-      hoch:    { name: 'hoch',    sichtweite: 430, schatten: 2048, schattenRadius: 60, pixel: 2.0,  pflanzen: 9000, partikel: 2200 },
+      // Experiment: Stufe „einfach“ für schwache Geräte (keine Texturen, keine Schatten, verringerte Auflösung).
+      // texturen: größte Kantenlänge der Texturen (0 = keine); anisotropie; nachbearbeitung (0/1);
+      // schattenTakt: jedes wievielte Bild die Schatten neu berechnet werden; wasser, vegetation: Detailgrad 0–2
+      einfach: { name: 'einfach', sichtweite: 150, schatten: 0,    schattenRadius: 0,  pixel: 0.85, pflanzen: 700,  partikel: 250,  texturen: 0,    anisotropie: 1, nachbearbeitung: 0, schattenTakt: 1, wasser: 0, vegetation: 0 },
+      // (pixelRetina, Etappe M2: auf Bildschirmen mit doppelter Pixeldichte etwas feiner, damit die Kanten nicht grob wirken;
+      // echte Kantenglättung ließe sich nur beim Anlegen der Grafik wählen und gälte dann für alle Stufen)
+      // (Mega-Auftrag 0.8, nach Teil R: „niedrig“ 0,9 statt 1,0 und auf Retina 1,15 statt 1,25; die breiteren Dorfwege aus R7
+      // und die Bewohner aus R8 kosten an der Dorfmitte mehr als 15 Prozent, vereinfacht wird zuerst die niedrigere Stufe)
+      niedrig: { name: 'niedrig', sichtweite: 190, schatten: 0,    schattenRadius: 0,  pixel: 0.9,  pixelRetina: 1.15, pflanzen: 2400, partikel: 500,  texturen: 512,  anisotropie: 2, nachbearbeitung: 0, schattenTakt: 1, wasser: 1, vegetation: 1 },
+      mittel:  { name: 'mittel',  sichtweite: 300, schatten: 1024, schattenRadius: 36, pixel: 1.5,  pflanzen: 12000, partikel: 1200, texturen: 1024, anisotropie: 4, nachbearbeitung: 0, schattenTakt: 2, wasser: 1, vegetation: 1 },
+      hoch:    { name: 'hoch',    sichtweite: 430, schatten: 2048, schattenRadius: 60, pixel: 2.0,  pflanzen: 33000, partikel: 2200, texturen: 1024, anisotropie: 8, nachbearbeitung: 1, schattenTakt: 1, wasser: 2, vegetation: 2 },
     },
-    reihenfolge: ['niedrig', 'mittel', 'hoch'],
+    reihenfolge: ['einfach', 'niedrig', 'mittel', 'hoch'],
     start: 'mittel',
+    startTablet: 'mittel',    // Touch-Geräte ohne gemerkte Stufe beginnen hier und stufen sich hoch (Etappe M2: vorher „niedrig“)
     auto: {
       zielTablet: 30,       // Bilder pro Sekunde
       zielComputer: 60,
       messfensterSek: 3,
       hochNachSek: 12,      // so lange muss die Bildrate komfortabel sein, bevor hochgestuft wird
-      sperreNachAbstufungSek: 180,
+      sperreNachAbstufungSek: 90,
+      langsamBilder: 5,     // so viele Bilder in Folge über langsamAbSek stufen sofort ab (Experiment; Etappe M2: 5 statt 3)
+      langsamAbSek: 0.6,
+      ruheNachWechselSek: 6, // so lange ruht die Messung nach einem Stufenwechsel (neue Shader, Texturen; Etappe M2: 6 statt 3)
+      ruheHoechstSek: 12,   // so lange ruht sie höchstens, während Medien nachgeladen werden
+      startRuheSek: 12,     // so lange ruht sie nach dem Spielbeginn (Aufbau, erste Shader)
+      schlechtFenster: 2,   // so viele Messfenster in Folge unter dem Ziel, bevor abgestuft wird (ein einzelner Ruckler stuft nicht ab)
     },
   },
 
+  // Verlorener Grafikkontext (Etappe M2): so lange nach dem Verlust (sichtbare Seite) erscheint „Neu laden“
+  grafikKontext: { meldungNachMs: 4000 },
+  // Start (Etappe M2): so lange wartet die Ladeanzeige höchstens auf das erste gezeichnete Bild
+  ladung: { erstesBildHoechstMs: 15000 },
+
   speichern: {
-    schluessel: 'mittelalterspiel.stand',
-    einstellungenSchluessel: 'mittelalterspiel.einstellungen',
+    // eigene Schlüssel: Experiment und Hauptspiel teilen sich im Browser dieselbe Herkunft und dürfen sich
+    // keine Spielstände überschreiben
+    schluessel: 'mittelalterspiel-experiment.stand',
+    einstellungenSchluessel: 'mittelalterspiel-experiment.einstellungen',
     autoIntervallSek: 60,
     erinnerungMinuten: 30,
   },
 
-  ton: { lautstaerke: 0.7 },
+  // sitzung: Wiedergabe-Sitzung in Safari (iPadOS 16.4 und neuer): 'playback' spielt auch bei stumm geschaltetem Gerät
+  ton: { lautstaerke: 0.7, sitzung: 'playback' },
   // Geräusche der Umwelt (Pegel 0 … 1)
   umweltton: { schritt: 0.5, donner: 0.9, wind: 0.5, regen: 0.35, bach: 0.22, vogel: 0.08, vogelAlleSek: [3, 12], bachWeite: 26 },
   dorfton: { tuer: 0.5, truhe: 0.4, laden: 0.35, feuer: 0.3, hammer: 0.5, brunnen: 0.4 },
 
-  graswelt: { kachel: 64 },   // m, Kantenlänge des mitwandernden Grasfelds
+  // Grasfeld: kachel = Kantenlänge des mitwandernden Felds (m). Experiment (E3): Horste (horst = Größe der Flecken
+  // in m, horstStaerke = Abweichung der Wuchshöhe) und fleckiger Farbton zwischen saftig und trocken (Faktoren)
+  // Grasfeld um die Figur: Kantenlänge der mitwandernden Kachel je Grafikstufe (Etappe M4, vorher überall 64 m;
+  // die Zahl der Büschel steht als „pflanzen“ bei den Qualitätsstufen) und das allmähliche Ausdünnen zur Ferne:
+  // Jedes Büschel endet bei einem eigenen Anteil des Halbmessers zwischen von und bis und wächst auf weg Metern
+  graswelt: {
+    kachel: { einfach: 56, niedrig: 84, mittel: 104, hoch: 124 },
+    // (Mega-Auftrag 8.2: weiter außen und über längere Wege; vorher von 0,4, weg 4 m) Jedes Büschel endet bei einem
+    // eigenen Anteil des Halbmessers zwischen von und bis und löst sich auf den letzten weg Metern davor auf
+    // (je Stufe so, dass das Überblenden mindestens 20 m lang ist: (bis − von) · Kachel / 2)
+    // (auf niedrig, mittel und hoch nimmt die Dichte damit über mindestens 20 m von 90 auf 10 Prozent ab)
+    blende: { von: { einfach: 0.25, niedrig: 0.38, mittel: 0.48, hoch: 0.55 }, bis: 0.97, weg: 8 },
+    fernTon: [1.1, 1.12, 0.97],   // Farbton, den der Boden in der Ferne von Gras und Kräutern übernimmt (gemessen: +7 bis +13 % Rot und Grün bei flachem Blick)
+    horst: 9, horstStaerke: 0.9, farbfleck: 23, saftig: [0.8, 0.95, 0.78], trocken: [1.22, 1.1, 0.8],
+  },
 };
+
+// Experiment: Fragmente der Konfiguration. Jede Datei src/config/*.js exportiert als Standard ein Objekt mit
+// eigenen Abschnitten ({ abschnitt: { … } }); sie werden hier in CONFIG eingehängt. CONFIG bleibt das eine zentrale
+// Objekt. Ein Fragment darf nichts aus dieser Datei importieren (Kreisbezug).
+const fragmente = import.meta.glob('./config/*.js', { eager: true });
+for (const [pfad, modul] of Object.entries(fragmente)) {
+  for (const [name, wert] of Object.entries(modul.default || {})) {
+    if (name in CONFIG) throw new Error(`Konfiguration: Den Abschnitt „${name}“ (${pfad}) gibt es schon.`);
+    CONFIG[name] = wert;
+  }
+}

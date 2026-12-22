@@ -1,11 +1,15 @@
 // Geräusche des Dorfs (Stufe 4a), prozedural über Web-Audio: Tür, Truhe, Fensterladen, Knistern der Feuer,
 // Hammer des Schmieds, Brunnen. Die Lautstärke richtet sich nach der Nähe (0 … 1).
+// Experiment (Etappe E1): Mit setzeAufnahme() übernehmen echte Aufnahmen (räumlich, am Ort des Geschehens); die
+// prozeduralen Klänge hier bleiben der Rückfall. Die Zähler zählen in beiden Fällen.
 import { CONFIG } from '../config.js';
 
 export function erzeugeDorfton(ton) {
   const C = CONFIG.dorfton;
   const zaehler = { tuer: 0, truhe: 0, laden: 0, hammer: 0, brunnen: 0, platsch: 0, knistern: 0 };
   let puffer = null, knisterUhr = 0;
+  // Aufnahmen: { spiele(art, naehe, auf, ort) → true, wenn gespielt; feuer() → Anteil 0 … 1 der Feuerschleife }
+  let aufnahme = null;
   function kontext() {
     const k = ton.kontext;
     return !k || ton.zustand.stumm || k.state !== 'running' ? null : k;
@@ -27,9 +31,11 @@ export function erzeugeDorfton(ton) {
     o.connect(g).connect(ton.ausgang);
     o.start(t); o.stop(t + dauer + 0.02);
   }
-  // art: 'tuer' | 'truhe' | 'laden' | 'hammer' | 'brunnen' | 'platsch'; naehe 0 … 1; auf: öffnen (sonst schließen)
-  function spiele(art, naehe = 1, auf = true) {
+  // art: 'tuer' | 'truhe' | 'laden' | 'hammer' | 'brunnen' | 'platsch'; naehe 0 … 1; auf: öffnen (sonst schließen);
+  // ort: { x, y, z } des Geschehens (für die räumliche Wiedergabe der Aufnahmen)
+  function spiele(art, naehe = 1, auf = true, ort = null) {
     if (zaehler[art] !== undefined) zaehler[art]++;
+    if (aufnahme && aufnahme.spiele && aufnahme.spiele(art, naehe, auf, ort)) return;
     const k = kontext();
     if (!k || naehe <= 0.01) return;
     const t = k.currentTime, n = naehe * naehe;
@@ -55,9 +61,11 @@ export function erzeugeDorfton(ton) {
     if (knisterUhr > 0) return;
     knisterUhr = 0.04 + Math.random() * 0.3;
     zaehler.knistern++;
+    // (knistert schon die Aufnahme, entfällt der prozedurale Knackser)
+    const rest = 1 - (aufnahme && aufnahme.feuer ? aufnahme.feuer() : 0);
     const k = kontext();
-    if (!k) return;
-    rausch(k, k.currentTime, { dauer: 0.015 + Math.random() * 0.04, typ: 'highpass', freq: 1800 + Math.random() * 3000, pegel: C.feuer * naehe * naehe * (0.3 + Math.random() * 0.7) });
+    if (!k || rest < 0.05) return;
+    rausch(k, k.currentTime, { dauer: 0.015 + Math.random() * 0.04, typ: 'highpass', freq: 1800 + Math.random() * 3000, pegel: C.feuer * rest * naehe * naehe * (0.3 + Math.random() * 0.7) });
   }
-  return { spiele, knistern, zaehler };
+  return { spiele, knistern, zaehler, setzeAufnahme(a) { aufnahme = a || null; } };
 }

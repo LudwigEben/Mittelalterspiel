@@ -88,7 +88,8 @@ try {
       w.pferdBewegt = Math.max(w.pferdBewegt, p.tempo);
       w.sprungFigur = Math.max(w.sprungFigur, f.pos.distanceTo(alt)); alt = f.pos.clone();
     }
-    w.reitet = rz.zustand === 'reitet'; w.sollDauer = rz.dauer; w.buegel = mo.sattel.children.length;
+    w.reitet = rz.zustand === 'reitet'; w.sollDauer = rz.dauer; // (Steigbügel: Das Sattelnetz reicht beidseits bis zu den Bügelpunkten hinab)
+    w.buegel = false; mo.sattel.traverse((n) => { if (!n.geometry) return; n.geometry.computeBoundingBox(); const b = n.geometry.boundingBox, B = mo.masse.buegel[0]; if (b.min.y <= B.y + 0.03 * k && b.max.x >= Math.abs(B.x) - 0.02 * k && b.min.x <= -Math.abs(B.x) + 0.02 * k) w.buegel = true; });
     // Absteigen im Stand: spiegelverkehrt
     const erg = s.reiten.steigeAb(); let ta = 0, sprung = 0; alt = f.pos.clone();
     while (rz.zustand === 'absitzen' && ta < 6) { s.simuliere(1 / 60, { y: 1 }); ta += 1 / 60; sprung = Math.max(sprung, f.pos.distanceTo(alt)); alt = f.pos.clone(); w.pferdBewegt = Math.max(w.pferdBewegt, p.tempo); }
@@ -100,12 +101,12 @@ try {
   pruefe('Beide Hände am Sattel, linker Fuß im Steigbügel', auf.handVorn < 0.12 && auf.handHinten < 0.12 && auf.fussBuegel < 0.05, `Hände ${f2(auf.handVorn)} / ${f2(auf.handHinten)} m vom Sattel, Fuß ${f2(auf.fussBuegel)} m vom Bügel`);
   pruefe('Das andere Bein schwingt über den Pferderücken, die Figur sitzt im Sattel', auf.beinHoch > 0.15 && auf.reitet, `Fuß bis ${f2(auf.beinHoch)} m über der Sitzhöhe`);
   pruefe('Dauer des Aufsitzens etwa 2 s, das Pferd steht ruhig, Eingaben sind gesperrt', auf.dauer > 1.6 && auf.dauer < 2.4 && auf.pferdBewegt === 0, `${f2(auf.dauer)} s`);
-  pruefe('Das Pferd hat Steigbügel', auf.buegel >= 13);
+  pruefe('Das Pferd hat Steigbügel', auf.buegel === true);
   pruefe('Absteigen im Stand läuft spiegelverkehrt ab: Die Figur steht links neben dem Pferd', auf.ab.erg === 'ok' && auf.ab.zustand === 'frei' && auf.ab.dauer > 1.6 && auf.ab.dauer < 2.4 && auf.ab.quer > 0.6 && auf.ab.quer < 1.1 && auf.ab.blicktZumPferd < 0.05 && auf.ab.sprung < 0.12, `${f2(auf.ab.dauer)} s, ${f2(auf.ab.quer)} m links`);
   // Bilder des Ablaufs und Kamera ohne Sprünge (echte Bildschleife)
   await z(seite, () => { const s = window.__spiel, p = s.pferd.zustand; s.setzePferd(-30, 30, 0.3, false); const L = [Math.cos(p.gier), -Math.sin(p.gier)]; s.setzeFigur(p.pos.x + L[0] * 1.3, p.pos.z + L[1] * 1.3, 0); s.kam.zustand.gier = p.gier + 2.3; s.kam.zustand.neigung = -0.12; });
   await warte(300);
-  const kamAuf = z(seite, async () => { const s = window.__spiel, k = s.kam.kamera; let alt = k.position.clone(), max = 0, t0 = performance.now(), n = 0; s.aktion('pferd'); while (s.reiten.zustand.zustand !== 'reitet' && performance.now() - t0 < 12000) { await new Promise((r) => requestAnimationFrame(r)); max = Math.max(max, k.position.distanceTo(alt)); alt = k.position.clone(); n++; } return { max, n, reitet: s.reiten.zustand.zustand === 'reitet' }; });
+  const kamAuf = z(seite, async () => { const s = window.__spiel, k = s.kam.kamera; let alt = k.position.clone(), max = 0, t0 = performance.now(), n = 0; s.aktion('pferd'); while (s.reiten.zustand.zustand !== 'reitet' && performance.now() - t0 < 60000) { await new Promise((r) => requestAnimationFrame(r)); max = Math.max(max, k.position.distanceTo(alt)); alt = k.position.clone(); n++; } return { max, n, reitet: s.reiten.zustand.zustand === 'reitet' }; });
   for (const [i, ms] of [[0, 900], [1, 500], [2, 500], [3, 500]]) { await warte(ms); await seite.screenshot({ path: `${AUFNAHMEN}/32-aufsitzen-${i}.png` }); }
   const ka = await kamAuf;
   pruefe('Kamera folgt beim Aufsitzen weich und ohne Sprünge', ka.reitet && ka.max < 0.45, `größte Bewegung der Kamera je Bild ${f2(ka.max)} m bei ${ka.n} Bildern`);

@@ -4,13 +4,24 @@
 import { CONFIG } from '../config.js';
 
 export function erzeugeTon() {
-  const z = { lautstaerke: CONFIG.ton.lautstaerke, stumm: false, bereit: false };
+  const z = { lautstaerke: CONFIG.ton.lautstaerke, stumm: false, bereit: false, zustand: 'aus', geweckt: 0, sitzung: null };
   let kontext = null, haupt = null;
 
   function pegel() { return z.stumm ? 0 : z.lautstaerke; }
 
+  // Etappe M2: Auf dem iPad ist Web-Audio sonst stumm, solange das Gerät stumm geschaltet ist. Die Wiedergabe-Sitzung
+  // „playback“ (Safari ab iPadOS 16.4) spielt wie Musik- und Spiele-Apps trotzdem; leiser oder still stellt man das Spiel
+  // mit dem eigenen Regler bzw. „Ton aus“. Ältere Systeme kennen das nicht: Dort zeigen die Einstellungen einen Hinweis.
+  try { if (navigator.audioSession && CONFIG.ton.sitzung) { navigator.audioSession.type = CONFIG.ton.sitzung; z.sitzung = navigator.audioSession.type; } } catch { /* nicht verfügbar */ }
+
+  // (unterbrochen: „interrupted“ nach Anruf, App-Wechsel oder Sperre; „suspended“ von selbst angehalten)
+  function wecke() {
+    if (!kontext || kontext.state === 'running' || kontext.state === 'closed') return;
+    z.geweckt++;
+    kontext.resume().catch(() => {});
+  }
   function starte() {
-    if (kontext) { if (kontext.state === 'suspended') kontext.resume().catch(() => {}); return; }
+    if (kontext) { wecke(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try {
@@ -18,12 +29,18 @@ export function erzeugeTon() {
       haupt = kontext.createGain();
       haupt.gain.value = pegel();
       haupt.connect(kontext.destination);
-      z.bereit = true;
+      z.bereit = true; z.zustand = kontext.state;
+      kontext.addEventListener('statechange', () => { z.zustand = kontext.state; });
     } catch { kontext = null; }
   }
   for (const typ of ['pointerdown', 'touchend', 'keydown']) {
     addEventListener(typ, starte, { passive: true });
   }
+  // Rückkehr in die Seite (App-Wechsel, Sperre): Ton wieder starten; gelingt das ohne Berührung nicht, dann bei der
+  // nächsten Berührung (siehe starte)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wecke(); });
+  addEventListener('pageshow', wecke);
+  addEventListener('focus', wecke);
 
   function aktualisierePegel() {
     if (haupt) haupt.gain.setTargetAtTime(pegel(), kontext.currentTime, 0.03);
@@ -44,7 +61,8 @@ export function erzeugeTon() {
   }
 
   return {
-    zustand: z, pruefton,
+    zustand: z, pruefton, wecke,
+    get sitzungMoeglich() { return !!navigator.audioSession; },
     setzeLautstaerke(v) { z.lautstaerke = Math.max(0, Math.min(1, v)); aktualisierePegel(); },
     setzeStumm(s) { z.stumm = !!s; aktualisierePegel(); },
     get kontext() { return kontext; },

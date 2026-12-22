@@ -4,25 +4,32 @@ import { CONFIG, VERSION } from './config.js';
 import { WELT } from './daten/welt.js';
 import { HINWEISE, MELDUNGEN } from './daten/hinweise.js';
 import { DORF } from './daten/dorf.js';
-import { SACHEN } from './daten/gegenstaende.js';
+import { SACHEN, AUSSTATTUNG_KNAPPE, AUSSTATTUNG_STANDARD } from './daten/gegenstaende.js';
 import { erzeugeDorf } from './dorf/dorf.js';
 import { erzeugeInteraktion } from './dorf/interaktion.js';
 import { erzeugeBewohner } from './dorf/bewohner.js';
 import { erzeugeDorfton } from './ton/dorfton.js';
+import { erzeugeEreignisse } from './kern/ereignisse.js';
+import { erzeugeErweiterungen } from './kern/erweiterungen.js';
+import { erzeugeMedien } from './kern/medien.js';
 import { erzeugeGelaende } from './welt/gelaende.js';
 import { erzeugeHindernisse } from './welt/hindernisse.js';
 import { erzeugeWald, erzeugeGras } from './welt/vegetation.js';
 import { erzeugePhysikwelt } from './physik/physikwelt.js';
 import { erzeugeFigurbewegung } from './physik/figurbewegung.js';
-import { erzeugeFigur } from './figur/figur.js';
+import { erzeugeFigur, setzeFigurStufe, stoffKlasseVon } from './figur/figur.js';
 import { erzeugeBeinanimation } from './figur/beine.js';
 import { erzeugeKamera } from './figur/kamera.js';
+import { erzeugeFuehrung, LEERE_EINGABE } from './figur/fuehrung.js';
+import { pruefeMerkmale } from './figur/merkmale.js';
 import { erzeugeTageslauf } from './umwelt/tageslauf.js';
 import { erzeugeHimmel } from './umwelt/himmel.js';
 import { erzeugeFackel } from './umwelt/fackel.js';
 import { erzeugeEingabe } from './eingabe/eingabe.js';
 import { erzeugeOberflaeche } from './oberflaeche/oberflaeche.js';
+import { tippe } from './oberflaeche/tippen.js';
 import { erzeugeSpeicher } from './speichern/speicher.js';
+import { leseEinstellungen } from './kern/einstellungen.js';
 import { erzeugeQualitaet } from './kern/qualitaet.js';
 import { erzeugeDiagnose } from './kern/diagnose.js';
 import { erzeugeTon } from './ton/ton.js';
@@ -41,24 +48,23 @@ import { erzeugeUmweltwirkung } from './umwelt/wirkung.js';
 import { erzeugeNiederschlag } from './umwelt/niederschlag.js';
 import { erzeugeUmweltton } from './ton/umweltton.js';
 import { NATUR } from './umwelt/natur.js';
+import { naturWerte } from './umwelt/laub.js';
 import { erzeugeInventar } from './inventar/inventar.js';
 import { erzeugeBaukasten } from './oberflaeche/baukasten.js';
-import { AUSSEHEN_STANDARD, HAUTTOENE, HAARFARBEN, GESICHTER, HAARLAENGEN, HAARSTILE, BAERTE } from './daten/aussehen.js';
+import { AUSSEHEN_STANDARD } from './daten/aussehen.js';
 import { FELLFARBEN, MAEHNENFARBEN } from './daten/pferde.js';
+import { hyp } from './kern/mathe.js';
 
 const leinwand = document.getElementById('leinwand');
+// Startzeiten (Etappe M2): Abschnitte des Aufbaus in Sekunden seit dem Aufruf der Seite; die Diagnose zeigt sie,
+// damit sich die Ladezeit auf dem iPad ablesen lässt
+const startZeit = { modul: performance.now() / 1000, abschnitte: [] };
+const zeitmarke = (name) => { startZeit.abschnitte.push([name, performance.now() / 1000]); };
 const speicher = erzeugeSpeicher();
 const ton = erzeugeTon();
 
 // Einstellungen (bleiben unabhängig vom Spielstand erhalten)
-const einstellungen = {
-  qualitaet: 'auto', lautstaerke: CONFIG.ton.lautstaerke, stumm: false, empfindlichkeit: 1,
-  stundenDauer: CONFIG.zeit.echtSekundenProSpielstunde / 60,   // Echtminuten je Spielstunde
-  nachtHelligkeit: CONFIG.nacht.helligkeit,
-  hinweise: true, gesehen: {}, diagnose: false, kameraFolgt: false,
-  ...speicher.ladeEinstellungen(),
-};
-if (!CONFIG.zeit.stundenDauerWahl.includes(einstellungen.stundenDauer)) einstellungen.stundenDauer = CONFIG.zeit.echtSekundenProSpielstunde / 60;
+const einstellungen = leseEinstellungen(speicher.ladeEinstellungen());
 const sichereEinstellungen = () => speicher.speichereEinstellungen(einstellungen);
 
 const ui = erzeugeOberflaeche(document.getElementById('ui'), aktion);
@@ -67,13 +73,30 @@ ui.setzeEinstellungen(einstellungen);
 let diagnose = null;
 const spiel = { laeuft: false, pausiert: false, spielzeit: 0, seitErinnerung: 0, autoUhr: 0 };
 
-function baue() {
+// Ladeanzeige (Etappe M2): Fortschritt des Aufbaus auf dem Startbildschirm. Zwischen den Abschnitten kommt der Browser
+// kurz zum Zeichnen (nach dem nächsten Bild, spätestens nach 120 ms, auch wenn die Seite verdeckt ist).
+function ladeSchritt(anteil, text) {
+  ui.startFortschritt(anteil, text);
+  return new Promise((weiter) => {
+    let fertig = false;
+    const los = () => { if (!fertig) { fertig = true; setTimeout(weiter, 0); } };
+    requestAnimationFrame(los); setTimeout(los, 120);
+  });
+}
+
+async function baue() {
+  await ladeSchritt(0.03, 'Das Gelände wird aufgebaut …');
   const renderer = new THREE.WebGLRenderer({
     canvas: leinwand, antialias: devicePixelRatio < 2, powerPreference: 'high-performance',
   });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const szene = new THREE.Scene();
+  // Experiment: Ereignisbus, Medien (externe Dateien) und Erweiterungen (src/erweiterungen/)
+  const ereignisse = erzeugeEreignisse();
+  const medien = erzeugeMedien({ ton, ereignisse, renderer });
+  let erweiterungen = null, ortAlt = null, wetterAlt = null, stundeAlt = null;
+  const lage = { raffer: false, reitet: false, drinnen: null, aktiv: false, pausiert: false };
 
   // Welt
   const gelaende = erzeugeGelaende(WELT);
@@ -82,12 +105,24 @@ function baue() {
   const wald = erzeugeWald(WELT, gelaende, physik);
   const gras = erzeugeGras(WELT, gelaende);
   szene.add(gelaende.gruppe, hindernisse.gruppe, wald.gruppe, gras.netz);
+  zeitmarke('Gelände und Wald');
+  await ladeSchritt(0.35, 'Das Dorf wird aufgebaut …');
   // Dorf (erfundener Weiler): Gebäude, Feuerstellen, Gegenstände, Bewohner und ihre Geräusche
   const dorfton = erzeugeDorfton(ton);
-  const naeheZu = (p, weite) => Math.max(0, 1 - Math.hypot(p.x - f.pos.x, p.z - f.pos.z) / weite);
-  const dorf = erzeugeDorf(DORF, gelaende, physik, (art, d) => dorfton.spiele(art, naeheZu(d, 16), d.auf));
-  const bewohner = erzeugeBewohner(DORF, dorf, gelaende, physik, (art, d) => dorfton.spiele(art, naeheZu(d, 30)));
+  const naeheZu = (p, weite) => Math.max(0, 1 - hyp(p.x - f.pos.x, p.z - f.pos.z) / weite);
+  // (Mega-Auftrag N2) Nässe an einer Stelle für Spuren und Klang (die Wirkung entsteht weiter unten)
+  const nassStelle = { art: null, nass: 0, matsch: 0, pfuetze: 0, tiefe: 0 };
+  const glattNass = (nb) => { const v = Math.max(0, Math.min(1, (Math.max(nb.nass * 0.75, nb.matsch) - CONFIG.naesse.klang.schmatzenAb) / (1 - CONFIG.naesse.klang.schmatzenAb))); return v * v * (3 - 2 * v); };
+  let wirkungRef = null;
+  const dorf = erzeugeDorf(DORF, gelaende, physik, (art, d) => { dorfton.spiele(art, naeheZu(d, 16), d.auf, d); ereignisse.melde(art, d); });
+  const bewohner = erzeugeBewohner(DORF, dorf, gelaende, physik, (art, d) => {
+    // (Etappe M3: Schritte der Bewohner hinterlassen im Schnee, Matsch und Sand Spuren, wie die der Figur)
+    if (art === 'tritt') { if (naeheZu(d, CONFIG.spuren.leuteWeite) > 0 && !dorf.innen(d.x, d.z)) spuren.melde({ art: 'leute', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.seite, untergrund: gelaende.untergrund(d.x, d.z), groesse: d.groesse, zeit: tageslauf.zustand.stunden, nass: wirkungRef ? wirkungRef.boden(d.x, d.z, nassStelle).nass : undefined }); return; }
+    dorfton.spiele(art, naeheZu(d, 30), true, d);
+  });
   szene.add(dorf.gruppe, bewohner.gruppe);
+  zeitmarke('Dorf');
+  await ladeSchritt(0.45, 'Figur, Pferd und Umwelt …');
 
   // Umwelt
   const tageslauf = erzeugeTageslauf();
@@ -98,7 +133,8 @@ function baue() {
   const wetter = erzeugeWetter(tageslauf, jahr, (name, d) => { if (name === 'donner') umweltton.donner(d.naehe); });
   const wz = wetter.zustand;
   const wirkung = erzeugeUmweltwirkung(wetter, tageslauf);
-  gelaende.setzeUeberzug((art) => wirkung.untergrund(art));
+  gelaende.setzeUeberzug((art, x, z) => wirkung.untergrund(art, x, z));
+  wirkung.setzeGelaende(gelaende); wirkungRef = wirkung;
   const niederschlag = erzeugeNiederschlag(szene);
 
   // Figur: Bewegung und Kamera; Modell, Beinanimation, Fackel und Reiten hängen von Aussehen und
@@ -112,12 +148,19 @@ function baue() {
   let figur = null, beine = null, fackel = null, reiten = null, rz = { zustand: 'frei', anteil: 0 };
   // Interaktion mit Dingen und Dorfbewohnern (Abläufe mit Ankerpunkten)
   let egoVor = null, drinnen = null, feuerWaerme = 0, feuerAbstand = Infinity;
+  let reitAngebot = null;   // Etappe M3: () => { text, symbol, tu } oder null (Aktion beim Reiten)
   const interaktion = erzeugeInteraktion({
-    dorf, bewegung, physik, inventar, figur: () => figur, beine: () => beine, fackelAn: () => fackel.zustand.an,
+    dorf, bewegung, physik, inventar, figur: () => figur, beine: () => beine, fackelAn: () => fackel.zustand.an, fackel: () => fackel, szene: () => szene,
     rufe: (name, d) => interaktionsEreignis(name, d),
   });
   interaktion.setzeZiele(bewohner.ziele);
   function interaktionsEreignis(name, d) {
+    // (Beginn und Ende eines Ablaufs sowie die Ergebnisse gehen auch an die Erweiterungen)
+    if (name === 'start' || name === 'ende') { ereignisse.melde('interaktion', { phase: name, ...d }); return; }
+    if (name === 'aufgehoben') ereignisse.melde('aufgehoben', { art: d.art, id: d.id });
+    else if (name === 'gereicht') ereignisse.melde('gereicht', { art: d.art, bewohner: d.bewohner });
+    else if (name === 'sprich') ereignisse.melde('gesprochen', { bewohner: d });
+    else if (name === 'schlafen') ereignisse.melde('schlafen', { phase: 'beginn' });
     if (name === 'fackel') ui.setzeFackel(fackel.setze(true));
     else if (name === 'schlafen') { if (fackel.zustand.an) ui.setzeFackel(fackel.setze(false)); tageslauf.warteBis(6); }
     else if (name === 'ego') {
@@ -129,7 +172,9 @@ function baue() {
     else if (name === 'halte') bewohner.halte(d);
     else if (name === 'sprich') bewohner.sprich(d);
     else if (name === 'gereicht') { bewohner.danke(d.bewohner); ui.meldung(`${SACHEN[d.art].name} überreicht.`, '', 2500); }
-    else if (name === 'ton') dorfton.spiele(d.art, naeheZu(d, 16));
+    // (Etappe M5: am Brunnen getrunken: erfrischt wie Wasser am Ufer)
+    else if (name === 'getrunken') { f.ausdauer = Math.min(f.ausdauerMax, f.ausdauer + CONFIG.dorf.brunnen.ausdauer); ui.meldung('Das Brunnenwasser ist kalt und frisch.', 'gut', 2500); ereignisse.melde('getrunken', { wo: d.wo }); }
+    else if (name === 'ton') dorfton.spiele(d.art, naeheZu(d, 16), true, d);
   }
 
   // Pferd: Modell, Bewegung, Animation, Töne, Spuren und Wasserspritzer
@@ -146,8 +191,13 @@ function baue() {
     // (im Haus: Holzboden, keine Abdrücke)
     const imHaus = !!dorf.innen(d.x, d.z);
     const art = tiefe > 0.03 ? 'flachwasser' : imHaus || d.y > gelaende.hoehe(d.x, d.z) + 0.06 ? 'hindernis' : gelaende.untergrund(d.x, d.z);
-    umweltton.schritt(art, f.schleicht ? 0.12 : d.staerke);
-    if (tiefe <= 0.03 && !imHaus) spuren.melde({ art: 'fuss', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.seite, untergrund: art, gewicht: bewegung.last().kg, zeit: tageslauf.zustand.stunden });
+    // (Mega-Auftrag N2: Auf nassem Boden tritt der trockene Grundklang zurück; Schmatzen und Platschen legt die Erweiterung
+    // „nassboden“ darüber)
+    const nbT = wirkung.boden(d.x, d.z, nassStelle), nassT = imHaus ? 0 : glattNass(nbT);
+    umweltton.schritt(art, (f.schleicht ? 0.12 : d.staerke) * (1 - CONFIG.naesse.klang.grundLeiser * nassT));
+    ereignisse.melde('tritt', { x: d.x, y: d.y, z: d.z, seite: d.seite, staerke: d.staerke, untergrund: art, imHaus });
+    // (Mega-Auftrag N2: die Nässe an der Stelle bestimmt die Tiefe des Abdrucks)
+    if (tiefe <= 0.03 && !imHaus) spuren.melde({ art: 'fuss', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.seite, untergrund: art, gewicht: bewegung.last().kg, zeit: tageslauf.zustand.stunden, nass: nbT.nass });
     if (tiefe <= WE.ringAb) return;
     const pegel = gelaende.wasserpegel(d.x, d.z);
     ringe.ring(d.x, pegel, d.z, 0.4 + 0.6 * d.staerke, 0.6 + 0.5 * d.staerke);
@@ -206,8 +256,11 @@ function baue() {
       const tiefe = gelaende.wassertiefe(d.x, d.z);
       const art = tiefe > 0.03 ? 'flachwasser' : gelaende.untergrund(d.x, d.z);
       const nah = naehe();
-      pferdeton.huf(art, d.staerke, nah);
-      if (tiefe <= 0.03) spuren.melde({ art: 'huf', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.bein % 2 === 0 ? 1 : -1, untergrund: art, zeit: tageslauf.zustand.stunden });
+      // (Mega-Auftrag N2: auf nassem Boden dumpfer; Schmatzen und Platschen legt die Erweiterung „nassboden“ darüber)
+      const nbH = wirkung.boden(d.x, d.z, nassStelle);
+      pferdeton.huf(art, d.staerke * (1 - CONFIG.naesse.klang.grundLeiser * glattNass(nbH)), nah);
+      ereignisse.melde('huf', { x: d.x, y: d.y, z: d.z, staerke: d.staerke, untergrund: art, bein: d.bein });
+      if (tiefe <= 0.03) spuren.melde({ art: 'huf', x: d.x, y: d.y, z: d.z, gier: d.gier, seite: d.bein % 2 === 0 ? 1 : -1, untergrund: art, zeit: tageslauf.zustand.stunden, nass: nbH.nass });
       if (tiefe > P.wasser.spritzerAb && tiefe < P.wasser.schwimmTiefe) {
         const pegel = gelaende.wasserpegel(d.x, d.z);
         spritzer.spritze(d.x, pegel, d.z, Math.round(P.wasser.spritzerJeHuf * (0.5 + d.staerke)), d.staerke);
@@ -222,10 +275,11 @@ function baue() {
       if (pAnimation.galoppAnteil > 0.4 && hufZaehler % 4 === 3) pferdeton.atem(0.5 + 0.5 * pAnimation.galoppAnteil, nah);
     } else if (name === 'schnauben') pferdeton.schnauben(naehe());
   });
-  const verhalten = erzeugePferdverhalten({ bewegung: pBewegung, gelaende, physik });
+  const verhalten = erzeugePferdverhalten({ bewegung: pBewegung, gelaende, physik, maul: () => pAnimation.maul, trog: { wasser: (x, z, r) => dorf.trogWasser(x, z, r), nah: (x, z, r) => dorf.trogNah(x, z, r) } });
   let mitteOffen = false;           // nach dem Abspringen: Areal festlegen, sobald das Pferd steht
   const pferd = { daten: WELT.pferde[0], modell: pModell, bewegung: pBewegung, animation: pAnimation, verhalten, zustand: pz, farbe: { fell: WELT.pferde[0].fell, maehne: WELT.pferde[0].maehne } };
   // Figur aus Aussehen, Kleidung und Ausrüstung (neu) bauen
+  let figurNeu = false;
   function baueFigur() {
     const fackelAn = fackel ? fackel.zustand.an : false, ego = kam.zustand.modus === 'ego';
     if (figur) { szene.remove(figur.wurzel, figur.beinGruppe); figur.entsorge(); }
@@ -240,15 +294,9 @@ function baue() {
     figur.setzeEgo(ego);
     beine.setzeZurueck(f);
   }
-  // Aussehen prüfen (unbekannte oder fehlende Angaben erhalten Standardwerte)
-  function pruefeMerkmale(d = {}) {
-    const m = { ...AUSSEHEN_STANDARD }, F = CONFIG.figur, zahl = (v, a, b, ersatz) => (Number.isFinite(Number(v)) && v !== null && v !== undefined && v !== '' ? Math.max(a, Math.min(b, Number(v))) : ersatz);
-    m.groesse = zahl(d.groesse, F.groesseMin, F.groesseMax, m.groesse); m.statur = zahl(d.statur, 0, 1, m.statur);
-    for (const [k, t] of [['haut', HAUTTOENE], ['gesicht', GESICHTER], ['haarfarbe', HAARFARBEN], ['haarlaenge', HAARLAENGEN], ['haarstil', HAARSTILE], ['bart', BAERTE]]) if (t[d[k]]) m[k] = d[k];
-    return m;
-  }
   baueFigur();
   const pferdEingabe = { x: 0, y: 0, trab: false, galopp: false, springen: false };
+  let pferdZurueck = false;   // (Mega-Auftrag 7.3: Zurücktreten mit Hysterese)
   function faerbePferd(fell, maehne) {
     if (FELLFARBEN[fell]) pferd.farbe.fell = fell;
     if (MAEHNENFARBEN[maehne]) pferd.farbe.maehne = maehne;
@@ -279,19 +327,31 @@ function baue() {
   let stufe = null;
   const qualitaet = erzeugeQualitaet((q) => {
     stufe = q;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, q.pixel));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, q.pixelRetina && devicePixelRatio >= 1.8 ? q.pixelRetina : q.pixel));
     passeGroesseAn();
     kam.setzeSichtweite(q.sichtweite);
     himmel.setzeQualitaet(q);
     niederschlag.setzeQualitaet(q);
-    gras.setzeAnzahl(q.pflanzen);
+    gras.setzeAnzahl(q.pflanzen, q.name);
     dorf.setzeQualitaet(q.name); bewohner.setzeQualitaet(dorf.stufe);
-  }, () => eingabe.zustand.geraet === 'touch');
+    medien.setzeStufe(q);
+    // Gesicht und Haar der Figur je Stufe (Etappe F2): nur Kopf und Haar werden neu gebaut
+    // (Etappe F2: Gesicht und Haar je Stufe; Mega-Auftrag R2: Wechselt die Feinheit der Stoffnetze, wird die Figur neu
+    // gebaut, zu Fuß und außerhalb eines Ablaufs sofort, sonst sobald es geht)
+    setzeFigurStufe(q.name);
+    if (figur && figur.stoffKlasse !== stoffKlasseVon(q.name)) { if (rz && rz.zustand === 'frei' && !interaktion.aktiv) baueFigur(); else figurNeu = true; } else if (figur) figur.setzeStufe(q.name);
+    if (erweiterungen) erweiterungen.qualitaet(q, q.name);
+    ereignisse.melde('qualitaet', q);
+    // Die von der Automatik erreichte Stufe merken: Die nächste Sitzung beginnt dort statt wieder auf dem Startwert
+    if (qualitaet.zustand.modus === 'auto' && einstellungen.autoStufe !== q.name) { einstellungen.autoStufe = q.name; sichereEinstellungen(); }
+  }, () => eingabe.zustand.geraet === 'touch',
+  einstellungen.autoStufe || (eingabe.zustand.geraet === 'touch' ? CONFIG.qualitaet.startTablet : CONFIG.qualitaet.start));
 
   function passeGroesseAn() {
     const b = innerWidth, h = innerHeight;
     renderer.setSize(b, h, false);
     kam.setzeGroesse(b, h);
+    if (erweiterungen) erweiterungen.groesse(b, h);
   }
   addEventListener('resize', passeGroesseAn);
   if (window.visualViewport) visualViewport.addEventListener('resize', passeGroesseAn);
@@ -306,27 +366,61 @@ function baue() {
   diagnose = erzeugeDiagnose(ui.diagnoseElement, () => ({
     fps: qualitaet.zustand.fps, frameMs: qualitaet.zustand.frameMs, ziel: qualitaet.zustand.ziel,
     stufe: qualitaet.zustand.stufe, modus: qualitaet.zustand.modus,
-    aufrufe: renderer.info.render.calls, dreiecke: renderer.info.render.triangles,
+    aufrufe: renderer.info.render.calls, dreiecke: renderer.info.render.triangles, speicherGpu: renderer.info.memory, medien: medien.zustand,
     pos: f.pos, untergrund: rz.zustand === 'reitet' ? pz.untergrund : f.untergrund, tempo: f.tempo, gang: f.gang,
-    pferd: { gang: pz.gang, tempo: pz.tempo, ausdauer: pz.ausdauer, reitet: rz.zustand === 'reitet', abstand: Math.hypot(f.pos.x - pz.pos.x, f.pos.z - pz.pos.z), spuren: spuren.anzahl },
+    pferd: { gang: pz.gang, tempo: pz.tempo, ausdauer: pz.ausdauer, reitet: rz.zustand === 'reitet', abstand: hyp(f.pos.x - pz.pos.x, f.pos.z - pz.pos.z), spuren: spuren.anzahl },
     ausdauer: f.ausdauer, amBoden: f.amBoden, schwimmt: f.schwimmt, zeit: tageslauf.text(),
     umwelt: { jahreszeit: jahr.werte.name, wetter: wz.name, temperatur: wz.temperatur, wind: wz.windStaerke, nass: wz.bodenNass, matsch: wz.matsch, schnee: wz.schneedecke, eis: wz.eis,
       figurNass: wirkung.zustand.nass, kaelte: wirkung.zustand.kaelte, griff: rz.zustand === 'reitet' ? pz.griff : f.griff, spuren: spuren.sichtbar, sterne: himmel.sternzahl },
     lastKg: f.lastKg, fackel: fackel.zustand.an, stundenDauer: einstellungen.stundenDauer,
     perspektive: kam.zustand.modus, geraet: eingabe.zustand.geraet,
-    speicher: speicher.status, grafik,
+    speicher: speicher.status, grafik, startZeit,
   }));
-  diagnose.knopfZu.addEventListener('click', () => aktion('diagnose'));
-  diagnose.knopfKopieren.addEventListener('click', async () => {
+  tippe(diagnose.knopfZu, () => aktion('diagnose'));
+  tippe(diagnose.knopfKopieren, async () => {
     const ok = await diagnose.kopiere();
     ui.meldung(ok ? 'Fehlerbericht kopiert.' : 'Kopieren nicht möglich. Bitte den Text im Feld von Hand kopieren.', ok ? 'gut' : 'schlecht');
   });
-  renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); diagnose.merke('Grafik', 'WebGL-Kontext verloren'); });
+  // Verlorener Grafikkontext (Etappe M2; etwa nach App-Wechsel oder Sperre auf dem iPad): Das Spiel ruht und sichert
+  // sich; kehrt der Kontext zurück, zeichnen die Erweiterungen ihre Zwischenbilder neu (Ereignis „grafik“), sonst
+  // erscheint nach kurzer Zeit eine Meldung mit „Neu laden“ statt eines stehenden Bildes.
+  const kontext = { verloren: false, seit: 0, warPause: false, meldung: null };
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    diagnose.merke('Grafik', 'WebGL-Kontext verloren');
+    kontext.verloren = true; kontext.seit = performance.now();
+    kontext.warPause = !spiel.laeuft || spiel.pausiert;
+    if (spiel.laeuft) { try { speichere('auto'); } catch { /* ohne Belang */ } }
+    if (spiel.laeuft && !spiel.pausiert) { spiel.pausiert = true; eingabe.setzeAktiv(false); }
+    ereignisse.melde('grafik', { art: 'verloren' });
+  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    diagnose.merke('Grafik', 'WebGL-Kontext wiederhergestellt');
+    kontext.verloren = false;
+    if (kontext.meldung) { kontext.meldung.remove(); kontext.meldung = null; }
+    // (Netze, Texturen und Schattenkarten legt three.js von selbst neu an; nur einmal gezeichnete Zwischenbilder fehlen)
+    if (spiel.laeuft && !kontext.warPause && !ui.menueOffen) { spiel.pausiert = false; eingabe.setzeAktiv(true); }
+    ereignisse.melde('grafik', { art: 'wiederhergestellt' });
+  });
+  function pruefeGrafik() {
+    if (!kontext.verloren || kontext.meldung || document.hidden || performance.now() - kontext.seit < CONFIG.grafikKontext.meldungNachMs) return;
+    const el = document.createElement('div');
+    el.id = 'grafik-weg';
+    el.innerHTML = '<div class="tafel"><h2>Grafik angehalten</h2><p>Das Gerät hat die Grafik des Spiels angehalten. Der Spielstand ist gesichert.</p><div class="knoepfe"><button type="button" class="haupt">Neu laden</button></div></div>';
+    el.className = 'schleier';
+    tippe(el.querySelector('button'), () => location.reload());
+    document.getElementById('ui').appendChild(el);
+    kontext.meldung = el;
+  }
 
   // Einstellungen anwenden
   function wendeEinstellungenAn() {
-    qualitaet.setzeModus(einstellungen.qualitaet);
-    if (einstellungen.qualitaet === 'auto') qualitaet.setzeStufe(qualitaet.zustand.stufe);
+    // Die Grafikstufe nur anwenden, wenn sich die Wahl geändert hat: Sonst baut jede Einstellung (auch die Lautstärke)
+    // Pflanzenfelder und Texturen neu
+    if (!stufe || qualitaet.zustand.modus !== einstellungen.qualitaet) {
+      qualitaet.setzeModus(einstellungen.qualitaet);
+      if (einstellungen.qualitaet === 'auto') qualitaet.setzeStufe(qualitaet.zustand.stufe);
+    }
     ton.setzeLautstaerke(einstellungen.lautstaerke);
     ton.setzeStumm(einstellungen.stumm);
     eingabe.zustand.empfindlichkeit = einstellungen.empfindlichkeit;
@@ -348,8 +442,9 @@ function baue() {
       },
       dorf: dorf.lies(),
       kamera: { modus: egoVor || kam.zustand.modus, gier: kam.zustand.gier, neigung: kam.zustand.neigung },
-      zeit: { stunden: tageslauf.zustand.stunden },
+      zeit: { stunden: tageslauf.zustand.stunden, versatz: tageslauf.zustand.versatz },
       wetter: wetter.lies(), umwelt: wirkung.lies(), spuren: spuren.lies(),
+      erweiterungen: erweiterungen.lies(),
       spielzeit: spiel.spielzeit,
     };
   }
@@ -401,11 +496,15 @@ function baue() {
     f.erschoepft = f.ausdauer <= 0;
     ui.setzeFackel(fackel.setze(!!sp.fackel));
     wendePferdAn(s.pferd || {});
+    tageslauf.zustand.versatz = (s.zeit && Number.isFinite(Number(s.zeit.versatz)) && s.zeit.versatz !== null) ? Number(s.zeit.versatz) : 0;
     tageslauf.setzeStunden((s.zeit && Number(s.zeit.stunden)) || CONFIG.zeit.startStunde);
     // Wetter, Zustand der Figur und Spuren (fehlen sie in älteren Ständen, gelten Standardwerte)
     jahr.aktualisiere(); wetter.wende(s.wetter || {}); wirkung.wende(s.umwelt || {}); spuren.wende(s.spuren);
     setzeUmweltSofort();
     spiel.spielzeit = Number(s.spielzeit) || 0;
+    stundeAlt = null;
+    erweiterungen.wende(s.erweiterungen || {});
+    ereignisse.melde('spiel', { art: 'geladen', hauptspiel: !!s.hauptspiel });
   }
   // d (optional): { merkmale, kleidung } aus dem Figurenbaukasten
   function neuesSpiel(d = null) {
@@ -413,17 +512,23 @@ function baue() {
     kam.zustand.modus = 'schulter';
     kam.zustand.gier = WELT.start.blick; kam.zustand.neigung = -0.1;
     if (rz.zustand !== 'frei') { reiten.setze(false); ui.setzeReiten(false); }
-    merkmale = pruefeMerkmale(d && d.merkmale ? d.merkmale : {}); inventar.wende(d && d.kleidung ? { kleidung: d.kleidung } : {});
+    // (Etappe F4: Ein neues Spiel beginnt mit der Standardausstattung; der Baukasten überschreibt nur seine Wahl. In den
+    // älteren Browsertests gilt weiter die Ausstattung des Knappen, siehe tests/hilfe.mjs)
+    const grund = window.__testAusstattung === 'knappe' ? AUSSTATTUNG_KNAPPE : AUSSTATTUNG_STANDARD;
+    merkmale = pruefeMerkmale(d && d.merkmale ? d.merkmale : {}); inventar.wende(d && d.kleidung ? { kleidung: d.kleidung } : {}, grund);
     baueFigur();
     setzeFigur(WELT.start.x, WELT.start.z, WELT.start.blick);
     f.ausdauerMax = CONFIG.ausdauer.max; f.ausdauer = f.ausdauerMax; f.erschoepft = false;
     ui.setzeFackel(fackel.setze(false));
     wendePferdAn({});
     spuren.leere();
+    tageslauf.zustand.versatz = 0;
     tageslauf.setzeStunden(CONFIG.zeit.startStunde);
     jahr.aktualisiere(); wetter.wende({}); wirkung.wende({});
     setzeUmweltSofort();
     spiel.spielzeit = 0;
+    stundeAlt = null;
+    if (erweiterungen) { erweiterungen.neu(); ereignisse.melde('spiel', { art: 'neu' }); }
   }
   function speichere(art) {
     const ok = speicher.speichere(art, standDaten());
@@ -457,6 +562,9 @@ function baue() {
     const reitet = rz.zustand === 'reitet';
     // Im Haus weder Regen noch Wind; ein Feuer in der Nähe wärmt und trocknet
     drinnen = reitet ? null : dorf.innen(f.pos.x, f.pos.z);
+    const ortNeu = drinnen ? drinnen.id : null;
+    if (ortNeu !== ortAlt) { ereignisse.melde('ort', { haus: ortNeu, vorher: ortAlt }); ortAlt = ortNeu; }
+    if (wz.art !== wetterAlt) { wetterAlt = wz.art; ereignisse.melde('wetter', { art: wz.art, name: wz.name }); }
     const fn = dorf.feuerBei(f.pos.x, f.pos.y, f.pos.z);
     feuerWaerme = reitet ? 0 : fn.waerme; feuerAbstand = fn.abstand;
     wirkung.aktualisiere(dt, f, { kleidungWaerme: traglast.waerme, regenschutz: traglast.regenschutz, fackel: fackel.zustand.an, reitet, rastet: raffer, innen: !!drinnen, feuer: feuerWaerme });
@@ -464,6 +572,7 @@ function baue() {
     if (jahr.werte.jahreszeit !== jahreszeitAlt) {
       if (jahreszeitAlt !== null) ui.meldung(`Der ${jahr.werte.name} beginnt.`, '', 5000);
       jahreszeitAlt = jahr.werte.jahreszeit;
+      ereignisse.melde('jahreszeit', { jahreszeit: jahr.werte.jahreszeit, name: jahr.werte.name });
     }
     if (!raffer) {
       if (wirkung.zustand.kaelte > UM.kaelteMeldungAb) zeigeHinweis('kalt');
@@ -480,7 +589,9 @@ function baue() {
     if (j.jahreszeit === 'sommer') tonFarbe.lerp(TON_SOMMER, 1); else if (j.jahreszeit === 'fruehling') tonFarbe.lerp(TON_SOMMER, j.fortschritt * 0.7);
     NATUR.uTon.value.copy(tonFarbe);
     NATUR.uSchnee.value = wz.schneedecke; NATUR.uNass.value = Math.max(wz.bodenNass, wz.matsch);
-    NATUR.uHerbst.value = j.herbst; NATUR.uKahl.value = 1 - Math.min(1, j.laub * 1.4 + j.herbst * 0 + (j.jahreszeit === 'herbst' ? j.laub : 0));
+    // (Mega-Auftrag N1: Färbung und Laubfall aus dem gemeinsamen Laubmodell, src/umwelt/laub.js; das Laub fällt über den
+    // ganzen Herbst, am Herbstende sind alle Laubbäume kahl)
+    { const nw = naturWerte(j); NATUR.uHerbst.value = nw.herbst; NATUR.uKahl.value = nw.kahl; }
     NATUR.uWind.value.set(Math.sin(wz.windRichtung), wz.windStaerke, Math.cos(wz.windRichtung));
     NATUR.uZeit.value += dt;
     const frei = dorf.innen(kam.kamera.position.x, kam.kamera.position.z) ? 0 : 1, daempf = drinnen ? CONFIG.dorf.innenTon : 1;
@@ -503,6 +614,27 @@ function baue() {
     dorfton.knistern(dt, spiel.laeuft && !spiel.pausiert ? Math.max(0, 1 - feuerAbstand / CONFIG.dorf.feuer.knisternWeite) : 0);
   }
 
+  // Aktionsknopf und Auswahlleiste (Etappe M1): das beste Angebot auf dem Knopf, weitere in der Leiste
+  const weitere = [{ text: '', symbol: '' }, { text: '', symbol: '' }, { text: '', symbol: '' }], weitereListe = [];
+  function zeigeAngebote(an) {
+    const iz = interaktion.zustand;
+    if (!an || !iz.text) { ui.setzeAktionTaste(null); return; }
+    if (interaktion.aktiv) { ui.setzeAktionTaste(iz.text, iz.symbol); return; }
+    weitereListe.length = 0;
+    // (keine Leiste, solange ein Gespräch läuft: Dann gelten die Ziffern den Antworten)
+    const af = erweiterungen && erweiterungen.nach.auftraege, gespraech = af && af.gespraech && af.gespraech.b;
+    if (!gespraech) {
+      for (let i = 1; i < interaktion.angebote.length && weitereListe.length < weitere.length; i++) {
+        const t = interaktion.angebote[i], text = interaktion.beschrifte(t);
+        if (!text) continue;
+        const w = weitere[weitereListe.length];
+        w.text = text; w.symbol = interaktion.symbolVon(t); w.nr = i;
+        weitereListe.push(w);
+      }
+    }
+    ui.setzeAktionTaste(iz.text, interaktion.symbolVon(iz.kandidat), weitereListe);
+  }
+
   // --- Hinweise ---
   let hinweisSperre = 0;
   function zeigeHinweis(id) {
@@ -521,7 +653,7 @@ function baue() {
     else if (f.sprintLeer) zeigeHinweis('erschoepft');
     if (hinweisSperre > 0) return;
     if (rz.zustand === 'reitet') { if (!einstellungen.gesehen.reiten) zeigeHinweis('reiten'); return; }
-    if (rz.zustand === 'frei' && !einstellungen.gesehen.pferd && Math.hypot(f.pos.x - pz.pos.x, f.pos.z - pz.pos.z) < P.aufsitzen.abstand) { zeigeHinweis('pferd'); return; }
+    if (rz.zustand === 'frei' && !einstellungen.gesehen.pferd && hyp(f.pos.x - pz.pos.x, f.pos.z - pz.pos.z) < P.aufsitzen.abstand) { zeigeHinweis('pferd'); return; }
     if (f.schwimmt && !einstellungen.gesehen.schwimmen) { zeigeHinweis('schwimmen'); return; }
     if (!einstellungen.gesehen.nacht && !fackel.zustand.an && himmel.werte.tag < CONFIG.nacht.dunkelAb && !tageslauf.imZeitraffer) { zeigeHinweis('nacht'); return; }
     if (spiel.spielzeit > 1.5 && !einstellungen.gesehen.bewegen) zeigeHinweis('bewegen');
@@ -533,12 +665,15 @@ function baue() {
   }
 
   // --- Hauptschleife ---
-  const leer = { x: 0, y: 0, laufen: false, sprint: false, schleichen: false, springen: false, tempoMax: 0 };
-  let seitBlick = 9, stillSeit = 0, folgeGewicht = 0;
+  const leer = LEERE_EINGABE;
+  // Kameraführung und Steuerung zu Fuß (src/figur/fuehrung.js, gemeinsam mit der Figurenwerkstatt)
+  const fuehrung = erzeugeFuehrung({ kam, f, einstellungen, pferd: { reitet: () => rz.zustand === 'reitet', frei: () => rz.zustand === 'frei', zustand: pz }, ruht: () => tageslauf.imZeitraffer });
+  const { fuehreKamera, steuerRichtung } = fuehrung;
   let letzte = performance.now(), warRaffer = false;
 
   // Ein Simulationsschritt: Bewegung von Figur und Pferd, Animation, Zeit, Hinweise, Speichern
   function simSchritt(dt, e) {
+    if (figurNeu && rz.zustand === 'frei' && !interaktion.aktiv) { figurNeu = false; baueFigur(); }
     const raffer = tageslauf.imZeitraffer;
     const ego = kam.zustand.modus === 'ego';
     if (raffer) e.springen = false;
@@ -547,13 +682,22 @@ function baue() {
     if (rz.zustand === 'reitet') {
       // Reiten: dieselbe Eingabe steuert das Pferd. Leichte Auslenkung: Schritt, volle: Trab
       // (Tastatur: Umschalt), Sprint-Knopf: Galopp.
-      const pe = pferdEingabe, st = Math.hypot(ein.x, ein.y);
-      pe.x = rz.willAbsteigen ? 0 : ein.x; pe.y = rz.willAbsteigen ? 0 : ein.y;
+      const pe = pferdEingabe, st = hyp(ein.x, ein.y), figurBezug = !!einstellungen.figurSteuerung;
+      pe.x = rz.willAbsteigen ? 0 : ein.x; pe.y = rz.willAbsteigen ? 0 : ein.y; pe.zurueck = false;
+      // (figurbezogen: Stick runter lässt das Pferd zurücktreten, zur Seite lenkt es im Bogen. Mega-Auftrag 7.3: mit
+      // Hysterese und nur in einem Kegel nach hinten, damit es an der Schwelle nicht zwischen Zurücktreten und Antreten
+      // wechselt)
+      if (figurBezug) {
+        const SG = CONFIG.steuerung, quer = Math.abs(pe.x);
+        const hinten = pferdZurueck ? pe.y < -SG.vorAb * SG.pferdRueckHalten && quer < -pe.y * SG.pferdRueckKegelHalten : pe.y < -SG.vorAb && quer < -pe.y * SG.pferdRueckKegel;
+        pferdZurueck = hinten && !rz.willAbsteigen;
+        if (hinten) { pe.x = 0; pe.y = 0; pe.zurueck = pferdZurueck; } else pe.y = Math.max(0, pe.y);
+      } else pferdZurueck = false;
       pe.trab = ein.trab !== undefined ? !!ein.trab : eingabe.zustand.geraet === 'touch' ? st >= P.trabAbAuslenkung : !!ein.laufen;
       pe.galopp = ein.galopp !== undefined ? !!ein.galopp : !!ein.sprint;
       pe.springen = !!ein.springen;
       pz.anhalten = rz.willAbsteigen;
-      pBewegung.aktualisiere(dt, pe, kam.zustand.gier);
+      pBewegung.aktualisiere(dt, pe, figurBezug ? pz.gier : steuerRichtung());
       e.springen = false;
       if (pz.galoppLeer) { eingabe.sprintErschoepft(); zeigeHinweis('pferdErschoepft'); }
       // Die Figur verbraucht im Sattel keine eigene Ausdauer
@@ -565,11 +709,29 @@ function baue() {
       // beim Auf- und Absitzen und im Zeitraffer bleibt es stehen
       pz.anhalten = false;
       if (mitteOffen && pz.tempo === 0) { mitteOffen = false; verhalten.setzeMitte(pz.pos.x, pz.pos.z); }
-      pBewegung.aktualisiere(dt, mitteOffen ? null : verhalten.aktualisiere(dt, f.pos, rz.zustand === 'frei' && !raffer), 0);
+      pBewegung.aktualisiere(dt, mitteOffen ? null : verhalten.aktualisiere(dt, f.pos, rz.zustand === 'frei' && !raffer, f.tempo), 0);
       if (rz.zustand === 'frei') {
         // Während eines Ablaufs (hinsetzen, aufheben, Tür …) führt die Interaktion die Figur
-        if (interaktion.aktiv) { interaktion.schritt(dt, ein, raffer); e.springen = false; }
-        else { bewegung.aktualisiere(dt, ein, kam.zustand.gier, ego); bewohner.stosse(f.pos, f.pos.y); reiten.stossAb(); }
+        if (interaktion.aktiv) {
+          interaktion.schritt(dt, ein, raffer); e.springen = false;
+          // Während eines Ablaufs (Sitzen, Liegen, Trinken …) erholt sich die Ausdauer wie im Stehen; nur auf der Leiter
+          // nicht (Etappe M3: am Feuer sitzend stieg sie vorher nicht), und nicht bei schwerer Arbeit (Etappe M9: Hacken)
+          if (f.erholungPause > 0) f.erholungPause = Math.max(0, f.erholungPause - dt);
+          else if (interaktion.zustand.ablauf !== 'leiter') {
+            f.ausdauer = Math.min(f.ausdauerMax, f.ausdauer + CONFIG.ausdauer.erholungStehen * (interaktion.zustand.ablauf === 'sitz' || interaktion.zustand.ablauf === 'bett' ? CONFIG.ausdauer.erholungSitzenFaktor : 1) * dt);
+            if (f.erschoepft && f.ausdauer >= CONFIG.ausdauer.sprintAb) f.erschoepft = false;
+          }
+        }
+        else {
+          // (Etappe M3: Wer das Pferd am Zügel führt, geht im Schritt; Mega-Auftrag 7.1: mit dem Sprint-Knopf läuft sie
+          // langsam, das Pferd trabt daneben; das kostet keine Ausdauer)
+          const fuehrt = erweiterungen && erweiterungen.nach.fuehren && erweiterungen.nach.fuehren.fuehrt;
+          if (fuehrt) { ein.tempoMax = ein.sprint ? CONFIG.fuehren.figurTempoSprint : CONFIG.fuehren.figurTempo; ein.sprint = false; ein.bremsenMax = CONFIG.fuehren.figurBremsen; }
+          fuehrung.bewegeFigur(bewegung, dt, ein, ego);
+          if (fuehrt) { ein.tempoMax = 0; ein.bremsenMax = 0; }
+          // (Mega-Auftrag 4.2: weiches Hinausschieben aus dem Pferd, nicht beim Führen; 4.4: Abstand zu Personen)
+          bewohner.stosse(f.pos, f.pos.y); if (!fuehrt) reiten.stossAb();
+        }
         if (f.sprintLeer) eingabe.sprintErschoepft();
         if (f.gerettet) {
           // Im tiefen Wasser untergegangen: zurück am letzten sicheren Uferpunkt
@@ -582,6 +744,7 @@ function baue() {
     pAnimation.aktualisiere(dt, pz, rz.zustand !== 'frei', rz.zustand === 'frei' && verhalten.zustand.aktiv ? verhalten.zustand : null);
     // Auf- und Absitzen sowie der Sitz im Sattel
     const ereignis = reiten.aktualisiere(dt);
+    if (ereignis === 'aufgesessen' || ereignis === 'abgestiegen' || ereignis === 'absprung') ereignisse.melde('reiten', { art: ereignis });
     if (ereignis === 'aufgesessen') { ui.setzeReiten(true); eingabe.beendeSchleichen(); eingabe.beendeSprint(); pferdeton.schnauben(naehe()); pAnimation.schlageSchweif(); }
     else if (ereignis === 'abgestiegen') { ui.setzeReiten(false); eingabe.beendeSprint(); verhalten.setzeMitte(pz.pos.x, pz.pos.z); }
     // Abspringen: Das Pferd läuft aus und bleibt stehen; dort liegt danach sein Areal
@@ -601,11 +764,17 @@ function baue() {
     dorf.aktualisiere(dt, { kamera: f.pos, figur: f.pos, windRichtung: wz.windRichtung, windStaerke: wz.windStaerke });
     bewohner.aktualisiere(dt, f.pos, f.pos);
     if (rz.zustand === 'frei' && !raffer) interaktion.suche();
-    ui.setzeAktionTaste(rz.zustand === 'frei' && (!raffer || interaktion.aktiv) ? interaktion.zustand.text : null);
+    // (Etappe M3: Beim Reiten können Erweiterungen eine Aktion anbieten, etwa „Ansprechen“ vom Pferd aus)
+    if (rz.zustand === 'reitet' && !raffer && reitAngebot) { const a = reitAngebot(); ui.setzeAktionTaste(a ? a.text : null, a ? a.symbol : null); }
+    else zeigeAngebote(rz.zustand === 'frei' && (!raffer || interaktion.aktiv));
     if (rz.zustand === 'frei' && interaktion.zustand.kandidat && !raffer) zeigeHinweis('interaktion');
     if (auf.nah && !auf.ok && auf.grund) zeigeHinweis(auf.grund === 'wasser' ? 'aufsitzenWasser' : 'aufsitzenSteil');
 
     tageslauf.aktualisiere(dt);
+    // Wechsel der vollen Spielstunde melden (auch im Zeitraffer; nach einem Zeitsprung ohne Nachholen)
+    const stundeJetzt = Math.floor(tageslauf.zustand.stunden);
+    if (stundeAlt === null || stundeJetzt < stundeAlt || stundeJetzt - stundeAlt > 30) stundeAlt = stundeJetzt;
+    while (stundeAlt < stundeJetzt) { stundeAlt++; ereignisse.melde('stunde', { stunde: stundeAlt % 24, tag: Math.floor(stundeAlt / 24) + 1, raffer }); }
     umweltSchritt(dt, raffer);
     if (raffer) { f.ausdauer = Math.min(f.ausdauerMax, f.ausdauer + 40 * dt); pz.ausdauer = Math.min(pz.ausdauerMax, pz.ausdauer + 40 * dt); }
     if (raffer !== warRaffer) { ui.zeigeZeitraffer(raffer); warRaffer = raffer; }
@@ -633,47 +802,45 @@ function baue() {
     const wu = wirkung.zustand;
     ui.setzeUmwelt(jahr.werte.name, wz.art === 'schnee' || wz.schneefall > 0.2 ? 'Schneefall' : wz.name,
       wu.nass > 0.6 ? 'durchnässt' : null, wu.kaelte > UM.kaelteMeldungAb ? 'friert' : null);
+    lage.raffer = raffer; lage.reitet = reitet; lage.drinnen = drinnen; lage.aktiv = true; lage.pausiert = false;
+    erweiterungen.schritt(dt, lage);
   }
 
   // Für Tests: die Simulation mit festem Zeitschritt und vorgegebener Eingabe vorspulen.
-  // rueckruf(f, beine) wird nach jedem Schritt aufgerufen.
-  function simuliere(sekunden, e = {}, rueckruf) {
-    const dt = 1 / 60;
+  // rueckruf(f, beine) wird nach jedem Schritt aufgerufen. schritt: Zeitschritt (Grundwert 1/60 s; Tests einer
+  // niedrigeren Bildrate setzen etwa 1/30 s, höchstens 0,05 s wie die Spielschleife)
+  function simuliere(sekunden, e = {}, rueckruf, schritt = 1 / 60) {
+    const dt = Math.min(0.05, schritt);
     for (let t = 0; t < sekunden; t += dt) {
       const ein = { ...leer, ...e, springen: !!e.springen && t === 0 };
       if (typeof e.springenBei === 'function') ein.springen = !!e.springenBei(f, t);
+      if (e.kamera) fuehreKamera(dt, ein);
       simSchritt(dt, ein);
       if (rueckruf) rueckruf(f, beine, t);
     }
   }
 
   const blase = new THREE.Vector3();
+  let ersterBildRuf = null;
   function bild(jetzt) {
     requestAnimationFrame(bild);
-    const echtDt = Math.min(0.25, Math.max(0.0001, (jetzt - letzte) / 1000));
+    const rohDt = Math.max(0.0001, (jetzt - letzte) / 1000), echtDt = Math.min(0.25, rohDt);
     letzte = jetzt;
     const dt = Math.min(echtDt, 0.05);
     const aktiv = spiel.laeuft && !spiel.pausiert;
-    qualitaet.messe(echtDt, !aktiv || document.hidden);
+    qualitaet.messe(rohDt, !aktiv || document.hidden || kontext.verloren, medien.zustand.offen > 0);   // (ungekappt: sehr langsame Bilder zählen als solche)
+    if (kontext.verloren) { pruefeGrafik(); return; }
 
     if (aktiv) {
       const e = eingabe.lies();
-      // Kamera folgt der Blickrichtung (wahlweise): nur bei Stick nach vorn oder im Stand, nie beim Wischen
-      if (e.blickX !== 0 || e.blickY !== 0) seitBlick = 0; else seitBlick += echtDt;
-      if (einstellungen.kameraFolgt && !tageslauf.imZeitraffer && (rz.zustand === 'frei' || rz.zustand === 'reitet')) {
-        const KF = CONFIG.kamera.folgen, reitet = rz.zustand === 'reitet', st = Math.hypot(e.x, e.y), tempo = reitet ? pz.tempo : f.tempo;
-        stillSeit = st < 0.01 && tempo < 0.3 ? stillSeit + echtDt : 0;
-        let gewicht = 0;
-        if (st >= 0.01) gewicht = Math.max(0, Math.min(1, (e.y / st - KF.vornAb) / (1 - KF.vornAb)));
-        else gewicht = tempo >= 0.3 || stillSeit > KF.ruheNachSek ? 1 : 0;
-        if (seitBlick < KF.pauseSek || (kam.zustand.modus === 'ego' && !reitet)) gewicht = 0;
-        kam.folge(echtDt, reitet ? pz.gier : f.gier, gewicht);
-        folgeGewicht = gewicht;
-      } else folgeGewicht = 0;
-      kam.drehe(e.blickX, e.blickY);
-      e.blickX = 0; e.blickY = 0;
+      // Zoom (zwei Finger, Mausrad); gezoomt dreht die Kamera entsprechend feiner
+      if (e.zoomFaktor !== 1) { kam.zoome(e.zoomFaktor); e.zoomFaktor = 1; }
+      fuehreKamera(echtDt, e);
       simSchritt(dt, e);
     }
+    // Fernblick beim starken Heranzoomen: Der Kopf der Figur wird wie in der Ego-Sicht ausgeblendet
+    const egoSicht = kam.zustand.egoSicht;
+    if (figur.kopf.visible === egoSicht) figur.setzeEgo(egoSicht);
 
     const reit = rz.anteil > 0 ? {
       anteil: rz.anteil, basisY: pz.pos.y + pz.sprungY + pModell.masse.mitteHoch + pModell.masse.sattel.y,
@@ -681,24 +848,62 @@ function baue() {
     } : null;
     kam.aktualisiere(dt, f, figur.masse.groesse, figur.masse.augen, reit);
     umweltBild(echtDt);
+    lage.aktiv = aktiv; lage.pausiert = spiel.pausiert;
+    erweiterungen.bild(echtDt, lage);
     himmel.aktualisiere(kam.kamera, f.pos);
     gras.aktualisiere(dt, f.pos);
     wald.aktualisiere(kam.kamera.position, stufe.sichtweite);
+    // Rock und Mantel folgen den Beinen; Handformen des Greifsystems (Etappe M3: beim Reiten halten beide Hände die Zügel)
+    figur.stoff.aktualisiere(echtDt);
+    // (Etappe F3: Zügelgriff, die Faust mit dem Daumen oben; die Zügel enden wie bisher am Haltepunkt)
+    if (rz.zustand === 'reitet') { figur.greifeMit('rechts', 'zuegel'); figur.greifeMit('links', 'zuegel'); }
+    figur.wendeGriffAn(aktiv, dt);   // (in der Pause bleiben die Handformen, wie sie sind)
     renderer.render(szene, kam.kamera);
+    if (!startZeit.erstesBild) { startZeit.erstesBild = performance.now() / 1000; zeitmarke('erstes Bild'); }
+    if (ersterBildRuf) { const r = ersterBildRuf; ersterBildRuf = null; r(); }
     // Sprechblase über dem Dorfbewohner, der gerade spricht
     const sp = bewohner.sprech;
     if (aktiv && sp.bewohner) {
-      blase.copy(sp.bewohner.pos); blase.y += 1.95; blase.project(kam.kamera);
+      blase.copy(sp.bewohner.pos); blase.y += sp.bewohner.blasenHoehe ?? 1.95; blase.project(kam.kamera);
       ui.setzeSprechblase(blase.z < 1 ? sp.text : null, (blase.x * 0.5 + 0.5) * innerWidth, (0.5 - blase.y * 0.5) * innerHeight);
     } else ui.setzeSprechblase(null);
     diagnose.aktualisiere(echtDt);
   }
 
+  // Kontext für die Erweiterungen (zugleich der Zugriff für Tests): alle Systeme des Spiels
+  const K = {
+    renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, bewegung, inventar, aendereInventar, dorf, bewohner, interaktion, dorfton,
+    get figur() { return figur; }, get beine() { return beine; }, get fackel() { return fackel; }, get reiten() { return reiten; }, get merkmale() { return merkmale; },
+    pferd, pferdeton, spuren, spritzer, ringe, jahr, wetter, wirkung, niederschlag, umweltton, natur: NATUR, setzeUmweltSofort, umweltBild, grafikKontext: kontext,
+    // Zeitsprung der Testhilfen (Etappe M1): Umwelt sofort anpassen, keine nachgeholten Stundenwechsel
+    zeitSprung() {
+      const vor = jahreszeitAlt;
+      jahr.aktualisiere(); setzeUmweltSofort(); stundeAlt = null;
+      if (vor !== null && vor !== jahr.werte.jahreszeit) ereignisse.melde('jahreszeit', { jahreszeit: jahr.werte.jahreszeit, name: jahr.werte.name });
+    }, get folgeGewicht() { return fuehrung.folgeGewicht; }, setzePferd, faerbePferd, zeigeHinweis,
+    absprung() { ui.setzeReiten(false); eingabe.beendeSprint(); mitteOffen = true; },
+    kam, eingabe, qualitaet, f, standDaten, wendeStandAn, neuesSpiel, speichere, wendeEinstellungenAn, simuliere, setzeFigur, weitereAngebote: weitereListe,
+    ereignisse, medien, ui, ton, speicher, einstellungen, spiel, CONFIG, WELT, DORF, aktion,
+    get erweiterungen() { return erweiterungen ? erweiterungen.nach : {}; }, get stufe() { return stufe; },
+    setzeReitAngebot(fn) { reitAngebot = fn; }, get reitAngebot() { return reitAngebot; },
+    erweiterungen_aktion: (name, wert) => (erweiterungen ? erweiterungen.aktion(name, wert) : false),
+    erweiterungHinzu: (d) => erweiterungen.fuegeHinzu(d),
+  };
+  zeitmarke('Figur, Pferd, Umwelt');
+  await ladeSchritt(0.55, 'Tiere, Wald und Dorfleben …');
+  erweiterungen = erzeugeErweiterungen(K);
+  if (stufe) erweiterungen.qualitaet(stufe, stufe.name);
+  zeitmarke('Erweiterungen');
+  await ladeSchritt(0.75, 'Die Grafik wird vorbereitet …');
+
   // Startzustand für den Hintergrund des Startbildschirms
   neuesSpiel();
   beine.aktualisiere(0.016, f);
   pAnimation.aktualisiere(0.016, pz, false);
-  requestAnimationFrame(bild);
+  // Erstes Bild noch unter der Ladeanzeige (Etappe M2): Das Übersetzen der Shader hält es auf. Erst danach erscheinen
+  // die Startknöpfe, die sonst so lange eingefroren dastünden. (Ein Vorab-Übersetzen aller Shader mit compileAsync
+  // verlängerte den Start im Testbrowser: Es übersetzt auch alles, was noch nicht zu sehen ist.)
+  await new Promise((r) => { ersterBildRuf = r; requestAnimationFrame(bild); setTimeout(r, CONFIG.ladung.erstesBildHoechstMs); });
 
   // Ausrüstung im Spiel ändern (Inventar): nur zu Fuß; die Figur wird neu gebaut
   function aendereInventar(d) {
@@ -710,13 +915,7 @@ function baue() {
   }
   ui.setzeInventarQuelle(() => ({ kleidung: inventar.zustand.kleidung, ausruestung: inventar.zustand.ausruestung, sachen: inventar.zustand.sachen, werte: inventar.werte(), last: bewegung.last() }));
 
-  return {
-    renderer, szene, gelaende, physik, hindernisse, wald, gras, tageslauf, himmel, bewegung, inventar, aendereInventar, dorf, bewohner, interaktion, dorfton,
-    get figur() { return figur; }, get beine() { return beine; }, get fackel() { return fackel; }, get reiten() { return reiten; }, get merkmale() { return merkmale; },
-    pferd, pferdeton, spuren, spritzer, ringe, jahr, wetter, wirkung, niederschlag, umweltton, natur: NATUR, setzeUmweltSofort, umweltBild, get folgeGewicht() { return folgeGewicht; }, setzePferd, faerbePferd, zeigeHinweis,
-    absprung() { ui.setzeReiten(false); eingabe.beendeSprint(); mitteOffen = true; },
-    kam, eingabe, qualitaet, f, standDaten, wendeStandAn, neuesSpiel, speichere, wendeEinstellungenAn, simuliere, setzeFigur,
-  };
+  return K;
 }
 
 let S = null; // Spielsysteme nach dem Aufbau
@@ -764,7 +963,7 @@ function aktion(name, wert) {
     case 'weiter': ui.schliesseMenue(); pausiere(false); break;
     case 'perspektive':
       if (!spiel.laeuft || spiel.pausiert) break;
-      S.figur.setzeEgo(S.kam.wechsle() === 'ego');
+      S.kam.wechsle();       // (den Kopf blendet die Bildschleife aus, sobald die Kamera bei ihm ist)
       break;
     case 'speichern': S.speichere('manuell'); break;
     case 'laden': {
@@ -801,13 +1000,24 @@ function aktion(name, wert) {
     }
     case 'aktion':
       // Bedienelement der Interaktion: Ablauf beginnen bzw. im laufenden Ablauf weiterschalten (aufstehen, umkehren)
+      // (beim Reiten: die angebotene Aktion der Erweiterungen, Etappe M3)
+      if (spiel.laeuft && !spiel.pausiert && S.reiten.zustand.zustand === 'reitet' && S.reitAngebot && !S.tageslauf.imZeitraffer) { const a = S.reitAngebot(); if (a) a.tu(); break; }
       if (!spiel.laeuft || spiel.pausiert || S.reiten.zustand.zustand !== 'frei') break;
       if (S.tageslauf.imZeitraffer && !S.interaktion.aktiv) break;
       S.interaktion.starte();
       break;
+    case 'angebot': {
+      // Auswahlleiste (Etappe M1): wert = Nummer der angezeigten weiteren Aktion (1 …)
+      if (!spiel.laeuft || spiel.pausiert || S.reiten.zustand.zustand !== 'frei' || S.interaktion.aktiv || S.tageslauf.imZeitraffer) break;
+      const w = S.weitereAngebote[Number(wert) - 1];
+      if (w) S.interaktion.waehle(w.nr);
+      break;
+    }
     case 'ablegen':
+      // (feste Gegenstände wie der Becher bleiben am Gürtel)
+      if (SACHEN[wert] && SACHEN[wert].fest) { ui.meldung(`${SACHEN[wert].name}: bleibt am Gürtel.`, '', 2500); break; }
       if (S.reiten.zustand.zustand !== 'frei' || S.interaktion.aktiv || !S.f.amBoden || S.f.schwimmt) { ui.meldung('Ablegen ist nur im Stand zu Fuß möglich.', 'schlecht'); break; }
-      if (S.interaktion.lege(String(wert))) { S.speichere('auto'); ui.aktualisiereInventar(); }
+      if (S.interaktion.lege(String(wert))) { S.ereignisse.melde('abgelegt', { art: String(wert) }); S.speichere('auto'); ui.aktualisiereInventar(); }
       break;
     case 'zumDorf': {
       // Testhilfe: Figur (oder Pferd und Reiter) an den Dorfrand setzen
@@ -822,12 +1032,8 @@ function aktion(name, wert) {
       if (S.f.schwimmt || S.f.sinkt) { ui.meldung('Im Wasser lässt sich keine Fackel halten.'); break; }
       ui.setzeFackel(S.fackel.schalte());
       break;
-    case 'jahreszeitWeiter':
-      // zum Testen: im Zeitraffer bis zum Beginn der nächsten Jahreszeit
-      if (S.f.schwimmt || S.f.sinkt || (S.reiten.zustand.zustand !== 'frei' && S.reiten.zustand.zustand !== 'reitet')) break;
-      ui.schliesseMenue(); pausiere(false);
-      S.tageslauf.vergehen(S.jahr.stundenBisWechsel() + 0.3);
-      break;
+    // (zum Testen: „Zur nächsten Jahreszeit“ und die übrigen Zeit- und Wetterhilfen stehen in der Erweiterung
+    // „testhilfen“ (Etappe M1): Die Jahreszeit wechselt dort sofort, die Uhrzeit bleibt)
     case 'zeitrafferAbbrechen': S.tageslauf.abbrechen(); break;
     case 'codeErzeugen': ui.codeFeld().value = speicher.exportiere(S.standDaten()); break;
     case 'codeKopieren': {
@@ -855,14 +1061,18 @@ function aktion(name, wert) {
       else if (n === 'laut') { einstellungen.lautstaerke = Number(w); }
       else if (n === 'stumm') einstellungen.stumm = !!w;
       else if (n === 'empf') einstellungen.empfindlichkeit = Number(w);
+      else if (n === 'daempfung') einstellungen.kameraDaempfung = Math.min(CONFIG.kamera.folgen.daempfungMax, Math.max(CONFIG.kamera.folgen.daempfungMin, Number(w) || CONFIG.kamera.folgen.daempfung));
       else if (n === 'tag') einstellungen.stundenDauer = Number(w);
       else if (n === 'nacht') einstellungen.nachtHelligkeit = Number(w);
       else if (n === 'wetter') { S.wetter.halteFest(w === 'auto' ? null : String(w)); break; }
       else if (n === 'fell') { S.faerbePferd(String(w), S.pferd.farbe.maehne); S.speichere('auto'); break; }
       else if (n === 'maehne') { S.faerbePferd(S.pferd.farbe.fell, String(w)); S.speichere('auto'); break; }
       else if (n === 'kamerafolgt') einstellungen.kameraFolgt = !!w;
+      else if (n === 'figursteuerung') einstellungen.figurSteuerung = !!w;
       else if (n === 'hinweise') { einstellungen.hinweise = !!w; if (!w) ui.verbergeHinweis(); }
+      else einstellungen[n] = w;      // Einstellungen der Erweiterungen
       S.wendeEinstellungenAn();
+      S.ereignisse.melde('einstellung', { name: n, wert: w });
       if (n === 'laut' || n === 'stumm') ton.pruefton();
       sichereEinstellungen();
       break;
@@ -878,18 +1088,24 @@ function aktion(name, wert) {
       ui.schliesseMenue();
       ui.zeigeStart(true);
       break;
-    default: break;
+    default:
+      // unbekannte Aktionen gehen an die Erweiterungen
+      S.erweiterungen_aktion(name, wert);
+      break;
   }
 }
 
 // Aufbau erst nach dem ersten Bild, damit der Startbildschirm sofort erscheint
-requestAnimationFrame(() => setTimeout(() => {
+requestAnimationFrame(() => setTimeout(async () => {
   try {
-    S = baue();
-    ui.zeigeStart(!!speicher.ladeNeuesten());
+    S = await baue();
+    // Medien der Gruppe „start“ vorab laden (mit Höchstzeit), dann die Startknöpfe freigeben
+    const frei = () => { if (!S.startFrei) { S.startFrei = true; zeitmarke('Medien'); startZeit.bereit = performance.now() / 1000; ui.zeigeStart(!!speicher.ladeNeuesten()); } };
+    S.medien.lade('start', (a) => ui.startFortschritt(0.85 + 0.15 * a, 'Klänge und Bilder werden geladen …')).then(frei, frei);
+    setTimeout(frei, CONFIG.medien.startHoechstSek * 1000);
     // Zugriff für Tests und Fehlersuche
     // (die Figur wird bei Änderungen neu gebaut: Die Zugriffe darauf bleiben über Getter aktuell)
-    window.__spiel = Object.defineProperties({ VERSION, CONFIG, WELT, spiel, einstellungen, speicher, ton, ui, aktion, diagnose, baukasten }, Object.getOwnPropertyDescriptors(S));
+    window.__spiel = Object.defineProperties({ VERSION, CONFIG, WELT, spiel, einstellungen, speicher, ton, ui, aktion, diagnose, baukasten, startZeit, Raycaster: THREE.Raycaster }, Object.getOwnPropertyDescriptors(S));
   } catch (f) {
     console.error(f);
     ui.startFehler(`Das Spiel konnte nicht gestartet werden: ${f.message}`);

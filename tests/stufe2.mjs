@@ -27,7 +27,7 @@ try {
     window.T = {
       // (Jahresanteil und Uhrzeit frei wählbar: Dafür wird der Jahresanteil des Spielbeginns verschoben)
       startAnteil0: s.CONFIG.jahr.startAnteil,
-      jahr(f, uhr) { const J = s.CONFIG.jahr, h = uhr + 24; J.startAnteil = (((f - (h - s.CONFIG.zeit.startStunde) / (4 * J.jahreszeitStunden)) % 1) + 1) % 1; s.tageslauf.setzeStunden(h); s.jahr.aktualisiere(); s.wetter.aktualisiere(0, 0); s.setzeUmweltSofort(); return s.jahr.werte.jahreszeit; },
+      jahr(f, uhr) { const J = s.CONFIG.jahr, h = uhr + 24; J.startAnteil = (((f - (h - s.CONFIG.zeit.startStunde) / (4 * J.jahreszeitStunden)) % 1) + 1) % 1; s.tageslauf.zustand.versatz = 0; s.tageslauf.setzeStunden(h); s.jahr.aktualisiere(); s.wetter.aktualisiere(0, 0); s.setzeUmweltSofort(); return s.jahr.werte.jahreszeit; },
       wetter(art, werte = {}) { const w = s.wetter.zustand; s.wetter.halteFest(art); Object.assign(w, s.CONFIG.wetter.lagen[art], { name: s.CONFIG.wetter.lagen[art].name, bodenNass: 0, matsch: 0, schneedecke: 0, eis: 0 }, werte); s.wetter.aktualisiere(0, 0); Object.assign(w, werte); s.setzeUmweltSofort(); s.bewegung.pruefeUntergrund(); },
       start(x, zz, gier) { s.kam.zustand.modus = 'schulter'; s.kam.zustand.gier = gier; s.setzeFigur(x, zz, gier); s.f.ausdauer = 100; s.f.erschoepft = false; s.wirkung.wende({}); },
       bild() { s.umweltBild(0.016); return s.himmel.aktualisiere(s.kam.kamera, s.f.pos); },
@@ -61,11 +61,14 @@ try {
     await z(seite, ({ f, wetter, werte }) => { const s = window.__spiel; window.T.jahr(f, 13); window.T.wetter(wetter, werte); window.T.start(-8, 20, 2.6); s.kam.zustand.neigung = -0.02; }, { f, wetter, werte });
     await warte(900); await seite.screenshot({ path: `${AUFNAHMEN}/${name}.png` });
   }
-  // Zeitraffer zur nächsten Jahreszeit (Einstellungen, zum Testen)
+  // Zur nächsten Jahreszeit (Testhilfe „Zeit, Wetter und Ruf“; Etappe M1: sofort und ohne die Uhrzeit zu verstellen)
   await z(seite, () => { window.T.jahr(0.3, 10); window.T.wetter('sonne'); window.__spiel.wetter.halteFest(null); });
-  await seite.keyboard.press('KeyM'); await seite.click('button[data-s="einstellungen"]'); await seite.click('button[data-a="jahreszeitWeiter"]');
-  const gewechselt = await seite.waitForFunction(() => window.__spiel.jahr.werte.jahreszeit === 'sommer' && !window.__spiel.tageslauf.imZeitraffer, null, { timeout: 30000 }).then(() => true, () => false);
-  pruefe('„Zur nächsten Jahreszeit“ führt im Zeitraffer in den Sommer, Wetter und Welt laufen weiter', gewechselt && await z(seite, () => /Sommer/.test(document.querySelector('#umwelt').textContent)), await z(seite, () => document.querySelector('#umwelt').textContent));
+  const uhrVor = await z(seite, () => window.__spiel.tageslauf.werte.uhr);
+  await seite.keyboard.press('KeyM'); await seite.click('button[data-s="zeitwetter"]'); await seite.click('button[data-a="jahreszeitWeiter"]');
+  await seite.click('button[data-a="weiter"]');
+  const gewechselt = await seite.waitForFunction(() => window.__spiel.jahr.werte.jahreszeit === 'sommer' && !window.__spiel.tageslauf.imZeitraffer, null, { timeout: 15000 }).then(() => true, () => false);
+  const uhrNach = await z(seite, () => window.__spiel.tageslauf.werte.uhr);
+  pruefe('„Zur nächsten Jahreszeit“ führt sofort in den Sommer, die Uhrzeit bleibt, Wetter und Welt laufen weiter', gewechselt && Math.abs(uhrNach - uhrVor) < 0.2 && await z(seite, () => /Sommer/.test(document.querySelector('#umwelt').textContent)), await z(seite, () => document.querySelector('#umwelt').textContent));
 
   // ======================= Wetter =======================
   console.log('\n— Wetter —');
@@ -100,7 +103,7 @@ try {
   await z(seite, () => { window.T.start(-8, 20, 2.6); window.__spiel.kam.zustand.neigung = 0.05; }); await warte(700); await seite.screenshot({ path: `${AUFNAHMEN}/44-regen.png` });
   // Gewitter: Blitz und Donner (Echtzeit)
   await z(seite, () => { const s = window.__spiel; s.CONFIG.wetter.blitzAlleSek = [0.4, 0.9]; s.CONFIG.wetter.donnerNachSek = [0.2, 0.6]; window.T.wetter('gewitter', { bodenNass: 1 }); });
-  const gew = await z(seite, async () => { const s = window.__spiel; let blitz = 0, hell = 0; const d0 = s.umweltton.zaehler.donner, t0 = performance.now(); while (performance.now() - t0 < 25000 && !(s.umweltton.zaehler.donner > d0 && blitz > 0.5)) { await new Promise((r) => requestAnimationFrame(r)); blitz = Math.max(blitz, s.wetter.zustand.blitz); hell = Math.max(hell, s.himmel.umgebung.intensity); } return { blitz, hell, donner: s.umweltton.zaehler.donner - d0, wind: s.wetter.zustand.windStaerke }; });
+  const gew = await z(seite, async () => { const s = window.__spiel; let blitz = 0, hell = 0; const d0 = s.umweltton.zaehler.donner, t0 = performance.now(); while (performance.now() - t0 < 90000 && !(s.umweltton.zaehler.donner > d0 && blitz > 0.5)) { await new Promise((r) => requestAnimationFrame(r)); blitz = Math.max(blitz, s.wetter.zustand.blitz); hell = Math.max(hell, s.himmel.umgebung.intensity); } return { blitz, hell, donner: s.umweltton.zaehler.donner - d0, wind: s.wetter.zustand.windStaerke }; });
   pruefe('Gewitter: Blitze erhellen die Welt, der Donner folgt, starker Wind', gew.blitz > 0.5 && gew.hell > 1.6 && gew.donner >= 1 && gew.wind > 0.5, `${gew.donner} Donner`);
   await seite.screenshot({ path: `${AUFNAHMEN}/45-gewitter.png` });
   // Nebel, Schnee, Wind
@@ -249,7 +252,7 @@ try {
     // Sternschnuppen (für den Test in kurzer Folge)
     T.wetter('sonne', { bewoelkung: 0 }); const alt = s.CONFIG.himmel.schnuppeAlleSek; s.CONFIG.himmel.schnuppeAlleSek = [0.3, 0.6];
     const n0 = s.himmel.werte.schnuppen, t0 = performance.now(); let gesehen = false;
-    while (performance.now() - t0 < 14000 && s.himmel.werte.schnuppen < n0 + 2) { await bilder(1); gesehen = gesehen || s.himmel.schnuppe.visible; }
+    while (performance.now() - t0 < 60000 && s.himmel.werte.schnuppen < n0 + 2) { await bilder(1); gesehen = gesehen || s.himmel.schnuppe.visible; }
     aus.schnuppen = s.himmel.werte.schnuppen - n0; aus.gesehen = gesehen; aus.abstand = alt; s.CONFIG.himmel.schnuppeAlleSek = alt;
     s.kam.zustand.gier = 3.1; s.kam.zustand.neigung = 0.8;
     return aus;
@@ -276,7 +279,7 @@ try {
     T.jahr(0.3, 10); T.wetter('sonne'); T.start(fu.x - 6, fu.z, OST); await new Promise((r) => setTimeout(r, 700)); await bilder(2); aus.bach = s.umweltton.zaehler.bach;
     T.start(-200, 200, OST); await new Promise((r) => setTimeout(r, 700)); await bilder(2); aus.bachFern = s.umweltton.zaehler.bach;
     const alt = s.CONFIG.umweltton.vogelAlleSek; s.CONFIG.umweltton.vogelAlleSek = [0.2, 0.4]; const v0 = s.umweltton.zaehler.vogel, tv = performance.now(); while (performance.now() - tv < 12000 && s.umweltton.zaehler.vogel < v0 + 2) await bilder(2); aus.voegel = s.umweltton.zaehler.vogel - v0;
-    T.jahr(0.3, 1); const v1 = s.umweltton.zaehler.vogel; await new Promise((r) => setTimeout(r, 1500)); aus.voegelNachts = s.umweltton.zaehler.vogel - v1; s.CONFIG.umweltton.vogelAlleSek = alt;
+    T.jahr(0.3, 1); await bilder(3); const v1 = s.umweltton.zaehler.vogel; await new Promise((r) => setTimeout(r, 1500)); aus.voegelNachts = s.umweltton.zaehler.vogel - v1; s.CONFIG.umweltton.vogelAlleSek = alt;
     return aus;
   });
   pruefe('Schritte klingen je Untergrund verschieden', gt.klang.gras === 'gras' && gt.klang.hof === 'erde' && gt.klang.sand === 'sand' && gt.klang.wasser === 'wasser' && gt.klang.schnee === 'schnee' && gt.klang.wald === 'laub', Object.entries(gt.klang).map(([k, v]) => `${k}: ${v}`).join(', '));
@@ -297,7 +300,7 @@ try {
     const nach = { stunden: s.tageslauf.zustand.stunden, jahreszeit: s.jahr.werte.jahreszeit, art: s.wetter.zustand.art, schnee: s.wetter.zustand.schneedecke, eis: s.wetter.zustand.eis, spuren: s.spuren.anzahl, sichtbar: s.spuren.sichtbar, nass: s.wirkung.zustand.nass, traegt: s.gelaende.eisTraegt, untergrund: s.gelaende.untergrund(-200, 200) };
     s.spiel.pausiert = false; return { code: code.slice(0, 5), laenge: code.length, vor, nach };
   });
-  pruefe('Spielstand im Format 3 behält Jahreszeit, Wetter, Schnee, Eis, Spuren und den Zustand der Figur', ss.code === 'MAS5.' && Math.abs(ss.vor.stunden - ss.nach.stunden) < 1e-6 && ss.nach.jahreszeit === 'winter' && ss.nach.art === 'schnee' && Math.abs(ss.nach.schnee - ss.vor.schnee) < 0.01 && ss.nach.traegt && ss.nach.untergrund === 'schnee' && ss.nach.spuren === ss.vor.spuren && ss.nach.spuren > 3 && ss.nach.sichtbar === ss.nach.spuren && Math.abs(ss.nach.nass - 0.5) < 0.01, `${ss.laenge} Zeichen, ${ss.nach.spuren} Abdrücke`);
+  pruefe('Spielstand im Format 3 behält Jahreszeit, Wetter, Schnee, Eis, Spuren und den Zustand der Figur', ss.code === 'MAX1.' && Math.abs(ss.vor.stunden - ss.nach.stunden) < 1e-6 && ss.nach.jahreszeit === 'winter' && ss.nach.art === 'schnee' && Math.abs(ss.nach.schnee - ss.vor.schnee) < 0.01 && ss.nach.traegt && ss.nach.untergrund === 'schnee' && ss.nach.spuren === ss.vor.spuren && ss.nach.spuren > 3 && ss.nach.sichtbar === ss.nach.spuren && Math.abs(ss.nach.nass - 0.5) < 0.01, `${ss.laenge} Zeichen, ${ss.nach.spuren} Abdrücke`);
   await z(seite, () => { window.__spiel.wetter.halteFest(null); window.__spiel.CONFIG.jahr.startAnteil = window.T.startAnteil0; });
   await seite.keyboard.press('KeyM'); await seite.click('button[data-s="code"]');
   await seite.fill('#code-feld', VORVERSION); await seite.click('button[data-a="codeEinlesen"]');

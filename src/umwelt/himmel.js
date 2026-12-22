@@ -6,6 +6,59 @@ import * as THREE from 'three';
 import { zufallsgenerator, glattstufe, mische, klemme } from '../kern/rauschen.js';
 import { CONFIG } from '../config.js';
 
+// Luftperspektive (Experiment, Etappe E2): Der Dunst setzt früher und sanfter ein als der lineare Nebel und
+// schließt erst kurz vor der Sichtweite ganz; so reißt die Ferne nicht hart ab. Gilt für alle Materialien.
+// Talnebel (Etappe E12): Nebel, dessen Dichte mit der Höhe abfällt und der deshalb in Senken und über dem Wasser
+// liegt. Er steckt in derselben Einhängung (kein Zusatzdurchlauf): je Eckpunkt die Höhe in der Welt, je Bildpunkt
+// die entlang des Sehstrahls aufsummierte Dichte. Die Werte stehen in einem gemeinsamen Feld, das alle Materialien
+// teilen (Dichte je Meter an der Grundhöhe, Grundhöhe, Kehrwert der Abfallhöhe, Helligkeit); Dichte 0 = aus.
+export const TALNEBEL = new Float32Array([0, 0, 0.15, 0.9]);
+for (const lib of Object.values(THREE.ShaderLib)) if (lib.uniforms && lib.uniforms.fogColor) lib.uniforms.talnebel = { value: TALNEBEL };
+THREE.ShaderChunk.fog_pars_vertex = /* glsl */ `
+#ifdef USE_FOG
+  varying float vFogDepth;
+  varying float vNebelHoehe;
+#endif
+`;
+THREE.ShaderChunk.fog_vertex = /* glsl */ `
+#ifdef USE_FOG
+  vFogDepth = - mvPosition.z;
+  vNebelHoehe = cameraPosition.y + dot( viewMatrix[ 1 ].xyz, mvPosition.xyz );
+#endif
+`;
+THREE.ShaderChunk.fog_pars_fragment = /* glsl */ `
+#ifdef USE_FOG
+  uniform vec3 fogColor;
+  varying float vFogDepth;
+  varying float vNebelHoehe;
+  uniform vec4 talnebel;
+  #ifdef FOG_EXP2
+    uniform float fogDensity;
+  #else
+    uniform float fogNear;
+    uniform float fogFar;
+  #endif
+#endif
+`;
+THREE.ShaderChunk.fog_fragment = /* glsl */ `
+#ifdef USE_FOG
+  #ifdef FOG_EXP2
+    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+  #else
+    float dunstWeg = clamp( ( vFogDepth - fogNear * 0.5 ) / ( fogFar - fogNear * 0.5 ), 0.0, 1.0 );
+    float fogFactor = max( 1.0 - exp( - 3.0 * dunstWeg * dunstWeg ), smoothstep( 0.72, 1.0, dunstWeg ) );
+  #endif
+  if ( talnebel.x > 0.0 ) {
+    float talA = max( ( cameraPosition.y - talnebel.y ) * talnebel.z, -1.0 ), talB = max( ( vNebelHoehe - talnebel.y ) * talnebel.z, -1.0 );
+    float talD = talB - talA;
+    float talDichte = abs( talD ) > 0.02 ? ( exp( - talA ) - exp( - talB ) ) / talD : exp( - talA );
+    float talFaktor = 1.0 - exp( - talnebel.x * talDichte * vFogDepth );
+    gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( fogColor, vec3( talnebel.w ), 0.5 ), talFaktor * 0.94 );
+  }
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+#endif
+`;
+
 const VERTEX = /* glsl */ `
 varying vec3 vRicht;
 void main() {
@@ -19,7 +72,8 @@ precision highp float;
 varying vec3 vRicht;
 uniform vec3 uZenit, uHorizont, uSonne, uMond, uSonnenfarbe, uWolkeHell, uWolkeDunkel, uGlut;
 uniform float uDaemmerung, uTag, uWolken, uAbendrot, uBlitz, uDunst, uNebel;
-uniform vec2 uZug;
+uniform vec2 uZug, uTal;
+uniform vec4 uFein;   // Feinheiten (Etappe E12): Überstrahlen der Sonne, Abendrot auf Wolkenunterseiten, Regenbogen, Mondhof
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float rausch(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -49,6 +103,9 @@ void main() {
   float cs = dot(r, uSonne);
   float scheibe = smoothstep(0.99975, 0.9999, cs);
   float hof = pow(max(cs, 0.0), 300.0) * 0.45 + pow(max(cs, 0.0), 24.0) * (0.14 + 0.3 * uDaemmerung);
+  // (sanftes Überstrahlen: enger heller Kranz um die Scheibe und ein weiter, schwacher Schein)
+  float cs1 = max(cs, 0.0), cs8 = cs1 * cs1 * cs1 * cs1; cs8 *= cs8;
+  hof += uFein.x * (pow(cs1, 1800.0) * 0.85 + pow(cs1, 90.0) * 0.2 + cs8 * (0.05 + 0.1 * uDaemmerung));
   vec3 sonnenbild = uSonnenfarbe * (scheibe * 1.5 + hof) * ueberHorizont * step(-0.05, uSonne.y);
   // Mond mit Phase (als beleuchtete Kugel)
   float cm = dot(r, uMond);
@@ -60,9 +117,15 @@ void main() {
       vec3 n = normalize(o - uMond * sqrt(1.0 - l2));
       float licht = smoothstep(-0.05, 0.2, dot(n, uSonne));
       mondDeckung = (1.0 - smoothstep(0.85, 1.0, l2)) * ueberHorizont;
-      mondbild = vec3(0.93, 0.92, 0.84) * (0.035 + licht);
+      // (Mondmeere: dunklere Flecken, fest auf der Scheibe)
+      vec3 m1 = normalize(cross(uMond, vec3(0.0, 1.0, 0.0))), m2 = cross(m1, uMond);
+      vec2 mk = vec2(dot(o, m1), dot(o, m2));
+      float meer = smoothstep(0.42, 0.7, rausch(mk * 2.6 + vec2(3.7, 1.9)) * 0.7 + rausch(mk * 6.1 + vec2(8.2, 4.4)) * 0.3);
+      mondbild = vec3(0.93, 0.92, 0.84) * (0.035 + licht) * (1.0 - 0.3 * meer);
     }
   }
+  // Mondhof: schwacher Schein um den Mond, nach der Phase
+  float mondhof = (pow(max(cm, 0.0), 900.0) * 0.16 + pow(max(cm, 0.0), 60.0) * 0.035) * uFein.w * ueberHorizont;
   // Wolken: Rauschfeld auf einer gedachten Ebene, zur Sonne hin beleuchtet
   if (uWolken > 0.01 && r.y > 0.005) {
     vec2 uv = r.xz / (r.y + 0.14) * 1.25 + uZug;
@@ -81,19 +144,38 @@ void main() {
     vec3 wolke = mix(uWolkeDunkel, uWolkeHell, lichtseite * (1.0 - 0.55 * dicke));
     // Glut der tiefstehenden Sonne von unten und Leuchten um die Sonne
     wolke += uGlut * uDaemmerung * uAbendrot * (0.55 * pow(zurSonne, 2.0) * (1.0 - 0.6 * dicke) + 0.25 * lichtseite);
+    // Abendrot auf den Wolkenunterseiten: Die dicken Stellen sieht man von unten, die tiefe Sonne färbt sie rot
+    wolke += mix(vec3(0.95, 0.4, 0.46), vec3(1.0, 0.42, 0.16), zurSonne) * uFein.y * dicke * (0.3 + 0.7 * zurSonne) * (0.35 + 0.65 * smoothstep(0.05, 0.5, r.y));
     wolke += uSonnenfarbe * pow(max(cs, 0.0), 10.0) * 0.35 * (1.0 - dicke) * step(-0.05, uSonne.y);
     wolke += vec3(0.75, 0.8, 1.0) * uBlitz * (0.5 + 0.5 * rausch(uv * 0.7));
     deckung *= smoothstep(0.0, 0.16, r.y);
     farbe = mix(farbe + sonnenbild * (1.0 - 0.9 * deckung), wolke, deckung);
+    farbe += vec3(0.72, 0.78, 0.92) * mondhof * (1.0 - 0.7 * deckung);
     farbe = mix(farbe, max(farbe, mondbild), mondDeckung * (1.0 - 0.85 * deckung));
   } else {
-    farbe += sonnenbild;
+    farbe += sonnenbild + vec3(0.72, 0.78, 0.92) * mondhof;
     farbe = mix(farbe, max(farbe, mondbild), mondDeckung);
+  }
+  // Regenbogen: Kreis von 42 Grad um den Punkt gegenüber der Sonne (außen rot, innen violett), darüber
+  // schwach der Nebenbogen mit umgekehrter Farbfolge
+  if (uFein.z > 0.003) {
+    float grad = degrees(acos(clamp(-cs, -1.0, 1.0)));
+    float t1 = (grad - 40.3) / 2.3, t2 = 1.0 - (grad - 50.2) / 3.4;
+    float b1 = step(0.0, t1) * step(t1, 1.0) * pow(sin(3.14159 * clamp(t1, 0.0, 1.0)), 0.8);
+    float b2 = step(0.0, t2) * step(t2, 1.0) * sin(3.14159 * clamp(t2, 0.0, 1.0)) * 0.22;
+    float t = b1 > 0.0 ? t1 : t2;
+    vec3 spektrum = clamp(vec3(smoothstep(0.42, 0.78, t) + 0.4 * (1.0 - smoothstep(0.0, 0.22, t)), 1.0 - abs(t - 0.52) * 2.5, 1.0 - smoothstep(0.12, 0.5, t)), 0.0, 1.0);
+    float innen = smoothstep(42.6, 38.0, grad) * 0.05;   // (im Bogen ist der Himmel etwas heller)
+    farbe += (spektrum * (b1 + b2) * 0.4 + innen) * uFein.z * smoothstep(0.0, 0.1, r.y);
   }
   // Dunst und Nebel am Horizont
   farbe = mix(farbe, uHorizont, max(uDunst * pow(1.0 - h, 3.0), uNebel * (0.6 + 0.35 * pow(1.0 - h, 2.0))));
+  // Talnebel: Wer im Nebel steht, sieht ihn auch vor dem Horizont
+  farbe = mix(farbe, mix(uHorizont, vec3(uTal.y), 0.5), (1.0 - exp(-uTal.x / max(r.y, 0.03))) * 0.94);
   farbe += vec3(0.6, 0.65, 0.8) * uBlitz * 0.25;
   gl_FragColor = vec4(farbe, 1.0);
+  // (dieselbe Tonwertabstimmung wie Gelände und Figuren, damit Horizont und Dunst zusammenpassen)
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
@@ -103,7 +185,8 @@ const DAEMMER = { zenit: F(0x2b3170), horizont: F(0xd98a5e) };
 const NACHT = { zenit: F(0x04070f), horizont: F(0x0b1422), licht: F(0x8fa5d8) };
 const TRUEB = { zenit: F(0x6f7a88), horizont: F(0xa6adb4) };
 const ABENDLICHT = F(0xff9a55), GLUT = F(0xff7a2a), GLUT_TIEF = F(0xff4a2e);
-const UMGEBUNG_TAG = F(0xc6d8ff), BODEN_NACHT = F(0x2a2c24), BODEN_TAG = F(0x74694a);
+const UMGEBUNG_TAG = F(0xc6d8ff), BODEN_NACHT = F(0x2a2c24), BODEN_TAG = F(0x74694a), BODEN_SCHNEE = F(0xc2c6ce);
+const BLITZFARBE = F(0xb4bcd4);
 const WOLKE_TAG = F(0xf4f6f8), WOLKE_SCHATTEN = F(0x8e9aaa), WOLKE_REGEN = F(0x4a5260), WOLKE_NACHT = F(0x0d1118);
 
 // Einige helle Sterne und Sternbilder (Rektaszension in Stunden, Deklination in Grad): Großer Wagen,
@@ -124,7 +207,11 @@ export function erzeugeHimmel(szene, tageslauf) {
     uWolkeHell: { value: new THREE.Color() }, uWolkeDunkel: { value: new THREE.Color() }, uGlut: { value: new THREE.Color() },
     uDaemmerung: { value: 0 }, uTag: { value: 1 }, uWolken: { value: 0.1 }, uAbendrot: { value: H.abendrot },
     uBlitz: { value: 0 }, uDunst: { value: 0 }, uNebel: { value: 0 }, uZug: { value: new THREE.Vector2() },
+    uTal: { value: new THREE.Vector2(0, 0.9) }, uFein: { value: new THREE.Vector4(0, 0, 0, 0) },
   };
+  // Feinheiten (Etappe E12, gesetzt von der Erweiterung „feinheiten“; alles 0 = wie zuvor): talnebel (Dichte je Meter
+  // an der Grundhöhe), talHoehe, talAbfall (m), sonnenschein, wolkenrot, regenbogen (je 0 … 1), mondhof (0/1)
+  const fein = { talnebel: 0, talHoehe: 0, talAbfall: 7, sonnenschein: 0, wolkenrot: 0, regenbogen: 0, mondhof: 0, blitzNebel: 0 };
   const kuppelMat = new THREE.ShaderMaterial({
     vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: uniformen, defines: { OKTAVEN: 3, WOLKENLICHT: 1 },
     side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
@@ -209,15 +296,16 @@ export function erzeugeHimmel(szene, tageslauf) {
   const N = CONFIG.nacht;
   let nachtHelligkeit = N.helligkeit;   // Regler in den Einstellungen
   // Wetter (wird je Bild gesetzt): Bewölkung, Nebel, Niederschlag, Blitz (alle 0 … 1), Wind
-  const wetter = { bewoelkung: 0.12, nebel: 0, regen: 0, blitz: 0, wind: 0.2, windRichtung: 0.8 };
+  const wetter = { bewoelkung: 0.12, nebel: 0, regen: 0, blitz: 0, wind: 0.2, windRichtung: 0.8, schnee: 0 };
   function setzeWetter(w) {
     wetter.bewoelkung = w.bewoelkung; wetter.nebel = w.nebel; wetter.regen = w.niederschlag !== undefined ? w.niederschlag : w.regen;
+    wetter.schnee = w.schneedecke || 0;
     wetter.blitz = w.blitz; wetter.wind = w.windStaerke !== undefined ? w.windStaerke : w.wind; wetter.windRichtung = w.windRichtung;
   }
 
   function setzeQualitaet(q) {
     sternGeo.setDrawRange(0, H.sterne[q.name] || q.partikel);
-    const okt = H.wolkenOktaven[q.name] || 3, lichtAn = q.name !== 'niedrig';
+    const okt = H.wolkenOktaven[q.name] || 3, lichtAn = q.name !== 'niedrig' && q.name !== 'einfach';
     if (kuppelMat.defines.OKTAVEN !== okt || (kuppelMat.defines.WOLKENLICHT !== undefined) !== lichtAn) {
       kuppelMat.defines.OKTAVEN = okt;
       if (lichtAn) kuppelMat.defines.WOLKENLICHT = 1; else delete kuppelMat.defines.WOLKENLICHT;
@@ -228,9 +316,10 @@ export function erzeugeHimmel(szene, tageslauf) {
     const an = q.schatten > 0;
     if (sonnenlicht.castShadow !== an || sonnenlicht.shadow.mapSize.x !== q.schatten) {
       sonnenlicht.castShadow = an;
+      // (auch beim Abschalten freigeben: Die Karte bliebe sonst bis zum Ende der Sitzung im Grafikspeicher)
+      if (sonnenlicht.shadow.map) { sonnenlicht.shadow.map.dispose(); sonnenlicht.shadow.map = null; }
       if (an) {
         sonnenlicht.shadow.mapSize.set(q.schatten, q.schatten);
-        if (sonnenlicht.shadow.map) { sonnenlicht.shadow.map.dispose(); sonnenlicht.shadow.map = null; }
         const k = sonnenlicht.shadow.camera;
         k.left = -q.schattenRadius; k.right = q.schattenRadius;
         k.top = q.schattenRadius; k.bottom = -q.schattenRadius;
@@ -240,7 +329,8 @@ export function erzeugeHimmel(szene, tageslauf) {
     }
   }
 
-  const lichtRichtung = new THREE.Vector3();
+  const lichtRichtung = new THREE.Vector3(), himmelslicht = new THREE.Color(), rechts = new THREE.Vector3(), hoch = new THREE.Vector3(), OBEN = new THREE.Vector3(0, 1, 0);
+  const L = CONFIG.licht;
   function aktualisiere(kamera, mitte) {
     const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - zeitAlt) / 1000); zeitAlt = jetzt;
     const s = tageslauf.sonne, m = tageslauf.mond, w = tageslauf.werte, U = CONFIG.umwelt;
@@ -276,6 +366,14 @@ export function erzeugeHimmel(szene, tageslauf) {
     szene.fog.near = sicht * mische(0.3, 0.02, nebel);
     szene.fog.far = sicht;
     szene.fog.color.copy(horizont);
+    // (der Blitz hellt auch Dunst und Regenschleier auf)
+    if (fein.blitzNebel > 0 && wetter.blitz > 0) szene.fog.color.lerp(BLITZFARBE, Math.min(1, wetter.blitz * fein.blitzNebel));
+    // Feinheiten: Talnebel (für alle Materialien und die Kuppel), Schein der Sonne, Wolkenrot, Regenbogen, Mondhof
+    const talHell = 0.1 + 0.84 * tag;
+    TALNEBEL[0] = fein.talnebel; TALNEBEL[1] = fein.talHoehe; TALNEBEL[2] = 1 / Math.max(0.5, fein.talAbfall); TALNEBEL[3] = talHell;
+    uniformen.uTal.value.set(fein.talnebel > 0 ? fein.talnebel * fein.talAbfall * Math.exp(-Math.max(-1, (kamera.position.y - fein.talHoehe) / fein.talAbfall)) : 0, talHell);
+    const mondDa = (1 - glattstufe(-0.12, -0.02, s.y)) * glattstufe(0.0, 0.15, m.y);
+    uniformen.uFein.value.set(fein.sonnenschein, fein.wolkenrot * dz * (1 - 0.7 * trueb), fein.regenbogen, fein.mondhof * mondDa * (0.25 + 0.75 * w.mondhell));
 
     kuppel.position.copy(kamera.position);
     sterne.position.copy(kamera.position);
@@ -325,9 +423,16 @@ export function erzeugeHimmel(szene, tageslauf) {
       sonnenlicht.intensity = N.mondlicht * nachtHelligkeit * mondStark * durchWolken;
     }
     sonnenlicht.color.copy(lichtfarbe);
-    if (lichtRichtung.y < 0.05) { lichtRichtung.y = 0.05; lichtRichtung.normalize(); }
+    if (lichtRichtung.y < L.sonneMinHoehe) { lichtRichtung.y = L.sonneMinHoehe; lichtRichtung.normalize(); }
     sonnenlicht.target.position.copy(mitte);
-    sonnenlicht.position.copy(mitte).addScaledVector(lichtRichtung, 150);
+    if (sonnenlicht.castShadow && schattenRadius > 0) {
+      // Die Schattenkarte wandert mit der Figur: in ganzen Bildpunkten der Karte versetzen, sonst flimmern die Kanten
+      const punkt = (2 * schattenRadius) / sonnenlicht.shadow.mapSize.x;
+      rechts.crossVectors(OBEN, lichtRichtung).normalize(); hoch.crossVectors(lichtRichtung, rechts);
+      const a = mitte.dot(rechts), b = mitte.dot(hoch);
+      sonnenlicht.target.position.addScaledVector(rechts, Math.round(a / punkt) * punkt - a).addScaledVector(hoch, Math.round(b / punkt) * punkt - b);
+    }
+    sonnenlicht.position.copy(sonnenlicht.target.position).addScaledVector(lichtRichtung, 150);
     sonnenlicht.target.updateMatrixWorld();
 
     // Nacht: sehr wenig Umgebungslicht, etwas mehr bei Mond; die Dämmerung hellt sanft auf
@@ -335,7 +440,15 @@ export function erzeugeHimmel(szene, tageslauf) {
     const nachtlicht = (N.umgebung + mondStark * N.umgebungMond * durchWolken) * nachtHelligkeit + daemmerlicht;
     umgebung.intensity = mische(nachtlicht, 1.25 * (1 - 0.3 * trueb), tag) + wetter.blitz * 2.2;
     umgebung.color.copy(NACHT.licht).lerp(UMGEBUNG_TAG, tag).lerp(horizont, dz * 0.45 * (1 - trueb));
-    umgebung.groundColor.copy(BODEN_NACHT).lerp(BODEN_TAG, tag);
+    // Himmelslicht in der Farbe des Himmels (auf gleiche Helligkeit gebracht): blau bei klarem Himmel, grau
+    // unter Wolken, warm und violett am Abend
+    himmelslicht.copy(zenit).lerp(horizont, L.himmelHorizont + L.himmelHorizontAbend * dz);
+    const hell = himmelslicht.r * 0.3 + himmelslicht.g * 0.55 + himmelslicht.b * 0.15, soll = umgebung.color.r * 0.3 + umgebung.color.g * 0.55 + umgebung.color.b * 0.15;
+    if (hell > 1e-4) umgebung.color.lerp(himmelslicht.multiplyScalar(Math.min(4, soll / hell)), (L.himmelAnteil + (1 - L.himmelAnteil) * L.himmelTrueb * trueb) * glattstufe(0.02, 0.3, tag));
+    // Licht von unten: Boden im Ton des Sonnenlichts (abends warm), über Schnee hell und kühl
+    umgebung.groundColor.copy(BODEN_NACHT).lerp(grau.copy(BODEN_TAG).lerp(BODEN_SCHNEE, wetter.schnee * L.schneeRueckstrahlung), tag);
+    grau.copy(lichtfarbe).lerp(TAG.licht, 1 - L.bodenWarm * sonneStark);
+    umgebung.groundColor.multiply(grau);
     letzte.tag = tag; letzte.nacht = nacht; letzte.mond = mondStark; letzte.daemmerung = dz; letzte.sterne = klar;
     letzte.sonne = sonneStark * durchWolken; letzte.schnuppen = sn.zahl; letzte.sicht = sicht;
     return letzte;
@@ -343,7 +456,7 @@ export function erzeugeHimmel(szene, tageslauf) {
   const letzte = { tag: 1, nacht: 0, mond: 0, daemmerung: 0, sterne: 0, sonne: 1, schnuppen: 0, sicht: 300 };
 
   return {
-    aktualisiere, setzeQualitaet, setzeWetter, sonnenlicht, umgebung, werte: letzte, uniformen, sterne, schnuppe,
+    aktualisiere, setzeQualitaet, setzeWetter, sonnenlicht, umgebung, werte: letzte, uniformen, sterne, schnuppe, fein, talnebel: TALNEBEL,
     setzeNachthelligkeit(f) { nachtHelligkeit = klemme(Number(f) || N.helligkeit, N.helligkeitMin, N.helligkeitMax); },
     get schattenRadius() { return schattenRadius; },
     get sternzahl() { return sternGeo.drawRange.count; },

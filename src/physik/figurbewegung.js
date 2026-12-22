@@ -5,11 +5,13 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { klemme, winkelDiff } from '../kern/rauschen.js';
 import { hangTempo, hangKosten } from './hang.js';
+import { hyp } from '../kern/mathe.js';
+import { stufeNass } from '../umwelt/naesse.js';
 
 // umwelt (optional): Wirkung von Wetter und Jahreszeit: griff(untergrund) sowie zustand.erholung, .tempo
 export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
   const UW = umwelt ? umwelt.zustand : { erholung: 1, tempo: 1 };
-  const griffAuf = (art) => (umwelt ? umwelt.griff(art) : 1);
+  const griffAuf = (art) => (umwelt ? umwelt.griff(art, nb && nb.art ? nb.film : undefined) : 1);
   const B = CONFIG.bewegung, A = CONFIG.ausdauer, F = CONFIG.figur;
   const Wa = CONFIG.wasser, U = CONFIG.untergrund, LAST = CONFIG.last;
   const maxSteigung = Math.tan((B.maxNeigungGrad * Math.PI) / 180);
@@ -23,6 +25,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
     amBoden: true,
     tempo: 0, rx: 0, rz: 1,         // tatsächliches Tempo und Richtung
     ausdauer: A.max, ausdauerMax: A.max,   // die maximale Ausdauer steht im Spielstand (Wachstum durch Training später)
+    erholungPause: 0,                       // s ohne Erholung (Etappe M9: während und kurz nach schwerer Arbeit wie dem Hacken)
     erschoepft: false,
     gang: 'laufen',                 // 'laufen' | 'sprint' | 'schleichen' | 'schwimmen'
     laeuft: false, sprintet: false, schleicht: false, schwimmt: false, sinkt: false,
@@ -39,6 +42,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
     gelandet: 0,                    // Fallgeschwindigkeit beim Aufsetzen (ein Bild lang)
     gesprungen: false,
     klettert: false,
+    unterBalken: false,             // geduckt unter etwas, das kein Aufrichten zulässt
     sprintLeer: false,              // Sprint endete in diesem Bild, weil die Ausdauer leer ist
     gerettet: false,                // Figur wurde in diesem Bild ans Ufer zurückgesetzt
     strecke: 0,
@@ -68,6 +72,9 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
     };
   }
 
+  // Höhe des Scheitels über den Füßen, je nachdem, wie weit die Figur geduckt ist (0 … 1)
+  const kopfHoehe = (duck) => F.groesse * (1 - B.duckKopf * (duck > 0.85 ? 1 : 0));
+
   // Stufen und niedrige Hindernisse in Laufrichtung erkennen (Höhensprünge im Boden)
   function erkenneStufen(rx, rz) {
     z.aufStufen = false; z.stufenTiefe = 0;
@@ -90,9 +97,12 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
   }
 
   // Untergrundart am Standort (wird nur nach einer kurzen Strecke neu bestimmt)
+  // (Mega-Auftrag N2) Nässe, Matsch und Pfütze an derselben Stelle (src/umwelt/naesse.js)
+  const nb = { art: null, nass: 0, film: 0, matsch: 0, pfuetze: 0, tiefe: 0 };
   function untergrundHier() {
-    if (Math.hypot(z.pos.x - artX, z.pos.z - artZ) > U.pruefAbstand) {
+    if (hyp(z.pos.x - artX, z.pos.z - artZ) > U.pruefAbstand) {
       art = gelaende.untergrund(z.pos.x, z.pos.z);
+      if (umwelt && umwelt.boden) umwelt.boden(z.pos.x, z.pos.z, nb);
       artX = z.pos.x; artZ = z.pos.z;
     }
     return art;
@@ -148,7 +158,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
       z.pos.set(k.x0 + (k.x1 - k.x0) * sv, k.y0 + (k.y1 - k.y0) * hoch, k.z0 + (k.z1 - k.z0) * sv);
       z.sichtY = z.pos.y; hoehenVersatz = 0;
       z.geschw.set(0, 0, 0);
-      z.tempo = Math.hypot(z.pos.x - altX, z.pos.z - altZ) / dt;
+      z.tempo = hyp(z.pos.x - altX, z.pos.z - altZ) / dt;
       if (k.t >= 1) { klettern = null; z.klettert = false; z.amBoden = true; z.gelandet = 0.01; }
       if (ego) z.gier = kameraGier;
       return;
@@ -158,8 +168,8 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
     const sg = Math.sin(kameraGier), cg = Math.cos(kameraGier);
     let wx = sg * e.y - cg * e.x, wz = cg * e.y + sg * e.x;
     // Jede Eingabe oberhalb der Totzone gilt als volle Auslenkung (keine Abstufung nach Auslenkung)
-    const staerke = Math.hypot(e.x, e.y) > 0.01 ? 1 : 0;
-    if (staerke > 0.01) { const l = Math.hypot(wx, wz); wx /= l; wz /= l; }
+    const staerke = hyp(e.x, e.y) > 0.01 ? 1 : 0;
+    if (staerke > 0.01) { const l = hyp(wx, wz); wx /= l; wz /= l; }
 
     // Wasser am Standort: ab der Schwimmtiefe geht die Figur von selbst ins Schwimmen über
     const tiefeHier = gelaende.wassertiefe(z.pos.x, z.pos.z);
@@ -183,11 +193,17 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
         z.untergrund = z.wattiefe > 0.03 ? 'flachwasser' : untergrundHier();
         werte = U.arten[z.untergrund] || U.fest;
         anteil = z.untergrund === 'flachwasser' ? Math.min(1, z.wattiefe / Wa.schwimmTiefe) : 1;
+        // (Mega-Auftrag N2: Matsch und tiefe Pfützen stufen die Werte nach der Nässe an dieser Stelle ein)
+        const st = stufeNass(z.untergrund, nb);
+        if (st) { werte = st.werte; anteil = st.anteil; }
+        z.nassBoden = nb;
       } else z.untergrund = 'hindernis';
 
       // Gangart: Laufen ist der Standard, dazu Schleichen und Sprint.
       // Ohne Ausdauer ist kein Sprint möglich: Die Figur läuft dann im normalen Lauftempo.
-      z.schleicht = !!e.schleichen;
+      // (geduckt unter einem Balken bleibt die Figur geduckt, bis über ihr wieder Platz ist)
+      z.unterBalken = z.duck > 0.3 && physik.haengtUeber(z.pos.x, z.pos.z, z.pos.y + kopfHoehe(1) - 0.1, z.pos.y + F.groesse, F.radius * 0.9);
+      z.schleicht = !!e.schleichen || z.unterBalken;
       z.sprintet = staerke > 0 && !z.schleicht && !!e.sprint && !z.erschoepft;
       z.laeuft = staerke > 0 && !z.schleicht && !z.sprintet;
       z.gang = z.schleicht ? 'schleichen' : z.sprintet ? 'sprint' : 'laufen';
@@ -211,7 +227,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
 
       // Aus dem Stand erst drehen, dann losgehen (kein Seitwärts- oder Rückwärtsschritt
       // in der Schulterperspektive; in der Ego-Perspektive blickt die Figur stets mit der Kamera)
-      if (!ego && staerke > 0.01 && z.amBoden && Math.hypot(z.geschw.x, z.geschw.z) < B.wendeTempo) {
+      if (!ego && staerke > 0.01 && z.amBoden && hyp(z.geschw.x, z.geschw.z) < B.wendeTempo) {
         const ab = Math.abs(winkelDiff(z.gier, Math.atan2(wx, wz)));
         if (ab > B.wendeWinkelMin) ziel *= klemme(1 - (ab - B.wendeWinkelMin) / (B.wendeWinkelMax - B.wendeWinkelMin), 0, 1);
       }
@@ -223,9 +239,10 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
       // (auf nassem Boden, Matsch, Schnee und Eis greifen die Füße schlechter: Die Figur rutscht)
       z.griff = z.amBoden && !z.schwimmt ? griffAuf(z.untergrund) : 1;
       const rate = z.schwimmt ? (staerke > 0.01 ? Wa.schwimmBeschleunigung : Wa.schwimmBremsen)
-        : z.amBoden ? (staerke > 0.01 ? B.beschleunigung : B.bremsen) * z.griff : B.beschleunigungLuft;
+        : z.amBoden ? (staerke > 0.01 ? B.beschleunigung : Math.min(B.bremsen, e.bremsenMax || Infinity)) * z.griff : B.beschleunigungLuft;
       const dvx = wx * ziel - v.x, dvz = wz * ziel - v.z;
-      const dv = Math.hypot(dvx, dvz), maxDv = rate * dt;
+      // (kurz vor dem Zieltempo klingt die Beschleunigung aus: kein Ruck beim Erreichen und beim Stehenbleiben)
+      const dv = hyp(dvx, dvz), maxDv = rate * dt * (z.amBoden ? klemme(dv / B.sanftAb, B.sanftMin, 1) : 1);
       if (dv <= maxDv) { v.x += dvx; v.z += dvz; } else { v.x += (dvx / dv) * maxDv; v.z += (dvz / dv) * maxDv; }
     }
 
@@ -233,7 +250,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
     sprungPuffer = e.springen ? 0.15 : Math.max(0, sprungPuffer - dt);
     bodenNachlauf = z.amBoden ? 0.1 : Math.max(0, bodenNachlauf - dt);
     // Nach dem Antippen geht die Figur kurz in die Hocke, holt Schwung und springt dann ab
-    if (hocke < 0 && !z.schwimmt && sprungPuffer > 0 && bodenNachlauf > 0 && z.ausdauer > 2 && v.y <= 0.01) {
+    if (hocke < 0 && !z.schwimmt && !z.unterBalken && sprungPuffer > 0 && bodenNachlauf > 0 && z.ausdauer > 2 && v.y <= 0.01) {
       hocke = 0; sprungPuffer = 0;
       z.ausdauer = Math.max(0, z.ausdauer - A.sprungKosten * lf.ausdauer);
     }
@@ -255,7 +272,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
     // Zu steile Hänge: kein Weiterkommen bergauf, langsames Abrutschen
     if (z.amBoden && Math.abs(z.pos.y - gelaende.hoehe(nx, nz)) < B.stufenhoehe) {
       gelaende.gefaelle(nx, nz, g);
-      const n = Math.hypot(g.x, g.z);
+      const n = hyp(g.x, g.z);
       if (n > maxSteigung) {
         const ux = g.x / n, uz = g.z / n, auf = v.x * ux + v.z * uz;
         if (auf > 0) { v.x -= ux * auf; v.z -= uz * auf; z.gesperrt = 'steil'; }
@@ -270,7 +287,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
 
     // Seitliche Kollision mit allem, was höher als die Stufenhöhe aufragt
     p.x = nx; p.z = nz;
-    const beruehrt = physik.loeseSeitlich(p, F.radius, z.pos.y, z.pos.y + F.groesse, B.stufenhoehe, v);
+    const beruehrt = physik.loeseSeitlich(p, F.radius, z.pos.y, z.pos.y + kopfHoehe(z.duck), B.stufenhoehe, v);
     z.pos.x = p.x; z.pos.z = p.z;
 
     let stufe = false;                // Höhensprung an einer Stufe oder Kante (wird geglättet)
@@ -329,7 +346,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
     z.sichtY = z.pos.y + hoehenVersatz;
 
     // Tatsächliche Bewegung
-    const dx = z.pos.x - altX, dz = z.pos.z - altZ, weg = Math.hypot(dx, dz);
+    const dx = z.pos.x - altX, dz = z.pos.z - altZ, weg = hyp(dx, dz);
     z.tempo = weg / dt;
     z.strecke += weg;
     if (weg > 1e-5) { z.rx = dx / weg; z.rz = dz / weg; }
@@ -345,6 +362,7 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
       kosten *= lf.ausdauer;
     }
     if (kosten > 0) z.ausdauer -= kosten * dt;
+    else if (z.erholungPause > 0) z.erholungPause = Math.max(0, z.erholungPause - dt);
     else if (z.amBoden) {
       z.ausdauer += (z.tempo < 0.2 ? A.erholungStehen : z.gang === 'schleichen' ? A.erholungGehen : A.erholungLaufen) * UW.erholung * dt;
     }
@@ -357,10 +375,12 @@ export function erzeugeFigurbewegung(gelaende, physik, umwelt = null) {
     } else if (z.erschoepft && z.ausdauer >= A.sprintAb) z.erschoepft = false;
 
     // Blickrichtung der Figur: Ego mit der Kamera, sonst in die gewünschte Richtung
+    // (Mega-Auftrag 5.1: Die Wunschrichtung gilt auch dem Kopf, der in Kurven vorausdreht)
+    z.wunschGier = !ego && staerke > 0.05 ? Math.atan2(wx, wz) : null;
     if (ego) z.gier = kameraGier;
     else if (staerke > 0.05) {
       // Bei einer Kehrtwende aus der Bewegung bremst die Figur erst ab und dreht sich dann
-      const fahrt = Math.hypot(v.x, v.z);
+      const fahrt = hyp(v.x, v.z);
       const bremst = z.amBoden && fahrt > B.wendeTempo && v.x * wx + v.z * wz < 0;
       const d = winkelDiff(z.gier, bremst ? Math.atan2(v.x, v.z) : Math.atan2(wx, wz));
       const w = klemme(Math.abs(d) * B.drehrate, B.drehMin, B.drehMax) * dt;
