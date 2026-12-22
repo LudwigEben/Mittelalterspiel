@@ -87,7 +87,9 @@ try {
     aus.kartenHoch = karten();
     s.qualitaet.setzeModus('mittel');
     // Ego-Sicht: Der Kopf ist ausgeblendet, Arme und Hände bleiben
-    s.aktion('perspektive'); aus.ego = { kopf: s.figur.kopf.visible, arm: s.figur.arme[0].schulter.visible && s.figur.arme[0].ellbogen.children.some((o) => o.isMesh) }; s.aktion('perspektive');
+    s.aktion('perspektive'); for (let i = 0; i < 30; i++) s.kam.aktualisiere(1 / 60, s.f, s.figur.masse.groesse, s.figur.masse.augen);
+    s.figur.setzeEgo(s.kam.zustand.egoSicht); // (der Wechsel gleitet seit der Figurenwerkstatt W2)
+    aus.ego = { kopf: s.figur.kopf.visible, arm: s.figur.arme[0].schulter.visible && s.figur.arme[0].ellbogen.children.some((o) => o.isMesh) }; s.aktion('perspektive');
     // Mantel: schwingt im Sprint nach hinten, hängt im Stand
     for (const id of ALLES) s.aendereInventar({ art: 'teil', id, wert: false });
     // (Etappe F6: Auf „hoch“, „mittel“ und „niedrig“ schwingt das Tuch selbst; gemessen wird dann der Winkel der
@@ -110,7 +112,7 @@ try {
   });
   pruefe('Zeichenaufrufe der Figur im Spiel: Knappe höchstens 14 (vorher 28), volle Ausrüstung höchstens 26 (vorher 55)', fig.knappe <= 14 && fig.voll <= 26, `Knappe ${fig.knappe}, alles angelegt ${fig.voll}`);
   pruefe('Rüstung und Waffen behalten ihre Namen; das Kettenhemd zeigt Kettengeflecht', ['kettenhaube', 'kettenhaube-scheitel', 'kettenhaube-kragen', 'helm', 'helm-rand', 'helm-nasal', 'schild', 'schwert', 'axt', 'speer', 'kolben', 'dolch', 'bogen', 'armbrust', 'waffenrock', 'kreuz', 'mantel'].every((n) => fig.teile.includes(n)) && fig.brust === 0x8b9198 && fig.stoff === 'kette');
-  pruefe('Stoffstruktur: auf „mittel“ und „hoch“ an, auf „einfach“ ohne Texturen; der Wechsel zur Laufzeit zerbricht nichts', fig.kartenMittel.mit > 10 && fig.kartenMittel.ohne === 0 && fig.kartenEinfach.mit === 0 && fig.kartenEinfach.ohne > 10 && !fig.zustandEinfach && fig.kartenHoch.mit === fig.kartenMittel.mit, `mittel ${fig.kartenMittel.mit} Netze mit Kachel, einfach ${fig.kartenEinfach.mit}`);
+  pruefe('Stoffstruktur: auf „mittel“ und „hoch“ an, auf „einfach“ ohne Texturen; der Wechsel zur Laufzeit zerbricht nichts', fig.kartenMittel.mit > 10 && fig.kartenMittel.ohne === 0 && fig.kartenEinfach.mit === 0 && fig.kartenEinfach.ohne > 10 && !fig.zustandEinfach && fig.kartenHoch.mit >= fig.kartenMittel.mit && fig.kartenHoch.ohne === 0, `mittel ${fig.kartenMittel.mit} Netze mit Kachel, einfach ${fig.kartenEinfach.mit}`);
   pruefe('Ego-Sicht: Kopf ausgeblendet, Arme und Hände bleiben sichtbar', fig.ego.kopf === false && fig.ego.arm);
   pruefe('Mantel: hängt im Stand, schwingt im Sprint nach hinten; ohne Mantel kein Netz', Math.abs(fig.mantelStand) < 0.13 && fig.mantelSprint > 0.2 && fig.ohneMantel, `Stand ${f2(fig.mantelStand)} rad, Sprint ${f2(fig.mantelSprint)} rad bei ${f2(fig.tempo)} m/s`);
 

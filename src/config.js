@@ -1,7 +1,7 @@
 // Zentrale Konfiguration: alle Stellschrauben des Spiels an einer Stelle.
 // Spielinhalte (Orte, Hindernisse, Texte) stehen in src/daten/.
 
-export const VERSION = '0.18.1';
+export const VERSION = '0.18.3';
 export const STUFE = '4a';
 export const SPIELSTAND_VERSION = 7;
 // Experiment (getrennte Fassung neben dem Hauptspiel): eigene Kennung, eigenes Format der Spielstand-Codes
@@ -144,7 +144,7 @@ export const CONFIG = {
       // (Etappe M3: Oberkörper weiter vorn, größere Schritte, kürzerer Bodenkontakt, kräftigerer Armschwung;
       // vorher Schritt 1,17, Stand 0,225, Hub 0,23, Arm 1,05, Neigung 0,31. Der kürzere Bodenkontakt hält den
       // Standfuß trotz längerer Schritte nah am Körper: kein Ausfallschritt.)
-      sprint:     { schritt: 1.25, stand: 0.2,  hub: 0.26, arm: 1.3,  neigung: 0.44, wippen: 0.02,  versatz: 0.27 },
+      sprint:     { schritt: 1.25, stand: 0.2,  hub: 0.26, arm: 1.3,  neigung: 0.44, wippen: 0.02,  versatz: 0.15 },
     },
     gangRate: 9,            // 1/s, wie schnell die Gangwerte dem Tempo folgen
     bewegtAb: 0.35,         // m/s, ab diesem Tempo beginnt der Schrittzyklus …
@@ -162,6 +162,7 @@ export const CONFIG = {
     standbreite: 0.1,       // m, seitlicher Abstand der Füße von der Körpermitte
     beckenTiefMax: 0.16,    // m, so weit senkt sich das Becken höchstens, um einen Standfuß zu erreichen
     nachziehAb: 0.1,        // m, bleibt ein Standfuß so weit hinter der Standstrecke zurück, hebt er vorzeitig ab
+    aufsetzTempo: 8,        // m/s, so schnell holt der Fuß dabei höchstens auf
     aufsetzDauer: 0.09,     // s, zügiges Aufsetzen, wenn die Schwungzeit schon vorbei ist
     ruheSchwelle: 0.14,     // m, ab dieser Abweichung von seinem Platz setzt ein Fuß im Stand nach
     ruheGenau: 0.09,        // m, nach kurzem Stillstand richten sich die Füße genauer aus

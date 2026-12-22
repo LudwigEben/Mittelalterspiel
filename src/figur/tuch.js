@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { hyp, hyp3 } from '../kern/mathe.js';
+import { erzeugeGewebe } from './gewebe.js';
 
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
 const mische = (a, b, t) => a + (b - a) * t;
@@ -100,11 +101,13 @@ function baueGitter({ nx, ny, fest, quelle, anker }) {
 }
 
 // figur: die Spielfigur (mit mantel, rock, rumpf, beine, beinGruppe, arme, masse, stoff); stufe: Grafikstufe
-export function erzeugeTuch(figur, stufe) {
+// fein (Figurenwerkstatt W4): zu Fuß rechnet auf den Stufen CONFIG.gewebe.stufen das feine Gewebe (gewebe.js) statt der
+// Gitter hier; im Sattel, beim Auf- und Absteigen und auf den übrigen Stufen bleibt alles wie bisher
+export function erzeugeTuch(figur, stufe, { fein = false } = {}) {
   const C = CONFIG.figurdetail.tuch, H = figur.masse.groesse, gS = C.schicht.stoff;
   const gitter = [];
   const zustand = { an: false, stufe, punkte: 0, ms: 0, schritte: 0, rest: 0, nachSprung: 0, eindringen: 0, nachkorrektur: 0 };
-  let innenBahn = null;
+  let innenBahn = null, gewebe = null;
   let werte = C.stufen[stufe];
   const eintrag = (netz) => (netz && figur.stoff ? figur.stoff.eintraege.find((e) => e.netz === netz) : null) || null;
 
@@ -188,6 +191,7 @@ export function erzeugeTuch(figur, stufe) {
     }
   }
   function baue() {
+    if (gewebe) { gewebe.entsorge(); gewebe = null; }
     for (const g of gitter) ruheform(g);
     waffenInRuhe();
     gitter.length = 0;
@@ -199,6 +203,9 @@ export function erzeugeTuch(figur, stufe) {
     // (Reihenfolge: erst die Bahnen, dann der Mantel, der auf ihnen liegt)
     for (const g of [...bahnGitter(), saumGitter(), mantelGitter()]) if (g) { g.dreiecke = dreieckeDes(g); g.map = zuordnung(g); gitter.push(g); setzeZurueck(g); }
     innenBahn = gitter.find((g) => g.art === 'bahn' && g.innen) || null;
+    // (auf den sparsamen Stufen nur mit Waffenrock: Dort hielt das grobe Tuch die Lagen nicht auseinander)
+    const hatBahnen = !!(figur.rock && figur.rock.userData.bahnen);
+    if (fein && brust && CONFIG.gewebe.stufen.includes(zustand.stufe) && (hatBahnen || !CONFIG.gewebe.sparsam[zustand.stufe])) gewebe = erzeugeGewebe(figur, { kapseln, zahl: () => zahlKapseln, BEIN, ARM, WAFFE, eintrag, brust, gewand: gew, H, taille, stufe: zustand.stufe, waffen: () => weicheWaffenAus(waffenDt, waffenLage) });
     zustand.punkte = gitter.reduce((s, g) => s + g.n, 0);
   }
   // Dreiecke des Netzes, die eine bewegte Ecke berühren: Nur deren Normalen werden je Bild neu berechnet
@@ -1360,11 +1367,12 @@ export function erzeugeTuch(figur, stufe) {
       WS.set(x, y, z).applyMatrix4(gr.matrixWorld);
       const soll = hx + gS + 0.002;
       let t = 0;
-      for (const g of gitter) if (g.art === 'bahn' && g.welt) { const u = tiefeAnBahn(g, WS, soll); if (u > t) { t = u; WR.copy(WT); } }
+      if (feinJetzt()) { const u = soll - gewebe.rockAbstand(WS.x, WS.y, WS.z, WT); if (u > t) { t = u; WR.copy(WT); } }
+      else for (const g of gitter) if (g.art === 'bahn' && g.welt) { const u = tiefeAnBahn(g, WS, soll); if (u > t) { t = u; WR.copy(WT); } }
       const doo = oberteilAbstand(WS);
       if (doo < Infinity) { const u = soll - doo; if (u > t) { t = u; WR.copy(WT); } }
       const dg = gewandAbstand(WS);
-      if (dg < Infinity) {
+      if (dg < Infinity && !(feinJetzt() && L.y < GY[5])) {      // (unter der Hüfte zeichnet das Gewebe den Rock)
         // (Obergewand und, in Höhe der Taille, Gürtel liegen über dem Gewand)
         const u = soll + (obergewand ? gS : 0) + (L.y > taille[0] && L.y < taille[1] ? 0.006 * H : 0) - dg;
         if (u > t) { t = u; WR.copy(N); }
@@ -1453,6 +1461,11 @@ export function erzeugeTuch(figur, stufe) {
     if (figur.stoff) figur.stoff.aktualisiere(0);
     koerper(lage);
     querschnitte();
+    if (schrittFein(dt, lage)) {
+      zustand.schritte += gewebe.zustand.teilschritte;
+      zustand.ms = zustand.ms * 0.9 + (performance.now() - t0) * 0.1;
+      return;
+    }
     let waffenGeprueft = false;
     for (const g of gitter) {
       if (g.art === 'mantel' && !waffenGeprueft) { weicheWaffenAus(dt, lage); waffenGeprueft = true; }
@@ -1463,7 +1476,7 @@ export function erzeugeTuch(figur, stufe) {
       // Sprung der Figur (Laden, Versetzen, Auf- und Absteigen in einem Satz): in Ruhe neu beginnen
       g.anker.updateWorldMatrix(true, false);
       T.setFromMatrixPosition(g.anker.matrixWorld); T2.setFromMatrixPosition(g.vorher);
-      if (T.distanceTo(T2) > C.sprungAb) { setzeZurueck(g); zustand.nachSprung++; }
+      if (T.distanceTo(T2) > C.sprungAb) { setzeZurueck(g); zeit = 0; zustand.nachSprung++; }
       // (Stufe „einfach“: das Gitter in Ruheform am Anker, nur gezeichnet und korrigiert)
       if (werte.statisch) { setzeStatisch(g); zeichne(g, lage); continue; }
       // (ohne Teilschritt in diesem Bild, etwa 30 Schritte je Sekunde bei 60 Bildern: trotzdem neu zeichnen, denn der Körper
@@ -1487,6 +1500,47 @@ export function erzeugeTuch(figur, stufe) {
     zustand.schritte += schritte;
     zustand.ms = zustand.ms * 0.9 + (performance.now() - t0) * 0.1;
   }
+  // ---- feines Gewebe zu Fuß (gewebe.js) ----
+  const feinJetzt = () => !!gewebe && gewebe.an;
+  const VORLAGE = V(), feinLage = V();
+  let waffenDt = 0, waffenLage = null;
+  function schrittFein(dt, lage) {
+    if (!gewebe) return false;
+    if (lage.amPferd) { if (gewebe.an) verlasseFein(); return false; }
+    figur.rumpf.getWorldPosition(T);
+    const gesprungen = gewebe.an && T.distanceTo(feinLage) > C.sprungAb;
+    feinLage.copy(T);
+    waffenDt = dt; waffenLage = lage;
+    if (!gewebe.an) {
+      gewebe.setzeAn(true);
+      // (vom Sattel: das feine Netz beginnt in der Lage des groben)
+      gewebe.beginne(lage, warAmPferd ? vomGroben : null);
+      warAmPferd = false;
+    } else if (gesprungen) { gewebe.beginne(lage); zustand.nachSprung++; }
+    else gewebe.schritt(dt, lage);
+    zustand.punkte = gewebe.punkte;
+    return true;
+  }
+  let warAmPferd = false;
+  // Lage eines feinen Punkts aus dem groben Gitter (gleiche Stelle am Kleidungsstück)
+  function vomGroben(f, k) {
+    const g = gitter.find((q) => q.art === (f.art === 'ring' ? 'saum' : f.art) && (f.art !== 'bahn' || q.nr === f.nr));
+    if (!g) return null;
+    const i = k % f.nx, j = (k / f.nx) | 0, q = g.quelle, u = f.ring ? (i / f.nx) * g.nx - 0.5 : (i / (f.nx - 1)) * (g.nx - 1), v = klemme((q.yOben - f.zeilen[j]) / (q.yOben - q.yUnten), 0, 1) * (g.ny - 1);
+    const i0 = f.ring ? Math.floor(u) : Math.min(g.nx - 2, Math.floor(u)), j0 = Math.min(g.ny - 2, Math.floor(v)), fu = u - i0, fv = v - j0, sp = (a) => ((a % g.nx) + g.nx) % g.nx;
+    VORLAGE.set(0, 0, 0);
+    for (const [a, b, w] of [[i0, j0, (1 - fu) * (1 - fv)], [i0 + 1, j0, fu * (1 - fv)], [i0, j0 + 1, (1 - fu) * fv], [i0 + 1, j0 + 1, fu * fv]]) { const o = (b * g.nx + sp(a)) * 3; VORLAGE.x += g.P[o] * w; VORLAGE.y += g.P[o + 1] * w; VORLAGE.z += g.P[o + 2] * w; }
+    return VORLAGE;
+  }
+  // Zum Aufsitzen: Das grobe Gitter, das auch das Pferd kennt, beginnt in Ruheform. (Aus der Lage des feinen übernommen,
+  // steckte der Mantel dort, wo er das Pferd schon berührt hatte, darin fest.)
+  function verlasseFein() {
+    for (const g of gitter) setzeZurueck(g);
+    zeit = 0;
+    gewebe.setzeAn(false);
+    zustand.punkte = gitter.reduce((s, g) => s + g.n, 0);
+    warAmPferd = true; akku = 0;
+  }
   function setzeStufe(name) { if (name === zustand.stufe) return; zustand.stufe = name; baue(); }
   // Für Tests: größte Eindringtiefe der Gitterpunkte in Körper, Gewand, Bahnen, Pferd und Boden (ohne zu schieben)
   // (Prüfung nach Etappe F6: ob ein Gitterpunkt in Pferd, Beinen oder Rumpf liegt, ohne die Abstände, die die Rechnung
@@ -1495,6 +1549,7 @@ export function erzeugeTuch(figur, stufe) {
   // arten: welche Gitter (Grundwert alle; die Prüfung der Etappe F6 betrifft Mantel und Rocksaum)
   function pruefe(lage, arten = null) {
     koerper(lage);
+    if (feinJetzt()) { const t = gewebe.pruefe(arten); if (t > 0) zustand.eindringen = { tief: t, wo: 'koerper', art: 'gewebe', k: -1 }; return t; }
     querschnitte();
     let tief = 0;
     nurKoerper = true;
@@ -1508,5 +1563,5 @@ export function erzeugeTuch(figur, stufe) {
   // (für Tests: Nachkorrektur eines Weltpunkts wie für eine Ecke der Art art; gibt die neue Lage und den Körper zurück)
   const schnittTest = (y) => { querschnitte(); const aus = [{ GY: Array.from(GY).map((v) => +v.toFixed(4)), quer }]; for (let i = 0; i < GR - 1; i++) { if (y < Math.min(GY[i], GY[i + 1]) || y > Math.max(GY[i], GY[i + 1]) || GY[i] === GY[i + 1]) continue; streifen(i, y, 0, 0); aus.push({ i, y0: GY[i], y1: GY[i + 1], punkte: Array.from({ length: 2 * (GS - 1) }, (_, q) => [+SX[q].toFixed(3), +SZ[q].toFixed(3)]) }); } return aus; };
   const stosseTest = (x, y, z, art = 'mantel', fein = false) => { const g = gitter.find((q) => q.art === art); if (!g) return null; const p = V().set(x, y, z); if (fein) { zuschlag = C.zuschlagSchluss; runden = 10; genau = true; } const t = stosse(p, g, -1e3, 0); zuschlag = 0; runden = 4; genau = false; return { lage: p.toArray(), tief: t, wo }; };
-  return { zustand, gitter, guertel, schritt, setzeStufe, zuruecksetzen: () => gitter.forEach(setzeZurueck), pruefe, gewandTest, stosseTest, schnittTest };
+  return { zustand, get gitter() { return feinJetzt() ? gewebe.gitter : gitter; }, get gewebe() { return feinJetzt() ? gewebe : null; }, entsorge: () => { if (gewebe) { gewebe.entsorge(); gewebe = null; } }, guertel, schritt, setzeStufe, zuruecksetzen: () => { gitter.forEach(setzeZurueck); if (feinJetzt()) feinLage.set(1e6, 0, 0); }, pruefe, gewandTest, stosseTest, schnittTest };
 }

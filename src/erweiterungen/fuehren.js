@@ -137,7 +137,12 @@ export default {
             const k = Math.min(d - frei, 0.3) / d;
             handPunkt.x += dx * k; handPunkt.y += dy * k; handPunkt.z += dz * k;
             const vor = (handPunkt.x - f.pos.x) * gx + (handPunkt.z - f.pos.z) * gz;
-            if (vor < 0.16) { handPunkt.x += gx * (0.16 - vor); handPunkt.z += gz * (0.16 - vor); }
+            if (vor < 0.16) {
+              handPunkt.x += gx * (0.16 - vor); handPunkt.z += gz * (0.16 - vor);
+              // (bleibt das Pferd beim Antreten zurück, geht die Hand stattdessen weiter zu ihm hinaus und hinauf)
+              const ax = griff.x - handPunkt.x, ay = griff.y - handPunkt.y, az = griff.z - handPunkt.z, l = ax * gx + az * gz, sx = ax - gx * l, sz = az - gz * l, quer = Math.sqrt(sx * sx + ay * ay + sz * sz), soll = Math.sqrt(Math.max(0.01, (C.zuegelLaenge * 0.88) ** 2 - l * l));
+              if (quer > soll) { const q = Math.min(quer - soll, 0.2) / quer; handPunkt.x += sx * q; handPunkt.y += ay * q; handPunkt.z += sz * q; }
+            }
           }
           // (genaue Armführung: die Mitte der Faust ans Ziel, im Rahmen des Schultergürtels, der sich im Lauf dreht)
           K.beine.greife(arm, handPunkt, weich(halten), fi.hand.position);

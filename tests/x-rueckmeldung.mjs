@@ -708,6 +708,7 @@ try {
     for (const a of ['eimer', 'wassereimer']) while (inv[a]) S.inventar.gib(a);
     const M = S.DORF.mitte; S.setzeFigur(M.x + 3, M.z + 6, 0); S.simuliere(0.4);
     const miss = () => { let r = 0, sp = 0, n = 0; S.simuliere(1.2, { x: 0, y: 1 }, () => { r += S.figur.rumpf.rotation.z; sp += S.figur.armRechts.schulter.rotation.z; n++; }); return { r: r / n, sp: sp / n }; };
+    S.simuliere(0.8, { x: 0, y: 1 });     // (erst wenn die Figur geradeaus läuft: beim Losgehen neigt sie sich seit W3 in die Wende)
     aus.ohne = miss();
     S.inventar.nimm('wassereimer'); S.simuliere(0.5);
     aus.mit = miss();

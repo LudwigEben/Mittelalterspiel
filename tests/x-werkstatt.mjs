@@ -2,6 +2,8 @@
 // Umschalter, Prüfwerkzeuge, Bedienung per Berührung, jeder Prüfkörper einmal begangen.
 // Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4210 node tests/x-werkstatt.mjs
 import { messeBedienung } from '../werkzeuge/werkstatt/bedienung.mjs';
+import { messeStoff } from '../werkzeuge/werkstatt/stoff.mjs';
+import { messeKoerper } from '../werkzeuge/werkstatt/koerper.mjs';
 import { starteServer, AUFNAHMEN } from './hilfe.mjs';
 import { oeffneWerkstatt } from './werkstatt-hilfe.mjs';
 import { mkdirSync } from 'node:fs';
@@ -127,7 +129,30 @@ try {
     pruefe('Kamera: beim Kurvenlauf bleibt sie höchstens 60° zurück', Math.abs(m.kamera.rueckstandGrad) < 60, `${m.kamera.rueckstandGrad.toFixed(0)}°`);
     pruefe('Perspektivwechsel: gleitet in höchstens 0,4 s hinüber (vorher ein Sprung von 3,1 m in einem Bild)', m.perspektive.groessterSprung < 0.4 && m.perspektive.dauer < 0.4, `${f3(m.perspektive.groessterSprung)} m je Bild, ${f3(m.perspektive.dauer)} s`);
   };
-  await Promise.all([teilA(), teilB(), teilC()]);
+  // ----- W3: Kennzahlen der Körperbewegung -----
+  const teilD = async () => {
+    const { browser, seite, fehler } = await oeffneWerkstatt(), m = await messeKoerper(seite), mm = (v) => `${(v * 1000).toFixed(0)} mm`;
+    const eben = ['stand', 'laufen', 'sprint', 'schleichen', 'kurve', 'anlauf'], alle = [...eben, 'rampe', 'treppe', 'treppeSchleichend'], liste = (l, k) => l.map((n) => `${n} ${mm(m[n][k])}`).join(', ');
+    pruefe('Füße rutschen nicht: Die Spitze des Standfußes bleibt am Ort (eben höchstens 5 mm, Rampe und Treppe höchstens 20 mm)', eben.every((n) => m[n].rutscht < 0.005) && alle.every((n) => m[n].rutscht < 0.02), liste(alle, 'rutscht'));
+    pruefe('Füße schweben nicht und sinken nicht ein (eben höchstens 3 mm, Rampe und Treppe höchstens 28 mm)', eben.every((n) => m[n].schwebt < 0.003 && m[n].sinkt < 0.003) && alle.every((n) => m[n].schwebt < 0.028 && m[n].sinkt < 0.01), liste(alle, 'schwebt'));
+    pruefe('Kein Ruck von Becken, Kopf und Armen (Änderung des Wegs je Bild in Lauf, Sprint und Kurve höchstens 30 mm)', eben.every((n) => m[n].ruck < 0.03), liste(eben, 'ruck'));
+    pruefe('Gewichtsverlagerung: Das Becken geht im Stand und beim Schleichen zum tragenden Bein (mindestens 15 mm je Seite), in der Kurve nach innen', ['stand', 'schleichen'].every((n) => m[n].seit[0] < -0.015 && m[n].seit[1] > 0.015) && Math.abs(m.kurve.seit[0]) > 0.04, `${mm(m.stand.seit[1])}, ${mm(m.schleichen.seit[1])}, Kurve ${mm(m.kurve.seit[0])}`);
+    pruefe('Aufkommen: Die Knie geben nach (Stand mindestens 6 cm, Lauf mindestens 2 cm), nach dem Anhalten steht die Figur in höchstens 0,5 s', m.standsprung.nachgeben > 0.06 && m.laufsprung.nachgeben > 0.02 && m.anhalten.schrittNachStillstand <= 0.5, `${mm(m.standsprung.nachgeben)}, ${mm(m.laufsprung.nachgeben)}, ${m.anhalten.schrittNachStillstand.toFixed(2)} s`);
+    pruefe('Geduckt bleibt der Kopf samt Haar unter dem Balken (1,50 m)', m.geduckt.kopf < 1.49, `${m.geduckt.kopf.toFixed(2)} m`);
+    pruefe('Körperbewegung: keine Konsolenfehler', !fehler.length, fehler.slice(0, 3).join(' | '));
+    await browser.close();
+  };
+  // ----- W4: Kennzahlen des Stoffs (die Abstände der Lagen prüft tests/x-rueckmeldung.mjs, Teil R2) -----
+  const teilE = async () => {
+    const { browser, seite, fehler } = await oeffneWerkstatt(), m = await messeStoff(seite), L = ['gehen', 'laufen', 'sprint', 'schleichen', 'kurve'], proz = (a, k) => (100 * a[k]) / a.zahl;
+    const liste = (art) => L.map((n) => `${n} ${proz(m[n][art], 'klapp').toFixed(1)}/${proz(m[n][art], 'dehn').toFixed(1)}`).join(', ');
+    for (const [art, name, k] of [['mantel', 'Mantel', 5], ['bahn', 'Waffenrock', 20]]) pruefe(`${name}: verknäuelt und verzieht sich nicht (umgeklappte Maschen höchstens ${k} %, gedehnte höchstens 3 %)`, L.every((n) => proz(m[n][art], 'klapp') < k && proz(m[n][art], 'dehn') < 3), liste(art));
+    pruefe('Mantel: Der Ellbogen stößt nicht hindurch (je Lage höchstens in 2 von 80 Bildern vor dem Tuch; vorher 14 bis 16)', L.every((n) => (m[n].durch || 0) <= 2), L.map((n) => `${n} ${m[n].durch || 0}`).join(', '));
+    pruefe('Mantel: ruht 3 s nach dem Anhalten (unter 2 mm/s), der Wind bewegt ihn (mindestens 10 cm)', m.ruhe < 0.002 && m.wind > 0.1, `${(m.ruhe * 1000).toFixed(2)} mm/s, ${(m.wind * 100).toFixed(0)} cm`);
+    pruefe('Stoff: keine Konsolenfehler', !fehler.length, fehler.slice(0, 3).join(' | '));
+    await browser.close();
+  };
+  await Promise.all([teilA(), teilB(), teilC()]); await Promise.all([teilD(), teilE()]);
 } catch (f) { abbruch = f; } finally { server.kill(); }
 if (abbruch) { console.error('ABBRUCH:', abbruch); process.exitCode = 1; }
 const n = ergebnisse.filter((e) => e.ok).length;

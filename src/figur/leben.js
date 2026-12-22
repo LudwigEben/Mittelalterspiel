@@ -12,7 +12,10 @@ export function erzeugeFigurleben() {
   // auf „einfach“ schwingt der Mantel wie bisher als Ganzes ---
   let tuch = null, tuchFigur = null;
   function bewegeTuch(dt, fi, f, lage) {
-    if (tuchFigur !== fi) { tuchFigur = fi; tuch = erzeugeTuch(fi, stufeName); }
+    if (tuchFigur !== fi) { if (tuch) tuch.entsorge(); tuchFigur = fi; tuch = erzeugeTuch(fi, stufeName, { fein: true }); }
+    lage.amBoden = !!f.amBoden && !f.schwimmt && !lage.reitet;
+    lage.kannSitzen = lage.amBoden && !f.schleicht && !(f.tempo > 0.5) && !f.hocke;
+    lage.wasserY = f.schwimmt || f.sinkt ? f.wasserY : null;
     tuch.setzeStufe(stufeName);
     if (!tuch.zustand.an) return false;
     // (Stufe „einfach“: Das Tuch hängt in Ruheform und hält nur die Abstände, Mega-Auftrag 3.2)

@@ -85,7 +85,7 @@ export default {
       // angeregt vom Auf und Ab des Sattels (rad/s² je m/s²), weich begrenzt auf anteilPferd × Nicken des Pferdekopfs; hub (m)
       // Last in einer Hand (Mega-Auftrag 6.1, voller Eimer): Neigung des Rumpfs zur Gegenseite (rad) bei vollKg und mehr,
       // Abspreizen des tragenden und des freien Arms (rad)
-      last: { neigung: 0.09, vollKg: 9, spreizen: 0.17, gegenarm: 0.28 },
+      last: { neigung: 0.09, vollKg: 9, spreizen: 0.23, gegenarm: 0.28 },
       kopf: {
         nicken: [0.017, 0.03, 0.06], hub: [0.005, 0.01, 0.0115], verzug: 0.05,
         vorausZeit: 0.3, vorausAnteil: 0.5, vorausMax: 0.44, vorausRate: 8,

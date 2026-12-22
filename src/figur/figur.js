@@ -299,6 +299,8 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     const wy = Math.max(oberHoehe + 0.043 * H, halsOben !== null ? halsOben + gS + 0.0124 * H : -1);
     const wulst = new THREE.TorusGeometry(0.057 * H, 0.0155 * H, 7, 12, Math.PI * 1.15).rotateZ(-Math.PI * 0.075).rotateX(Math.PI / 2).scale(1, 0.8, 1.06 * tief);
     brustTeile.push(faerbe(kachel(wulst, 6, 2).translate(0, wy, -0.008 * H), METALL, RUMPF));
+    // (die beiden Enden der Rolle sind geschlossen, sonst sah man in ein offenes Rohr)
+for (const a of [-0.075, 1.075]) brustTeile.push(faerbe(kachel(new THREE.ConeGeometry(0.0155 * H, 0.012 * H, 7, 1, true).translate(0, 0.006 * H, 0).rotateX(-Math.PI / 2).rotateY(-a * Math.PI + (a < 0 ? 0 : Math.PI)), 1, 1).scale(1, 0.8, 1.06 * tief).translate(Math.cos(a * Math.PI) * 0.057 * H, wy, Math.sin(a * Math.PI) * 0.057 * H * 1.06 * tief - 0.008 * H), METALL, RUMPF));
     masse.wulst = { y: wy, R: 0.057 * H, r: 0.0155 * H, z: -0.008 * H, tief: 1.06 * tief };
     marke(rumpf, 'kettenhemd-kapuze');
   }
@@ -884,12 +886,14 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   // Greifsystem: Wer etwas hält, wünscht je Bild eine Handform (greifeMit); wendeGriffAn setzt sie vor dem Zeichnen
   // (ohne Wunsch: offene Hand). seite: 'rechts' | 'links'; form: 'offen' | 'faust' | 'hohl' | 'zuegel' (Etappe F3);
   // mass (wahlweise): Griff { d: Durchmesser, x: Versatz der Griffachse zur Körpermitte } in Metern (HALTEN)
+  // (ohne Wunsch gilt die Grundform, die die Körperbewegung vorgibt: im Lauf eine locker geschlossene Hand)
+  const LOCKER = { d: 0.046 };
   const MASS_STANDARD = { faust: { d: 0.03 }, hohl: { d: 0.075, x: 0.012 }, zuegel: { d: 0.02 } };
   function greifeMit(seite, form, mass = null) { const a = seite === 'links' ? links : rechts; a.wunsch = form; a.wunschMass = mass; }
   // dt: Zeit seit dem letzten Bild (der Wechsel der Haltung dauert etwa 0,15 s)
   function wendeGriffAn(anwenden = true, dt = 1 / 60) {
     for (const a of arme) {
-      const form = a.wunsch || 'offen', mass = form === 'offen' ? null : a.wunschMass || MASS_STANDARD[form] || MASS_STANDARD.faust;
+      const form = a.wunsch || a.grundform || 'offen', mass = form === 'offen' ? null : a.wunschMass || (a.wunsch ? null : LOCKER) || MASS_STANDARD[form] || MASS_STANDARD.faust;
       a.wunsch = null; a.wunschMass = null;
       if (!anwenden) continue;
       if (form !== a.form || (mass && (!a.mass || mass.d !== a.mass.d || (mass.x || 0) !== (a.mass.x || 0)))) { a.form = form; a.mass = mass; a.hand.setze(form, mass); }

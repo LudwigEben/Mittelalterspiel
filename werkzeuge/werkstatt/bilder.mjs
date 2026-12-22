@@ -17,9 +17,12 @@ const BILDER = {
   'lauf-folge': { e: { y: 1 }, sek: 2, folge: 0.68, blick: ['ganz', 3.4, 1.57, 0.03] }, 'sprint-folge': { e: { y: 1, sprint: true }, sek: 2, folge: 0.52, blick: ['ganz', 3.4, 1.57, 0.03] },
   'lauf-vorn-folge': { e: { y: 1 }, sek: 2, folge: 0.68, blick: ['ganz', 3.4, 0, 0.03] }, 'lauf-hinten-folge': { e: { y: 1 }, sek: 2, folge: 0.68, blick: ['ganz', 3.4, 3.14, 0.1] },
   'schleich-folge': { e: { y: 1, schleichen: true }, sek: 2, folge: 1.1, blick: ['ganz', 3.4, 1.57, 0.03] },
+  'geh-folge': { e: { y: 1, tempoMax: 1.6 }, sek: 1, folge: 2.4, blick: ['ganz', 3.4, 2.4, 0.06] },
   'sprung-folge': { e: { y: 1 }, sek: 1.5, folge: 1.15, springt: true, blick: ['ganz', 4.2, 1.57, 0.03] },
   'standsprung-folge': { e: {}, sek: 0.5, folge: 1.25, springt: true, blick: ['ganz', 4, 1.57, 0.03] },
   'brems-folge': { e: { y: 1, sprint: true }, sek: 2, folge: 0.9, dann: {}, blick: ['ganz', 3.8, 1.57, 0.03] },
+  'steht-folge': { e: { y: 1, sprint: true }, sek: 2, folge: 3.2, dann: {}, blick: ['ganz', 3.8, 1.57, 0.03] },
+  'setz-folge': { ort: [-4.9, -1.9, Math.PI], sitz: true, sek: 0.6, folge: 3.4, blick: ['ganz', 2.6, 1.2, 0.15] },
   'anlauf-folge': { e: {}, sek: 0.5, folge: 0.9, dann: { y: 1 }, blick: ['ganz', 3.8, 1.57, 0.03] },
   'kurve-folge': { e: { y: 1, sprint: true }, sek: 1.5, folge: 1.0, dann: { y: 1, x: 0.9, sprint: true }, blick: ['ganz', 4, 3.14, 0.1] },
   'treppe-folge': { ort: [-3.5, 4.2, 0], e: { y: 1 }, sek: 0.35, folge: 0.9, blick: ['ganz', 3.6, 1.57, 0.05] },
@@ -41,7 +44,7 @@ for (const name of liste.split(',')) {
       const W = __werkstatt, [ansicht, abstand, winkel, neigung] = b.blick, T = W.studio.zustand;
       if (i === 0) {
         if (W.interaktion.aktiv) W.interaktion.abbrechen();
-        const [x, z, g] = b.ort || [0, 0, 0];
+        const [x, z, g] = b.ort || [-20, -30, 0];
         W.bewegung.setze(x, z, g); W.f.gier = g; W.beine.setzeZurueck(W.f); W.zustand.wind = b.wind || 0;
         W.setzeAnsicht(ansicht); W.kam.zustand.gier = g;
         W.simuliere(0.5);

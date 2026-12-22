@@ -86,13 +86,21 @@ export function messeSchichtenImBrowser(opt = {}) {
     const d = o.userData;
     // (Glieder einer Person: Beine, Oberarme und Kopfbedeckung in einem Netz mit Knochen, je Klasse ein Hindernis)
     if (o.isSkinnedMesh && o.name === 'person-glieder') { for (const kl of ['bein', 'oberarm', 'kopf']) hindernisse.push({ name: kl, netz: o, klasse: kl, klasseVon: knochenKlasse }); return; }
-    if (o.name === 'mantel' && d.tuch) stoffe.push({ name: 'mantel', netz: o, von: 0, bis: d.tuch.anzahl + (d.tuch.band ? d.tuch.band.anzahl : 0) });
-    else if ((o.name === 'waffenrock' || o.name === 'ueberrock') && d.rock) stoffe.push({ name: o.name, netz: o, von: 0, bis: d.rock.anzahl, oberteil: d.rock.oberteil ? d.rock.oberteil.start : Infinity });
+    // (Figurenwerkstatt W4: Zu Fuß zeichnet das feine Gewebe, src/figur/gewebe.js, Mantel, Bahnen und den Rock des Gewands
+    // in eigenen Netzen; geprüft wird stets das Gezeichnete. Der Rock des Gewands zählt wie bisher als „brust“.)
+    if (d.gewebe) {
+      if (o.name === 'gewebe-mantel') stoffe.push({ name: 'mantel', netz: o, von: 0, bis: d.gewebe.ecken });
+      else if (o.name === 'gewebe-bahn') stoffe.push({ name: o.parent.name, netz: o, von: 0, bis: d.gewebe.ecken });
+      else hindernisse.push({ name: 'brust', netz: o });
+      return;
+    }
+    if (o.name === 'mantel' && d.tuch) stoffe.push({ name: 'mantel', netz: o, von: d.gewebeAn ? d.tuch.anzahl : 0, bis: d.tuch.anzahl + (d.tuch.band ? d.tuch.band.anzahl : 0) });
+    else if ((o.name === 'waffenrock' || o.name === 'ueberrock') && d.rock) stoffe.push({ name: o.name, netz: o, von: d.gewebeAn && d.bahnen ? Math.max(...d.bahnen.map((b) => b.start + b.anzahl)) : 0, bis: d.rock.anzahl, oberteil: d.rock.oberteil ? d.rock.oberteil.start : Infinity });
     else if (oberarme.has(o)) {
       const k = d.kappe, arm = { netz: o, name: 'oberarm', unter: k ? k.start : Infinity };
       hindernisse.push(arm);
       if (k) stoffe.push({ name: 'schulterkappe', netz: o, von: k.start, bis: k.start + k.anzahl, arm });
-    } else hindernisse.push({ name: o.name || (o.parent && o.parent.name) || (o.parent === fi.beinGruppe ? 'bein' : 'netz'), netz: o });
+    } else hindernisse.push({ name: o.name || (o.parent && o.parent.name) || (o.parent === fi.beinGruppe ? 'bein' : 'netz'), netz: o, von: o.name === 'brust' && d.gewebeAn ? 5 * 15 : 0 });
   });
   // Was über einer Schicht liegt, ist für sie kein Hindernis (der Mantel über Waffenrock und Kappen, die Kapuze über dem
   // Mantel); Teile desselben Kleidungsstücks ebenso nicht (Waffenrock und seine Kappen). Am Armloch des ärmellosen
@@ -171,7 +179,7 @@ export function messeSchichtenImBrowser(opt = {}) {
   function innenGewand(px, py, pz) {
     const e = brustInv, Lk = brustH.welt.Lk;
     const x = e[0] * px + e[4] * py + e[8] * pz + e[12], y = e[1] * px + e[5] * py + e[9] * pz + e[13], z = e[2] * px + e[6] * py + e[10] * pz + e[14];
-    for (let i = 0; i < GR - 1; i++) {
+    for (let i = brustH.von / GS; i < GR - 1; i++) {
       const y0 = Lk[i * GS * 3 + 1], y1 = Lk[(i + 1) * GS * 3 + 1];
       if (y < Math.min(y0, y1) || y > Math.max(y0, y1) || y0 === y1) continue;
       const tt = (y - y0) / (y1 - y0), sx = [], sz = [];
@@ -188,15 +196,24 @@ export function messeSchichtenImBrowser(opt = {}) {
     }
     return false;
   }
+  // Feines Gewebe des Gewands: Es faltet sich; dort entscheidet die Summe der Flächennormalen aller Dreiecke, die an der
+  // nächsten Stelle zusammenstoßen (Pseudonormale nach Bærentzen und Aanæs), nicht das Mittel der Ecknormalen
+  const flaeche = (d, aus) => {
+    const n = d.h.netz, q = n.userData.gewebe, W = d.h.welt.W, a = d.a * 3, b = d.b * 3, c = d.c * 3;
+    if (q.dreh === undefined) { const R = q.ruhe, I = n.geometry.index, m = ((q.ny - 2) * q.nx * 6) + 0, A = I.getX(m) * 3, B = I.getX(m + 1) * 3, C = I.getX(m + 2) * 3, uy = R[B + 1] - R[A + 1], ux = R[B] - R[A], uz = R[B + 2] - R[A + 2], vx = R[C] - R[A], vy = R[C + 1] - R[A + 1], vz = R[C + 2] - R[A + 2]; q.dreh = (uy * vz - uz * vy) * R[A] + (ux * vy - uy * vx) * R[A + 2] >= 0 ? 1 : -1; }
+    const ux = W[b] - W[a], uy = W[b + 1] - W[a + 1], uz = W[b + 2] - W[a + 2], vx = W[c] - W[a], vy = W[c + 1] - W[a + 1], vz = W[c + 2] - W[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = (Math.sqrt(x * x + y * y + z * z) || 1) * q.dreh;
+    aus[0] += x / l; aus[1] += y / l; aus[2] += z / l;
+  };
   const aus = { zahl: 0, punkte: 0, min: Infinity, schlimmster: null, je: {}, liste: [], auf: 0, aufMin: Infinity };
-  const r = Math.ceil(such / zelle);
+  const r = Math.ceil(such / zelle), FN = [0, 0, 0];
   for (const st of stoffe) {
     const w = weltVon.get(st.netz) || welt(st.netz), W = w.W;
     const nicht = new Set(ueber[st.name] || []);
     for (let v = st.von || 0; v < st.bis; v++) {
       const px = W[v * 3], py = W[v * 3 + 1], pz = W[v * 3 + 2];
       aus.punkte++;
-      let best = such, bestH = null, bestD = null, innen = false;
+      let best = such, bestH = null, bestD = null, innen = false, amSaum = false;
       const gi = Math.floor(px / zelle), gj = Math.floor(py / zelle), gk = Math.floor(pz / zelle), gesehen = new Set();
       for (let i = gi - r; i <= gi + r; i++) for (let j = gj - r; j <= gj + r; j++) for (let k = gk - r; k <= gk + r; k++) {
         const l = raster.get(schl(i, j, k));
@@ -204,17 +221,29 @@ export function messeSchichtenImBrowser(opt = {}) {
         for (const id of l) {
           if (gesehen.has(id)) continue; gesehen.add(id);
           const d = dreiecke[id];
-          if (d.h === st.h || (d.h.stoff && d.h.netz === st.netz) || nicht.has(d.h.name)) continue;
+          if (d.h === st.h || (d.h.stoff && (d.h.netz === st.netz || d.h.name === st.name)) || nicht.has(d.h.name)) continue;
           if (d.h.name === 'oberarm' && v >= (st.oberteil ?? Infinity)) continue;
           if (st.arm && d.h !== st.arm) continue;
           const H = d.h.welt.W, a = d.a * 3, b = d.b * 3, c = d.c * 3;
           naechster(px, py, pz, H[a], H[a + 1], H[a + 2], H[b], H[b + 1], H[b + 2], H[c], H[c + 1], H[c + 2]);
           const ex = px - cp[0], ey = py - cp[1], ez = pz - cp[2], dist = Math.sqrt(ex * ex + ey * ey + ez * ez);
-          if (dist < best) {
+          const fein = d.h.netz.userData.gewebe && !d.h.stoff;
+          if (fein && Math.abs(dist - best) < 1e-6 && bestD && bestD.h === d.h) { flaeche(d, FN); if (!amSaum) innen = ex * FN[0] + ey * FN[1] + ez * FN[2] < 0; }
+          else if (dist < best) {
+            amSaum = false;
             best = dist; bestH = d.h.name; bestD = d;
             // Vorzeichen: Normale an der nächsten Stelle (Zwischenwert der Ecknormalen)
             const N = d.h.welt.N, nx = N[a] * bary[0] + N[b] * bary[1] + N[c] * bary[2], ny = N[a + 1] * bary[0] + N[b + 1] * bary[1] + N[c + 1] * bary[2], nz = N[a + 2] * bary[0] + N[b + 2] * bary[1] + N[c + 2] * bary[2];
             innen = d.h === brustH && d.a < GR * GS && d.b < GR * GS && d.c < GR * GS ? innenGewand(px, py, pz) : ex * nx + ey * ny + ez * nz < 0 && !(d.h.stoff);
+            // (Rock des Gewands im feinen Gewebe: Er ist unten offen. Liegt die nächste Stelle auf seinem Saum und der
+            // Punkt eher darunter als dahinter, hängt der Stoff unter dem Saum vorbei und ist nicht eingedrungen)
+            const gw = d.h.netz.userData.gewebe;
+            if (fein) { FN[0] = FN[1] = FN[2] = 0; flaeche(d, FN); innen = ex * FN[0] + ey * FN[1] + ez * FN[2] < 0; }
+            if (fein) {
+              const letzte = (gw.ny - 1) * gw.nx, naht = gw.ecken + (gw.ring ? gw.ny : 0), saum = (i) => (i >= letzte && i < gw.ecken) || i === naht - 1 || i >= naht;
+              const auf = (saum(d.a) ? bary[0] : 0) + (saum(d.b) ? bary[1] : 0) + (saum(d.c) ? bary[2] : 0), nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+              if (auf > 0.999 && ex * nx + ey * ny + ez * nz > -0.7 * dist * nl) { innen = false; amSaum = true; }
+            }
           }
         }
       }
@@ -263,6 +292,7 @@ export function messeSchichtenImBrowser(opt = {}) {
     const ruhe = new Float32Array(w.zahl * 3), d0 = st.netz.userData, P0 = st.netz.geometry.attributes.position;
     for (let i = 0; i < w.zahl; i++) { ruhe[i * 3] = P0.getX(i); ruhe[i * 3 + 1] = P0.getY(i); ruhe[i * 3 + 2] = P0.getZ(i); }
     if (d0.bahnen) for (const b of d0.bahnen) ruhe.set(b.ruhe.subarray(0, b.anzahl * 3), b.start * 3);
+    if (d0.gewebe) ruhe.set(d0.gewebe.ruhe, 0);
     if (d0.tuch) ruhe.set(d0.tuch.ruhe.subarray(0, d0.tuch.anzahl * 3), 0);
     const tris = [];
     for (let t = 0; t + 2 < idx.count; t += 3) {

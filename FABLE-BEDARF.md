@@ -5,6 +5,10 @@ Eintrag; die Sitzung bearbeitet nur diese Aufgaben.
 
 ## 1. Waffenrock beim Laufen: Kotte und Oberschenkel schauen vorn durch den Saum (Etappe F6)
 
+**Erledigt** in der Figurenwerkstatt, Schritt W4 (Version 0.18.3): Der Waffenrock ist zu Fuß ein eigenes feines Gewebe
+(`src/figur/gewebe.js`), der Rock darunter liegt an den Schenkeln an, und ein letzter Durchgang hält jede Ecke auf Abstand.
+Die Messung im Lauf, im Sprint und in der Kurve findet keine Ecke mehr unter 1 cm. Die Beschreibung bleibt als Nachweis stehen.
+
 - **Aufgabe**: Beim Laufen und im Sprint soll der Saum des Waffenrocks (Standardausstattung) die darunter getragenen
   Gewänder und die Beine vorn verdecken (Auftrag F, 4.6 c und 4.7 b; Checkliste der Bildkontrolle).
 - **Symptom**: In der Bildfolge `std-lauf-folge` (8 Zeitpunkte über einen Schrittzyklus, Stufe „hoch“) zeigen sich

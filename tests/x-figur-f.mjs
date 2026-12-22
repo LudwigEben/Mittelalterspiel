@@ -380,7 +380,9 @@ try {
     aus.speicher.push(bau('weiss'));
     return aus;
   });
-  const GRENZE = { hoch: [32, 14000], mittel: [32, 12000], niedrig: [26, 9000], einfach: [22, 7000] };
+  // (Figurenwerkstatt W4: Auf „hoch“ ist jede Ecke des Stoffs ein gerechneter Punkt; das feinere Netz kostet rund 1300
+  // Dreiecke. Die Grenze dieser Stufe ist deshalb bewusst von 14000 auf 16000 angehoben, die übrigen gelten weiter.)
+  const GRENZE = { hoch: [32, 16000], mittel: [32, 12000], niedrig: [26, 9000], einfach: [22, 7000] };
   pruefe('Zeichenaufrufe und Dreiecke der Figur in Standardausstattung je Stufe im Budget (ohne Schattenlauf)', Object.entries(GRENZE).every(([st, [n, d]]) => budget.stufen[st].netze <= n && budget.stufen[st].dreiecke <= d), Object.entries(budget.stufen).map(([st, x]) => `${st} ${x.netze}/${x.dreiecke}`).join(', '));
   const sp = budget.speicher, sp1 = sp[1], spN = sp[sp.length - 1];
   pruefe('entsorge(): Nach zehnmaligem Neubau wachsen Geometrien und Texturen des Renderers nicht', spN.geometries <= sp1.geometries && spN.textures <= sp1.textures, sp.map((m) => `${m.geometries}/${m.textures}`).join(' '));

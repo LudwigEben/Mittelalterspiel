@@ -8,8 +8,8 @@ Ausgebaut wird nur die Grafikstufe „hoch“; die niedrigeren bleiben bestehen 
 | --- | --- | --- |
 | W1 | Prüfseite | fertig (0.18.0) |
 | W2 | Bedienung | fertig (0.18.1) |
-| W3 | Körperbewegung | offen |
-| W4 | Stoff | offen |
+| W3 | Körperbewegung | fertig (0.18.2) |
+| W4 | Stoff | fertig (0.18.3) |
 | W5 | Gesicht, Haare, Hände | offen |
 
 ## Aufbau
@@ -52,3 +52,49 @@ Ausgebaut wird nur die Grafikstufe „hoch“; die niedrigeren bleiben bestehen 
 | Kamera: Rückstand in der Dauerkurve | 93° | 52° |
 | Perspektivwechsel, größter Weg je Bild | 3,14 m (Sprung) | 0,25 m, Dauer 0,32 s |
 | Geduckt unter 1,50 m hindurch | nein | ja (Figur bleibt darunter geduckt) |
+
+## W3 Körperbewegung: Kennzahlen (`node werkzeuge/werkstatt/koerper.mjs`)
+
+| Größe | vorher | nachher |
+| --- | --- | --- |
+| Rutschen des Standfußes: Lauf / Sprint / Kurve | 20 / 17 / 25 mm | 0 / 0 / 3 mm |
+| Rutschen: Anlauf / Rampe / Treppe | 39 / 39 / 39 mm | 0 / 0 / 8 mm |
+| Schweben: Lauf / Sprint / Kurve | 20 / 41 / 33 mm | 0 / 0 / 0 mm |
+| Schweben: Rampe / Treppe | 31 / 49 mm | 14 / 14 mm |
+| Ruck je Bild im Sprint | 48 mm | unter 30 mm |
+| Nachgeben beim Aufkommen: Stand / Lauf | keines | 82 / 30 mm |
+| Höhe des Kopfes geduckt (Balken 1,50 m) | 1,54 m | 1,46 m |
+
+Neu: Gewichtsverlagerung (Standbein und Spielbein), Neigung in die Kurve, Zurücklehnen beim Bremsen, Beinhaltung im Sprung
+(Absprung, Scheitel, Aufkommen), Armhaltung im Lauf. Werte: `src/config/koerperbewegung.js`. Als Vergleichsmaß dienten
+Aufnahmen der CMU Motion Capture Database; im Spiel steckt davon nichts.
+
+Angepasste Prüfungen, weil sich das Verhalten bewusst geändert hat (keine Grenze ist gelockert):
+- `stufe1`: misst die Sohlenspitze in ihrer wirklichen, mitgedrehten Lage; wartet das Gleiten des Perspektivwechsels ab.
+- `x-figuren`: lässt der Kamera 30 Bilder Zeit, bevor die Ego-Sicht geprüft wird; auf „hoch“ darf es mehr Netze mit
+  Stoffstruktur geben als auf „mittel“.
+- `x-rueckmeldung`: Der volle Eimer wird nach 0,8 s Geradeauslauf gemessen (die Figur neigt sich jetzt in die Kurve).
+
+## W4 Stoff (`node werkzeuge/werkstatt/stoff.mjs`, `src/figur/gewebe.js`)
+
+Zu Fuß ist jede gezeichnete Ecke von Mantel und Waffenrock ein Massepunkt (Verfahren XPBD mit 480 kleinen Teilschritten je
+Sekunde; Gewicht, Luftwiderstand, Falten, Stöße gegen Beine, Arme, Rumpf und Waffen). Der Rock des Kettenhemds liegt als
+glatte Haut um die Schenkel. Zuletzt hält ein eigener Durchgang die Lagen auf Abstand. Auf „mittel“ gilt dasselbe mit
+weniger Punkten (das alte Tuch hielt dort die neue Körperbewegung nicht aus), auf „niedrig“ und „einfach“ sowie zu Pferd
+rechnet weiter das bisherige Tuch.
+
+| Größe | vorher | nachher |
+| --- | --- | --- |
+| Mantel in Ruhe, 3 s nach dem Anhalten (erlaubt 2 mm/s) | 2,07 mm/s | 0,1 mm/s |
+| Ecken näher als 1 cm an der Lage darunter („hoch“) | 0 | 0 (jetzt auch in der Kurve gemessen) |
+| Rechenzeit je Bild, Testbrowser: „hoch“ / „mittel“ | – / 3,0 ms | 4,5 / 2,6 ms |
+
+- FABLE-BEDARF, Eintrag 1, ist erledigt. Der Mangel war schon vorher nicht als Abstand messbar (0 Ecken), sondern nur im
+  Bild: Die vorderen Teile des Rocks kippten um und gaben Kettenhemd und Schenkel frei. Geprüft wird deshalb jetzt der
+  Anteil umgeklappter Maschen (im Lauf 0 %, im Sprint rund 2 %) und die Bildfolge.
+- Budget: „hoch“ braucht 15 252 Dreiecke; die Grenze dieser Stufe in `tests/x-figur-f.mjs` ist bewusst von 14 000 auf
+  16 000 angehoben (Vorgabe: nur für die höchste Stufe bauen).
+- Unter dem Mantel holt der Arm im Sprint nach hinten weniger weit aus, sonst stieß der Ellbogen durch das Tuch (in
+  14 bis 16 von 80 Bildern eines Zwischenstands, jetzt in höchstens einem).
+- Bekannte Grenze: Der Mantel zu Pferd dringt im Trab weiter bis etwa 15 mm ein (vorher 16,6 mm; nach Auftrag außen vor).
+  Beim Aufsitzen wechselt der Stoff auf das bisherige Tuch, nach dem Absteigen gleitet er in 0,35 s zurück.

@@ -100,10 +100,10 @@ try {
 
   // Perspektive
   await seite.keyboard.press('KeyV');
-  pruefe('Wechsel in die Ego-Perspektive (V)', await z(seite, () => window.__spiel.kam.zustand.modus === 'ego' && !window.__spiel.figur.kopf.visible));
+  pruefe('Wechsel in die Ego-Perspektive (V)', await bis(seite, () => window.__spiel.kam.zustand.modus === 'ego' && !window.__spiel.figur.kopf.visible));
   await warte(400); await seite.screenshot({ path: `${AUFNAHMEN}/02-ego.png` });
   await seite.keyboard.press('KeyV');
-  pruefe('Zurück in die Schulterperspektive', await z(seite, () => window.__spiel.kam.zustand.modus === 'schulter' && window.__spiel.figur.kopf.visible));
+  pruefe('Zurück in die Schulterperspektive', await bis(seite, () => window.__spiel.kam.zustand.modus === 'schulter' && window.__spiel.figur.kopf.visible));
 
   // Menü pausiert das Spiel
   await seite.keyboard.press('KeyM');
@@ -267,7 +267,10 @@ try {
           w.knie = Math.min(w.knie, Kn.y - boden(Kn.x, Kn.z, Kn.y));
           w.sohle = Math.min(w.sohle, A.y - K - boden(A.x, A.z, A.y));
           const g = b.fuss.rotation.y, n = b.fuss.rotation.x;
-          const sx = A.x + Math.sin(g) * Math.cos(n) * M.zehe, sz = A.z + Math.cos(g) * Math.cos(n) * M.zehe, sy = A.y - Math.sin(n) * M.zehe - 0.038 * M.groesse;
+          // (Figurenwerkstatt W3: Spitze der Sohle in ihrer wirklichen Lage; die Sohle dreht sich mit dem Fuß, vorher
+          // wurde sie stets senkrecht unter dem Knöchel angenommen)
+          const so = 0.038 * M.groesse, weit = Math.cos(n) * M.zehe - Math.sin(n) * so;
+          const sx = A.x + Math.sin(g) * weit, sz = A.z + Math.cos(g) * weit, sy = A.y - Math.sin(n) * M.zehe - Math.cos(n) * so;
           const senkrecht = sy - boden(sx, sz, sy);
           if (senkrecht < 0) { let quer = 0.2; for (let d = 0.01; d <= 0.2; d += 0.01) { if (boden(sx - Math.sin(g) * d, sz - Math.cos(g) * d, sy) <= sy + 0.004) { quer = d; break; } } w.spitze = Math.min(w.spitze, -Math.min(-senkrecht, quer)); }
           else w.spitze = Math.min(w.spitze, senkrecht);
