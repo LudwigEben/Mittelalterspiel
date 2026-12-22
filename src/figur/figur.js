@@ -11,6 +11,7 @@ import { erzeugeHand } from './hand.js';
 import { erzeugeStoff } from './stoff.js';
 import { CONFIG } from '../config.js';
 import { baueKopf, baueHaar } from './gesicht.js';
+import { mitMimik, mimikGewichte } from './gesichtsregung.js';
 import { kaselTextur } from './paramente.js';
 
 const mische = (a, b, t) => a + (b - a) * t;
@@ -263,7 +264,9 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     brustTeile.push(rohr(kragenRinge.map((r) => ({ ...r, farbe: r.farbe ?? LEINEN_WEISS })), 14, { faltenZahl: 7, kachelM: 0.07, basis: RUMPF }));
     marke(rumpf, 'amikt');
   }
-  if (kette && !hat('kettenhaube')) {
+  const obergewand = kl.waffenrock || kl.ueberrock;
+  // (Figurenwerkstatt W5: Unter einem Obergewand liegt auch der Kragen der Kettenhaube so; vorher trat er durch die Brust)
+  if (hat('kettenhaube') ? obergewand : kette) {
     // Kragen: um den Hals und flach über die Schultern, unter Waffenrock und Mantelband
     kragenRinge = [
       { y: oberHoehe + 0.05 * H, rx: 0.046 * H, rz: 0.048 * H, z: -0.003 * H },
@@ -275,7 +278,6 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   }
   // Oberteil des Waffenrocks bzw. Überrocks (Mega-Auftrag 3.3): Ringe um gS über Gewand und Kragen, mit Schulterpartie
   // (die Schultern liegen ganz unter dem Stoff; an der Schulterkuppe deckt die Kappe am Oberarm, siehe unten)
-  const obergewand = kl.waffenrock || kl.ueberrock;
   let oberteil = null;
   if (obergewand) {
     const cr = gewandRinge;
@@ -297,16 +299,16 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     // Wulst: die zurückgeschlagene Kapuze als Rolle hinten um den Hals; mit Obergewand liegt sie um gS über dessen
     // Halsausschnitt (Mega-Auftrag 3.1: vorher steckte sie im Waffenrock und trat durch den Mantel)
     const wy = Math.max(oberHoehe + 0.043 * H, halsOben !== null ? halsOben + gS + 0.0124 * H : -1);
-    const wulst = new THREE.TorusGeometry(0.057 * H, 0.0155 * H, 7, 12, Math.PI * 1.15).rotateZ(-Math.PI * 0.075).rotateX(Math.PI / 2).scale(1, 0.8, 1.06 * tief);
+    const wulst = new THREE.TorusGeometry(0.057 * H, 0.0155 * H, 7, 12, Math.PI * 1.15).rotateZ(-Math.PI * 0.075).rotateX(-Math.PI / 2).scale(1, 0.8, 1.06 * tief);
     brustTeile.push(faerbe(kachel(wulst, 6, 2).translate(0, wy, -0.008 * H), METALL, RUMPF));
     // (die beiden Enden der Rolle sind geschlossen, sonst sah man in ein offenes Rohr)
-for (const a of [-0.075, 1.075]) brustTeile.push(faerbe(kachel(new THREE.ConeGeometry(0.0155 * H, 0.012 * H, 7, 1, true).translate(0, 0.006 * H, 0).rotateX(-Math.PI / 2).rotateY(-a * Math.PI + (a < 0 ? 0 : Math.PI)), 1, 1).scale(1, 0.8, 1.06 * tief).translate(Math.cos(a * Math.PI) * 0.057 * H, wy, Math.sin(a * Math.PI) * 0.057 * H * 1.06 * tief - 0.008 * H), METALL, RUMPF));
+    for (const a of [-0.075, 1.075]) brustTeile.push(faerbe(kachel(new THREE.ConeGeometry(0.0155 * H, 0.012 * H, 7, 1, true).translate(0, 0.006 * H, 0).rotateX(Math.PI / 2).rotateY(a < 0 ? a * Math.PI : 0.075 * Math.PI), 1, 1).scale(1, 0.8, 1.06 * tief).translate(Math.cos(a * Math.PI) * 0.057 * H, wy, -Math.sin(a * Math.PI) * 0.057 * H * 1.06 * tief - 0.008 * H), METALL, RUMPF));
     masse.wulst = { y: wy, R: 0.057 * H, r: 0.0155 * H, z: -0.008 * H, tief: 1.06 * tief };
     marke(rumpf, 'kettenhemd-kapuze');
   }
   // Kragen der Kettenhaube: liegt auf den Schultern (gehört zum Rumpf, damit er dem Kopf nicht folgt)
   if (hat('kettenhaube')) {
-    brustTeile.push(faerbe(rohr([{ y: oberHoehe + 0.052 * H, rx: 0.043 * H }, { y: oberHoehe + 0.014 * H, rx: sR * 0.95, rz: 0.086 * H * tief }, { y: oberHoehe - 0.036 * H, rx: sR + 0.024 * H, rz: 0.102 * H * tief * dick }, { y: oberHoehe - 0.03 * H, rx: sR + 0.014 * H, rz: 0.094 * H * tief * dick }], 14), METALL, RUMPF));
+    if (!obergewand) brustTeile.push(faerbe(rohr([{ y: oberHoehe + 0.052 * H, rx: 0.043 * H }, { y: oberHoehe + 0.014 * H, rx: sR * 0.95, rz: 0.086 * H * tief }, { y: oberHoehe - 0.036 * H, rx: sR + 0.024 * H, rz: 0.102 * H * tief * dick }, { y: oberHoehe - 0.03 * H, rx: sR + 0.014 * H, rz: 0.094 * H * tief * dick }], 14), METALL, RUMPF));
     marke(rumpf, 'kettenhaube-kragen');
   }
   const brustGewand = brustTeile[0], brustRuhe = brustGewand.attributes.position.array.slice(), brustZahl = brustGewand.attributes.position.count;
@@ -572,9 +574,11 @@ for (const a of [-0.075, 1.075]) brustTeile.push(faerbe(kachel(new THREE.ConeGeo
   // (Mega-Auftrag 9.2: unter Kopftuch, Schleier, Gebende, Haube und Kapuze ist das Haar verdeckt)
   const bedeckt = !!(P && ['kopftuch', 'schleier', 'rise', 'gebende', 'haube', 'bundhaube', 'kapuze'].includes(P.kopf));
   let detail = stufe;
-  const kopfDaten = (s) => baueKopf({ H, gesicht, m, HAUT, HAAR, auge: AUGE, stufe: s });
+  // (Figurenwerkstatt W5: Mimik der Spielfigur; Personen erhalten sie in personfigur.js)
+  const mimik = P ? null : { value: new THREE.Vector3() };
+  const kopfDaten = (s) => { const d = baueKopf({ H, gesicht, m, HAUT, HAAR, auge: AUGE, stufe: s }); if (mimik) d.geo.setAttribute('aMimik', mimikGewichte(d.geo, d.masse, H)); return d; };
   let kd = kopfDaten(detail);
-  const kopfNetz = netz(kd.geo, mat(HAUT), kopf, true, 'kopf');
+  const kopfNetz = netz(kd.geo, mimik ? mitMimik(mat(HAUT), mimik) : mat(HAUT), kopf, true, 'kopf');
   marke(kopf, ...kd.marken);
   if (gesicht.kinn > 0.2) marke(kopf, 'kinn');
 
@@ -582,7 +586,7 @@ for (const a of [-0.075, 1.075]) brustTeile.push(faerbe(kachel(new THREE.ConeGeo
   const haar = new THREE.Group(); haar.name = 'haar';
   kopf.add(haar);
   let haarNetz = null, hd = null;
-  const haarDaten = (s) => baueHaar({ H, gesicht, m, HAAR, stufe: s, helm, flaeche: kd.flaeche, ohneBueschel: !!optionen.ohneBueschel });
+  const haarDaten = (s) => baueHaar({ H, gesicht, m, HAAR, stufe: s, helm, flaeche: kd.flaeche, huelle: kd.huelle, ohneBueschel: !!optionen.ohneBueschel });
   if (!haube && !bedeckt) {
     hd = haarDaten(detail);
     haarNetz = netz(hd.geo, mat(HAAR, 'haar', beidseitig), haar, true, 'haar-kappe');
@@ -897,7 +901,7 @@ for (const a of [-0.075, 1.075]) brustTeile.push(faerbe(kachel(new THREE.ConeGeo
       a.wunsch = null; a.wunschMass = null;
       if (!anwenden) continue;
       if (form !== a.form || (mass && (!a.mass || mass.d !== a.mass.d || (mass.x || 0) !== (a.mass.x || 0)))) { a.form = form; a.mass = mass; a.hand.setze(form, mass); }
-      if (a.hand.schritt(dt)) {
+      if (a.hand.schritt(dt, !P)) {
         const g = a.unterarm.geometry, p = g.attributes.position, nn = g.attributes.normal;
         a.hand.schreibe(p.array, nn.array, a.versatz);
         p.clearUpdateRanges(); p.addUpdateRange(a.versatz * 3, a.hand.anzahl * 3); p.needsUpdate = true;
@@ -955,11 +959,13 @@ for (const a of [-0.075, 1.075]) brustTeile.push(faerbe(kachel(new THREE.ConeGeo
   }
   // Lidschluss (0 offen … 1 geschlossen; Blinzeln, Teilschritt F5)
   const lider = { setze: (t) => kd.lider.setze(t, kopfNetz.geometry) };
+  // Blick (rad; gier nach links, nick nach oben)
+  const augen = { setze: (gier, nick) => kd.augen.setze(gier, nick, kopfNetz.geometry) };
   const details = { get stufe() { return detail; }, get bueschel() { return hd ? hd.bueschel : 0; }, get gesicht() { return kd.masse; }, get lidEcken() { return kd.lider.anzahl; }, get lidMitte() { return kd.lider.mitte; } };
   // Namen der sichtbaren Teile (für Tests und Anzeige)
   function teile() { const n = []; wurzel.traverse((o) => { if (o.name) n.push(o.name); }); return n; }
 
   // Atmen (Etappe F5): Hub von Brust und Schultern in Metern (setzt die Erweiterung „figuren“)
   const atmen = { hub: 0 };
-  return { stoffKlasse, wurzel, rumpf, schultergurt, atmen, rock: rockNetz, kopf, arme, beinGruppe, beine, masse, mantel, manipel, stoff, setzeEgo, hand, handLinks, armRechts: rechts, armLinks: links, greifeMit, wendeGriffAn, stelleHin, entsorge, teile, setzeStufe, setzeGesicht, lider, details, merkmale: m, kleidung: kl, ausruestung: [...ausruestung], person: P };
+  return { stoffKlasse, wurzel, rumpf, schultergurt, atmen, rock: rockNetz, kopf, arme, beinGruppe, beine, masse, mantel, manipel, stoff, setzeEgo, hand, handLinks, armRechts: rechts, armLinks: links, greifeMit, wendeGriffAn, stelleHin, entsorge, teile, setzeStufe, setzeGesicht, lider, augen, mimik, details, merkmale: m, kleidung: kl, ausruestung: [...ausruestung], person: P };
 }

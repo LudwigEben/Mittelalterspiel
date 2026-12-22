@@ -22,11 +22,11 @@ export const HAARFARBEN = {
 
 // Gesichter: Kopfform (Breite, Höhe, Tiefe), Nase (Breite, Länge, Vorsprung), Kinn (0 … 1), Brauen
 export const GESICHTER = {
-  oval:    { name: 'oval',     kopf: [0.92, 1.12, 1.0],  nase: [1, 1, 1],       kinn: 0.3, brauen: 1 },
-  schmal:  { name: 'schmal',   kopf: [0.85, 1.17, 0.98], nase: [0.85, 1.25, 1.1], kinn: 0.15, brauen: 0.8 },
-  rund:    { name: 'rund',     kopf: [1.0, 1.06, 1.03],  nase: [1.15, 0.85, 0.9], kinn: 0.1, brauen: 0.9 },
-  kantig:  { name: 'kantig',   kopf: [0.96, 1.1, 1.0],   nase: [1.1, 1.05, 1.05], kinn: 1.0, brauen: 1.3 },
-  markant: { name: 'markant',  kopf: [0.9, 1.14, 1.02],  nase: [1.2, 1.3, 1.35], kinn: 0.6, brauen: 1.5 },
+  oval:    { name: 'oval',     kopf: [0.81, 1.12, 1.0],  nase: [1, 1, 1],       kinn: 0.3, brauen: 1 },
+  schmal:  { name: 'schmal',   kopf: [0.76, 1.16, 0.98], nase: [0.85, 1.25, 1.1], kinn: 0.15, brauen: 0.8 },
+  rund:    { name: 'rund',     kopf: [0.88, 1.07, 1.03],  nase: [1.15, 0.85, 0.9], kinn: 0.1, brauen: 0.9 },
+  kantig:  { name: 'kantig',   kopf: [0.85, 1.1, 1.0],   nase: [1.1, 1.05, 1.05], kinn: 1.0, brauen: 1.3 },
+  markant: { name: 'markant',  kopf: [0.8, 1.14, 1.02],  nase: [1.2, 1.3, 1.35], kinn: 0.6, brauen: 1.5 },
 };
 
 export const HAARLAENGEN = { kurz: { name: 'kurz' }, mittel: { name: 'kinnlang' }, lang: { name: 'schulterlang' } };

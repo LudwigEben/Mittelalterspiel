@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { hyp, hyp3 } from '../kern/mathe.js';
-import { rohr, kugel, fuege, forme, HAUT_UV } from './gestalt.js';
+import { rohr, fuege, forme, HAUT_UV } from './gestalt.js';
 
 const weich = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -52,24 +52,30 @@ export function erzeugeHand({ H, m, stufe, haut, nagel, griff }) {
   // Fingern, z nach vorn zum Daumen; Glied: y längs, x zur Beugeseite) ----
   const teile = [];
   const handflaeche = rohr([
-    { y: 0.003, rx: 0.0064, rz: 0.0125, x: -0.0003 }, { y: -0.012, rx: 0.0072, rz: 0.0172, x: 0.0002, z: 0.0012 },
-    { y: -0.028, rx: 0.0074, rz: 0.0215, x: 0.0004, z: 0.0004 }, { y: -0.04, rx: 0.0069, rz: 0.0226 },
-    { y: -0.0465, rx: 0.0062, rz: 0.0222 }, { y: -0.0505, rx: 0.004, rz: 0.019 },
+    { y: 0.006, rx: 0.0102, rz: 0.0121, x: -0.0004 }, { y: -0.009, rx: 0.0088, rz: 0.016, x: -0.0008, z: 0.0008 },
+    { y: -0.024, rx: 0.0077, rz: 0.0208, x: 0, z: 0.0003 }, { y: -0.04, rx: 0.0069, rz: 0.0228 },
+    { y: -0.0475, rx: 0.0061, rz: 0.0226 }, { y: -0.0525, rx: 0.0042, rz: 0.0205 },
   ].map((r) => ({ y: r.y * H, rx: r.rx * H, rz: r.rz * H, x: (r.x || 0) * H, z: (r.z || 0) * H })), fein ? 12 : 6, { deckelE: true });
   // Knöchel: Wölbungen auf dem Handrücken über den Grundgelenken
   forme(handflaeche, (v) => { if (v.x >= 0) return; for (const f of FINGER) v.x -= 0.0021 * H * Math.exp(-(((v.y / H + f.lp - 0.002) / 0.0045) ** 2) - (((v.z / H - f.z) / 0.005) ** 2)); });
   teile.push({ geo: handflaeche, art: 'flaeche' });
-  teile.push({ geo: kugel(1, 0.0066 * H, 0.0142 * H, 0.0082 * H, fein ? 8 : 6, fein ? 6 : 4).rotateZ(0.32).translate(0.0042 * H, -0.017 * H, 0.0135 * H), art: 'flaeche' });
-  const glied = (L, t, nagelAn) => {
+  // Daumenballen: kräftiger Strang vom Handgelenk bis in das Grundgelenk des Daumens (Figurenwerkstatt W5)
+  {
+    const A = V(0.0022, -0.003, 0.009), B = V(DAUMEN.basis[0] + 0.0004, DAUMEN.basis[1] - 0.0012, DAUMEN.basis[2] + 0.0006), L = A.distanceTo(B) * H;
+    const b = rohr([[-0.1, 0.5], [0.12, 1], [0.45, 1.16], [0.8, 0.92], [1, 0.76], [1.12, 0.42]].map(([y, k]) => ({ y: y * L, rx: 0.0074 * H * k })), fein ? 8 : 6, { deckelA: true, deckelE: true });
+    b.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), B.clone().sub(A).normalize())).translate(A.x * H, A.y * H, A.z * H);
+    teile.push({ geo: b, art: 'flaeche' });
+  }
+  const glied = (L, t, nagelAn, wurzel = 1) => {
     // (die Enden reichen in das Nachbarglied hinein, die Gelenke bleiben voll; das Endglied läuft in die Kuppe aus)
     const ende = nagelAn ? [[L, 0.86 * t], [L + 0.45 * t, 0.42 * t]] : [[L, 0.93 * t], [L + 0.5 * t, 0.62 * t]];
-    const rs = fein ? [[-0.32 * t, 0.84 * t], [0.12 * L, t], [0.6 * L, 0.94 * t], ...ende] : [[-0.3 * t, 0.9 * t], ...ende];   // (einfach: zwei Ringe weniger)
+    const rs = fein ? [[-0.32 * t, 0.84 * t * wurzel], [0.12 * L, t * wurzel], [0.6 * L, 0.94 * t], ...ende] : [[-0.3 * t, 0.9 * t], ...ende];   // (einfach: zwei Ringe weniger)
     const g = rohr(rs.map(([y, r]) => ({ y, rx: r })), n, { deckelA: true, deckelE: true });
     if (nagelAn) g.userData.nagel = { L, t };
     return g;
   };
-  FINGER.forEach((f, k) => GLIED.forEach((a, i) => teile.push({ geo: glied(f.l * a * H, f.t * H * (1 - 0.09 * i), i === 2), art: 'finger', k, i })));
-  DAUMEN.l.forEach((l, i) => teile.push({ geo: glied(l * H, DAUMEN.t[i] * H, i === 1), art: 'daumen', i }));
+  FINGER.forEach((f, k) => GLIED.forEach((a, i) => teile.push({ geo: glied(f.l * a * H, f.t * H * (1 - 0.09 * i), i === 2, i === 0 ? 1.14 : 1), art: 'finger', k, i })));
+  DAUMEN.l.forEach((l, i) => teile.push({ geo: glied(l * H, DAUMEN.t[i] * H, i === 1, i === 0 ? 1.12 : 1), art: 'daumen', i }));
   // Farbe (Haut, Nagel) und Texturpunkt (weißer Punkt der Stoffkachel: Die Stoffstruktur färbt die Haut nicht)
   for (const t of teile) {
     const g = t.geo, p = g.attributes.position, c = new Float32Array(p.count * 3), uv = new Float32Array(p.count * 2), na = g.userData.nagel;
@@ -213,11 +219,26 @@ export function erzeugeHand({ H, m, stufe, haut, nagel, griff }) {
   schreibe(geo.attributes.position.array, geo.attributes.normal.array, 0);
   function setze(form, mass) {
     z.form = form; z.mass = mass;
-    z.von = z.ist.slice(); z.zu = ziel(form, mass); z.t = 0;
+    z.von = (spiel.ist || z.ist).slice(); spiel.ist = null; z.zu = ziel(form, mass); z.t = 0;
   }
-  // dt: Zeit seit dem letzten Bild; gibt true zurück, wenn sich die Hand bewegt hat
-  function schritt(dt) {
-    if (z.t >= 1) return false;
+  // Fingerspiel (Figurenwerkstatt W5): Die offene Hand ruht nie ganz, die Finger beugen und strecken sich langsam nacheinander
+  const spiel = { t: m > 0 ? 0 : 7.3, letzt: 0, ist: null };
+  function fingerspiel(dt) {
+    const F = CONFIG.gesichtsregung.finger;
+    spiel.t += dt * F.takt;
+    const w = (k) => F.ruhe * (Math.sin(spiel.t * 2.1 + k * F.versatz) + 0.6 * Math.sin(spiel.t * 0.83 + k * 0.35 + 1));
+    const probe = w(1.5);
+    if (Math.abs(probe - spiel.letzt) < F.schwelle) return false;
+    spiel.letzt = probe;
+    const p = spiel.ist = z.ist.slice();
+    for (let k = 0; k < 4; k++) { const b = w(k); p[1 + k * 3] += b; p[2 + k * 3] += 1.2 * b; p[3 + k * 3] += 0.6 * b; }
+    p[23] += 0.5 * w(4.2);
+    stelle(p);
+    return true;
+  }
+  // dt: Zeit seit dem letzten Bild; lebt: mit Fingerspiel; gibt true zurück, wenn sich die Hand bewegt hat
+  function schritt(dt, lebt = false) {
+    if (z.t >= 1) return lebt && z.form === 'offen' ? fingerspiel(dt) : false;
     z.t = Math.min(1, z.t + dt / C.wechselSek);
     const k = weich(z.t);
     for (let i = 0; i < z.ist.length; i++) z.ist[i] = z.von[i] + (z.zu[i] - z.von[i]) * k;

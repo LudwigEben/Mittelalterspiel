@@ -6,6 +6,7 @@
 //
 // Das Gerüst hat die Maße der Figur (Hüfthöhe, Schultern, Armlängen; siehe baue in bewohner.js); die Gelenkwinkel gehen
 // unverändert hinüber, die Beine folgen den Richtungen der Glieder des Gerüsts mit den Längen der Figur.
+import { mitMimik, mimikGewichte } from './gesichtsregung.js';
 import * as THREE from 'three';
 import { erzeugeFigur } from './figur.js';
 import { STOFF_GLSL, stoffBiegung } from './stoff.js';
@@ -42,49 +43,6 @@ export function mitBlende(material, u) {
   material.userData.blende = u;
   material.needsUpdate = true;
   return material;
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Mimik (Mega-Auftrag 9.3): Verschiebung von Unterkiefer und Unterlippe (Mund öffnen), Brauen (heben) und Mundwinkeln
-// (lächeln) im Vertex-Shader des Kopfes. aMimik: je Ecke die Verschiebung in Metern bei vollem Ausschlag (x Kiefer nach
-// unten, y Brauen nach oben, z Mundwinkel nach oben und außen); uMimik: Ausschlag (0 … 1) je Bewegung.
-const MIMIK_GLSL = /* glsl */`
-attribute vec3 aMimik;
-uniform vec3 uMimik;
-`;
-function mitMimik(material, u) {
-  const vorher = material.onBeforeCompile, schluessel = material.customProgramCacheKey;
-  const alterSchluessel = schluessel && schluessel !== THREE.Material.prototype.customProgramCacheKey ? schluessel.call(material) : '';
-  material.onBeforeCompile = (sh, r) => {
-    if (vorher) vorher.call(material, sh, r);
-    sh.uniforms.uMimik = u;
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\n${MIMIK_GLSL}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-  transformed.y += -aMimik.x * uMimik.x + aMimik.y * uMimik.y + aMimik.z * uMimik.z;
-  transformed.z -= 0.35 * aMimik.x * uMimik.x;
-  transformed.x += sign(transformed.x) * 0.6 * aMimik.z * uMimik.z;`);
-  };
-  material.customProgramCacheKey = () => `${alterSchluessel}|person-mimik`;
-  material.needsUpdate = true;
-  return material;
-}
-// Gewichte der Mimik aus den Landmarken des Gesichts (gesicht.js: masse) für die Ecken des Kopfnetzes
-export function mimikGewichte(geo, g, H) {
-  const p = geo.attributes.position, n = p.count, a = new Float32Array(n * 3);
-  const yM = g.mund, mw = g.mundBreite / 2, yA = g.augenHoehe, xA = g.augenAbstand / 2, yC = g.kinn;
-  for (let i = 0; i < n; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ax = Math.abs(x);
-    const vorn = weich(z / (0.03 * H));
-    // Unterkiefer: alles unter der Mundspalte, nach unten zum Hals und seitlich zu den Ohren auslaufend
-    const kiefer = weich((yM - y - 0.0001 * H) / (0.0005 * H)) * (1 - weich((yC - 0.012 * H - y) / (0.014 * H))) * (1 - weich((ax - 0.026 * H) / (0.016 * H))) * vorn;
-    // Brauen: über den Augen (die Oberlider bleiben, ihr höchster Punkt liegt unter yA + 0,0085 H)
-    const braue = weich((y - (yA + 0.0088 * H)) / (0.0025 * H)) * (1 - weich((y - (yA + 0.026 * H)) / (0.012 * H))) * Math.exp(-(((ax - xA) / (0.017 * H)) ** 2)) * vorn;
-    // Mundwinkel
-    const winkel = Math.exp(-(((ax - mw) / (0.0055 * H)) ** 2) - (((y - yM) / (0.006 * H)) ** 2)) * vorn;
-    a[i * 3] = 0.0042 * H * kiefer; a[i * 3 + 1] = 0.0019 * H * braue; a[i * 3 + 2] = 0.0013 * H * winkel;
-  }
-  return new THREE.BufferAttribute(a, 3);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

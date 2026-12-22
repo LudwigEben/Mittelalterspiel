@@ -31,6 +31,17 @@
   "bearbeitung": "auf vier Bewegungen gekürzt (Äsen, Galopp, Stand, Schritt), Schlüsselbilder ausgedünnt, Materialfarben als Eckenfarben eingebrannt, Teilnetze zusammengefasst, als GLB gepackt (werkzeuge/tiere/baue.py)"
  },
  {
+  "datei": "modelle/kopf-makehuman.json",
+  "titel": "Kopf aus dem MakeHuman-Grundnetz (nur Figurenwerkstatt)",
+  "urheber": "MakeHuman-Team (makehumancommunity.org)",
+  "quelle": "https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data (3dobjs/base.obj, targets/…; Lizenzangabe: LICENSE.ASSETS.md im Hauptverzeichnis)",
+  "lizenz": "CC0 1.0",
+  "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "abruf": "2026-12-22",
+  "nennung": false,
+  "bearbeitung": "Kopf und Hals ausgeschnitten, Formziele für Alter, Statur, Lider, Mund und Brauen eingerechnet, Zahlen gerundet"
+ },
+ {
   "datei": "modelle/rind.glb",
   "titel": "Rind mit Skelett und Bewegungen (Modell „Bull“ aus „Ultimate Animated Animals“)",
   "urheber": "Quaternius (https://quaternius.com/)",

@@ -28,6 +28,7 @@ import { beiBeruehrung, tippe } from '../oberflaeche/tippen.js';
 import { erzeugePruefgelaende, erzeugePlatz, erzeugeStudiolicht } from './platz.js';
 import { erzeugeStudiokamera } from './studiokamera.js';
 import { erzeugeFelder } from './felder.js';
+import { erzeugeFreienKopf } from './freierkopf.js';
 import { PLATZ, ANSICHTEN, KAMERA, TEMPI, WINDE, WINDRICHTUNG } from './einrichtung.js';
 
 const { fehler, merke } = erzeugeFehlerliste();
@@ -47,6 +48,7 @@ wurzel.innerHTML = `<div id="hud">
     ${gruppe('wind', 'Wind', WINDE)}
     ${gruppe('teller', '', [['teller', 'Drehteller']])}
     ${gruppe('sicht', '', [['sicht', 'Ego-Sicht']])}
+    ${gruppe('kopf', 'Kopf', [['eigen', 'Spiel'], ['frei', 'MakeHuman']])}
     ${gruppe('figur', '', [['figur', 'Figur']])}
     ${gruppe('kopie', '', [['kopie', 'Stand kopieren']])}
     <div id="w-anzeige"></div>
@@ -80,6 +82,7 @@ const bewegung = erzeugeFigurbewegung(gelaende, physik), f = bewegung.zustand;
 const kam = erzeugeKamera(physik, gelaende), studio = erzeugeStudiokamera(gelaende);
 const fuehrung = erzeugeFuehrung({ kam, f, einstellungen });
 const leben = erzeugeFigurleben(); leben.setzeStufe(STUFE);
+const freierKopf = erzeugeFreienKopf((t) => { merke('Vergleichskopf', t); meldung('Der Vergleichskopf ließ sich nicht laden.', 'schlecht'); });
 let merkmale = pruefeMerkmale(), herkunft = 'Standardausstattung (kein Spielstand im Browser gefunden)', figur = null, beine = null;
 const zustand = { ansicht: 'ganz', tempo: 1, wind: 0, teller: false, fps: 0 };
 
@@ -96,6 +99,7 @@ function baueFigur() {
   CONFIG.figur.groesse = figur.masse.groesse;
   beine = erzeugeBeinanimation(figur, physik, gelaende, () => {});
   f.lastKg = inventar.werte().kg;
+  freierKopf.wende(figur, merkmale);
   figur.setzeEgo(egoSicht());
   beine.setzeZurueck(f);
 }
@@ -142,6 +146,7 @@ eingabe.setzeAktiv(true);
 function zeigeWerkzeuge() {
   const an = (id, w) => { for (const b of $(`#w-${id}`).querySelectorAll('button')) b.classList.toggle('an', b.dataset.w === String(w)); };
   an('ansicht', zustand.ansicht); an('zeit', zustand.tempo); an('wind', zustand.wind);
+  an('kopf', freierKopf.an ? 'frei' : 'eigen');
   an('teller', zustand.teller ? 'teller' : ''); an('sicht', kam.zustand.modus === 'ego' ? 'sicht' : ''); an('figur', hud.classList.contains('feld-offen') ? 'figur' : '');
   $('#w-sicht').classList.toggle('versteckt', zustand.ansicht !== 'spiel');
   $('#w-teller').classList.toggle('versteckt', zustand.ansicht === 'spiel');
@@ -154,6 +159,7 @@ function setzeAnsicht(name) {
 function wechsleSicht() { if (zustand.ansicht !== 'spiel') setzeAnsicht('spiel'); kam.wechsle(); zeigeWerkzeuge(); }
 const WERKZEUG = {
   ansicht: (w) => setzeAnsicht(w), zeit: (w) => { zustand.tempo = Number(w); }, wind: (w) => { zustand.wind = Number(w); },
+  kopf: async (w) => { await freierKopf.schalte(w === 'frei', () => figur, () => merkmale); zeigeWerkzeuge(); },
   teller: () => { zustand.teller = !zustand.teller; }, sicht: () => wechsleSicht(),
   figur: () => { const an = $('#w-feld').classList.toggle('versteckt'); hud.classList.toggle('feld-offen', !an); if (!an) felder.fuelle(); passeAn(); },
   kopie: async () => { const ok = await kopiereText(bericht(), $('#w-ersatz')); meldung(ok ? 'Stand kopiert.' : 'Bitte den Text im Feld von Hand kopieren.', ok ? 'gut' : 'schlecht'); },
@@ -173,6 +179,7 @@ function bericht() {
     `Aussehen: ${JSON.stringify(merkmale)}`,
     `Kleidung: ${JSON.stringify(inventar.zustand.kleidung)}`,
     `Ausrüstung: ${inventar.zustand.ausruestung.join(', ') || 'keine'}`,
+    `Kopf: ${freierKopf.an ? 'Vergleich (MakeHuman)' : 'Spiel'}`,
     `Lage: ${r(f.pos.x)} / ${r(f.pos.y)} / ${r(f.pos.z)} · Blick ${r(f.gier)} · ${interaktion.aktiv ? interaktion.zustand.ablauf : f.schwimmt ? 'schwimmt' : f.amBoden ? f.gang : 'in der Luft'} · ${r(f.tempo, 1)} m/s · Ausdauer ${r(f.ausdauer, 0)}`,
     `Einstellungen des Spiels: Kamera folgt ${einstellungen.kameraFolgt ? 'an' : 'aus'} · Steuerung nach Blickrichtung ${einstellungen.figurSteuerung ? 'an' : 'aus'} · Dämpfung ${einstellungen.kameraDaempfung} · Empfindlichkeit ${einstellungen.empfindlichkeit}`,
     `Gerät: ${navigator.userAgent}`,
@@ -198,6 +205,7 @@ function schritt(dt, e) {
   tuchLage.windStaerke = Math.max(0, Math.min(1, zustand.wind * (1 + 0.25 * Math.sin(windZeit * 0.9) + 0.15 * Math.sin(windZeit * 2.3))));
   tuchLage.boden = f.schwimmt ? -1e3 : gelaende.hoehe(f.pos.x, f.pos.z);
   leben.schritt(dt, figur, f, tuchLage);
+  freierKopf.schritt();
 }
 function zeichne(echtDt, dt) {
   if (figur.kopf.visible === egoSicht()) figur.setzeEgo(egoSicht());
@@ -247,7 +255,7 @@ requestAnimationFrame(bild);
 
 // Zugriff für Tests und Aufnahmen: mit festem Zeitschritt vorspulen (wie __spiel.simuliere)
 window.__werkstatt = {
-  zustand, f, kam, studio, bewegung, physik, gelaende, inventar, interaktion, eingabe, einstellungen, leben, fuehrung, renderer, szene, licht, fehler, bericht, setzeAnsicht, baueFigur, uebernehme, zeichne, CONFIG, THREE,
+  freierKopf, zustand, f, kam, studio, bewegung, physik, gelaende, inventar, interaktion, eingabe, einstellungen, leben, fuehrung, renderer, szene, licht, fehler, bericht, setzeAnsicht, baueFigur, uebernehme, zeichne, CONFIG, THREE,
   get figur() { return figur; }, get beine() { return beine; }, get merkmale() { return merkmale; }, get herkunft() { return herkunft; },
   simuliere(sekunden, e = {}, rueckruf = null, dt = 1 / 60) {
     for (let t = 0; t < sekunden - 1e-9; t += dt) {

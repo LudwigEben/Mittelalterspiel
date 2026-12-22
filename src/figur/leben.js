@@ -2,6 +2,7 @@
 // (src/erweiterungen/figuren.js) und die Figurenwerkstatt (src/werkstatt/).
 import { CONFIG } from '../config.js';
 import { erzeugeTuch } from './tuch.js';
+import { erzeugeRegung } from './gesichtsregung.js';
 
 // schritt(dt, figur, f, lage) mit lage: { reitet, amPferd, pferd (Modell), pferdTempo, drinnen, windStaerke, windRichtung,
 // boden (Höhe des Geländes unter der Figur) }
@@ -38,9 +39,10 @@ export function erzeugeFigurleben() {
 
   // --- Atmen und Blinzeln (Etappe F5): Brust und Schultern heben sich sacht (nach dem Sprint schneller und tiefer),
   // die Figur blinzelt in unregelmäßigen Abständen (auf „einfach“ nicht) ---
-  let atemPhase = 0, blinzelIn = 3, lidZeit = -1, blinzeln = true, zufallB = 991;
-  const zufallLid = () => { zufallB = (zufallB * 16807) % 2147483647; return zufallB / 2147483647; };
-  function lebe(dt, fi, f) {
+  // Blick, Lidschlag und Miene: gesichtsregung.js
+  let atemPhase = 0, blinzeln = true;
+  const regung = erzeugeRegung();
+  function lebe(dt, fi, f, lage) {
     if (!fi.schultergurt) return;
     const T = CONFIG.figurdetail.bewegung;
     const muede = f.ausdauerMax > 0 ? 1 - f.ausdauer / f.ausdauerMax : 0;
@@ -48,15 +50,7 @@ export function erzeugeFigurleben() {
     const hub = T.atemHub * (1 + 0.5 * muede) * 0.5 * (1 - Math.cos(2 * Math.PI * atemPhase));
     fi.schultergurt.position.y = hub; fi.stoff.setzeAtem(hub);
     fi.atmen.hub = hub;
-    if (!fi.lider) return;
-    if (!blinzeln) { if (lidZeit >= 0) { fi.lider.setze(0); lidZeit = -1; } return; }
-    if (lidZeit < 0) { blinzelIn -= dt; if (blinzelIn <= 0) lidZeit = 0; }
-    if (lidZeit >= 0) {
-      lidZeit += dt;
-      const d = T.lidschlagSek, t = lidZeit < d / 2 ? lidZeit / (d / 2) : 1 - (lidZeit - d / 2) / (d / 2);
-      fi.lider.setze(Math.max(0, Math.min(1, t)));
-      if (lidZeit >= d) { fi.lider.setze(0); lidZeit = -1; blinzelIn = T.blinzelnSek[0] + (T.blinzelnSek[1] - T.blinzelnSek[0]) * zufallLid(); }
-    }
+    regung.schritt(dt, fi, f, lage, atemPhase, blinzeln);
   }
 
   return {
@@ -64,10 +58,10 @@ export function erzeugeFigurleben() {
       zeit += dt;
       if (!fi) return;
       if (!bewegeTuch(dt, fi, f, lage)) bewegeMantel(dt, fi, f, lage);
-      lebe(dt, fi, f);
+      lebe(dt, fi, f, lage);
     },
     setzeStufe(name) { stufeName = name; blinzeln = name !== 'einfach'; },
     get tuch() { return tuch; },
-    get zustand() { return { mantel: schwung, blinzeln, lid: lidZeit }; },
+    get zustand() { return { mantel: schwung, blinzeln, ...regung.zustand }; },
   };
 }

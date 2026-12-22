@@ -50,3 +50,12 @@ export const KAMERA = {
 export const TEMPI = [[1, '1'], [0.5, '½'], [0.25, '¼'], [0, 'Standbild']];
 export const WINDE = [[0, 'aus'], [0.35, 'leicht'], [1, 'stark']];
 export const WINDRICHTUNG = 0.9;  // rad, wohin der Wind weht (schräg von vorn auf die Figur in Grundstellung)
+
+// Vergleichskopf (freierkopf.js): Maße als Anteil der Körpergröße, Winkel in rad
+export const FREIER_KOPF = {
+  mass: [1.05, 1, 1], lage: [0, 0, 0],
+  pupille: 0.2, iris: 0.5, irisfarbe: 0x5a3a20, weiss: 0xe9e4da,
+  lippe: 0x9c4a3c, lippeAnteil: 0.55,
+  braue: { innen: 0.0075, lang: 0.022, hoehe: 0.0125, bogen: 0.0028, dick: 0.0032 },
+  mund: 0.45, laecheln: 0.8, brauen: 0.8,
+};

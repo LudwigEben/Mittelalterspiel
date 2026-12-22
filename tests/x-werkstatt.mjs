@@ -3,6 +3,7 @@
 // Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4210 node tests/x-werkstatt.mjs
 import { messeBedienung } from '../werkzeuge/werkstatt/bedienung.mjs';
 import { messeStoff } from '../werkzeuge/werkstatt/stoff.mjs';
+import { messeGesicht } from '../werkzeuge/werkstatt/gesicht.mjs';
 import { messeKoerper } from '../werkzeuge/werkstatt/koerper.mjs';
 import { starteServer, AUFNAHMEN } from './hilfe.mjs';
 import { oeffneWerkstatt } from './werkstatt-hilfe.mjs';
@@ -152,7 +153,26 @@ try {
     pruefe('Stoff: keine Konsolenfehler', !fehler.length, fehler.slice(0, 3).join(' | '));
     await browser.close();
   };
-  await Promise.all([teilA(), teilB(), teilC()]); await Promise.all([teilD(), teilE()]);
+  // ----- W5: Gesicht und Hände, Vergleichskopf -----
+  const teilF = async () => {
+    const { browser, seite, fehler } = await oeffneWerkstatt(), z = (fn, a) => seite.evaluate(fn, a), m = await messeGesicht(seite);
+    pruefe('Kopf: Breite 15 bis 18,5 cm, Länge 19 bis 21,5 cm (bei 1,80 m Größe; vorher 19,5 und 21,7 cm)', m.breite > 15 && m.breite < 18.5 && m.laenge > 19 && m.laenge < 21.5, `${m.breite} × ${m.laenge} cm`);
+    pruefe('Blick: springt (15 bis 90 Sprünge je Minute, unter 0,1 s) und wandert nicht zu weit', m.spruenge >= 15 && m.spruenge <= 90 && m.schnellste > 0.05 && m.blickweite > 0.2 && m.blickweite < 1.15, `${m.spruenge} Sprünge, Weite ${m.blickweite.toFixed(2)} rad`);
+    pruefe('Lider: 8 bis 30 Lidschläge je Minute, die Oberlider folgen dem Blick (mindestens 1 mm)', m.lidschlaege >= 8 && m.lidschlaege <= 30 && m.lidFolgt > 1, `${m.lidschlaege}, ${m.lidFolgt.toFixed(1)} mm`);
+    pruefe('Miene: nach dem Sprint atmet der Mund mit und die Brauen senken sich', m.mund > 0.2 && m.brauen < -0.15, `${m.mund.toFixed(2)} / ${m.brauen.toFixed(2)}`);
+    pruefe('Hände: Die Finger bewegen sich in Ruhe leicht (3 bis 20 mm)', m.finger > 3 && m.finger < 20, `${m.finger.toFixed(1)} mm`);
+    await z(() => { __werkstatt.zustand.haelt = false; __werkstatt.setzeAnsicht('gesicht'); });
+    await seite.click('#w-kopf button[data-w="frei"]'); await seite.waitForFunction(() => __werkstatt.freierKopf.geladen, null, { timeout: 30000 });
+    const frei = await z(() => { const K = __werkstatt.figur.kopf, eigen = K.children.find((c) => c.name === 'kopf'); let n = null; K.traverse((o) => { if (o.name === 'freier-kopf') n = o; }); __werkstatt.figur.lider.setze(1); return { eigen: eigen.visible, da: !!n, lid: n && n.morphTargetInfluences[0], text: /MakeHuman/.test(__werkstatt.bericht()) }; });
+    await seite.screenshot({ path: `${AUFNAHMEN}/werkstatt-freier-kopf.png` });
+    await z(() => __werkstatt.baueFigur()); const bleibt = await z(() => __werkstatt.freierKopf.geladen);
+    await seite.click('#w-kopf button[data-w="eigen"]');
+    const zurueck = await z(() => { let n = 0; const K = __werkstatt.figur.kopf; K.traverse((o) => { if (o.name === 'freier-kopf') n++; }); return n === 0 && K.children.find((c) => c.name === 'kopf').visible; });
+    pruefe('Vergleichskopf: einschalten, Lidschlag, Umkleiden, zurückschalten', !frei.eigen && frei.da && frei.lid === 1 && frei.text && bleibt && zurueck, JSON.stringify({ ...frei, bleibt, zurueck }));
+    pruefe('Gesicht: keine Konsolenfehler', !fehler.length && !(await z(() => __werkstatt.fehler.length)), fehler.slice(0, 3).join(' | '));
+    await browser.close();
+  };
+  await Promise.all([teilA(), teilB(), teilC()]); await Promise.all([teilD(), teilE(), teilF()]);
 } catch (f) { abbruch = f; } finally { server.kill(); }
 if (abbruch) { console.error('ABBRUCH:', abbruch); process.exitCode = 1; }
 const n = ergebnisse.filter((e) => e.ok).length;

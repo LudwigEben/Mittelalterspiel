@@ -13,6 +13,7 @@ const S = 1 / 60;
 const BILDER = {
   ganz: { blick: ['ganz', 3.6, 0.45, 0.06] }, vorn: { blick: ['ganz', 3.2, 0, 0.03] }, seite: { blick: ['ganz', 3.2, 1.57, 0.03] }, hinten: { blick: ['ganz', 3.2, 3.14, 0.03] },
   ober: { blick: ['ober', 1.75, 0.35, 0.05] }, gesicht: { blick: ['gesicht', 0.62, 0.0, 0.0] }, gesicht34: { blick: ['gesicht', 0.62, 0.6, 0.0] }, profil: { blick: ['gesicht', 0.7, 1.57, 0.0] },
+  augen: { blick: ['gesicht', 0.3, 0.15, 0.03] },
   haende: { blick: ['haende', 0.5, 0.9, 0.1] }, fuesse: { blick: ['fuesse', 1.1, 0.7, 0.2] },
   'lauf-folge': { e: { y: 1 }, sek: 2, folge: 0.68, blick: ['ganz', 3.4, 1.57, 0.03] }, 'sprint-folge': { e: { y: 1, sprint: true }, sek: 2, folge: 0.52, blick: ['ganz', 3.4, 1.57, 0.03] },
   'lauf-vorn-folge': { e: { y: 1 }, sek: 2, folge: 0.68, blick: ['ganz', 3.4, 0, 0.03] }, 'lauf-hinten-folge': { e: { y: 1 }, sek: 2, folge: 0.68, blick: ['ganz', 3.4, 3.14, 0.1] },

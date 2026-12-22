@@ -12,6 +12,15 @@ export default {
       niedrig: { vorn: 12, hinten: 7, scheitel: 3, stirn: 1, gesicht: 10, unten: 1, auge: 8, nase: [8, 6], mund: [10, 0], ohr: [8, 0], braue: [6, 0] },
       einfach: { vorn: 10, hinten: 6, scheitel: 3, stirn: 1, gesicht: 7, unten: 1, auge: 6, nase: [6, 4], mund: [8, 0], ohr: [7, 0], braue: [4, 0] },
     },
+    // Kopfform (Figurenwerkstatt W5): Exponenten der Superellipsen (2: Kreis, größer: voller) für Scheitel, Stirn, Wangen bis
+    // Kiefer (dazu kieferKinn × Kinnwert des Gesichts) und Gesichtsprofil bis zum Kinn; hinten: Tiefe des Hinterkopfs
+    kopfform: { scheitel: 2.25, stirn: 2.5, wange: 2.5, kieferKinn: 0.9, profil: 5, hinten: 0.93 },
+    // Haarform: Haaransatz [Richtung ab vorn, Winkel vom Wirbel] (rad); Dicke des Haars über dem Schädel (Anteil von H; unter dem
+    // Helm, sonst) und am Ansatz; Überhang kurzer Büschel in die Stirn (rad, von … bis) und ihr Zug zur Seite (rad)
+    haarform: {
+      ansatz: [[0, 1.5], [0.55, 1.47], [0.85, 1.56], [1.2, 1.84], [1.6, 1.78], [2.2, 1.83], [Math.PI, 1.86]],
+      dicke: [0.0035, 0.0075], dickeRand: 0.002, stirn: [0.06, 0.24], scheitelzug: 0.3,
+    },
     // Haar: Büschel je Stufe (höchstens) und Glieder je Büschel (lange Büschel zwei mehr)
     bueschel: { hoch: 120, mittel: 80, niedrig: 40, einfach: 12 },
     bueschelGlieder: { hoch: 4, mittel: 4, niedrig: 3, einfach: 2 },

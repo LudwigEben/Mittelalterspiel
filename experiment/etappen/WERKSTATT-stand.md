@@ -10,7 +10,7 @@ Ausgebaut wird nur die Grafikstufe „hoch“; die niedrigeren bleiben bestehen 
 | W2 | Bedienung | fertig (0.18.1) |
 | W3 | Körperbewegung | fertig (0.18.2) |
 | W4 | Stoff | fertig (0.18.3) |
-| W5 | Gesicht, Haare, Hände | offen |
+| W5 | Gesicht, Haare, Hände | fertig (0.18.4) |
 
 ## Aufbau
 
@@ -98,3 +98,36 @@ rechnet weiter das bisherige Tuch.
   14 bis 16 von 80 Bildern eines Zwischenstands, jetzt in höchstens einem).
 - Bekannte Grenze: Der Mantel zu Pferd dringt im Trab weiter bis etwa 15 mm ein (vorher 16,6 mm; nach Auftrag außen vor).
   Beim Aufsitzen wechselt der Stoff auf das bisherige Tuch, nach dem Absteigen gleitet er in 0,35 s zurück.
+
+## W5 Gesicht, Haare, Hände (`node werkzeuge/werkstatt/gesicht.mjs`)
+
+| Größe (bei 1,80 m) | vorher | nachher |
+| --- | --- | --- |
+| Kopfbreite über den Augen | 19,5 cm | 17,4 cm |
+| Kopflänge | 21,7 cm | 21,0 cm |
+| Augensprünge je Minute im Stand | 0 (starrer Blick) | 32 |
+| Lidschläge je Minute | 13 (gleichmäßig) | 17 (schließen schneller als sie öffnen, selten doppelt) |
+| Oberlid folgt dem Blick | nein | 3,3 mm |
+| Miene bei Anstrengung | keine | Mund atmet mit, Brauen senken sich |
+| Finger der ruhenden Hand | starr | wandern langsam (höchstens 16 mm an der Kuppe) |
+
+- Kopf: neue Grundform (Stirn, Schläfe, Wange, Kiefer), tiefer liegende Augen, natürlicher Haaransatz, Stirnbüschel mit
+  Überhang, langes Haar gescheitelt; Kinn- und Vollbart liegen als Fläche am Kiefer an. Hand mit Ballen und breiteren
+  Fingerwurzeln. Werte: `src/config/figurdetail.js` (`kopfform`, `haarform`), `src/config/gesichtsregung.js`.
+- Blick, Lidschlag und Miene (`src/figur/gesichtsregung.js`) gelten für die Spielfigur; die Dorfbewohner behalten ihre
+  bisherige Mimik, bekommen aber die neue Kopfform.
+- Zwei ältere Fehler sind mit behoben: Die zurückgeschlagene Kettenkapuze lag vorn am Kinn statt im Nacken, und der Kragen
+  der Kettenhaube trat durch die Brust des Waffenrocks.
+- Budget: „hoch“ 15 388, „mittel“ 11 988 Dreiecke.
+
+### Vergleich mit einem freien Modell
+
+Schaltfläche „Kopf: Spiel / MakeHuman“ (nur Werkstatt, `src/werkstatt/freierkopf.js`): ein Kopf aus dem Grundnetz von
+MakeHuman (CC0 1.0, 8 704 Dreiecke, 223 kB, Nachweis in `quellen/nachweise/werkstatt.json`), der Blick, Lidschlag und Miene der
+Spielfigur mitmacht. Er wirkt deutlich glaubwürdiger als die prozedurale Form. Im Spiel ist nichts ersetzt. Eine Übernahme
+bräuchte: eine sparsamere Fassung des Netzes (es hat mehr als die Hälfte der Dreiecke der ganzen Figur), Bärte, die Gesichtstypen
+und Regler des Baukastens (MakeHuman liefert dafür freie Formziele) sowie Anpassung von Helm, Haube und Haar.
+Neu erzeugen: `node werkzeuge/werkstatt/freier-kopf.mjs <Ordner makehuman/data>`.
+
+Bewegungsdaten: Der Laufzyklus 09_01 der CMU-Datenbank diente nur als Maßstab für W3; eine umschaltbare Fassung gibt es dafür
+nicht, weil Schrittlänge und Fußplatzierung im Spiel dem Tempo und Gelände folgen müssen.
