@@ -241,6 +241,7 @@ export function erzeugeGewebe(figur, K) {
   // geht das gezeichnete Netz weich von ihr in das neue über. (Die Rechnung selbst aus ihr zu beginnen, hielte einen
   // Mantel fest, der nach der Sturzrolle im Rumpf steckt.)
   let ueber = 0;
+  const VORLAGE_WEIT = 2.5;             // m
   function beginne(lage, vorlage = null) {
     leseKapseln(); K0.set(K1);
     brust.updateWorldMatrix(true, false); B1.set(brust.matrixWorld.elements); B0.set(B1);
@@ -250,7 +251,13 @@ export function erzeugeGewebe(figur, K) {
       g.von = null;
       if (vorlage) {
         g.von = Float64Array.from(g.P); MA.copy(g.M0).invert();
-        for (let k = 0; k < g.n; k++) { const p = k >= g.fest * g.nx && vorlage(g, k); if (p) T.copy(p); else T.fromArray(g.P, k * 3); T.applyMatrix4(MA).toArray(g.von, k * 3); }
+        for (let k = 0; k < g.n; k++) {
+          const p = k >= g.fest * g.nx && vorlage(g, k), o = k * 3;
+          // (Figur zugleich versetzt, etwa Laden aus dem Sattel: Die Vorlage liegt anderswo, das Netz beginnt in Ruhe)
+          if (p && hyp3(p.x - g.P[o], p.y - g.P[o + 1], p.z - g.P[o + 2]) > VORLAGE_WEIT) { g.von = null; break; }
+          if (p) T.copy(p); else T.fromArray(g.P, o);
+          T.applyMatrix4(MA).toArray(g.von, o);
+        }
       }
       g.A.set(g.P); normalen(g);
       g.nah = null;
@@ -731,6 +738,7 @@ export function erzeugeGewebe(figur, K) {
           { const x = (P[A] + P[B] + P[D]) / 3, y = (P[A + 1] + P[B + 1] + P[D + 1]) / 3, z = (P[A + 2] + P[B + 2] + P[D + 2]) / 3, c = id * 4;
             RU[c] = x; RU[c + 1] = y; RU[c + 2] = z; RU[c + 3] = Math.sqrt(Math.max((P[A] - x) ** 2 + (P[A + 1] - y) ** 2 + (P[A + 2] - z) ** 2, (P[B] - x) ** 2 + (P[B + 1] - y) ** 2 + (P[B + 2] - z) ** 2, (P[D] - x) ** 2 + (P[D + 1] - y) ** 2 + (P[D + 2] - z) ** 2)); }
           const x0 = Math.floor(Math.min(P[A], P[B], P[D]) / RZ), x1 = Math.floor(Math.max(P[A], P[B], P[D]) / RZ), y0 = Math.floor(Math.min(P[A + 1], P[B + 1], P[D + 1]) / RZ), y1 = Math.floor(Math.max(P[A + 1], P[B + 1], P[D + 1]) / RZ), z0 = Math.floor(Math.min(P[A + 2], P[B + 2], P[D + 2]) / RZ), z1 = Math.floor(Math.max(P[A + 2], P[B + 2], P[D + 2]) / RZ);
+          if (!(x1 - x0 < 60 && y1 - y0 < 60 && z1 - z0 < 60)) continue;      // (entartete Masche: nicht eintragen)
           for (let a = x0; a <= x1; a++) for (let b = y0; b <= y1; b++) for (let c = z0; c <= z1; c++) { const h = stelle(a, b, c); RW.push(id, RK[h]); RK[h] = RW.length - 2; }
         }
       }

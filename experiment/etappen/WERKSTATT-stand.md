@@ -96,7 +96,7 @@ rechnet weiter das bisherige Tuch.
   16 000 angehoben (Vorgabe: nur für die höchste Stufe bauen).
 - Unter dem Mantel holt der Arm im Sprint nach hinten weniger weit aus, sonst stieß der Ellbogen durch das Tuch (in
   14 bis 16 von 80 Bildern eines Zwischenstands, jetzt in höchstens einem).
-- Bekannte Grenze: Der Mantel zu Pferd dringt im Trab weiter bis etwa 15 mm ein (vorher 16,6 mm; nach Auftrag außen vor).
+- Bekannte Grenze: Der Mantel zu Pferd dringt im Trab weiter 13 bis 17 mm ein, je nach Lauf (vorher 16,6 mm; nach Auftrag außen vor).
   Beim Aufsitzen wechselt der Stoff auf das bisherige Tuch, nach dem Absteigen gleitet er in 0,35 s zurück.
 
 ## W5 Gesicht, Haare, Hände (`node werkzeuge/werkstatt/gesicht.mjs`)
@@ -131,3 +131,12 @@ Neu erzeugen: `node werkzeuge/werkstatt/freier-kopf.mjs <Ordner makehuman/data>`
 
 Bewegungsdaten: Der Laufzyklus 09_01 der CMU-Datenbank diente nur als Maßstab für W3; eine umschaltbare Fassung gibt es dafür
 nicht, weil Schrittlänge und Fußplatzierung im Spiel dem Tempo und Gelände folgen müssen.
+
+## Abschluss (0.18.5)
+
+Vollständiger Testlauf am Stand 0.18.4: 34 Testdateien, rot waren zwei.
+- `x-figur-f`: Mantel zu Pferd (bekannt, nach Auftrag außen vor).
+- `x-umwelt`: Fehler aus W4. Wurde die Figur aus dem Sattel weit versetzt (Laden, „Zum Dorf“), zog der Stoff vom alten Ort
+  herüber, und die Rechnung brach ab. Behoben (`gewebe.js`: Das Gewebe beginnt dann in Ruhe), eigene Prüfung in `x-figur-f`.
+
+Werkstatt: Die Ansicht „Oberkörper“ zielt jetzt auf die Brust (vorher auf den Gürtel, der Kopf lag hinter der Leiste).

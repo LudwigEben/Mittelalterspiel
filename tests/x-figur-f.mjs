@@ -364,6 +364,20 @@ try {
   const br = stoff.bildrate, zm = (v) => (v * 100).toFixed(0);
   pruefe('Bildrate: Im Galopp liegt der Saum bei 30 und 20 Bildern je Sekunde so weit hinten wie bei 60 (unter 5 cm Unterschied), die Mitte des Tuchs stets hinter dem Körper', [30, 20].every((k) => Math.abs(br[k].saum - br[60].saum) < 0.05) && [60, 30, 20].every((k) => br[k].vorn < -0.1 && br[k].tempo > 8), [60, 30, 20].map((k) => `${k}/s: Saum ${zm(br[k].saum)} cm, Mitte vorn ${zm(br[k].vorn)} cm`).join('; '));
 
+  // Aus dem Sattel weit versetzt (Laden, „Zum Dorf“): Der Stoff beginnt am neuen Ort neu und wird nicht herübergezogen
+  const versetzt = await z(seite, () => {
+    const s = window.__spiel; s.setzeFigur(20, 22, 0.6); const p = s.f.pos, x = p.x, zz = p.z, aus = { weit: 0 };
+    s.setzePferd(x, zz, 0, true); s.simuliere(1.5, { y: 1 }, null, 1 / 30);
+    s.setzePferd(x + 60, zz + 60, 0, false); s.setzeFigur(x + 30, zz + 30, 0);
+    const v = new (s.figur.wurzel.position.constructor)();
+    s.simuliere(0.6, {}, () => {
+      s.figur.wurzel.traverse((o) => { if (!o.isMesh || !/mantel|waffenrock/i.test(o.name) || !o.visible) return; const q = o.geometry.attributes.position;
+        for (let i = 0; i < q.count; i += 3) { v.fromBufferAttribute(q, i).applyMatrix4(o.matrixWorld); aus.weit = Math.max(aus.weit, Math.hypot(v.x - s.f.pos.x, v.z - s.f.pos.z)); } });
+    }, 1 / 60);
+    return aus;
+  });
+  pruefe('Aus dem Sattel weit versetzt: Mantel und Rock beginnen am neuen Ort (keine Ecke weiter als 2,5 m von der Figur)', versetzt.weit > 0.1 && versetzt.weit < 2.5, `${versetzt.weit.toFixed(2)} m`);
+
   // ----- Budget je Grafikstufe und Speicher (Auftrag F, Abschnitt 5) -----
   console.log('\n— Budget und Speicher —');
   const budget = await z(seite, () => {

@@ -9,7 +9,7 @@ const weich = (dt, rate) => 1 - Math.exp(-dt * rate);
 export function erzeugeStudiokamera(gelaende) {
   const kamera = new THREE.PerspectiveCamera(K.sichtfeld, 1, K.nah, 200);
   const z = { ansicht: 'ganz', gier: 0, neigung: 0.06, abstand: 3.6, zielGier: 0, zielNeigung: 0.06, zielAbstand: 3.6 };
-  const punkt = new THREE.Vector3(), ziel = new THREE.Vector3(), v = new THREE.Vector3();
+  const punkt = new THREE.Vector3(), ziel = new THREE.Vector3();
   let neu = true;
 
   function zielpunkt(art, figur, f, aus) {
@@ -17,8 +17,10 @@ export function erzeugeStudiokamera(gelaende) {
     if (art === 'kopf') { figur.kopf.updateWorldMatrix(true, false); return figur.kopf.localToWorld(aus.set(0, 0.0, 0.03)); }
     if (art === 'hand') { figur.hand.updateWorldMatrix(true, false); return figur.hand.getWorldPosition(aus); }
     if (art === 'fuss') return aus.set(f.pos.x, y + 0.12 * H, f.pos.z);
-    figur.schultergurt.updateWorldMatrix(true, false); figur.schultergurt.getWorldPosition(aus);
-    if (art === 'ober') return aus.addScaledVector(v.set(0, 1, 0), 0.02 * H);
+    figur.schultergurt.updateWorldMatrix(true, false);
+    // (der Schultergurt dreht in der Taille; die Brust liegt ein Stück darüber)
+    if (art === 'ober') return figur.schultergurt.localToWorld(aus.set(0, 0.26 * H, 0));
+    figur.schultergurt.getWorldPosition(aus);
     return aus.set(aus.x * 0.5 + f.pos.x * 0.5, y + 0.52 * H - (f.schwimmt ? 0.1 * H : 0), aus.z * 0.5 + f.pos.z * 0.5);
   }
   // Ansicht wählen: Die Kamera stellt sich schräg vor die Figur
