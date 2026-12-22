@@ -1,0 +1,25 @@
+/* Figurenwerkstatt: Leisten über dem Bild; Stick und Knöpfe wie im Spiel (stil.css) */
+body { background: #b4bac1; }
+#w-oben { position: absolute; left: calc(10px + var(--sl)); right: calc(10px + var(--sr)); top: calc(8px + var(--so)); display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; pointer-events: none; }
+.w-gruppe { display: flex; align-items: center; gap: 1px; pointer-events: auto; }
+.w-gruppe > span { font-size: 13px; margin-right: 6px; color: #23272c; font-weight: 600; }
+#hud .w-gruppe button { min-height: 40px; padding: 4px 11px; font-size: 14px; border-radius: 0; background: rgba(28, 23, 18, 0.72); border-color: rgba(239, 228, 200, 0.28); }
+#hud .w-gruppe button:first-of-type { border-radius: 6px 0 0 6px; }
+#hud .w-gruppe button:last-of-type { border-radius: 0 6px 6px 0; }
+#hud .w-gruppe button:only-of-type { border-radius: 6px; }
+#hud .w-gruppe button.an { background: var(--akzent); color: var(--auf-akzent); }
+#w-anzeige { font-size: 13px; color: #23272c; font-variant-numeric: lining-nums tabular-nums; }
+#w-feld { position: absolute; right: calc(8px + var(--sr)); top: calc(108px + var(--so)); bottom: calc(8px + var(--su)); width: 320px; overflow-y: auto; padding: 8px 14px 16px; background: rgba(28, 23, 18, 0.9); border-radius: 8px; pointer-events: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+#w-feld h3 { margin: 14px 0 4px; font-size: 16px; }
+#w-feld p { margin: 4px 0; }
+#w-feld .zeile { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; font-size: 15px; }
+#w-feld .haken { justify-content: flex-start; }
+#w-feld .haken input { width: 22px; height: 22px; accent-color: var(--akzent); }
+#w-feld select { max-width: 178px; min-height: 36px; font: inherit; font-size: 15px; background: #efe4c8; color: #2a1f14; border: 1px solid #6f5836; border-radius: 4px; }
+#w-feld input[type='range'] { width: 178px; accent-color: var(--akzent); }
+#w-feld textarea, #w-ersatz { width: 100%; font: 13px/1.3 ui-monospace, monospace; -webkit-user-select: text; user-select: text; }
+#w-ersatz { position: absolute; left: 20%; top: 30%; width: 60%; height: 40%; z-index: 70; }
+/* Ist das Feld offen, rücken die Knöpfe rechts zur Seite */
+#hud.feld-offen { --sr: calc(env(safe-area-inset-right, 0px) + 332px); }
+#hud.feld-offen #w-oben, #hud.feld-offen #w-feld { --sr: env(safe-area-inset-right, 0px); }
+#k-aktion { bottom: calc(236px + var(--su)); }

@@ -2,7 +2,7 @@
 // Mantel der Spielfigur in Bewegung (Lauf, Ritt, Wind) und Kinder, die am Tag unter der Linde Fangen spielen.
 import * as THREE from 'three';
 import { setzeStoff, stoffZustand } from '../figur/gestalt.js';
-import { erzeugeTuch } from '../figur/tuch.js';
+import { erzeugeFigurleben } from '../figur/leben.js';
 import { hyp } from '../kern/mathe.js';
 import { KINDER, KINDERLAGE } from '../daten/kinder.js';
 
@@ -10,61 +10,19 @@ export default {
   id: 'figuren', reihenfolge: 60,
   erzeuge(K) {
     const C = K.CONFIG.figuren, M = K.DORF.mitte, B = K.CONFIG.bewohner;
-    let zeit = 0, schwung = 0, anzahl = C.anzahl.mittel, sicht = C.sicht.mittel;
+    let anzahl = C.anzahl.mittel, sicht = C.sicht.mittel;
     let saat = 4711;
     const zufall = () => { saat = (saat * 16807) % 2147483647; return saat / 2147483647; };
     const winkelDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
-    // --- Mantel: schwingt an der Schulterlinie nach hinten, je schneller die Figur ist; im Wind flattert er ---
-    // Etappe F6: Auf „hoch“, „mittel“ und „niedrig“ bewegt die Stoffsimulation Mantel und Rocksaum (src/figur/tuch.js);
-    // auf „einfach“ schwingt der Mantel wie bisher als Ganzes
-    let tuch = null, tuchFigur = null, stufeName = 'mittel';
-    function bewegeTuch(dt, lage) {
-      const fi = K.figur;
-      if (!fi) return false;
-      if (tuchFigur !== fi) { tuchFigur = fi; tuch = erzeugeTuch(fi, stufeName); }
-      tuch.setzeStufe(stufeName);
-      if (!tuch.zustand.an) return false;
-      // (Stufe „einfach“: Das Tuch hängt in Ruheform und hält nur die Abstände, Mega-Auftrag 3.2)
-      if (fi.mantel) { fi.mantel.rotation.x = 0; fi.mantel.scale.z = 1; }
-      const wz = K.wetter.zustand, f = K.f, frei = K.reiten.zustand.zustand === 'frei' && !f.schwimmt;
-      tuch.schritt(dt, { reitet: !!lage.reitet, amPferd: K.reiten.zustand.zustand !== 'frei', pferd: K.pferd.modell, pferdTempo: K.pferd.zustand.tempo || 0, drinnen: !!lage.drinnen, windStaerke: wz.windStaerke || 0, windRichtung: wz.windRichtung || 0, boden: frei ? K.gelaende.hoehe(f.pos.x, f.pos.z) : -1e3 });
-      return true;
-    }
-    function bewegeMantel(dt, lage) {
-      const mantel = K.figur && K.figur.mantel;
-      if (!mantel) return;
-      const Cm = C.mantel, f = K.f, wz = K.wetter.zustand;
-      const tempo = lage.reitet ? K.pferd.zustand.tempo : f.schwimmt ? 0 : f.tempo || 0;
-      const wind = lage.drinnen ? 0 : wz.windStaerke || 0;
-      const ziel = Math.min(Cm.hoechstens, tempo * Cm.jeTempo) + wind * Cm.wind * (0.6 + 0.4 * Math.sin(zeit * 2.3) + 0.3 * Math.sin(zeit * 5.9));
-      schwung += (ziel - schwung) * (1 - Math.exp(-dt * Cm.rate));
-      mantel.rotation.x = schwung + (tempo > 0.5 ? Cm.schritt * Math.sin(zeit * (lage.reitet ? 9 : 11)) : 0);
-      mantel.scale.z = 1 + schwung * 0.35;          // das Tuch bauscht sich
-    }
-
-    // --- Atmen und Blinzeln (Etappe F5): Brust und Schultern heben sich sacht (nach dem Sprint schneller und tiefer),
-    // die Figur blinzelt in unregelmäßigen Abständen (auf „einfach“ nicht) ---
-    let atemPhase = 0, blinzelIn = 3, lidZeit = -1, blinzeln = true, zufallB = 991;
-    const zufallLid = () => { zufallB = (zufallB * 16807) % 2147483647; return zufallB / 2147483647; };
-    function lebe(dt) {
-      const fi = K.figur;
-      if (!fi || !fi.schultergurt) return;
-      const T = K.CONFIG.figurdetail.bewegung, f = K.f;
-      const muede = f.ausdauerMax > 0 ? 1 - f.ausdauer / f.ausdauerMax : 0;
-      atemPhase += dt * T.atemRate * (1 + 1.2 * muede);
-      const hub = T.atemHub * (1 + 0.5 * muede) * 0.5 * (1 - Math.cos(2 * Math.PI * atemPhase));
-      fi.schultergurt.position.y = hub; fi.stoff.setzeAtem(hub);
-      fi.atmen.hub = hub;
-      if (!fi.lider) return;
-      if (!blinzeln) { if (lidZeit >= 0) { fi.lider.setze(0); lidZeit = -1; } return; }
-      if (lidZeit < 0) { blinzelIn -= dt; if (blinzelIn <= 0) lidZeit = 0; }
-      if (lidZeit >= 0) {
-        lidZeit += dt;
-        const d = T.lidschlagSek, t = lidZeit < d / 2 ? lidZeit / (d / 2) : 1 - (lidZeit - d / 2) / (d / 2);
-        fi.lider.setze(Math.max(0, Math.min(1, t)));
-        if (lidZeit >= d) { fi.lider.setze(0); lidZeit = -1; blinzelIn = T.blinzelnSek[0] + (T.blinzelnSek[1] - T.blinzelnSek[0]) * zufallLid(); }
-      }
+    // --- Mantel und Rock, Atmen und Blinzeln der Spielfigur (src/figur/leben.js, gemeinsam mit der Figurenwerkstatt) ---
+    const leben = erzeugeFigurleben(), tuchLage = { reitet: false, amPferd: false, pferd: null, pferdTempo: 0, drinnen: false, windStaerke: 0, windRichtung: 0, boden: 0 };
+    function lebe(dt, lage) {
+      const wz = K.wetter.zustand, f = K.f, L = tuchLage, zuFuss = K.reiten.zustand.zustand === 'frei';
+      L.reitet = !!lage.reitet; L.amPferd = !zuFuss; L.pferd = K.pferd.modell; L.pferdTempo = K.pferd.zustand.tempo || 0; L.drinnen = !!lage.drinnen;
+      L.windStaerke = wz.windStaerke || 0; L.windRichtung = wz.windRichtung || 0;
+      L.boden = zuFuss && !f.schwimmt ? K.gelaende.hoehe(f.pos.x, f.pos.z) : -1e3;
+      leben.schritt(dt, K.figur, f, L);
     }
 
     // --- Kinder ---
@@ -193,12 +151,12 @@ export default {
     }
 
     return {
-      schritt(dt, lage) { zeit += dt; if (!bewegeTuch(dt, lage)) bewegeMantel(dt, lage); lebe(dt); bewegeKinder(dt); },
-      qualitaet(q, name) { setzeStoff((q.texturen ?? 1024) > 0); anzahl = C.anzahl[name] ?? 3; sicht = C.sicht[name] ?? 90; blinzeln = name !== 'einfach'; stufeName = name; },
-      get tuch() { return tuch; },
+      schritt(dt, lage) { lebe(dt, lage); bewegeKinder(dt); },
+      qualitaet(q, name) { setzeStoff((q.texturen ?? 1024) > 0); anzahl = C.anzahl[name] ?? 3; sicht = C.sicht[name] ?? 90; leben.setzeStufe(name); },
+      get tuch() { return leben.tuch; },
       neu() { faenger = 1; saat = 4711; kinder.forEach((k) => { k.ziel = null; k.pause = k.nr * 0.7; k.haelt = 0; }); },
       kinder, sprichKind,
-      get zustand() { return { stoff: stoffZustand(), faenger, kinder: kinder.map((k) => ({ id: k.id, sichtbar: k.sichtbar, x: k.x, z: k.z, tempo: k.tempo })), mantel: schwung, blinzeln, lid: lidZeit }; },
+      get zustand() { return { stoff: stoffZustand(), faenger, kinder: kinder.map((k) => ({ id: k.id, sichtbar: k.sichtbar, x: k.x, z: k.z, tempo: k.tempo })), ...leben.zustand }; },
     };
   },
 };

@@ -14,5 +14,6 @@ function baustand() {
 export default defineConfig({
   base: process.env.BASIS || '/Mittelalterspiel/experiment/',
   define: { __BAUSTAND__: JSON.stringify(baustand()) },
-  build: { target: 'es2020', chunkSizeWarningLimit: 1200 },
+  // Zwei Seiten: das Spiel (index.html) und die Figurenwerkstatt (werkstatt.html) mit denselben Figurmodulen
+  build: { target: 'es2020', chunkSizeWarningLimit: 1200, rolldownOptions: { input: ['index.html', 'werkstatt.html'] } },
 });

@@ -1,0 +1,121 @@
+// Browsertest der Figurenwerkstatt (werkstatt.html): Start ohne Fehler, Spielstand nur gelesen, Spielstand-Code,
+// Umschalter, Prüfwerkzeuge, Bedienung per Berührung, jeder Prüfkörper einmal begangen.
+// Aufruf: npm run build && TEST_OHNE_BAU=1 TEST_PORT=4210 node tests/x-werkstatt.mjs
+import { starteServer, AUFNAHMEN } from './hilfe.mjs';
+import { oeffneWerkstatt } from './werkstatt-hilfe.mjs';
+import { mkdirSync } from 'node:fs';
+import { createServer } from 'vite';
+
+const ergebnisse = [];
+function pruefe(name, ok, info = '') { ergebnisse.push({ name, ok: !!ok }); console.log(`${ok ? '  ok   ' : 'FEHLER '} ${name}${info ? `  (${info})` : ''}`); }
+mkdirSync(AUFNAHMEN, { recursive: true });
+const FIGUR = { groesse: 1.86, statur: 0.7, haut: 'hell', gesicht: 'kantig', haarfarbe: 'blond', haarlaenge: 'mittel', haarstil: 'glatt', bart: 'ohne', kinnBreite: 0.4 };
+const INVENTAR = { kleidung: { kotte: 'krapprot', beinlinge: 'braun', schuhe: 'leder', guertel: 'leder', mantel: null, waffenrock: null, ueberrock: null, kapuze: null }, ausruestung: ['gambeson', 'dolch'], sachen: [] };
+// (Code mit dem Speichermodul des Spiels erzeugt; Vite lädt die Module samt der Konfiguration)
+const lader = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+const { erzeugeSpeicher } = await lader.ssrLoadModule('/src/speichern/speicher.js'), { CONFIG, SPIELSTAND_VERSION } = await lader.ssrLoadModule('/src/config.js');
+const code = erzeugeSpeicher().exportiere({ figur: { ...FIGUR, groesse: 1.7 }, inventar: INVENTAR });
+await lader.close();
+
+const server = await starteServer();
+let abbruch = null;
+try {
+  // (beide Teile laufen nebeneinander in eigenen Browsern)
+  // ----- Ohne Spielstand, am Tablet -----
+  const teilA = async () => {
+    const { browser, seite, fehler, warnungen } = await oeffneWerkstatt({ touch: true });
+    const z = (fn, a) => seite.evaluate(fn, a);
+    await seite.waitForFunction(() => __werkstatt.zustand.fps > 0);
+    pruefe('Ohne Spielstand erscheint die Standardausstattung', await z(() => __werkstatt.herkunft.startsWith('Standard') && __werkstatt.inventar.zustand.kleidung.waffenrock === 'weiss'));
+    await seite.screenshot({ path: `${AUFNAHMEN}/werkstatt-start.png` });
+    const cdp = await seite.context().newCDPSession(seite), beruehre = (type, punkte) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: punkte.map(([x, y, id]) => ({ x, y, id })) });
+    // Werkzeuge
+    const tippe = (id, w) => seite.tap(`#w-${id} button${w === undefined ? '' : `[data-w="${w}"]`}`);
+    const abstaende = {};
+    for (const a of ['ganz', 'ober', 'gesicht', 'haende', 'fuesse']) { await tippe('ansicht', a); abstaende[a] = await z(() => [__werkstatt.zustand.ansicht, __werkstatt.studio.zustand.zielAbstand]); }
+    pruefe('Ansichten Ganzkörper, Oberkörper, Gesicht, Hände, Füße', Object.entries(abstaende).every(([a, [b]]) => a === b) && abstaende.gesicht[1] < abstaende.ober[1] && abstaende.ober[1] < abstaende.ganz[1], Object.values(abstaende).map((x) => x.join(' ')).join(', '));
+    await tippe('ansicht', 'gesicht');
+    await z(() => { __werkstatt.zustand.haelt = true; __werkstatt.studio.zoome(100); __werkstatt.simuliere(1.5); });
+    pruefe('Kamera lässt sich bis ins Gesicht zoomen (unter 0,3 m)', await z(() => __werkstatt.studio.kamera.position.distanceTo(__werkstatt.studio.ziel)) < 0.3);
+    await z(() => { __werkstatt.zustand.haelt = false; });
+    await tippe('ansicht', 'ganz');
+    await tippe('zeit', '0'); await seite.waitForTimeout(150);
+    const steht = await z(async () => { const a = __werkstatt.leben.tuch.zustand; void a; const h1 = __werkstatt.figur.atmen.hub; await new Promise((r) => setTimeout(r, 500)); return h1 === __werkstatt.figur.atmen.hub; });
+    pruefe('Standbild hält die Figur an', steht);
+    const g0 = await z(() => __werkstatt.studio.zustand.zielGier);
+    await beruehre('touchStart', [[600, 500, 1]]); for (let i = 1; i <= 4; i++) await beruehre('touchMove', [[600 + 25 * i, 500, 1]]); await beruehre('touchEnd', []); await seite.waitForTimeout(400);
+    pruefe('Im Standbild dreht das Wischen die Kamera weiter', Math.abs(await z(() => __werkstatt.studio.zustand.zielGier) - g0) > 0.1);
+    for (const t of ['0.5', '0.25', '1']) { await tippe('zeit', t); pruefe(`Zeit ${t}`, await z(() => __werkstatt.zustand.tempo) === Number(t)); }
+    for (const w of ['0.35', '1', '0']) { await tippe('wind', w); pruefe(`Wind ${w}`, await z(() => __werkstatt.zustand.wind) === Number(w)); }
+    await tippe('teller'); const t0 = await z(() => __werkstatt.studio.zustand.zielGier); await seite.waitForTimeout(700);
+    pruefe('Drehteller dreht', await z(() => __werkstatt.studio.zustand.zielGier) - t0 > 0.1); await tippe('teller');
+    await tippe('kopie'); await seite.waitForTimeout(200);
+    const text = await z(() => navigator.clipboard.readText());
+    pruefe('„Stand kopieren“: Version, Einstellungen und Fehlermeldungen in der Zwischenablage', /Fassung: .*\d+\.\d+\.\d+/.test(text) && /Einstellungen des Spiels/.test(text) && /Fehlermeldungen/.test(text), text.split('\n')[1]);
+    pruefe('Bildrate wird angezeigt', /\d+ B\/s/.test(await seite.textContent('#w-anzeige')));
+    // Berührung: Stick, Sprung, Sprint, Schleichen (lösen beim Aufsetzen aus)
+    await tippe('ansicht', 'spiel');
+    const mitte = await z(() => { const r = document.getElementById('stick').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await beruehre('touchStart', [[...mitte, 1]]); await beruehre('touchMove', [[mitte[0], mitte[1] - 55, 1]]); await seite.waitForTimeout(700);
+    const sprung = await z(() => { const r = document.getElementById('k-springen').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    const v = await z(() => __werkstatt.f.tempo);
+    await beruehre('touchStart', [[mitte[0], mitte[1] - 55, 1], [...sprung, 2]]);
+    const flog = await seite.waitForFunction(() => !__werkstatt.f.amBoden, null, { timeout: 3000 }).then(() => true, () => false);
+    await beruehre('touchEnd', []);
+    pruefe('Stick bewegt die Figur; der Sprungknopf löst bei gehaltenem Stick aus', v > 2 && flog, `${v.toFixed(1)} m/s`);
+    await seite.waitForTimeout(900);
+    await seite.tap('#k-sprint'); const sp = await z(() => __werkstatt.eingabe.sprintSchalter); await seite.tap('#k-schleichen');
+    pruefe('Sprint und Schleichen schalten', sp && await z(() => __werkstatt.eingabe.schleichSchalter && !__werkstatt.eingabe.sprintSchalter)); await seite.tap('#k-schleichen');
+    await tippe('sicht'); pruefe('Ego-Sicht umschalten', await z(() => __werkstatt.kam.zustand.modus) === 'ego'); await tippe('sicht');
+    // Umschalter
+    await tippe('ansicht', 'ganz'); await tippe('figur');
+    await seite.selectOption('[data-id="mantel"]', 'ohne'); await seite.selectOption('[data-id="kotte"]', { index: 0 }); await seite.selectOption('[data-id="bart"]', { index: 2 });
+    await seite.check('[data-id="helm"]'); await seite.check('[data-id="speer"]');
+    await seite.fill('[data-id="groesse"]', '1.9'); await seite.fill('[data-id="nasenLaenge"]', '0.5');
+    const u = await z(() => ({ k: __werkstatt.inventar.zustand.kleidung, a: __werkstatt.inventar.zustand.ausruestung, m: __werkstatt.merkmale, g: __werkstatt.figur.masse.groesse }));
+    pruefe('Kleidung, Rüstung, Waffen, Körperbau und Gesicht sind umschaltbar', !u.k.mantel && u.a.includes('helm') && u.a.includes('speer') && u.g === 1.9 && u.m.nasenLaenge === 0.5 && u.m.bart !== 'ohne', u.a.join(','));
+    await seite.fill('#w-code', 'MAX1.abc.def'); await seite.tap('#w-code-los');
+    pruefe('Ein beschädigter Code ändert nichts', (await z(() => __werkstatt.merkmale.groesse)) === 1.9);
+    await seite.fill('#w-code', code); await seite.tap('#w-code-los');
+    const c = await z(() => ({ m: __werkstatt.merkmale, i: __werkstatt.inventar.zustand, h: __werkstatt.herkunft }));
+    pruefe('Ein Spielstand-Code wird übernommen', c.m.groesse === 1.7 && c.m.haarfarbe === 'blond' && c.i.kleidung.kotte === 'krapprot' && c.i.ausruestung.join() === 'gambeson,dolch' && /Code/.test(c.h), c.h);
+    await seite.waitForTimeout(400); await seite.screenshot({ path: `${AUFNAHMEN}/werkstatt-figur.png` });
+    pruefe('Keine Schreibzugriffe auf den Browserspeicher', (await z(() => __schreibt)).length === 0 && await z(() => localStorage.length) === 0);
+    pruefe('Keine Konsolenfehler, keine Warnungen', !fehler.length && !warnungen.length && !(await z(() => __werkstatt.fehler.length)), [...fehler, ...warnungen].slice(0, 3).join(' | '));
+    await browser.close();
+  };
+  // ----- Mit Spielstand und Einstellungen des Spiels; Prüfkörper -----
+  const teilB = async () => {
+    const K = CONFIG.speichern, speicher = {
+      [`${K.schluessel}.auto`]: JSON.stringify({ v: SPIELSTAND_VERSION, x: 1, spiel: 'test', zeitpunkt: 5, figur: FIGUR, inventar: INVENTAR }),
+      [K.einstellungenSchluessel]: JSON.stringify({ stand: 2, kameraFolgt: false, figurSteuerung: false, empfindlichkeit: 1.3 }),
+    };
+    const { browser, seite, fehler } = await oeffneWerkstatt({ speicher });
+    const z = (fn, a) => seite.evaluate(fn, a);
+    const s = await z(() => ({ m: __werkstatt.merkmale, i: __werkstatt.inventar.zustand, h: __werkstatt.herkunft, e: __werkstatt.einstellungen }));
+    pruefe('Die Figur des gespeicherten Spielstands erscheint', s.m.groesse === 1.86 && s.m.kinnBreite === 0.4 && s.i.kleidung.kotte === 'krapprot' && s.i.ausruestung.includes('dolch') && /Browser/.test(s.h), s.h);
+    pruefe('Die Einstellungen des Spiels gelten auch hier', s.e.figurSteuerung === false && s.e.empfindlichkeit === 1.3);
+    await z(() => { const W = __werkstatt; W.zustand.haelt = true; W.einstellungen.figurSteuerung = true; W.setzeAnsicht('ganz');
+      W.gehe = (x, zz, g, sek, e, je) => { W.bewegung.setze(x, zz, g); W.f.gier = g; W.kam.zustand.gier = g; W.beine.setzeZurueck(W.f); W.f.ausdauer = W.f.ausdauerMax; W.simuliere(sek, e, je); return { x: W.f.pos.x, y: W.f.pos.y, z: W.f.pos.z }; }; });
+    const g = (...a) => z(([x, zz, gi, sek, e]) => { let hoch = -9, tief = 9, schwamm = false; const p = __werkstatt.gehe(x, zz, gi, sek, e, (f) => { hoch = Math.max(hoch, f.pos.y); tief = Math.min(tief, f.pos.y); schwamm = schwamm || f.schwimmt; }); return { ...p, hoch, tief, schwamm }; }, a);
+    for (const [grad, x, h] of [[10, 15, 1], [20, 11.5, 1.4], [30, 8, 1.6], [38, 4.5, 1.6]]) { const p = await g(x, 4, 0, 11, { y: 1 }); pruefe(`Rampe ${grad}°: hinauf und auf der anderen Seite hinab`, Math.abs(p.hoch - h) < 0.03 && p.z > 8 && p.y < 0.01, `höchster Punkt ${p.hoch.toFixed(2)} m, Ende z ${p.z.toFixed(1)}`); }
+    let p = await g(-3.5, 4, 0, 8, { y: 1 }); pruefe('Treppe hinauf und hinab', Math.abs(p.hoch - 1.36) < 0.03 && p.y < 0.01 && p.z > 10, `${p.hoch.toFixed(2)} m, z ${p.z.toFixed(1)}`);
+    p = await g(-7.5, 4.5, 0, 2.5, { y: 1 }); pruefe('Kniehohes Hindernis wird überstiegen', p.z > 6.5 && p.hoch > 0.35, p.hoch.toFixed(2));
+    p = await g(-11, 4.5, 0, 2.5, { y: 1 }); pruefe('Hüfthohes Hindernis hält die Figur auf', p.z < 5.8 && p.hoch < 0.05);
+    p = await z(() => { let gesprungen = false; const e = { y: 1, springenBei: (f) => { if (!gesprungen && f.pos.z > 4.9) { gesprungen = true; return true; } return false; } }; return __werkstatt.gehe(-11, 3.5, 0, 3, e); });
+    pruefe('Mit Sprung kommt die Figur darüber', p.z > 6.3, `z ${p.z.toFixed(2)}`);
+    p = await g(9, -4, Math.PI, 2.2, { y: 1 }); pruefe('Becken: Watstrecke', !p.schwamm && p.tief < -0.55, p.tief.toFixed(2));
+    p = await g(9, -9, Math.PI, 5, { y: 1 }); pruefe('Becken: Schwimmtiefe', p.schwamm, `z ${p.z.toFixed(1)}`);
+    p = await z(() => { const W = __werkstatt; W.gehe(-4.9, -1.9, Math.PI, 0.3, {}); W.interaktion.suche(); const t = W.interaktion.zustand.text; W.interaktion.starte(); W.simuliere(4); const m = { t, a: W.interaktion.zustand.ablauf, h: W.interaktion.zustand.phase }; W.interaktion.starte(); W.simuliere(3); return { ...m, frei: !W.interaktion.aktiv }; });
+    pruefe('Bank: hinsetzen und aufstehen', p.a === 'sitz' && p.h === 'halten' && p.frei, `${p.t}, ${p.h}`);
+    const nachher = await z(() => ({ ...localStorage })); 
+    pruefe('Spielstand und Einstellungen bleiben unverändert', JSON.stringify(Object.entries(nachher).sort()) === JSON.stringify(Object.entries(speicher).sort()) && (await z(() => __schreibt)).length === 0);
+    pruefe('Keine Konsolenfehler', !fehler.length, fehler.slice(0, 3).join(' | '));
+    await browser.close();
+  };
+  await Promise.all([teilA(), teilB()]);
+} catch (f) { abbruch = f; } finally { server.kill(); }
+if (abbruch) { console.error('ABBRUCH:', abbruch); process.exitCode = 1; }
+const n = ergebnisse.filter((e) => e.ok).length;
+console.log(`\n${n} von ${ergebnisse.length} Prüfungen bestanden.`);
+process.exit(abbruch || n !== ergebnisse.length ? 1 : 0);

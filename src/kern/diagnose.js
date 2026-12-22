@@ -1,5 +1,6 @@
 // Diagnoseanzeige: Bildrate, Qualitätsstufe, Speicherstand, Fehlermeldungen.
 // Der Fehlerbericht lässt sich in die Zwischenablage kopieren.
+import { erzeugeFehlerliste, kopiereText } from './fehlerliste.js';
 import { VERSION, STUFE, BAUSTAND, FASSUNG } from '../config.js';
 
 // Startzeiten (Etappe M2): Sekunden seit dem Aufruf der Seite bis Programmstart, Ende jedes Aufbauabschnitts und Startknöpfe
@@ -15,19 +16,8 @@ function startText(z) {
 }
 
 export function erzeugeDiagnose(el, quelle) {
-  const fehler = [];
+  const { fehler, merke } = erzeugeFehlerliste();
   let sichtbar = false, uhr = 0;
-
-  function merke(art, text) {
-    const eintrag = `${new Date().toISOString().slice(11, 19)} [${art}] ${String(text).slice(0, 400)}`;
-    if (fehler.length && fehler[fehler.length - 1].endsWith(eintrag.slice(9))) return;
-    fehler.push(eintrag);
-    if (fehler.length > 40) fehler.shift();
-  }
-  addEventListener('error', (e) => merke('Fehler', `${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`));
-  addEventListener('unhandledrejection', (e) => merke('Zusage', e.reason && e.reason.message ? e.reason.message : e.reason));
-  const original = console.error.bind(console);
-  console.error = (...a) => { merke('Konsole', a.map(String).join(' ')); original(...a); };
 
   el.innerHTML = `
     <pre id="diag-text"></pre>
@@ -76,19 +66,8 @@ export function erzeugeDiagnose(el, quelle) {
     ].filter((x) => x !== null).join('\n');
   }
 
-  async function kopiere() {
-    const b = bericht();
-    try {
-      await navigator.clipboard.writeText(b);
-      return true;
-    } catch {
-      // Ersatz: Text anzeigen und markieren, damit er von Hand kopiert werden kann
-      ersatz.value = b;
-      ersatz.classList.remove('versteckt');
-      ersatz.focus(); ersatz.select();
-      try { return document.execCommand('copy'); } catch { return false; }
-    }
-  }
+  // (ohne Zwischenablage: Text anzeigen und markieren, damit er von Hand kopiert werden kann)
+  const kopiere = () => kopiereText(bericht(), ersatz);
 
   function zeige(an) {
     sichtbar = an;

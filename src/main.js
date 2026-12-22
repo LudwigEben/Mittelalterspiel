@@ -20,6 +20,8 @@ import { erzeugeFigurbewegung } from './physik/figurbewegung.js';
 import { erzeugeFigur, setzeFigurStufe, stoffKlasseVon } from './figur/figur.js';
 import { erzeugeBeinanimation } from './figur/beine.js';
 import { erzeugeKamera } from './figur/kamera.js';
+import { erzeugeFuehrung, LEERE_EINGABE } from './figur/fuehrung.js';
+import { pruefeMerkmale } from './figur/merkmale.js';
 import { erzeugeTageslauf } from './umwelt/tageslauf.js';
 import { erzeugeHimmel } from './umwelt/himmel.js';
 import { erzeugeFackel } from './umwelt/fackel.js';
@@ -27,6 +29,7 @@ import { erzeugeEingabe } from './eingabe/eingabe.js';
 import { erzeugeOberflaeche } from './oberflaeche/oberflaeche.js';
 import { tippe } from './oberflaeche/tippen.js';
 import { erzeugeSpeicher } from './speichern/speicher.js';
+import { leseEinstellungen } from './kern/einstellungen.js';
 import { erzeugeQualitaet } from './kern/qualitaet.js';
 import { erzeugeDiagnose } from './kern/diagnose.js';
 import { erzeugeTon } from './ton/ton.js';
@@ -48,7 +51,7 @@ import { NATUR } from './umwelt/natur.js';
 import { naturWerte } from './umwelt/laub.js';
 import { erzeugeInventar } from './inventar/inventar.js';
 import { erzeugeBaukasten } from './oberflaeche/baukasten.js';
-import { AUSSEHEN_STANDARD, HAUTTOENE, HAARFARBEN, GESICHTER, HAARLAENGEN, HAARSTILE, BAERTE, GESICHTSREGLER } from './daten/aussehen.js';
+import { AUSSEHEN_STANDARD } from './daten/aussehen.js';
 import { FELLFARBEN, MAEHNENFARBEN } from './daten/pferde.js';
 import { hyp } from './kern/mathe.js';
 
@@ -61,22 +64,7 @@ const speicher = erzeugeSpeicher();
 const ton = erzeugeTon();
 
 // Einstellungen (bleiben unabhängig vom Spielstand erhalten)
-// Mega-Auftrag R1: „Kamera folgt der Blickrichtung“ und „Steuerung nach Blickrichtung der Figur“ sind Standard.
-// Ältere Speicher enthalten alle Einstellungen samt dem alten Standard „aus“, ohne Unterschied zur eigenen Wahl; sie
-// erhalten einmalig den neuen Standard (stand < 2), danach gilt jede Wahl dauerhaft. Gespeichertes „an“ bleibt an.
-const einstellungenGespeichert = speicher.ladeEinstellungen();
-const einstellungen = {
-  qualitaet: 'auto', lautstaerke: CONFIG.ton.lautstaerke, stumm: false, empfindlichkeit: 1,
-  stundenDauer: CONFIG.zeit.echtSekundenProSpielstunde / 60,   // Echtminuten je Spielstunde
-  nachtHelligkeit: CONFIG.nacht.helligkeit,
-  hinweise: true, gesehen: {}, diagnose: false, kameraFolgt: true, figurSteuerung: true,
-  kameraDaempfung: CONFIG.kamera.folgen.daempfung,
-  ...einstellungenGespeichert,
-};
-if ((einstellungenGespeichert.stand || 1) < 2) { einstellungen.kameraFolgt = true; einstellungen.figurSteuerung = true; }
-einstellungen.stand = 2;
-if (!(einstellungen.kameraDaempfung >= CONFIG.kamera.folgen.daempfungMin && einstellungen.kameraDaempfung <= CONFIG.kamera.folgen.daempfungMax)) einstellungen.kameraDaempfung = CONFIG.kamera.folgen.daempfung;
-if (!CONFIG.zeit.stundenDauerWahl.includes(einstellungen.stundenDauer)) einstellungen.stundenDauer = CONFIG.zeit.echtSekundenProSpielstunde / 60;
+const einstellungen = leseEinstellungen(speicher.ladeEinstellungen());
 const sichereEinstellungen = () => speicher.speichereEinstellungen(einstellungen);
 
 const ui = erzeugeOberflaeche(document.getElementById('ui'), aktion);
@@ -305,15 +293,6 @@ async function baue() {
     traglast = inventar.werte(); f.lastKg = traglast.kg;
     figur.setzeEgo(ego);
     beine.setzeZurueck(f);
-  }
-  // Aussehen prüfen (unbekannte oder fehlende Angaben erhalten Standardwerte)
-  function pruefeMerkmale(d = {}) {
-    const m = { ...AUSSEHEN_STANDARD }, F = CONFIG.figur, zahl = (v, a, b, ersatz) => (Number.isFinite(Number(v)) && v !== null && v !== undefined && v !== '' ? Math.max(a, Math.min(b, Number(v))) : ersatz);
-    m.groesse = zahl(d.groesse, F.groesseMin, F.groesseMax, m.groesse); m.statur = zahl(d.statur, 0, 1, m.statur);
-    for (const [k, t] of [['haut', HAUTTOENE], ['gesicht', GESICHTER], ['haarfarbe', HAARFARBEN], ['haarlaenge', HAARLAENGEN], ['haarstil', HAARSTILE], ['bart', BAERTE]]) if (t[d[k]]) m[k] = d[k];
-    // Feinregler des Gesichts (Etappe F2): −1 … +1, fehlend oder ungültig 0
-    for (const k of Object.keys(GESICHTSREGLER)) m[k] = zahl(d[k], -1, 1, 0);
-    return m;
   }
   baueFigur();
   const pferdEingabe = { x: 0, y: 0, trab: false, galopp: false, springen: false };
@@ -686,65 +665,10 @@ async function baue() {
   }
 
   // --- Hauptschleife ---
-  const leer = { x: 0, y: 0, laufen: false, sprint: false, schleichen: false, springen: false, tempoMax: 0 };
-  let seitBlick = 9, stillSeit = 0, folgeGewicht = 0;
-  // Mega-Auftrag R1: kamFrei – die Kamera wurde von Hand gedreht und bleibt so, bis die Figur (oder das Pferd) eine
-  // Weile am Stück in Bewegung ist; bewegtSeit zählt diese Zeit, ein echtes Stehenbleiben setzt sie zurück
-  let kamFrei = false, bewegtSeit = 0;
-  // Bezugsrichtung der Steuerung (Etappe M1): Schwenkt die Kamera von selbst nach („Kamera folgt der Blickrichtung“),
-  // bleibt die Richtung, in die der Stick die Figur schickt, so lange fest. So kann das Nachschwenken die Richtung der
-  // Figur nicht verstellen (keine Rückkopplung). Ohne Nachschwenken gilt die Blickrichtung der Kamera.
-  let folgeFest = null;
-  const steuerRichtung = () => (folgeGewicht > 0 && folgeFest !== null ? folgeFest : kam.zustand.gier);
-  // Kameraführung je Bild (Mega-Auftrag R1, auch für Tests über simuliere mit e.kamera): Wischen dreht die Kamera frei.
-  // Bei „Kamera folgt der Blickrichtung“ bleibt sie danach, wohin sie gedreht wurde, solange die Figur steht oder nur
-  // einzelne Schritte macht; erst nach rueckNachSek Bewegung am Stück schwenkt sie zügig hinter die Figur bzw. das
-  // Pferd zurück (ein Wisch bricht das ab). Ohne freies Drehen folgt sie gedämpft: bei figurbezogener Steuerung immer
-  // (die Richtung der Figur hängt nicht an der Kamera), sonst nur bei Stick nach vorn; Stick zur Seite oder nach
-  // hinten dreht sie nicht (keine Rückkopplung). Die Dämpfung ist als Einstellung regelbar (kameraDaempfung).
-  function fuehreKamera(echtDt, e) {
-    const KF = CONFIG.kamera.folgen, reitet = rz.zustand === 'reitet', st = hyp(e.x, e.y), tempo = reitet ? pz.tempo : f.tempo;
-    const bx = e.blickX || 0, by = e.blickY || 0;
-    if (bx !== 0 || by !== 0) { seitBlick = 0; kamFrei = true; bewegtSeit = 0; } else seitBlick += echtDt;
-    // Bewegung am Stück: Stehen heißt Tempo unter tempoStill für mindestens stillSek
-    stillSeit = tempo < KF.tempoStill ? stillSeit + echtDt : 0;
-    if (stillSeit >= KF.stillSek) bewegtSeit = 0; else if (tempo >= KF.tempoStill) bewegtSeit += echtDt;
-    const kannFolgen = !tageslauf.imZeitraffer && (rz.zustand === 'frei' || reitet) && !(kam.zustand.modus === 'ego' && !reitet);
-    const vorn = st >= 0.01 ? Math.max(0, Math.min(1, (e.y / st - KF.vornAb) / (1 - KF.vornAb))) : 0;
-    let gewicht = 0;
-    if (kannFolgen && einstellungen.kameraFolgt) {
-      if (kamFrei) {
-        // zurück erst nach Bewegung am Stück, und nur mit Stick nach vorn oder losgelassen (Stick zur Seite oder
-        // nach hinten dreht die Kamera nicht, auch nicht bei figurbezogener Steuerung)
-        if (bewegtSeit >= KF.rueckNachSek) gewicht = KF.rueckGewicht * (st < 0.01 ? 1 : vorn);
-      } else gewicht = einstellungen.figurSteuerung ? CONFIG.steuerung.kameraRate / KF.rate : vorn;
-      if (seitBlick < KF.pauseSek) gewicht = 0;
-    } else if (kannFolgen && einstellungen.figurSteuerung) {
-      if (seitBlick >= CONFIG.steuerung.kameraPauseSek) gewicht = CONFIG.steuerung.kameraRate / KF.rate;
-    }
-    // (die Bezugsrichtung bleibt fest, solange die Kamera bei gehaltenem Stick nachschwenkt)
-    if (gewicht > 0 && st >= 0.01 && !einstellungen.figurSteuerung) { if (folgeFest === null) folgeFest = kam.zustand.gier; } else folgeFest = null;
-    const zielGier = reitet ? pz.gier : f.gier;
-    if (gewicht > 0) kam.folge(echtDt, zielGier, gewicht / (einstellungen.kameraDaempfung || 1));
-    // wieder hinter der Figur: frei gedreht endet
-    if (kamFrei && gewicht > 0 && Math.abs(Math.atan2(Math.sin(zielGier - kam.zustand.gier), Math.cos(zielGier - kam.zustand.gier))) < KF.hinterRad) kamFrei = false;
-    folgeGewicht = gewicht;
-    const fein = 1 / Math.max(1, kam.zustand.bildZoom || 1);
-    kam.drehe(bx * fein, by * fein);
-    e.blickX = 0; e.blickY = 0;
-  }
-  // Figurbezogene Steuerung (Einstellung, Etappe M1): Stick hoch vorwärts, runter rückwärts, links und rechts drehen
-  const figurEin = { x: 0, y: 0, laufen: false, sprint: false, schleichen: false, springen: false, tempoMax: 0 };
-  function figurEingabe(dt, ein, ego) {
-    const ST = CONFIG.steuerung, ax = Math.abs(ein.x);
-    const dreh = ax > ST.seitAb ? -Math.sign(ein.x) * (ax - ST.seitAb) / (1 - ST.seitAb) : 0;
-    if (ego) kam.zustand.gier += dreh * ST.drehRateEgo * dt; else f.gier += dreh * ST.drehRate * dt;
-    const vor = Math.abs(ein.y) > ST.vorAb ? Math.sign(ein.y) : 0;
-    figurEin.x = 0; figurEin.y = vor; figurEin.laufen = ein.laufen; figurEin.schleichen = ein.schleichen; figurEin.springen = ein.springen;
-    figurEin.sprint = vor > 0 && ein.sprint; figurEin.tempoMax = vor < 0 ? Math.min(ST.rueckwaerts, ein.tempoMax || Infinity) : ein.tempoMax || 0;
-    figurEin.bremsenMax = ein.bremsenMax || 0;
-    return figurEin;
-  }
+  const leer = LEERE_EINGABE;
+  // Kameraführung und Steuerung zu Fuß (src/figur/fuehrung.js, gemeinsam mit der Figurenwerkstatt)
+  const fuehrung = erzeugeFuehrung({ kam, f, einstellungen, pferd: { reitet: () => rz.zustand === 'reitet', frei: () => rz.zustand === 'frei', zustand: pz }, ruht: () => tageslauf.imZeitraffer });
+  const { fuehreKamera, steuerRichtung } = fuehrung;
   let letzte = performance.now(), warRaffer = false;
 
   // Ein Simulationsschritt: Bewegung von Figur und Pferd, Animation, Zeit, Hinweise, Speichern
@@ -803,8 +727,7 @@ async function baue() {
           // langsam, das Pferd trabt daneben; das kostet keine Ausdauer)
           const fuehrt = erweiterungen && erweiterungen.nach.fuehren && erweiterungen.nach.fuehren.fuehrt;
           if (fuehrt) { ein.tempoMax = ein.sprint ? CONFIG.fuehren.figurTempoSprint : CONFIG.fuehren.figurTempo; ein.sprint = false; ein.bremsenMax = CONFIG.fuehren.figurBremsen; }
-          if (einstellungen.figurSteuerung) bewegung.aktualisiere(dt, figurEingabe(dt, ein, ego), ego ? kam.zustand.gier : f.gier, true);
-          else bewegung.aktualisiere(dt, ein, steuerRichtung(), ego);
+          fuehrung.bewegeFigur(bewegung, dt, ein, ego);
           if (fuehrt) { ein.tempoMax = 0; ein.bremsenMax = 0; }
           // (Mega-Auftrag 4.2: weiches Hinausschieben aus dem Pferd, nicht beim Führen; 4.4: Abstand zu Personen)
           bewohner.stosse(f.pos, f.pos.y); if (!fuehrt) reiten.stossAb();
@@ -957,7 +880,7 @@ async function baue() {
       const vor = jahreszeitAlt;
       jahr.aktualisiere(); setzeUmweltSofort(); stundeAlt = null;
       if (vor !== null && vor !== jahr.werte.jahreszeit) ereignisse.melde('jahreszeit', { jahreszeit: jahr.werte.jahreszeit, name: jahr.werte.name });
-    }, get folgeGewicht() { return folgeGewicht; }, setzePferd, faerbePferd, zeigeHinweis,
+    }, get folgeGewicht() { return fuehrung.folgeGewicht; }, setzePferd, faerbePferd, zeigeHinweis,
     absprung() { ui.setzeReiten(false); eingabe.beendeSprint(); mitteOffen = true; },
     kam, eingabe, qualitaet, f, standDaten, wendeStandAn, neuesSpiel, speichere, wendeEinstellungenAn, simuliere, setzeFigur, weitereAngebote: weitereListe,
     ereignisse, medien, ui, ton, speicher, einstellungen, spiel, CONFIG, WELT, DORF, aktion,

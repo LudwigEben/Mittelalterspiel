@@ -2,12 +2,16 @@
 
 Dieser Branch (`experiment`) ist seit dem 17.12.2026 die Hauptlinie des Spiels. Er entstand als eigene Fassung neben
 dem Hauptspiel und wird weiterhin nicht nach `main` zusammengeführt; `main` und der Branch `vor-experiment` bleiben
-unberührt. Weiterbau seit 17.12.2026 mit Opus 5.5 nach dem Auftrag in `experiment/auftraege/M-auftrag.md`
+unberührt. Weiterbau seit 17.12.2026 nach dem Auftrag in `experiment/auftraege/M-auftrag.md`
 (Etappen M0 bis M10, Stand in `experiment/PLAN.md`).
 
 - Adresse: `https://ludwigeben.github.io/Mittelalterspiel/experiment/` (Hauptspiel: ohne `experiment/`)
 - Eigener Speicherschlüssel im Browser (`mittelalterspiel-experiment.*`): Experiment und Hauptspiel überschreiben
   sich keine Spielstände.
+- Figurenwerkstatt: `https://ludwigeben.github.io/Mittelalterspiel/experiment/werkstatt.html` (zweite Einstiegsseite,
+  `werkstatt.html` und `src/werkstatt/`). Sie zeigt nur die Spielfigur und benutzt dieselben Module wie das Spiel; sie
+  liest Spielstand und Einstellungen und schreibt nichts in den Browserspeicher. Stand der Arbeit:
+  `experiment/etappen/WERKSTATT-stand.md`.
 - Spielstand-Codes des Experiments beginnen mit `MAX`. Codes des Hauptspiels (`MAS`) lassen sich im Experiment
   einlesen; umgekehrt weist das Hauptspiel Codes des Experiments ab. Jede Änderung am Spielstandformat bekommt eine
   Migration; alte `MAX`- und `MAS`-Codes bleiben einlesbar.
@@ -51,7 +55,7 @@ Reihenfolge der Geltung: Auftrag `experiment/auftraege/M-auftrag.md`, dann diese
 
 ## Modellwechsel: wann Fable gebraucht wird
 
-Du arbeitest mit Opus 5.5 auf maximalen Einstellungen. Das Modell Fable ist stärker, aber im Kontingent knapp. Arbeite mit voller Kraft und ohne falsche Bescheidenheit. Schätze deine Grenzen nicht nach Gefühl ein, sondern nach den folgenden festen Auslösern. Ein Auslöser genügt.
+(Der frühere Hinweis an dieser Stelle auf ein bestimmtes Modell ist seit dem Auftrag „Figurenwerkstatt“ überholt.) Das Modell Fable ist stärker, aber im Kontingent knapp. Arbeite mit voller Kraft und ohne falsche Bescheidenheit. Schätze deine Grenzen nicht nach Gefühl ein, sondern nach den folgenden festen Auslösern. Ein Auslöser genügt.
 
 Auslöser
 

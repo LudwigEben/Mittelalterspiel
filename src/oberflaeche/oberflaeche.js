@@ -7,6 +7,7 @@ import { FELLFARBEN, MAEHNENFARBEN } from '../daten/pferde.js';
 import { richteSymboleEin, SYMBOLE } from './symbole.js';
 import { beiBeruehrung, tippbar, tippe } from './tippen.js';
 import { richtePergamentEin } from './pergament.js';
+import { STEUERFELD, bindeSteuerfeld } from './steuerfeld.js';
 
 const STANDARD_STUNDE = CONFIG.zeit.echtSekundenProSpielstunde; // Sekunden, Auslieferungswert
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -28,12 +29,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
     <div id="hud-links"><div id="uhr"></div><div id="umwelt"></div><div id="ausdauer" class="balken" title="Ausdauer"><div id="ausdauer-balken"></div></div>
       <div id="pferd-ausdauer" class="balken versteckt" title="Ausdauer des Pferdes"><div id="pferd-balken"></div><span>Pferd</span></div></div>
     <div id="hud-rechts"><button id="k-fackel" type="button">Fackel</button><button id="k-sicht" type="button">Sicht</button><button id="k-menue" type="button">Menü</button></div>
-    <div id="touch" class="versteckt">
-      <div id="stick"><div id="stick-ring"></div><div id="stick-knopf"></div></div>
-      <button id="k-schleichen" type="button">Schleichen</button>
-      <button id="k-sprint" type="button">Sprint</button>
-      <button id="k-springen" type="button">Sprung</button>
-    </div>
+    ${STEUERFELD}
     <button id="k-pferd" class="versteckt" type="button">Aufsitzen</button>
     <div id="k-auswahl" class="versteckt"></div>
     <button id="k-aktion" class="versteckt" type="button"></button>
@@ -73,18 +69,7 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   for (const [name, wert] of [['--aktion-rechts', BD.aktion.rechts], ['--aktion-unten', BD.aktion.unten], ['--aktion-hoehe', BD.aktion.hoehe], ['--aktion-breite', BD.aktion.breiteMin], ['--auswahl-hoehe', BD.auswahl.hoehe], ['--auswahl-abstand', BD.auswahl.abstand]]) {
     hud.style.setProperty(name, `${wert}px`);
   }
-  // Stick: Lage und Größe aus der Konfiguration (Abstand zum Rand zusätzlich zur Safe-Area)
-  const ST = CONFIG.touch.stick;
-  for (const [name, wert] of [['--stick-links', ST.mitteLinks], ['--stick-unten', ST.mitteUnten], ['--stick-radius', ST.radius], ['--stick-fang', ST.fangRadius], ['--stick-knopf', ST.knopfRadius]]) {
-    hud.style.setProperty(name, `${wert}px`);
-  }
-  // Rückmeldung bei der Berührung: Der getroffene Knopf leuchtet kurz auf (auch Knöpfe der Erweiterungen im HUD)
-  hud.addEventListener('pointerdown', (e) => {
-    const b = e.target instanceof Element ? e.target.closest('button') : null;
-    if (!b) return;
-    b.classList.add('gedrueckt');
-    setTimeout(() => b.classList.remove('gedrueckt'), 190);
-  }, true);
+  const steuerfeld = bindeSteuerfeld(hud);
   beiBeruehrung($('#zr-abbrechen'), () => aktion('zeitrafferAbbrechen'));
   beiBeruehrung($('#hinweis'), () => verbergeHinweis());
 
@@ -95,20 +80,11 @@ export function erzeugeOberflaeche(wurzel, aktion) {
   }
   function setzeGeraet(g) {
     geraet = g;
-    $('#touch').classList.toggle('versteckt', g !== 'touch');
+    steuerfeld.zeige(g === 'touch');
     beschriftePferdTaste();
     aktionText = null; auswahlText = '';     // (Beschriftungen mit bzw. ohne Tastenangabe neu setzen)
   }
-  // Der Stick ist fest verankert; nur der Knopf folgt dem Finger
-  function setzeStick(s) {
-    $('#stick').classList.toggle('aktiv', !!s.an);
-    $('#stick-knopf').style.transform = `translate(${s.dx || 0}px, ${s.dy || 0}px)`;
-  }
-  function setzeSchalter(schleichen, sprint, gesperrt) {
-    $('#k-schleichen').classList.toggle('an', schleichen);
-    $('#k-sprint').classList.toggle('an', sprint);
-    $('#k-sprint').classList.toggle('gesperrt', !!gesperrt);
-  }
+  const { setzeStick, setzeSchalter } = steuerfeld;
   // Beim Reiten entfällt „Schleichen“; der Sprint-Knopf heißt dann „Galopp“
   function setzeReiten(an) {
     reitet = !!an;
