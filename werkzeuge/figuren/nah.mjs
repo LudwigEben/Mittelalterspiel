@@ -91,6 +91,15 @@ const BILDER = {
   schritt: { kleid: 'knappe', was: 'pferd', reitet: true, a: 4.8, h: 1.4, w: 1.4, sim: [2.0, { y: 0.4 }] },
   galopp: { kleid: 'reise', was: 'pferd', reitet: true, a: 5.2, h: 1.4, w: 1.9, sim: [3.2, { y: 1, sprint: true }] },
   'galopp-hinten': { kleid: 'reise', was: 'pferd', reitet: true, a: 5.2, h: 1.5, w: 3.0, sim: [3.2, { y: 1, sprint: true }] },
+  // (Köpfe der Bewohner aus der Nähe)
+  'kopf-schmied': { was: 'bewohner:schmied', a: 0.95, h: 1.55, w: 0.4, nah: true },
+  'kopf-magd': { was: 'bewohner:magd', a: 0.9, h: 1.42, w: 0.4, nah: true },
+  'kopf-alte': { was: 'bewohner:alte', a: 0.9, h: 1.36, w: 0.4, nah: true },
+  'kopf-bauer1': { was: 'bewohner:bauer1', a: 0.95, h: 1.0, w: 0.5, nah: true },
+  'kopf-knecht': { was: 'bewohner:knecht', a: 0.95, h: 1.52, w: 0.4, nah: true },
+  'kopf-kind1': { was: 'bewohner:kind1', a: 0.85, h: 0.92, w: 0.4, nah: true },
+  'kopf-kind2': { was: 'bewohner:kind2', a: 0.85, h: 0.92, w: 0.4, nah: true },
+  'kopf-pfarrer': { was: 'bewohner:pfarrer', a: 0.95, h: 1.55, w: 0.4, nah: true },
   schmied: { was: 'bewohner:schmied', a: 2.8, h: 1.0, w: 0.5 },
   baeuerin: { was: 'bewohner:baeuerin2', a: 2.8, h: 1.0, w: 0.4 },
   alte: { was: 'bewohner:alte', a: 2.6, h: 1.0, w: -0.5 },
@@ -185,6 +194,8 @@ try {
         const b = kind ? { pos: kind, get gier() { return kind.gier; }, modell: kind.modell } : s.bewohner.liste.find((x) => x.id === was.slice(9));
         if (!b) return { fehlt: true };
         s.setzeFigur(b.pos.x + 7, b.pos.z + 7, 0); s.kam.zustand.gier = Math.atan2(-9, -9); s.simuliere(B.sim ? B.sim[0] : 0.5);
+        // (Köpfe: dicht herangehen, damit die nahe Fassung entsteht)
+        if (B.nah) { s.setzeFigur(b.pos.x + Math.sin(b.gier) * 1.3, b.pos.z + Math.cos(b.gier) * 1.3, b.gier + Math.PI); s.kam.zustand.gier = b.gier + Math.PI; for (let k = 0; k < 10; k++) { s.simuliere(1 / 5); s.renderer.render(s.szene, s.kam.kamera); } s.setzeFigur(b.pos.x - Math.sin(b.gier) * 2, b.pos.z - Math.cos(b.gier) * 2, b.gier); }
         const z0 = { x: b.pos.x, y: s.gelaende.hoehe(b.pos.x, b.pos.z), z: b.pos.z }, g0 = b.gier; probe = B.sitzProbe ? b : null;
         lage = () => ({ ziel: z0, gier: g0 });
       } else {

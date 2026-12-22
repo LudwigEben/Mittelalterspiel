@@ -6,7 +6,7 @@
 //
 // Das Gerüst hat die Maße der Figur (Hüfthöhe, Schultern, Armlängen; siehe baue in bewohner.js); die Gelenkwinkel gehen
 // unverändert hinüber, die Beine folgen den Richtungen der Glieder des Gerüsts mit den Längen der Figur.
-import { mitMimik, mimikGewichte } from './gesichtsregung.js';
+import { mitMimik } from './gesichtsregung.js';
 import * as THREE from 'three';
 import { erzeugeFigur } from './figur.js';
 import { STOFF_GLSL, stoffBiegung } from './stoff.js';
@@ -89,12 +89,9 @@ export function bauePerson(m, art, stufe, innenlicht = null) {
     const materialien = new Set();
     F.wurzel.traverse((o) => { if (o.isMesh) { materialien.add(o.material); P.netze.push(o); } });
     F.beinGruppe.traverse((o) => { if (o.isMesh) { materialien.add(o.material); P.netze.push(o); } });
-    // Kopf: Mimik im Shader (eigene Gewichte je Ecke)
+    // Kopf: Mimik im Shader (Gewichte je Ecke aus gesicht.js)
     P.kopfNetz = P.netze.find((o) => o.name === 'kopf') || null;
-    if (P.kopfNetz) {
-      P.kopfNetz.geometry.setAttribute('aMimik', mimikGewichte(P.kopfNetz.geometry, F.details.gesicht, H));
-      mitMimik(P.kopfNetz.material, mimik);
-    }
+    if (P.kopfNetz) mitMimik(P.kopfNetz.material, mimik);
     for (const x of materialien) { if (P.verschmolzen.some((v) => v.material === x)) continue; if (innenlicht) innenlicht(x); mitBlende(x, blende); }
     P.schatten = (an) => { for (const o of P.netze) o.castShadow = an && o.userData.schatten0 !== false; };
     // (Ruheform des Gewandsaums: Normalen dazu, für das Ende der Stoffsimulation beim Sitzen)

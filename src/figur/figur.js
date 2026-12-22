@@ -11,7 +11,7 @@ import { erzeugeHand } from './hand.js';
 import { erzeugeStoff } from './stoff.js';
 import { CONFIG } from '../config.js';
 import { baueKopf, baueHaar } from './gesicht.js';
-import { mitMimik, mimikGewichte } from './gesichtsregung.js';
+import { mitMimik } from './gesichtsregung.js';
 import { kaselTextur } from './paramente.js';
 
 const mische = (a, b, t) => a + (b - a) * t;
@@ -576,7 +576,7 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
   let detail = stufe;
   // (Figurenwerkstatt W5: Mimik der Spielfigur; Personen erhalten sie in personfigur.js)
   const mimik = P ? null : { value: new THREE.Vector3() };
-  const kopfDaten = (s) => { const d = baueKopf({ H, gesicht, m, HAUT, HAAR, auge: AUGE, stufe: s }); if (mimik) d.geo.setAttribute('aMimik', mimikGewichte(d.geo, d.masse, H)); return d; };
+  const kopfDaten = (s) => baueKopf({ H, gesicht, m, HAUT, HAAR, auge: AUGE, stufe: s, person: P, bedeckt });
   let kd = kopfDaten(detail);
   const kopfNetz = netz(kd.geo, mimik ? mitMimik(mat(HAUT), mimik) : mat(HAUT), kopf, true, 'kopf');
   marke(kopf, ...kd.marken);
@@ -623,17 +623,19 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
     // Band unter dem Kinn hindurch an den Wangen hinauf (senkrecht in der Ebene des Gesichts; untere Hälfte eines Rings,
     // breit in der Tiefe wie ein Leinenband)
     const kinnBand = (rx, ry, y, z, dicke, breite) => { const t = dicke / Math.max(rx, ry); return new THREE.TorusGeometry(1, t, 4, 16, Math.PI).rotateZ(Math.PI).scale(rx, ry, breite / (2 * t)).translate(0, y, z); };
+    // Tücher und Hauben nach dem Kopf darunter: Streckung einer Schale vom Halbmesser r in Breite und Tiefe und ihr Versatz
+    const passe = (r, seite, tiefe) => { const vorn = kd.huelle(0, 0.45, 0.893), hinten = kd.huelle(0, 0.2, -0.98); return [(kd.huelle(1, 0, 0) + seite) / (r * hx), ((vorn + hinten) / 2 + tiefe) / (r * hz), (vorn - hinten) / 2]; };
     const teile = [];
     let stoffArt = 'leinen', farbe = tuchF;
     if (art === 'kopftuch' || art === 'schleier' || art === 'rise') {
       // Haube des Tuchs über Stirn, Scheitel, Ohren und Hinterkopf; vorn bleibt das Gesicht frei (Stirn bis über die Brauen
       // bedeckt). Darunter fällt das Tuch weit über Nacken und Schultern (Schleier und Rise bis über die Schulterblätter).
-      const offen = 0.3 * Math.PI, sch = sR * 0.98;
-      teile.push(schale(kr * 1.1, Math.PI / 2 + offen, Math.PI * 2 - 2 * offen, 0, Math.PI * 0.64, 1, 1.02, 1.04, 0.004 * H, -0.004 * H), schale(kr * 1.1, 0, Math.PI * 2, 0, Math.PI * 0.36, 1, 1.02, 1.04, 0.004 * H, -0.004 * H));
+      const offen = 0.3 * Math.PI, sch = sR * 0.98, r0 = kr * 1.1, [sx, sz, dz] = passe(r0, 0.0125 * H, 0.0065 * H), bx = r0 * hx * sx, bz = r0 * hz * sz;
+      teile.push(schale(r0, Math.PI / 2 + offen, Math.PI * 2 - 2 * offen, 0, Math.PI * 0.64, sx, 0.98, sz, 0.004 * H, dz), schale(r0, 0, Math.PI * 2, 0, Math.PI * 0.36, sx, 0.98, sz, 0.004 * H, dz));
       const unten = art === 'kopftuch' ? -0.158 * H : -0.2 * H;
       const fall = rohr([
-        { y: -0.012 * H, rx: kr * hx * 1.1, rz: kr * hz * 1.12, z: -0.006 * H },
-        { y: -0.06 * H, rx: kr * hx * 1.16, rz: kr * hz * 1.18, z: -0.014 * H, falten: 0.015 },
+        { y: -0.012 * H, rx: bx, rz: bz * 1.02, z: dz - 0.002 * H },
+        { y: -0.06 * H, rx: bx * 1.06, rz: bz * 1.08, z: dz - 0.008 * H, falten: 0.015 },
         { y: -0.115 * H, rx: sch * 0.8, rz: kr * 1.5, z: -0.022 * H, falten: 0.03 },
         { y: unten + 0.012 * H, rx: sch * 1.0, rz: kr * 1.7, z: -0.028 * H, falten: 0.045 },
         { y: unten, rx: sch * 1.02, rz: kr * 1.72, z: -0.028 * H, falten: 0.05, f: 0.86 },
@@ -642,17 +644,18 @@ export function erzeugeFigur(merkmale = AUSSEHEN_STANDARD, kleidung = AUSSTATTUN
       { const c = fall.attributes.color; for (let i = 0; i < c.count; i++) { const j = i % 17; if (j <= 1 || j >= 15) c.setXYZ(i, c.getX(i) * 0.8, c.getY(i) * 0.8, c.getZ(i) * 0.8); } }
       teile.push(fall);
       // (Rise: das Tuch liegt auch um Kinn und Hals)
-      if (art === 'rise') teile.push(rohr([{ y: -0.06 * H, rx: kr * 0.8, rz: kr * 0.78, z: -0.004 * H }, { y: -0.09 * H, rx: kr * 0.72, rz: kr * 0.76, z: -0.006 * H }, { y: -0.125 * H, rx: kr * 1.1, rz: kr * 1.0, z: -0.012 * H, falten: 0.02 }], 12, { basis: farbe }));
+      if (art === 'rise') teile.push(rohr([{ y: -0.06 * H, rx: kr * 0.8, rz: kr * 0.78, z: -0.004 * H }, { y: -0.09 * H, rx: kr * 0.72, rz: kr * 0.76, z: -0.006 * H }, { y: -0.118 * H, rx: kr * 0.86, rz: kr * 0.84, z: -0.012 * H, falten: 0.02 }], 12, { basis: farbe }));
     } else if (art === 'gebende') {
       // Band unter dem Kinn über die Wangen zum Scheitel, darüber ein niedriges steifes Band um den Kopf; darunter das Haar im Netz
       teile.push(kinnBand(kr * hx * 1.04, kr * hy * 1.2, -0.004 * H, 0.008 * H, 0.0035 * H, 0.016 * H));
       teile.push(rohr([{ y: 0.03 * H, rx: kr * hx * 1.04, rz: kr * hz * 1.05 }, { y: 0.058 * H, rx: kr * hx * 1.0, rz: kr * hz * 1.01, f: 0.95 }], 16, { deckelE: true, basis: farbe }));
       teile.push(schale(kr * 1.04, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.42, 1, 1, 1, 0.004 * H, -0.006 * H));
     } else if (art === 'haube' || art === 'bundhaube') {
-      const offen = 0.3 * Math.PI;
-      teile.push(schale(kr * 1.06, Math.PI / 2 + offen, Math.PI * 2 - 2 * offen, 0, Math.PI * 0.66, 1, 1, 1, 0.004 * H, -0.004 * H), schale(kr * 1.06, 0, Math.PI * 2, 0, Math.PI * 0.32, 1, 1, 1, 0.004 * H, -0.004 * H));
+      // (anliegend: Breite und Tiefe nach dem Kopf darunter, über den Ohren)
+      const offen = 0.3 * Math.PI, r0 = kr * 1.06, [sx, sz, dz] = passe(r0, 0.0095 * H, 0.003 * H);
+      teile.push(schale(r0, Math.PI / 2 + offen, Math.PI * 2 - 2 * offen, 0, Math.PI * 0.66, sx, 0.97, sz, 0.004 * H, dz), schale(r0, 0, Math.PI * 2, 0, Math.PI * 0.32, sx, 0.97, sz, 0.004 * H, dz));
       // (unter dem Kinn gebunden)
-      teile.push(kinnBand(kr * hx * 1.0, kr * hy * 1.16, -0.004 * H, 0.004 * H, 0.0025 * H, 0.006 * H));
+      teile.push(kinnBand(r0 * hx * sx * 0.97, kr * hy * 1.08, -0.004 * H, 0.004 * H, 0.0025 * H, 0.006 * H));
     } else if (art === 'strohhut') {
       stoffArt = null; farbe = 0xc9ad68;
       teile.push(rohr([{ y: 0.035 * H, rx: kr * 2.45, rz: kr * 2.5, f: 0.82 }, { y: 0.043 * H, rx: kr * 1.2, rz: kr * 1.26 }, { y: 0.1 * H, rx: kr * 1.05, rz: kr * 1.1 }, { y: 0.118 * H, rx: kr * 0.6, rz: kr * 0.62 }], 16, { deckelE: true, kachelM: 0.03 * H, basis: farbe }));

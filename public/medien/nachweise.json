@@ -32,14 +32,14 @@
  },
  {
   "datei": "modelle/kopf-makehuman.json",
-  "titel": "Kopf aus dem MakeHuman-Grundnetz (nur Figurenwerkstatt)",
+  "titel": "Köpfe der Figuren (Grundnetz und Formziele)",
   "urheber": "MakeHuman-Team (makehumancommunity.org)",
   "quelle": "https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data (3dobjs/base.obj, targets/…; Lizenzangabe: LICENSE.ASSETS.md im Hauptverzeichnis)",
   "lizenz": "CC0 1.0",
   "lizenzAdresse": "https://creativecommons.org/publicdomain/zero/1.0/",
   "abruf": "2026-12-22",
   "nennung": false,
-  "bearbeitung": "Kopf und Hals ausgeschnitten, Formziele für Alter, Statur, Lider, Mund und Brauen eingerechnet, Zahlen gerundet"
+  "bearbeitung": "Kopf und Hals ausgeschnitten, in vier Stufen vereinfacht, Formziele und Verschattung eingerechnet (werkzeuge/figuren/kopf-makehuman.mjs)"
  },
  {
   "datei": "modelle/rind.glb",

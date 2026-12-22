@@ -1,14 +1,14 @@
-// Gesicht und Haare der Spielfigur (Experiment, Etappe F2).
-// Der Kopf ist ein Gitter mit dichter Gesichtspartie; Brauenbögen, Augenhöhlen, Wangenknochen, Mundpartie, Kiefer und
-// Kinn sind Wölbungen dieser Fläche. Augen (Augapfel mit Iris und Pupille, Ober- und Unterlid mit Lidkante und
-// Augenwinkeln), Brauen, Nase (Rücken, Spitze, Flügel, Nasenlöcher), Lippen (mit Lippenrinne und Mundwinkeln) und
-// Ohren (mit Ohrmuschel) sind eigene kleine Gitter, deren Ränder unter der Haut liegen; alles bildet ein Netz.
-// Das Haar besteht aus spitz zulaufenden Büscheln über einer Kappe, ebenfalls in einem Netz. Die Feinheit richtet
+// Gesicht und Haare der Figuren (Spielfigur und Bewohner).
+// Der Kopf ist das Grundnetz aus kopfnetz.js (freie Daten von MakeHuman), geformt nach Gesichtstyp, Reglern, Geschlecht und
+// Alter. Dazu kommen hier Augäpfel mit Iris und Glanzpunkt, Lidschlag, Brauen, Bart, Farben und Mimik; alles bildet ein
+// Netz. Das Haar besteht aus spitz zulaufenden Büscheln über einer Kappe, ebenfalls in einem Netz. Die Feinheit richtet
 // sich nach der Grafikstufe (CONFIG.figurdetail). Maße als Anteile der Körpergröße H.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { hyp, hyp3 } from '../kern/mathe.js';
-import { fuege, verhaeltnis, kachel, forme, kugel, rohr } from './gestalt.js';
+import { fuege, verhaeltnis, forme, rohr } from './gestalt.js';
+import { kopfNetz } from './kopfnetz.js';
+import { mimikGewichte } from './gesichtsregung.js';
 
 const weich = (t) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 const mische = (a, b, t) => a + (b - a) * t;
@@ -58,449 +58,286 @@ function richte(geo, i, sx, sy, sz) {
   return glatt(geo);
 }
 
+// Haaransatz (Figurenwerkstatt W5): Winkel vom Wirbel je Richtung φ (0 vorn): Stirn, Geheimratsecken, Schläfe, Nacken. Der
+// Wirbel liegt um NEIGUNG nach hinten gekippt
+const NEIGUNG = 0.52;
+function ansatz(ph) {
+  const a = Math.abs(Math.atan2(Math.sin(ph), Math.cos(ph))), P = CONFIG.figurdetail.haarform.ansatz;
+  let i = 0; while (i < P.length - 2 && a > P[i + 1][0]) i++;
+  return mische(P[i][1], P[i + 1][1], weich((a - P[i][0]) / (P[i + 1][0] - P[i][0])));
+}
+
 // ---------------------------------------------------------------------------------------------------------------
-// Kopf mit Gesicht. o: { H, gesicht (GESICHTER), m (Merkmale mit Reglern), HAUT, HAAR, AUGE, stufe }
-// Rückgabe: { geo, lider: { anzahl, setze(t, ziel) }, masse, marken, flaeche(x, y) }
+// Kopf mit Gesicht. o: { H, gesicht (GESICHTER), m (Merkmale mit Reglern), HAUT, HAAR, auge, stufe, person, bedeckt (kein Haarnetz) }
+// Rückgabe: { geo (mit aMimik), lider: { anzahl, setze(t, ziel) }, augen, masse, marken, flaeche(x, y), huelle }
 export function baueKopf(o) {
-  const { H, gesicht: G, m, HAUT, HAAR } = o;
-  const C = CONFIG.figurdetail, A = C.kopf[o.stufe] || C.kopf.mittel, RG = C.regler;
+  const { H, gesicht: G, m, HAUT, HAAR, person: P } = o;
+  const C = CONFIG.figurdetail, A = C.kopf[o.stufe] || C.kopf.mittel, K = C.kopfbau, RG = C.regler;
   const regel = (k) => 1 + RG[k] * klemme(Number(m[k]) || 0, -1, 1);
-  const [kb, kh, kt] = G.kopf, [nb, nl, nv] = G.nase, kinn = G.kinn;
-  const R = 0.062 * H, Rh = R * kh, Rt = R * kt;
-  const kinnBr = regel('kinnBreite'), schmaler = (0.3 - 0.17 * kinn) * (2 - kinnBr);
+  const [kb, kh, kt] = G.kopf, [nb, nl, nv] = G.nase;
   const F = (hex, hell = 1) => verhaeltnis(hex, HAUT, hell);
 
-  // --- Landmarken (Ursprung Kopfmitte, vorn = +Z): Augen auf halber Kopfhöhe, Abstand der Augen etwa eine
-  // Augenbreite, Nasenboden und Mund nach den Gesichtsdritteln, Nasenflügel so breit wie der Augenabstand innen ---
-  const yA = 0.02 * Rh;                                              // Augenmitte
-  const xA = 0.0205 * H * (kb / 0.92) * regel('augenAbstand');      // halber Abstand der Augenmitten
-  const re = 0.0084 * H * regel('augenGroesse');                     // Halbmesser des Augapfels
-  const yR = yA + 0.07 * Rh;                                         // Nasenwurzel
-  const yC = -0.955 * Rh;                                            // Kinn (vorn unten)
-  const lf = (1 + 0.6 * (nl - 1)) * regel('nasenLaenge');           // Länge der Nase (Faktor)
-  const yN = Math.max(yR - 0.495 * Rh * lf, yC + 0.4 * Rh);         // Nasenboden
-  const yM = Math.max(yN - 0.18 * Rh, yC + 0.25 * Rh);              // Mundspalte
-  const mw = 0.0148 * H * Math.sqrt(kb / 0.92) * regel('mundBreite'); // halbe Mundbreite
-  const nbF = (1 + 0.55 * (nb - 1)) * regel('nasenBreite');         // Breite der Nase (Faktor)
-  const nvF = nv * (1 + 0.35 * (lf - 1));                            // Vorsprung der Nase (Faktor)
-  const ag = regel('augenGroesse');
+  // --- Grundnetz: Gesichtstyp, Regler, Geschlecht und Alter als Mischung der Formziele (kopfnetz.js) ---
+  const formen = { ...(G.form || {}) };
+  if (P && P.kind) formen.kind = K.kind;
+  else if (P && P.frau) { formen.frau = 1; if (P.alt) formen.altFrau = K.alt; for (const k of K.maennlich) if (formen[k]) formen[k] *= 0.35; } else if (P && P.alt) formen.altMann = K.alt;
+  const N = kopfNetz({ stufe: o.stufe, H, streck: [K.breite * kb / 0.81, K.hoehe * kh / 1.12, K.tiefe * kt], gewichte: formen, faktoren: {
+    augenAbstand: regel('augenAbstand'), augenGroesse: regel('augenGroesse'), nasenTiefe: 1 + 0.6 * (nv - 1), nasenLaenge: (1 + 0.22 * (nl - 1)) * regel('nasenLaenge'),
+    nasenBreite: (1 + 0.55 * (nb - 1)) * regel('nasenBreite'), mundBreite: regel('mundBreite'), kinnBreite: regel('kinnBreite') } });
+  const { anzahl: n, pos, marken: M } = N, E = N.auge, re = E.r * 0.985, xA = E.x, yA = E.y, yM = M.spalte.y, mw = M.winkel.x, yN = M.basis.y;
+  // Lippenrot: nur zwischen den Lippenrändern (die Lippenform der Daten zieht die Haut darüber mit)
+  const rot = Float32Array.from(N.lippe, (w, i) => {
+    const q = Math.min(1, Math.abs(pos[i * 3]) / (mw * 1.04)), y = pos[i * 3 + 1] - yM, b = Math.sqrt(1 - q * q) * H, r2 = 0.0011 * H;
+    return weich((w - 0.2) / 0.35) * (1 - weich((y - K.oberlippe * b + r2 / 2) / r2)) * (1 - weich((-y - K.unterlippe * b * 0.95 + r2 / 2) / r2));
+  });
+  const kleinstes = (fn) => { let w = 1e9; for (let i = 0; i < n; i++) w = Math.min(w, fn(i)); return w; };
+  const yC = kleinstes((i) => (pos[i * 3 + 2] > 0.032 * H && N.offen[i] > 0.2 ? pos[i * 3 + 1] : 1e9));      // Unterkante des Kinns
 
-  // Grundfläche (Figurenwerkstatt W5): je Höhe ein elliptischer Schnitt. Seine Breite und Tiefe folgen Superellipsen: der
-  // Schädel oben voll, die Wangen bis zum Kieferwinkel breit, das Kinn vorn auf Höhe des Mundes (eine Kugel wich dort zurück),
-  // der Nacken schmal. Werte 0 … 1 (Anteil der halben Breite bzw. Tiefe)
-  const FO = C.kopfform, bogen = (t, p) => Math.max(0, 1 - Math.min(1, Math.abs(t)) ** p) ** (1 / p);
-  const breiteBei = (y) => (y >= 0 ? bogen(y / Rh, FO.scheitel) : bogen(y / Rh, FO.wange + FO.kieferKinn * kinn) * (1 - schmaler * weich(-y / Rh)));
-  const vornBei = (y) => 0.96 * (y >= 0 ? bogen(y / Rh, FO.stirn) : bogen(y / Rh, FO.profil) * (1 - 0.1 * (1 - 0.8 * kinn) * weich(-y / Rh)));
-  const hintenBei = (y) => FO.hinten * (y >= 0 ? bogen(y / Rh, FO.scheitel) : bogen(y / Rh, 2) * (1 - 0.24 * weich(-y / Rh)));
-  const basisZ = (y, x = 0) => Rt * vornBei(y) * Math.sqrt(Math.max(0.02, 1 - (x / (R * kb * Math.max(0.05, breiteBei(y)))) ** 2));
-  // Punkt eines Ellipsoids mit den Halbachsen (R·kb, Rh, Rt) auf die Grundfläche bringen (x und z)
-  const aufForm = (v) => {
-    const k = Math.sqrt(Math.max(1e-6, 1 - (v.y / Rh) ** 2));
-    v.x *= breiteBei(v.y) / k; v.z *= (v.z < 0 ? hintenBei(v.y) : vornBei(v.y)) / k;
-    return v;
-  };
-  // Abstand der Grundfläche von der Kopfmitte in Richtung (ux, uy, uz) (für das Haar)
-  const huelle = (ux, uy, uz) => {
-    let a = 0, b = 1.6 * Math.max(R, Rh, Rt);
-    for (let i = 0; i < 18; i++) {
-      const q = (a + b) / 2, y = q * uy, w = Math.abs(y) < Rh ? breiteBei(y) * R * kb : 0, d = Math.abs(y) < Rh ? (uz < 0 ? hintenBei(y) : vornBei(y)) * Rt : 0;
-      if (w > 1e-6 && d > 1e-6 && ((q * ux) / w) ** 2 + ((q * uz) / d) ** 2 < 1) a = q; else b = q;
+  // Normalen des Grundnetzes für eine Lage der Ecken
+  const normalen = (p) => {
+    const a = new Float32Array(n * 3), I = N.index;
+    for (let k = 0; k < I.length; k += 3) {
+      const u = I[k] * 3, v = I[k + 1] * 3, w = I[k + 2] * 3, x1 = p[v] - p[u], y1 = p[v + 1] - p[u + 1], z1 = p[v + 2] - p[u + 2], x2 = p[w] - p[u], y2 = p[w + 1] - p[u + 1], z2 = p[w + 2] - p[u + 2];
+      const nx = y1 * z2 - z1 * y2, ny = z1 * x2 - x1 * z2, nz = x1 * y2 - y1 * x2;
+      for (const q of [u, v, w]) { a[q] += nx; a[q + 1] += ny; a[q + 2] += nz; }
     }
+    for (let k = 0; k < n * 3; k += 3) { const l = hyp3(a[k], a[k + 1], a[k + 2]) || 1; a[k] /= l; a[k + 1] /= l; a[k + 2] /= l; }
     return a;
   };
-  // Wölbungen der Gesichtsfläche (Höhe über der Grundfläche, waagrecht nach außen)
-  const brauenHub = 0.0026 * H * (0.55 + 0.45 * G.brauen), wangenHub = 0.0022 * H * (0.85 + 0.35 * kinn);
-  const fuelle = 0.0024 * H * klemme((kb - 0.81) / 0.07, 0, 1), kinnHub = 0.0036 * H * (0.65 + 0.5 * kinn);
-  const kinnB = 0.0112 * H * kinnBr * (0.8 + 0.3 * kinn), kiefer = 0.0034 * H * Math.max(0, kinn - 0.3) * kinnBr;
-  const mundB = 0.0185 * H * (0.7 + 0.3 * mw / (0.0148 * H));
-  function woelbung(x, y, z) {
-    let d = 0;
-    const f = weich((z / Rt - 0.12) / 0.4);
-    if (f > 0) {
-      const ax = Math.abs(x);
-      d = brauenHub * g2(ax - xA * 0.92, y - (yA + 0.0098 * H), 0.0135 * H, 0.0043 * H)               // Brauenbögen
-        + 0.0013 * H * g2(x, y - (yA + 0.0062 * H), 0.0068 * H, 0.0055 * H)                           // Glabella
-        // Augenhöhlen: unter den Brauen und zur Nase hin tiefer (sonst deckte die Haut den inneren Augenwinkel zu)
-        - 0.0034 * H * g2(ax - xA, y - (yA + 0.0035 * H), 0.0118 * H * ag, 0.0075 * H * ag) - 0.0042 * H * g2(ax - (xA - 0.0068 * H * ag), y - (yA + 0.0006 * H), 0.0052 * H * ag, 0.0062 * H * ag)
-        + wangenHub * g2(ax - (xA + 0.0065 * H), y - (yA - 0.0165 * H), 0.0125 * H, 0.0068 * H)      // Wangenknochen
-        + fuelle * g2(ax - (xA + 0.003 * H), y - (yM + 0.006 * H), 0.014 * H, 0.012 * H)             // volle Wangen
-        + 0.0028 * H * g2(x, y - (yM + 0.0018 * H), mundB, 0.0135 * H)                                 // Mundpartie
-        - 0.0012 * H * g2(x, y - (yM - 0.0108 * H), 0.0105 * H, 0.0026 * H)                           // Kinn-Lippen-Furche
-        + kinnHub * g2(x, y - (yC + 0.0102 * H), kinnB, 0.0084 * H)                                   // Kinn
-        - 0.001 * H * g2(ax - mw * 1.06, y - yM, 0.003 * H, 0.0032 * H);                              // Mundwinkel
-      d *= f;
-    }
-    if (kiefer > 0) {                                                                                    // Kieferwinkel
-      const jy = -0.62 * Rh, jx = R * kb * breiteBei(jy), jz = -0.04 * Rt;
-      d += kiefer * Math.exp(-(((Math.abs(x) - jx) ** 2 + (y - jy) ** 2 + (z - jz) ** 2) / (0.0125 * H) ** 2));
-    }
-    return d;
-  }
-  // Gesichtsfläche: Tiefe an der Stelle (x, y) samt Wölbungen
-  const flaeche = (x, y) => { const z0 = basisZ(y, x), r = hyp(x, z0) || 1; return z0 + (woelbung(x, y, z0) * z0) / r; };
 
-  // --- Schädel: Spalten dicht im Gesicht, weit am Hinterkopf; Zeilen weit am Scheitel, dicht von den Brauen bis zum
-  // Kinn. Das Gitter wird gemerkt: zKopf gibt die Tiefe der tatsächlichen (facettierten) Fläche, an der die Ränder
-  // der Gesichtsteile entlanglaufen (sonst schnitten sie die Facetten zackig) ---
-  let kg = null;
-  function schaedel() {
-    const sp = [], ze = [], fv = 1.2;
-    for (let j = 0; j < A.vorn; j++) sp.push(-fv + (2 * fv * j) / A.vorn);
-    for (let j = 0; j < A.hinten; j++) sp.push(fv + ((2 * Math.PI - 2 * fv) * j) / A.hinten);
-    const band = (von, bis, n, mitEnde) => { for (let i = 0; i < n + (mitEnde ? 1 : 0); i++) ze.push(von + ((bis - von) * i) / n); };
-    band(0, 0.95, A.scheitel); band(0.95, 1.25, A.stirn); band(1.25, 2.75, A.gesicht); band(2.75, Math.PI, A.unten, true);
-    const zeilen = ze.map((th) => sp.map((ph) => {
-      const y = Rh * Math.cos(th);
-      let x = R * kb * breiteBei(y) * Math.sin(ph), z = Rt * Math.cos(ph) * (Math.cos(ph) < 0 ? hintenBei(y) : vornBei(y));
-      const r = hyp(x, z);
-      if (r > 1e-7) { const d = woelbung(x, y, z); x += (x / r) * d; z += (z / r) * d; }
-      // Farbe: rosige Wangen, Schatten in den Augenhöhlen, unter dem Kiefer etwas dunkler
-      const vorn = weich((z / Rt - 0.1) / 0.4), ax = Math.abs(x);
-      const ros = vorn * (0.55 * g2(ax - (xA + 0.005 * H), y - (yA - 0.021 * H), 0.012 * H, 0.0105 * H) + 0.3 * g2(x, y - yM, mw * 1.5, 0.009 * H));
-      const hell = 1 - vorn * 0.1 * g2(ax - xA, y - (yA + 0.001 * H), 0.0105 * H, 0.0078 * H) - 0.1 * weich((-y / Rh - 0.8) / 0.2);
-      return { x, y, z, f: [mische(1, 1.06, ros) * hell, mische(1, 0.9, ros) * hell, mische(1, 0.88, ros) * hell] };
-    }));
-    const geo = glatt(gitter(zeilen, true)), nn = geo.attributes.normal, nJ = sp.length;
-    kg = { ys: zeilen.map((r) => r[0].y), X: zeilen.map((r) => r.map((p) => p.x)), Z: zeilen.map((r) => r.map((p) => p.z)), jBis: A.vorn,
-      N: zeilen.map((r, i) => r.map((_, j) => [nn.getX(i * nJ + j), nn.getY(i * nJ + j), nn.getZ(i * nJ + j)])) };
-    return geo;
+  // --- Bart: Haut im Bartbereich wird gewölbt und gefärbt, darüber einzelne Büschel ---
+  const marken = ['nase', 'auge', 'braue', 'lippen', 'ohrmuschel', 'brauenbogen', 'wangenknochen'], unterLippe = yM - K.unterlippe * H;
+  const kante = [[0, unterLippe], [0.3, yM - 0.001 * H], [0.5, yM + 0.006 * H], [0.9, yM + 0.011 * H], [1.15, yM + 0.02 * H], [1.32, yA - 0.008 * H], [1.7, yA - 0.002 * H], [2.1, yM]];
+  const oben = (a) => { let i = 0; while (i < kante.length - 2 && a > kante[i + 1][0]) i++; return mische(kante[i][1], kante[i + 1][1], weich((a - kante[i][0]) / (kante[i + 1][0] - kante[i][0]))); };
+  const bart = new Float32Array(n), schnurr = m.bart === 'schnurrbart' || m.bart === 'vollbart', kinnbart = m.bart === 'kinnbart', voll = m.bart === 'vollbart';
+  // Anteil des Barts an der Stelle (x, y, z) der Haut
+  const bartBei = (x0, y, z) => {
+    const x = Math.abs(x0), a = Math.atan2(x, z); let w = 0;
+    if (schnurr) w = Math.max(w, weich((yN - 0.0005 * H - y) / (0.0022 * H)) * weich((y - yM + 0.0012 * H) / (0.002 * H)) * (1 - weich((x - mw * 1.05) / (0.004 * H))) * weich(z / (0.03 * H)));
+    if (voll) w = Math.max(w, weich((oben(a) - y) / (0.0045 * H)) * weich((y - yC + 0.001 * H) / (0.006 * H)) * (1 - weich((a - 1.74) / 0.14)));
+    if (kinnbart) w = Math.max(w, weich((unterLippe - 0.002 * H - y) / (0.004 * H)) * weich((y - yC + 0.008 * H) / (0.008 * H)) * (1 - weich((x - 0.014 * H) / (0.006 * H))) * weich(z / (0.03 * H)));
+    return w;
+  };
+  if (schnurr || kinnbart) {
+    const B = K.bart;
+    for (let i = 0; i < n; i++) bart[i] = bartBei(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]) * (1 - rot[i]) * weich((N.offen[i] - 0.05) / 0.12) * (1 - N.ohr[i]);
+    const no = normalen(pos), d = (voll ? B.voll : kinnbart ? B.kinn : B.schnurr) * H, lang = (voll ? B.langVoll : kinnbart ? B.langKinn : 0) * H;
+    for (let i = 0; i < n; i++) if (bart[i] > 0) {
+      const y = pos[i * 3 + 1], k = i * 3, tief = weich((unterLippe - y) / Math.max(1e-6, unterLippe - yC)) * Math.exp(-((pos[k] / (0.018 * H)) ** 2));
+      for (let q = 0; q < 3; q++) pos[k + q] += no[k + q] * d * bart[i];
+      pos[k + 1] -= lang * tief * bart[i]; pos[k + 2] += 0.3 * lang * tief * bart[i];
+    }
+    if (schnurr) marken.push('bart-schnurrbart'); if (kinnbart) marken.push('bart-kinn'); if (voll) marken.push('bart-voll');
   }
-  // Tiefe und Normale der facettierten Kopffläche vorn an der Stelle (x, y)
-  function kopfBei(x, y) {
-    const { ys, X, Z, N, jBis } = kg;
-    let i = 1;
-    while (i < ys.length - 2 && ys[i + 1] > y) i++;
-    const y0 = ys[i], y1 = ys[i + 1], tau = klemme((y0 - y) / (y0 - y1 || 1), 0, 1);
-    const X0 = X[i], X1 = X[i + 1], xb = (jj) => mische(X0[jj], X1[jj], tau);
-    let j = 0;
-    while (j < jBis - 1 && xb(j + 1) <= x) j++;
-    const a = [X0[j], y0, i, j], b = [X0[j + 1], y0, i, j + 1], c = [X1[j], y1, i + 1, j], d = [X1[j + 1], y1, i + 1, j + 1];
-    const [p, q, r] = (b[0] - c[0]) * (y - c[1]) - (b[1] - c[1]) * (x - c[0]) > 0 ? [a, c, b] : [b, c, d];
-    const det = (q[1] - r[1]) * (p[0] - r[0]) + (r[0] - q[0]) * (p[1] - r[1]);
-    if (Math.abs(det) < 1e-12) return { z: flaeche(x, y), nx: 0, ny: 0, nz: 1 };
-    const l1 = ((q[1] - r[1]) * (x - r[0]) + (r[0] - q[0]) * (y - r[1])) / det, l2 = ((r[1] - p[1]) * (x - r[0]) + (p[0] - r[0]) * (y - r[1])) / det, l3 = 1 - l1 - l2;
-    const w = (e, k) => N[e[2]][e[3]][k];
-    let nx = l1 * w(p, 0) + l2 * w(q, 0) + l3 * w(r, 0), ny = l1 * w(p, 1) + l2 * w(q, 1) + l3 * w(r, 1), nz = l1 * w(p, 2) + l2 * w(q, 2) + l3 * w(r, 2);
-    const l = hyp3(nx, ny, nz) || 1;
-    return { z: l1 * Z[p[2]][p[3]] + l2 * Z[q[2]][q[3]] + l3 * Z[r[2]][r[3]], nx: nx / l, ny: ny / l, nz: nz / l };
-  }
-  const zKopf = (x, y) => kopfBei(x, y).z;
-  // Normalen am Rand eines Gesichtsteils wie die der Kopffläche (w = 0), innen die eigenen (w = 1): Sonst zeichnete
-  // sich der Rand im Licht ab, auch wo er bündig liegt
-  function angleiche(geo, zeilen) {
-    const n = geo.attributes.normal;
-    let k = 0;
-    for (const z of zeilen) for (const p of z) {
-      const w = p.w ?? 1;
-      if (w < 1) {
-        const h = kopfBei(p.x, p.y);
-        const nx = mische(h.nx, n.getX(k), w), ny = mische(h.ny, n.getY(k), w), nz = mische(h.nz, n.getZ(k), w), l = hyp3(nx, ny, nz) || 1;
-        n.setXYZ(k, nx / l, ny / l, nz / l);
+
+  // --- Lage und Normale der vorderen Fläche an der Stelle (x, y): Raster über die Dreiecke des Gesichts ---
+  const nRuhe = normalen(pos);
+  let feld = null;
+  const RB = 0.0014 * H, RX = 74, RY = 100, RX0 = -0.052 * H, RY0 = -0.075 * H;
+  function lies() {
+    feld = new Float32Array(RX * RY).fill(-1);
+    const I = N.index;
+    for (let k = 0; k < I.length; k += 3) {
+      const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3;
+      if (pos[a + 2] < 0.01 * H) continue;
+      const x0 = pos[a], y0 = pos[a + 1], x1 = pos[b], y1 = pos[b + 1], x2 = pos[c], y2 = pos[c + 1], det = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2);
+      if (det <= 1e-12) continue;
+      const i0 = Math.max(0, Math.ceil((Math.min(x0, x1, x2) - RX0) / RB)), i1 = Math.min(RX - 1, Math.floor((Math.max(x0, x1, x2) - RX0) / RB)), j0 = Math.max(0, Math.ceil((Math.min(y0, y1, y2) - RY0) / RB)), j1 = Math.min(RY - 1, Math.floor((Math.max(y0, y1, y2) - RY0) / RB));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const x = RX0 + i * RB, y = RY0 + j * RB, u = ((y1 - y2) * (x - x2) + (x2 - x1) * (y - y2)) / det, v = ((y2 - y0) * (x - x2) + (x0 - x2) * (y - y2)) / det;
+        if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+        const z = u * pos[a + 2] + v * pos[b + 2] + (1 - u - v) * pos[c + 2], q = j * RX + i; if (z > feld[q]) feld[q] = z;
       }
-      k++;
     }
-    return geo;
   }
-  // Tiefe für ein Gesichtsteil: am Rand (w = 0) die facettierte Fläche, innen (w = 1) die glatte
-  const zTeil = (x, y, w) => mische(zKopf(x, y), flaeche(x, y), klemme(w, 0, 1));
-  const schaedelGeo = schaedel();
+  const flaeche = (x, y) => {
+    if (!feld) lies();
+    const a = klemme((x - RX0) / RB, 0, RX - 1.001), b = klemme((y - RY0) / RB, 0, RY - 1.001), i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, q = j * RX + i;
+    let s = 0, w = 0; for (const [k, g] of [[q, (1 - u) * (1 - v)], [q + 1, u * (1 - v)], [q + RX, (1 - u) * v], [q + RX + 1, u * v]]) if (feld[k] > 0) { s += feld[k] * g; w += g; }
+    if (w > 0.01) return s / w;
+    // (neben dem Gesicht: Schnitt mit der Hülle des Schädels)
+    let z0 = 0, z1 = 0.09 * H; for (let k2 = 0; k2 < 14; k2++) { const zm = (z0 + z1) / 2; if (N.huelle(x, y, zm) > 1) z0 = zm; else z1 = zm; }
+    return z0;
+  };
 
-  // --- Augen: Augapfel (Pupille, Iris mit dunklem Rand, Weiß), Ober- und Unterlid als Schalen um den Augapfel ---
-  const ez = basisZ(yA, xA) - 0.0012 * H - re;                      // Mitte des Augapfels (Tiefe)
-  const IRIS = F(o.auge), IRIS_H = F(new THREE.Color(o.auge).lerp(new THREE.Color(0x7a5c3a), 0.35).getHex()), IRIS_D = F(o.auge, 0.6);
-  const PUPILLE = F(0x0a0807), WEISS = F(0xe4ded2), WEISS_D = F(0xb9a99a), GLANZ = F(0xffffff, 1.5), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  // --- Farben: Verschattung der Vertiefungen (rötlich), Lippen, Wangen, Nase und Ohren rosiger, Lidkante, Bart ---
+  const lidWeg = N.regung('lid'); let lidMax = 1e-9; for (let i = 0; i < n; i++) lidMax = Math.max(lidMax, -lidWeg[i * 3 + 1]);
+  const BART = F(HAAR), WIMPER = mischeF(F(0x1a1410), F(HAAR), 0.25), LIPPE = P && P.frau ? K.lippeFrau : K.lippe, MUND = F(0x3a1512), farbe = new Float32Array(n * 3), r = zufall(31);
+  for (let i = 0; i < n; i++) {
+    const x = Math.abs(pos[i * 3]), y = pos[i * 3 + 1], z = pos[i * 3 + 2], licht = Math.max(N.offen[i], 0.7 * weich(-lidWeg[i * 3 + 1] / lidMax / 0.35)), off = mische(K.schatten, 1, weich((licht - 0.05) / 0.6)), vorn = weich(z / (0.03 * H) - 0.4);
+    const ros = vorn * (0.7 * g2(x - (xA + 0.004 * H), y - (yA - 0.022 * H), 0.012 * H, 0.0105 * H) + 0.55 * g2(x, y - M.spitze.y, 0.008 * H, 0.006 * H) + 0.3 * g2(x, y - yM, mw * 1.5, 0.009 * H)) + 0.6 * N.ohr[i];
+    let f = [mische(1, 1.05, ros) * off ** 0.8, mische(1, 0.89, ros) * off ** 1.15, mische(1, 0.87, ros) * off ** 1.2];
+    f = f.map((v, k) => v * mische(1, LIPPE[k], rot[i]));
+    if (N.offen[i] < 0.3 && y < yN - 0.002 * H && y > yC && z > -0.01 * H && z < M.spalte.z - 0.0005 * H && x < 0.03 * H) f = MUND;      // (Mundhöhle)
+    // (unter Tuch und Haube: die Kopfhaut bis zum Haaransatz in Haarfarbe, denn dort liegt kein eigenes Haarnetz)
+    if (o.bedeckt && !N.ohr[i]) {
+      const l = hyp3(x, y, z) || 1, u = (y * Math.cos(NEIGUNG) - z * Math.sin(NEIGUNG)) / l, v = (y * Math.sin(NEIGUNG) + z * Math.cos(NEIGUNG)) / l;
+      const q = Math.acos(klemme(u, -1, 1)) / ansatz(Math.atan2(x / l, v)); if (q < 1.03) f = mischeF(f, malF(BART, 0.8 + 0.3 * r()), weich((1.03 - q) / 0.06));
+    }
+    if (bart[i] > 0) f = mischeF(f, malF(BART, 0.85 + 0.25 * r()), weich(bart[i] * 1.25));
+    farbe.set(f, i * 3);
+  }
+
+  // --- Reihenfolge der Ecken: die der Lider zuerst (Lidschlag schreibt nur sie), dann die übrigen, dann die Augäpfel ---
+  const lidEcken = []; for (let i = 0; i < n; i++) if (hyp3(lidWeg[i * 3], lidWeg[i * 3 + 1], lidWeg[i * 3 + 2]) > 1e-5 * H) lidEcken.push(i);
+  const nLid = lidEcken.length, platz = new Int32Array(n).fill(-1), folge = lidEcken.slice(); lidEcken.forEach((i, k) => { platz[i] = k; });
+  for (let i = 0; i < n; i++) if (platz[i] < 0) { platz[i] = folge.length; folge.push(i); }
+  const umgeordnet = (a) => { const b = new Float32Array(n * 3); folge.forEach((i, k) => { b[k * 3] = a[i * 3]; b[k * 3 + 1] = a[i * 3 + 1]; b[k * 3 + 2] = a[i * 3 + 2]; }); return b; };
+  const haut = new THREE.BufferGeometry();
+  haut.setAttribute('position', new THREE.BufferAttribute(umgeordnet(pos), 3)); haut.setAttribute('normal', new THREE.BufferAttribute(umgeordnet(nRuhe), 3));
+  haut.setAttribute('color', new THREE.BufferAttribute(umgeordnet(farbe), 3)); haut.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  haut.setIndex(Array.from(N.index, (i) => platz[i]));
+
+  // --- Wimpern: schmaler Strich an der Kante des Oberlids, von der Wurzel nach vorn und leicht nach oben ---
+  const wBreit = K.wimper * H, nW = N.wimper[0].length;
+  function wimpern(p, aus, ab) {
+    for (let s = 0, k = ab; s < 2; s++) for (const i of N.wimper[s]) {
+      const j = platz[i] * 3, x = p[j], y = p[j + 1], z = p[j + 2], dx = x - (s ? -xA : xA), dy = y - yA + 0.002 * H, dz = z - E.z, l = wBreit / (hyp3(dx, dy, dz) || 1);
+      aus[k++] = x + dx * l * 0.15; aus[k++] = y + dy * l * 0.15 + 0.35 * wBreit; aus[k++] = z + dz * l * 0.35;
+      aus[k++] = x + dx * l; aus[k++] = y + dy * l - 0.1 * wBreit; aus[k++] = z + dz * l;
+    }
+  }
+  const wimperGeo = (() => {
+    const g = new THREE.BufferGeometry(), p = new Float32Array(nW * 12), c = new Float32Array(nW * 12), no = new Float32Array(nW * 12), I = [];
+    wimpern(haut.attributes.position.array, p, 0);
+    for (let k = 0; k < nW * 4; k++) { c.set(WIMPER, k * 3); no[k * 3 + 1] = 0.5; no[k * 3 + 2] = 0.866; }
+    for (let s = 0; s < 2; s++) for (let k = 0; k < nW - 1; k++) { const a = (s * nW + k) * 2; if (s) I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); else I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(no, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(nW * 8), 2)); g.setIndex(I); return g;
+  })();
+
+  // --- Augen: Augapfel (Pupille, Iris mit dunklem Rand, Weiß) und Glanzpunkt ---
+  const ez = E.z, IRIS = F(o.auge), IRIS_H = F(new THREE.Color(o.auge).lerp(new THREE.Color(0x7a5c3a), 0.35).getHex()), IRIS_D = F(o.auge, 0.55);
+  const PUPILLE = F(0x0a0807), WEISS = F(0xdcd5c8), WEISS_D = F(0xa89788), GLANZ = F(0xffffff, 1.5), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   function augapfel(s) {
-    const ex = s * xA, n = A.auge;
-    const ringe = [[0, PUPILLE], [0.155, PUPILLE], [0.155, IRIS_H], [0.42, IRIS_D], [0.44, WEISS], [0.8, WEISS], [1.55, WEISS_D]];
-    if (n >= 10) ringe.splice(3, 0, [0.3, IRIS]);
-    const zeilen = ringe.map(([a, f]) => Array.from({ length: n }, (_, j) => {
-      const b = (j / n) * Math.PI * 2;
-      return { x: ex + re * Math.sin(a) * Math.cos(b), y: yA + re * Math.sin(a) * Math.sin(b), z: ez + re * Math.cos(a), f };
-    }));
-    return glatt(gitter(zeilen, true));
+    const k = A.auge, ringe = [[0, PUPILLE], [0.18, PUPILLE], [0.18, IRIS_H], [0.45, IRIS_D], [0.48, WEISS], [0.8, WEISS], [1.45, WEISS_D]];
+    if (k >= 10) ringe.splice(3, 0, [0.32, IRIS]);
+    return glatt(gitter(ringe.map(([a, f]) => Array.from({ length: k }, (_, j) => { const b = (j / k) * Math.PI * 2; return { x: s * xA + re * Math.sin(a) * Math.cos(b), y: yA + re * Math.sin(a) * Math.sin(b), z: ez + re * Math.cos(a), f }; })), true));
   }
   // Glanzpunkt auf der Hornhaut: bleibt beim Blicken stehen, wie ein Spiegelbild des Himmels (auf beiden Augen gleich)
   function glanz(s) {
-    const c = V3(-0.17, 0.2, 1).normalize(), a = V3(1, 0, 0).cross(c).normalize(), b = c.clone().cross(a), n = 6, rg = 0.075;
-    const zeile = (k) => Array.from({ length: n }, (_, j) => { const w = (j / n) * Math.PI * 2, p = c.clone().addScaledVector(a, k * rg * Math.cos(w)).addScaledVector(b, k * rg * Math.sin(w)).normalize(); return { x: s * xA + p.x * re * 1.012, y: yA + p.y * re * 1.012, z: ez + p.z * re * 1.012, f: GLANZ }; });
-    return richte(glatt(gitter([zeile(0), zeile(1)], true)), n, 0, 0, 1);
+    const c = V3(-0.17, 0.16, 1).normalize(), a = V3(1, 0, 0).cross(c).normalize(), b = c.clone().cross(a), k = 6, rg = 0.075;
+    const zeile = (q) => Array.from({ length: k }, (_, j) => { const w = (j / k) * Math.PI * 2, p = c.clone().addScaledVector(a, q * rg * Math.cos(w)).addScaledVector(b, q * rg * Math.sin(w)).normalize(); return { x: s * xA + p.x * re * 1.012, y: yA + p.y * re * 1.012, z: ez + p.z * re * 1.012, f: GLANZ }; });
+    return richte(glatt(gitter([zeile(0), zeile(1)], true)), k, 0, 0, 1);
   }
-  // Lidkanten: q = −1 innerer Augenwinkel (zur Nase), +1 äußerer; außen liegt der Winkel etwas höher
-  const U_C = 1.12, U_MAX = 1.5, LID_AUS = 0.1, V_OBEN = 1.3, V_UNTEN = -0.95;
-  const lidRand = (q, oben) => {
-    const vc = mische(-0.07, 0.05, (klemme(q, -1, 1) + 1) / 2);
-    if (Math.abs(q) >= 1) return vc;
-    const q0 = oben ? -0.12 : 0.15, tt = q >= q0 ? (q - q0) / (1 - q0) : (q - q0) / (1 + q0);
-    const b = Math.cos((Math.PI / 2) * tt) ** (oben ? 0.85 : 1.15);
-    return oben ? vc + (0.4 - vc) * b : vc + (-0.39 - vc) * b;
-  };
-  const WIMPER = mischeF(F(0x1a1410), F(HAAR), 0.25), KARUNKEL = F(0xbf7d72), FEUCHT = F(HAUT, 0.8);
-  const versenke = (p) => { const zs = zKopf(p.x, p.y) - 0.0005 * H; if (p.z > zs) p.z = zs; return p; };
-  // t: Lidschluss (0 offen … 1 geschlossen; nur das Oberlid bewegt sich)
-  // hebt: Verschiebung der Lidkante mit dem Blick (rad)
-  function lidZeilen(s, oben, t, hebt = 0) {
-    const n = A.auge, ex = s * xA;
-    const us = Array.from({ length: n + 1 }, (_, j) => -U_MAX + (2 * U_MAX * j) / n);
-    const punkt = (u0, v, r) => { const u = u0 + s * LID_AUS; return { x: ex + r * Math.cos(v) * Math.sin(u), y: yA + r * Math.sin(v), z: ez + r * Math.cos(v) * Math.cos(u) }; };
-    const qVon = (u) => (s * u) / U_C;
-    const kante = (u) => { const q = qVon(u), vo = lidRand(q, true), vu = lidRand(q, false); return oben ? mische(vo + hebt * Math.sqrt(Math.max(0, 1 - Math.min(1, Math.abs(q)))), vu + 0.03, t) : vu; };
-    const zeilen = [];
-    if (oben) {
-      for (const a of [0, 0.42, 0.78, 1]) zeilen.push(us.map((u) => {
-        const p = punkt(u, mische(V_OBEN, kante(u), a), re * mische(1.12, 1.065, a));
-        if (a === 0 || Math.abs(u) > U_C * 1.25) versenke(p);
-        p.f = F(HAUT, a === 1 ? 0.78 : a > 0.7 ? 0.9 : a > 0.4 ? 0.84 : 0.8);    // (Lidfalte dunkler)
-        return p;
-      }));
-      zeilen.push(us.map((u) => ({ ...punkt(u, kante(u), re * 0.985), f: WIMPER })));
-    } else {
-      zeilen.push(us.map((u) => ({ ...punkt(u, kante(u), re * 0.985), f: qVon(u) < -0.8 ? KARUNKEL : FEUCHT })));
-      for (const a of [1, 0.5, 0]) zeilen.push(us.map((u) => {
-        const p = punkt(u, mische(V_UNTEN, kante(u), a), re * mische(1.05, 1.055, a));
-        if (a === 0 || Math.abs(u) > U_C * 1.25) versenke(p);
-        p.f = a === 1 ? (qVon(u) < -0.85 ? KARUNKEL : F(HAUT, 0.88)) : F(HAUT, a > 0 ? 0.9 : 0.94);
-        return p;
-      }));
-    }
-    return zeilen;
-  }
-  const lidGeo = (oben, t) => fuege([gitter(lidZeilen(1, oben, t)), gitter(lidZeilen(-1, oben, t))]);
-  const oberlid = lidGeo(true, 0);
-  oberlid.computeVertexNormals();
-  const nOberlid = oberlid.attributes.position.count;
-  const lidHilfe = oberlid.clone();     // (für das Blinzeln: hier werden die neuen Lagen berechnet)
 
   // --- Brauen: schmal zulaufendes Band auf dem Brauenbogen, dazu einzelne Härchen (höhere Stufen) ---
-  const BRAUE = F(new THREE.Color(HAAR).multiplyScalar(0.8).getHex());
+  const BRAUE = F(new THREE.Color(HAAR).multiplyScalar(0.8).getHex()), B = K.braue, brauenStark = (0.6 + 0.4 * G.brauen) * (P && (P.frau || P.kind) ? 0.7 : 1);
+  function haerchen(liste) {
+    const p = [], c = [], no = []; for (const [e, f, nn] of liste) for (const q of e) { p.push(...q); c.push(...f); if (nn) no.push(...nn); }
+    const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); h.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    h.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((p.length / 3) * 2).fill(0), 2)); if (no.length) h.setAttribute('normal', new THREE.Float32BufferAttribute(no, 3)); else h.computeVertexNormals(); return h;
+  }
   function braue(s) {
     const [nG, nHaar] = A.braue, pkt = [];
     for (let k = 0; k <= nG; k++) {
-      const q = k / nG, x = s * (xA - 0.95 * re + q * 2.35 * re);
-      const bogen = q < 0.58 ? Math.sin((Math.PI / 2) * (q / 0.58)) : 1 - 0.9 * ((q - 0.58) / 0.42) ** 1.6;
-      const yc = yA + 0.0108 * H + 0.0026 * H * bogen;
-      const w = 0.004 * H * (0.6 + 0.4 * G.brauen) * (1 - 0.72 * q ** 1.1) * (0.35 + 0.65 * weich(q / 0.2)) + 0.0006 * H;
-      const f = mischeF(F(HAUT, 0.92), BRAUE, 0.3 + 0.7 * weich(q / 0.22) - 0.4 * weich((q - 0.85) / 0.15));
-      pkt.push({ x, yc, w, f, q });
+      const q = k / nG, x = s * (xA + (B.innen + q * B.lang) * H), bogen = q < 0.62 ? Math.sin((Math.PI / 2) * (q / 0.62)) : 1 - 0.9 * ((q - 0.62) / 0.38) ** 1.6;
+      pkt.push({ x, yc: yA + (B.hoehe + B.bogen * bogen) * H, w: B.dick * H * brauenStark * (1 - 0.7 * q ** 1.1) * (0.35 + 0.65 * weich(q / 0.2)) + 0.0006 * H, f: mischeF(F(HAUT, 0.92), BRAUE, 0.1 + 0.9 * weich(q / 0.24) - 0.4 * weich((q - 0.85) / 0.15)) });
     }
     const reihe = s < 0 ? [...pkt].reverse() : pkt;
-    const zeile = (dy, hub) => reihe.map((p) => { const y = p.yc + dy * p.w; return { x: p.x, y, z: zKopf(p.x, y) + hub, f: p.f, w: 0.35 }; });
-    const zz = [zeile(0.5, 0.00035 * H), zeile(0, 0.0009 * H), zeile(-0.5, 0.00035 * H)];
-    const teile = [angleiche(glatt(gitter(zz)), zz)];
+    const zeile = (dy, hub) => reihe.map((p) => { const y = p.yc + dy * p.w; return { x: p.x, y, z: flaeche(p.x, y) + hub, f: p.f }; });
+    const teile = [glatt(gitter([zeile(0.5, 0.0004 * H), zeile(0, 0.001 * H), zeile(-0.5, 0.0004 * H)]))];
     if (nHaar > 0) {
-      const pos = [], col = [], r = zufall(17 + (s > 0 ? 1 : 2));
+      const liste = [], rz = zufall(17 + (s > 0 ? 1 : 2));
       for (let k = 0; k < nHaar; k++) {
-        const q = 0.12 + 0.88 * (k + 0.3 + 0.4 * r()) / nHaar, i = Math.min(nG - 1, Math.floor(q * nG)), a = q * nG - i;
-        const p0 = pkt[i], p1 = pkt[i + 1];
+        const q = 0.12 + 0.88 * (k + 0.3 + 0.4 * rz()) / nHaar, i = Math.min(nG - 1, Math.floor(q * nG)), a = q * nG - i, p0 = pkt[i], p1 = pkt[i + 1];
         const bx = mische(p0.x, p1.x, a), by = mische(p0.yc, p1.yc, a) - 0.15 * mische(p0.w, p1.w, a);
-        let dx = s * mische(0.25, 1, weich(q / 0.5)), dy = mische(1, 0.3, weich(q / 0.5));
-        const l = hyp(dx, dy); dx /= l; dy /= l;
-        const lang = 0.0042 * H * (0.8 + 0.4 * r()) * (1 - 0.4 * q), b = 0.0006 * H;
+        let dx = s * mische(0.25, 1, weich(q / 0.5)), dy = mische(1, 0.3, weich(q / 0.5)); const l = hyp(dx, dy); dx /= l; dy /= l;
+        const lang = 0.004 * H * brauenStark * (0.8 + 0.4 * rz()) * (1 - 0.4 * q), b = 0.0006 * H;
         let e = [[bx - dy * b, by + dx * b], [bx + dy * b, by - dx * b], [bx + dx * lang, by + dy * lang]];
         if ((e[1][0] - e[0][0]) * (e[2][1] - e[0][1]) - (e[1][1] - e[0][1]) * (e[2][0] - e[0][0]) < 0) e = [e[1], e[0], e[2]];
-        for (const [x, y] of e) { pos.push(x, y, zKopf(x, y) + 0.0012 * H); col.push(...BRAUE); }
+        liste.push([e.map(([x, y]) => [x, y, flaeche(x, y) + 0.0013 * H]), BRAUE]);
       }
-      const h = new THREE.BufferGeometry();
-      h.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      h.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      h.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2));
-      h.computeVertexNormals();
-      teile.push(h);
+      teile.push(haerchen(liste));
     }
     return teile;
   }
-
-  // --- Nase: schmaler Rücken mit abfallenden Seiten, runde Spitze, Flügel; darunter der Nasenboden mit den Löchern.
-  // Die Seiten laufen unter die Haut aus (am Rand gilt die facettierte Fläche des Kopfes) ---
-  const nasenBreite = 2 * (0.0062 + 0.0038) * H * nbF;
-  function nase() {
-    const [S, K] = A.nase;
-    const P = 0.0118 * H * nvF, yTu = yN + 0.0022 * H;
-    const xa = 0.0062 * H * nbF, wa = 0.0038 * H * nbF, ha = 0.0052 * H * Math.sqrt(nvF);
-    // Halbbreite des Rückens samt Seitenwänden: an der Wurzel breit, in der Mitte schmal, an der Spitze rund
-    const ws = (t) => (t < 0.4 ? mische(0.0064, 0.0056, weich(t / 0.4)) : mische(0.0056, 0.0074, weich((t - 0.4) / 0.45))) * H * Math.sqrt(nbF);
-    const hd = (t) => { const u = Math.min(1, t / 0.82); return t <= 0.82 ? P * u * (0.85 + 0.15 * u) * weich(t / 0.3) : P * (1 - 0.3 * ((t - 0.82) / 0.18) ** 2); };
-    const quer = (q) => (Math.abs(q) >= 1 ? 0 : (1 - q * q) ** 1.5);
-    const W = (t) => Math.max(ws(t), (xa + wa) * weich((t - 0.45) / 0.35)) + 0.0012 * H;
-    const hoehe = (t, x) => Math.max(hd(t) * quer(x / ws(t)), t > 0.45 ? ha * weich((t - 0.5) / 0.38) * quer((Math.abs(x) - xa) / wa) : 0);
-    const ss = Array.from({ length: S + 1 }, (_, j) => -1 + (2 * j) / S);
-    const HAUT_U = F(HAUT, 0.9), LOCH = mischeF(F(HAUT, 0.9), F(0x4a2c26), 0.7);
-    const zeilen = [];
-    for (let k = 0; k <= K; k++) {
-      const t = k / K, y = mische(yR, yTu, t), w = W(t);
-      zeilen.push(ss.map((s) => {
-        const x = s * w, innen = k === 0 ? 0 : 1 - weich((Math.abs(s) - 0.6) / 0.4);
-        const h = k === 0 ? -0.0006 * H : hoehe(t, x) - 0.0006 * H * weich((Math.abs(s) - 0.75) / 0.25);
-        return { x, y, z: zTeil(x, y, innen) + h, f: EINS, w: (1 - weich((Math.abs(s) - 0.5) / 0.5)) * weich(t / 0.3) };
-      }));
+  // Bartbüschel: spitze Dreiecke, die der Fläche folgend herabhängen
+  function bartHaar() {
+    const zahl = A.bart; if (!zahl || !(schnurr || kinnbart)) return [];
+    const I = N.index, wahl = [], gr = []; let summe = 0;
+    for (let k = 0; k < I.length; k += 3) { const [a, b, c] = [I[k], I[k + 1], I[k + 2]]; if (Math.max(rot[a], rot[b], rot[c]) > 0.8 || Math.min(N.offen[a], N.offen[b], N.offen[c]) < 0.08 || Math.max(N.ohr[a], N.ohr[b], N.ohr[c]) > 0.1 || Math.max(...[a, b, c].map((i) => bartBei(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])), bartBei((pos[a * 3] + pos[b * 3] + pos[c * 3]) / 3, (pos[a * 3 + 1] + pos[b * 3 + 1] + pos[c * 3 + 1]) / 3, (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[c * 3 + 2]) / 3)) < 0.3) continue; const x = V3(pos[b * 3] - pos[a * 3], pos[b * 3 + 1] - pos[a * 3 + 1], pos[b * 3 + 2] - pos[a * 3 + 2]).cross(V3(pos[c * 3] - pos[a * 3], pos[c * 3 + 1] - pos[a * 3 + 1], pos[c * 3 + 2] - pos[a * 3 + 2])).length(); summe += x; wahl.push(k); gr.push(summe); }
+    if (!wahl.length) return [];
+    const liste = [], rz = zufall(71), menge = Math.round(zahl * (voll ? 1 : 0.4)), T = V3(), Q = V3(), NN = V3();
+    for (let q = 0; q < menge; q++) {
+      const w = ((q + rz()) / menge) * summe; let j = 0; while (j < gr.length - 1 && gr[j] < w) j++;
+      let u = rz(), v = rz(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+      const e = [0, 1, 2].map((k) => I[wahl[j] + k] * 3), g = [1 - u - v, u, v], P0 = V3(); NN.set(0, 0, 0);
+      e.forEach((i, k) => { P0.x += pos[i] * g[k]; P0.y += pos[i + 1] * g[k]; P0.z += pos[i + 2] * g[k]; NN.x += nRuhe[i] * g[k]; NN.y += nRuhe[i + 1] * g[k]; NN.z += nRuhe[i + 2] * g[k]; });
+      const dicht = bartBei(P0.x, P0.y, P0.z); if (dicht < 0.2) continue;
+      NN.normalize(); const lippenHaar = P0.y > yM && Math.abs(P0.x) < mw * 1.2; T.set(lippenHaar ? Math.sign(P0.x) * 0.9 : 0.15 * Math.sign(P0.x) + 0.3 * (rz() - 0.5), -1, 0); T.addScaledVector(NN, -T.dot(NN)).normalize(); Q.crossVectors(NN, T);
+      const l = (lippenHaar ? 0.005 : 0.0075) * H * (0.6 + 0.5 * rz()) * (0.4 + 0.6 * dicht), b = 0.0009 * H * (0.7 + 0.6 * rz());
+      const a0 = P0.clone().addScaledVector(NN, 0.0002 * H);
+      liste.push([[a0.clone().addScaledVector(Q, b).toArray(), a0.clone().addScaledVector(Q, -b).toArray(), a0.clone().addScaledVector(T, l).addScaledVector(NN, 0.0011 * H).toArray()], malF(BART, 0.72 + 0.5 * rz()), NN.toArray()]);
     }
-    const vorne = zeilen[K];
-    for (let f = 1; f <= 3; f++) {
-      const fr = f / 3;
-      zeilen.push(ss.map((s, j) => {
-        const p = vorne[j], x = p.x * (1 - 0.12 * fr), y = mische(yTu, yN, fr ** 0.8) - 0.0004 * H * Math.sin(Math.PI * fr);
-        const z = mische(p.z, zKopf(x, y) - 0.0006 * H, fr ** 0.9);
-        const lx = (Math.abs(x) - 0.004 * H * nbF) / (0.0024 * H * nbF), ly = (fr - 0.55) / 0.3;
-        return { x, y, z, f: lx * lx + ly * ly < 1 && f < 3 ? LOCH : HAUT_U, w: f === 3 ? 0 : 1 };
-      }));
-    }
-    return angleiche(glatt(gitter(zeilen)), zeilen);
+    return [haerchen(liste)];
   }
 
-  // --- Mund: Ober- und Unterlippe mit Amorbogen, Mundspalte, Mundwinkeln; darüber die Lippenrinne ---
-  const LIPPE_O = [0.82, 0.62, 0.62], LIPPE_U = [0.92, 0.72, 0.71], SPALTE = [0.36, 0.22, 0.22];
-  const ho = (x) => { const q = Math.min(1, Math.abs(x) / mw); return 0.0039 * H * Math.sqrt(1 - q * q) * (1 - 0.12 * Math.exp(-((x / (0.13 * mw)) ** 2))); };
-  const hu = (x) => 0.005 * H * Math.max(0, 1 - (x / mw) ** 2) ** 0.6;
-  function mund() {
-    const [nS, fein] = A.mund, sink = 0.0006 * H;
-    const xs = Array.from({ length: nS + 1 }, (_, j) => mw * 1.12 * (-1 + (2 * j) / nS));
-    const lp = (x) => Math.max(0, 1 - (x / mw) ** 2) ** 0.55;
-    const lippe = (k) => (x) => k * lp(x) - sink * (1 - lp(x));
-    const rinne = (x) => 0.00028 * H * (Math.exp(-(((Math.abs(x) - 0.0031 * H) / (0.0015 * H)) ** 2)) - 0.3 * Math.exp(-((x / (0.0012 * H)) ** 2))) + 0.0002 * H - (sink + 0.0002 * H) * weich((Math.abs(x) - 0.005 * H) / (0.002 * H));
-    const yTop = yN - 0.0012 * H;
-    // innen: Anteil der glatten Fläche (am Rand des Gitters die facettierte)
-    const innenX = (x) => 1 - weich((Math.abs(x) - 0.8 * mw) / (0.32 * mw));
-    const zeile = (yF, hubF, f, rand = false, innen = innenX) => xs.map((x) => { const y = yF(x), w = rand ? 0 : innen(x); return { x, y, z: zTeil(x, y, w) + hubF(x), f: typeof f === 'function' ? f(x) : f, w: innen === innenRinne ? 0.35 * w : w }; });
-    const innenRinne = (x) => 1 - weich((Math.abs(x) - 0.004 * H) / (0.003 * H));
-    const zeilen = [
-      zeile(() => yTop, () => -sink, EINS, true),
-      ...(fein ? [zeile((x) => mische(yTop, yM + ho(x), 0.4), rinne, EINS, false, innenRinne)] : []),
-      zeile((x) => mische(yTop, yM + ho(x), 0.78), rinne, EINS, false, innenRinne),
-      zeile((x) => yM + ho(x), lippe(0.0014 * H), malF(EINS, 1.03)),          // Lippenrand (Haut)
-      zeile((x) => yM + ho(x), lippe(0.0014 * H), LIPPE_O),                    // Lippenrand (Lippe)
-      zeile((x) => yM + 0.5 * ho(x), lippe(0.0024 * H), LIPPE_O),
-      ...(fein ? [zeile((x) => yM + 0.12 * ho(x), lippe(0.0024 * H), malF(LIPPE_O, 0.85))] : []),
-      zeile(() => yM, lippe(0.0005 * H), SPALTE),
-      ...(fein ? [zeile((x) => yM - 0.12 * hu(x), lippe(0.0026 * H), malF(LIPPE_U, 0.88))] : []),
-      zeile((x) => yM - 0.5 * hu(x), lippe(0.0027 * H), LIPPE_U),
-      zeile((x) => yM - hu(x), lippe(0.0013 * H), LIPPE_U),
-      zeile((x) => yM - hu(x), lippe(0.0013 * H), EINS),
-      zeile((x) => yM - hu(x) - 0.0035 * H, () => -sink, EINS, true),
-    ];
-    return angleiche(glatt(gitter(zeilen)), zeilen);
-  }
+  // Hals: ein Rohr unter der Haut, das in den Kragen reicht
+  const hals = rohr([{ y: -0.126 * H, rx: 0.031 * H, z: -0.008 * H }, { y: -0.085 * H, rx: 0.0275 * H, rz: 0.03 * H, z: -0.006 * H }, { y: -0.06 * H, rx: 0.026 * H, z: -0.006 * H }], 10);
 
-  // --- Ohren: Umriss oben breit, unten das Ohrläppchen; Krempe (Helix), Gegenleiste, Ohrmuschel, Rückseite ---
-  function ohr(s) {
-    const [n, fein] = A.ohr;
-    const yTop = yA + 0.0086 * H, yBot = yN - 0.0012 * H, Hh = (yTop - yBot) / 2, W = 0.55 * Hh, yO = (yTop + yBot) / 2, zO = -0.065 * Rt;
-    const xS = R * kb * breiteBei(yO) * Math.sqrt(Math.max(0.05, 1 - (zO / (Rt * hintenBei(yO))) ** 2));
-    const O = new THREE.Vector3(s * (xS + 0.0008 * H), yO, zO);
-    const psi = 0.32, en = new THREE.Vector3(s * Math.cos(psi), 0, Math.sin(psi));
-    const ev = new THREE.Vector3(0, Math.cos(0.18), -Math.sin(0.18)); ev.addScaledVector(en, -ev.dot(en)).normalize();
-    const ea = new THREE.Vector3().crossVectors(ev, en).normalize(); if (ea.z < 0) ea.negate();
-    // Ringe [Anteil zum Rand, Höhe über der Ebene (× H), Helligkeit]: Vorderseite von der Muschel zum Rand, dann die
-    // Rückseite zurück zum Kopf
-    const vorn = fein
-      ? [[0, -0.0026, 0.62], [0.32, -0.0011, 0.82], [0.55, 0.0009, 1], [0.74, -0.0001, 0.9], [0.9, 0.0019, 1.02], [1, 0.0006, 1]]
-      : [[0, -0.0022, 0.66], [0.4, -0.0004, 0.9], [0.78, 0.0015, 1.02], [1, 0.0006, 1]];
-    const hinten = fein ? [[0.97, -0.0022, 0.95], [0.82, -0.0068, 0.9]] : [[0.85, -0.0062, 0.9]];
-    const ringe = [...vorn.map((x) => [...x, true]), ...hinten.map((x) => [...x, false])];
-    const c = [0.28 * W, -0.12 * Hh], P = new THREE.Vector3();
-    const zeilen = ringe.map(([r, h0, hell, istVorn], i) => Array.from({ length: n }, (_, j) => {
-      const b = (j / n) * Math.PI * 2, bw = Math.atan2(Math.sin(b), Math.cos(b));
-      const ua = W * Math.cos(b) * (0.84 + 0.16 * Math.sin(b)), ub = Hh * Math.sin(b);
-      let h = h0 * H;
-      if (istVorn && r >= 0.5) h = mische(h, -0.0024 * H, weich(1 - Math.abs(bw)));                     // vorn angewachsen
-      if (fein && i === 2) {
-        if (!(bw > 0.9 || bw < -2.4)) h = -0.0003 * H;                                                  // Gegenleiste oben/hinten
-        h += 0.0011 * H * Math.exp(-(((bw + 0.3) / 0.35) ** 2));                                         // Ecke vor der Muschel
-      }
-      if (istVorn && r >= 0.3 && bw > -2.3 && bw < -0.9) h = 0.0005 * H;                                 // Ohrläppchen
-      P.copy(O).addScaledVector(ea, c[0] + r * (ua - c[0])).addScaledVector(ev, c[1] + r * (ub - c[1])).addScaledVector(en, h);
-      const rand = istVorn && r > 0.85;
-      return { x: P.x, y: P.y, z: P.z, f: rand ? [1.04 * hell, 0.95 * hell, 0.94 * hell] : [hell, hell, hell] };
-    }));
-    const geo = glatt(gitter(zeilen, true));
-    return richte(geo, n * 1 + 2, en.x, en.y, en.z);
-  }
-
-  // --- Bart in der Haarfarbe (im Netz des Kopfes) ---
-  const bart = [], marken = ['nase', 'auge', 'braue', 'lippen', 'ohrmuschel', 'brauenbogen', 'wangenknochen'];
-  const BART = F(HAAR);
-  if (m.bart === 'schnurrbart' || m.bart === 'vollbart') {
-    const yS = mische(yN, yM + ho(0), 0.55);
-    for (const s of [1, -1]) {
-      const g = kugel(1, 0.0108 * H * Math.sqrt(mw / (0.0148 * H)), 0.0025 * H, 0.0034 * H, 8, 5).rotateZ(-s * 0.3);
-      g.translate(s * 0.0082 * H, yS, flaeche(s * 0.0082 * H, yS) + 0.0017 * H);
-      bart.push(faerbeG(g, BART));
-    }
-    marken.push('bart-schnurrbart');
-  }
-  // Bart als Fläche auf der Haut (Figurenwerkstatt W5): Spalten nach der Richtung φ (bis ±phMax), Zeilen von der Oberkante
-  // oben(φ) bis unter den Kiefer; am Rand dünn und zur Hautfarbe hin aufgehellt, zum Kinn dicker; lang: Spitze unter dem Kinn
-  function bartFlaeche(phMax, nS, nZ, oben, dicke, lang) {
-    const zeilen = Array.from({ length: nZ + 1 }, (_, i) => Array.from({ length: nS + 1 }, (_, j) => {
-      const ph = -phMax + (2 * phMax * j) / nS, q = i / nZ, y0 = oben(Math.abs(ph)), y = mische(y0, -0.985 * Rh, q ** 0.85), vz = Math.cos(ph);
-      const v = { x: R * kb * breiteBei(y) * Math.sin(ph), y, z: Rt * vz * (vz < 0 ? hintenBei(y) : vornBei(y)) };
-      const l = hyp(v.x, v.z) || 1, seite = weich((phMax - Math.abs(ph)) / 0.3), voll = weich(q / 0.3) * seite;
-      const d = woelbung(v.x, v.y, v.z) + mische(-0.0004 * H, dicke * (0.85 + 0.15 * Math.cos(j * 2.4 + i)), voll);
-      v.x += (v.x / l) * d; v.z += (v.z / l) * d;
-      const vorn = Math.exp(-((ph / 0.5) ** 2)); v.y -= lang * vorn * weich((q - 0.55) / 0.45) + 0.4 * dicke * weich((q - 0.6) / 0.4) * seite;
-      return { ...v, f: mischeF(mischeF(EINS, BART, 0.6), malF(BART, 0.9 + 0.16 * ((j * 7 + i * 3) % 5) / 4), voll) };
-    }));
-    return richte(glatt(gitter(zeilen)), (nZ >> 1) * (nS + 1) + (nS >> 1), 0, 0, 1);
-  }
-  const unterLippe = yM - hu(0) - 0.0025 * H;
-  if (m.bart === 'kinnbart') { bart.push(bartFlaeche(0.62, 10, 6, (a) => unterLippe - 0.004 * H - 0.004 * H * a, 0.0034 * H, 0.012 * H)); marken.push('bart-kinn'); }
-  if (m.bart === 'vollbart') {
-    // Oberkante: vom Haar an der Schläfe die Wange hinab zum Mundwinkel, unter der Unterlippe hindurch
-    const kante = [[0, unterLippe], [0.3, yM - 0.001 * H], [0.5, yM + 0.007 * H], [0.95, yM + 0.012 * H], [1.3, yA - 0.012 * H], [1.5, yA + 0.004 * H], [1.8, yA - 0.02 * H], [2.1, yM]];
-    const oben = (a) => { let i = 0; while (i < kante.length - 2 && a > kante[i + 1][0]) i++; return mische(kante[i][1], kante[i + 1][1], weich((a - kante[i][0]) / (kante[i + 1][0] - kante[i][0]))); };
-    bart.push(bartFlaeche(1.95, 24, 7, oben, 0.0042 * H, 0.007 * H)); marken.push('bart-voll');
-  }
-  function faerbeG(g, f) {
-    const n = g.attributes.position.count, a = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { a[i * 3] = f[0]; a[i * 3 + 1] = f[1]; a[i * 3 + 2] = f[2]; }
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
-    return g;
-  }
-
-  // Hals
-  const hals = rohr([{ y: -0.126 * H, rx: 0.031 * H, z: -0.008 * H }, { y: -0.085 * H, rx: 0.0275 * H, rz: 0.03 * H, z: -0.006 * H }, { y: -0.04 * H, rx: 0.03 * H, z: -0.004 * H }], 10);
-
-  // Oberlider und Augäpfel stehen am Anfang des Netzes (Blinzeln und Blick ändern nur diesen Teil des Puffers)
-  const aepfel = fuege([augapfel(1), augapfel(-1)]), nAuge = aepfel.attributes.position.count / 2, beweglich = (nOberlid + 2 * nAuge) * 3;
+  const aepfel = fuege([augapfel(1), augapfel(-1)]), nAuge = aepfel.attributes.position.count / 2;
   const augenRuhe = { p: aepfel.attributes.position.array.slice(), n: aepfel.attributes.normal.array.slice() };
-  const geo = fuege([oberlid, aepfel, schaedelGeo, hals, glanz(1), glanz(-1), lidGeo(false, 0), ...braue(1), ...braue(-1), nase(), mund(), ohr(1), ohr(-1), ...bart]);
+  const geo = fuege([haut, aepfel, wimperGeo, hals, glanz(1), glanz(-1), ...braue(1), ...braue(-1), ...bartHaar()]);
+  const masse = {
+    augenAbstand: 2 * xA, augenRadius: re, nasenLaenge: M.wurzel.y - M.spitze.y, nasenBreite: 2 * M.fluegel.x, mundBreite: 2 * mw, kinnBreite: 2 * M.kinnSeite.x,
+    augenHoehe: yA, nasenboden: yN, mund: yM, kinn: yC,
+  };
+
+  // --- Mimik: Gewichte aus den Regungen des Grundnetzes; Brauen, Bartbüschel und Augen nach der Lage (gesichtsregung.js) ---
+  const mimik = mimikGewichte(geo, masse, H), W = K.mimik, reg = ['mund', 'brauen', 'laecheln'].map((k, j) => { const a = N.regung(k); let g = 1e-9; for (let i = 0; i < n; i++) g = Math.max(g, Math.abs(a[i * 3 + 1])); return { a, f: ((j ? 1 : -1) * W[j] * H) / g }; });
+  folge.forEach((i, k) => mimik.setXYZ(k, reg[0].a[i * 3 + 1] * reg[0].f, reg[1].a[i * 3 + 1] * reg[1].f, reg[2].a[i * 3 + 1] * reg[2].f));
+  geo.setAttribute('aMimik', mimik);
+
+  // --- Lider: zwischen offen und geschlossen, dabei stets außen auf dem Augapfel ---
+  const lidRuhe = haut.attributes.position.array.slice(0, nLid * 3), lidN0 = haut.attributes.normal.array.slice(0, nLid * 3), lidW = new Float32Array(nLid * 3), schale = new Float32Array(nLid);
+  lidEcken.forEach((i, k) => { for (let q = 0; q < 3; q++) lidW[k * 3 + q] = lidWeg[i * 3 + q]; const s = lidRuhe[k * 3] < 0 ? -1 : 1; schale[k] = hyp3(lidRuhe[k * 3] - s * xA, lidRuhe[k * 3 + 1] - yA, lidRuhe[k * 3 + 2] - ez); });
+  const zuN = (() => { const p = pos.slice(); for (let i = 0; i < n * 3; i++) p[i] += lidWeg[i]; const a = normalen(p), b = new Float32Array(nLid * 3); 
+    // (nahe am Augapfel gewölbt wie er: Das schmale Lid faltet sich sonst sichtbar)
+    lidEcken.forEach((i, k) => {
+      const j = i * 3, x = p[j] - (p[j] < 0 ? -xA : xA), y = p[j + 1] - yA, z = p[j + 2] - ez, l = hyp3(x, y, z) || 1, w = 1 - weich((l / re - 1.12) / 0.3);
+      b[k * 3] = mische(a[j], x / l, w); b[k * 3 + 1] = mische(a[j + 1], y / l, w); b[k * 3 + 2] = mische(a[j + 2], z / l, w);
+    });
+    return b;
+  })();
+  let lidT = 0, lidHebt = 0;
+  const melde = (ziel) => { for (const a of [ziel.attributes.position, ziel.attributes.normal]) { a.clearUpdateRanges(); a.addUpdateRange(0, nLid * 3); a.addUpdateRange(n * 3, nAuge * 6 + nW * 12); a.needsUpdate = true; } };
   const lider = {
-    anzahl: nOberlid,
-    mitte: 4 * (A.auge + 1) + A.auge / 2,     // Ecke in der Mitte der Lidkante (linkes Auge)
+    anzahl: nLid,
+    mitte: platz[N.lidEcke],                  // Ecke in der Mitte der Lidkante (linkes Auge)
     // t: 0 offen … 1 geschlossen; ziel: Geometrie des Kopfes
     setze(t, ziel) {
       lidT = klemme(t, 0, 1);
-      const p = lidHilfe.attributes.position.array;
-      let k = 0;
-      for (const s of [1, -1]) for (const z of lidZeilen(s, true, lidT, lidHebt)) for (const q of z) { p[k++] = q.x; p[k++] = q.y; p[k++] = q.z; }
-      lidHilfe.computeVertexNormals();
-      ziel.attributes.position.array.set(p, 0); ziel.attributes.normal.array.set(lidHilfe.attributes.normal.array, 0);
+      const w = klemme(lidT + (1 - lidT) * (lidHebt - K.lidOffen), -0.3, 1), wn = klemme(w, 0, 1), p = ziel.attributes.position.array, no = ziel.attributes.normal.array;
+      for (let k = 0; k < nLid; k++) {
+        const j = k * 3; let x = lidRuhe[j] + lidW[j] * w, y = lidRuhe[j + 1] + lidW[j + 1] * w, z = lidRuhe[j + 2] + lidW[j + 2] * w;
+        const mx = lidRuhe[j] < 0 ? -xA : xA, dx = x - mx, dy = y - yA, dz = z - ez, d = hyp3(dx, dy, dz), soll = Math.min(schale[k], re * 1.045);
+        if (d < soll && dz > 0) { const f = soll / d; x = mx + dx * f; y = yA + dy * f; z = ez + dz * f; }
+        p[j] = x; p[j + 1] = y; p[j + 2] = z;
+        const nx = mische(lidN0[j], zuN[j], wn), ny = mische(lidN0[j + 1], zuN[j + 1], wn), nz = mische(lidN0[j + 2], zuN[j + 2], wn), l = hyp3(nx, ny, nz) || 1;
+        no[j] = nx / l; no[j + 1] = ny / l; no[j + 2] = nz / l;
+      }
+      wimpern(p, p, (n + 2 * nAuge) * 3);
       melde(ziel);
     },
   };
-  let lidT = 0, lidHebt = 0;
-  function melde(ziel) {
-    for (const a of [ziel.attributes.position, ziel.attributes.normal]) { a.clearUpdateRanges(); a.addUpdateRange(0, beweglich); a.needsUpdate = true; }
-  }
-  // Blick (Figurenwerkstatt W5): dreht die Augäpfel um ihre Mitte (rad; gier nach links, also +x, nick nach oben); das
-  // Oberlid folgt dem senkrechten Blick
+  // Blick: dreht die Augäpfel um ihre Mitte (rad; gier nach links, also +x, nick nach oben); das Oberlid folgt dem
+  // senkrechten Blick
   const augen = {
     setze(gier, nick, ziel) {
-      const cg = Math.cos(gier), sg = Math.sin(gier), cn = Math.cos(nick), sn = Math.sin(nick), P = ziel.attributes.position.array, N = ziel.attributes.normal.array;
+      const cg = Math.cos(gier), sg = Math.sin(gier), cn = Math.cos(nick), sn = Math.sin(nick), Pz = ziel.attributes.position.array, Nz = ziel.attributes.normal.array;
       for (let e = 0, i = 0; e < 2; e++) {
         const ex = (e ? -1 : 1) * xA;
-        for (let k = 0; k < nAuge; k++, i++) for (const [q, aus, mx, my, mz] of [[augenRuhe.p, P, ex, yA, ez], [augenRuhe.n, N, 0, 0, 0]]) {
-          const x = q[i * 3] - mx, y0 = q[i * 3 + 1] - my, z0 = q[i * 3 + 2] - mz, y = y0 * cn + z0 * sn, z = z0 * cn - y0 * sn, o = (nOberlid + i) * 3;
-          aus[o] = mx + x * cg + z * sg; aus[o + 1] = my + y; aus[o + 2] = mz + z * cg - x * sg;
+        for (let k = 0; k < nAuge; k++, i++) for (const [q, aus, mx, my, mz] of [[augenRuhe.p, Pz, ex, yA, ez], [augenRuhe.n, Nz, 0, 0, 0]]) {
+          const x = q[i * 3] - mx, y0 = q[i * 3 + 1] - my, z0 = q[i * 3 + 2] - mz, y = y0 * cn + z0 * sn, z = z0 * cn - y0 * sn, a = (n + i) * 3;
+          aus[a] = mx + x * cg + z * sg; aus[a + 1] = my + y; aus[a + 2] = mz + z * cg - x * sg;
         }
       }
-      lidHebt = klemme(nick * 0.75, -0.35, 0.2);
+      lidHebt = klemme(-nick * K.lidFolgt, -0.2, 0.45);
       lider.setze(lidT, ziel);
     },
   };
-  const masse = {
-    augenAbstand: 2 * xA, augenRadius: re, nasenLaenge: yR - yN, nasenBreite, mundBreite: 2 * mw, kinnBreite: 2 * kinnB,
-    augenHoehe: yA, nasenboden: yN, mund: yM, kinn: yC,
-  };
-  return { geo, lider, augen, masse, marken, flaeche, huelle };
+  lider.setze(0, geo);
+  return { geo, lider, augen, masse, marken, flaeche, huelle: N.huelle };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -521,13 +358,7 @@ export function baueHaar(o) {
   // (Mega-Auftrag N3: Tonsur des Pfarrers: kreisrund geschoren am Wirbel, Winkel thT vom Wirbel)
   const thT = m.tonsur ? 0.36 : 0;
   if (thT) marken.push('tonsur');
-  const ck = Math.cos(0.52), sn = Math.sin(0.52), HF = C.haarform;
-  // Haaransatz (Figurenwerkstatt W5): Winkel vom Wirbel je Richtung φ (0 vorn): Stirn, Geheimratsecken, Schläfe, Nacken
-  const ansatz = (ph) => {
-    const a = Math.abs(Math.atan2(Math.sin(ph), Math.cos(ph))), P = HF.ansatz;
-    let i = 0; while (i < P.length - 2 && a > P[i + 1][0]) i++;
-    return mische(P[i][1], P[i + 1][1], weich((a - P[i][0]) / (P[i + 1][0] - P[i][0])));
-  };
+  const ck = Math.cos(NEIGUNG), sn = Math.sin(NEIGUNG), HF = C.haarform;
   // Punkt im Haar (Winkel θ vom Wirbel, φ = 0 vorn): Dicke des Haars über dem Schädel, am Ansatz auslaufend, dazu ab
   const dick0 = HF.dicke[helm ? 0 : 1] * H, dickR = HF.dickeRand * H;
   const kappe = (th, ph, ab = 0) => {

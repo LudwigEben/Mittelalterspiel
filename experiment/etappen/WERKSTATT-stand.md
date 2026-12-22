@@ -120,14 +120,10 @@ rechnet weiter das bisherige Tuch.
   der Kettenhaube trat durch die Brust des Waffenrocks.
 - Budget: „hoch“ 15 388, „mittel“ 11 988 Dreiecke.
 
-### Vergleich mit einem freien Modell
+### Freier Kopf (Vergleich in 0.18.4, seit 0.19.0 im Spiel übernommen)
 
-Schaltfläche „Kopf: Spiel / MakeHuman“ (nur Werkstatt, `src/werkstatt/freierkopf.js`): ein Kopf aus dem Grundnetz von
-MakeHuman (CC0 1.0, 8 704 Dreiecke, 223 kB, Nachweis in `quellen/nachweise/werkstatt.json`), der Blick, Lidschlag und Miene der
-Spielfigur mitmacht. Er wirkt deutlich glaubwürdiger als die prozedurale Form. Im Spiel ist nichts ersetzt. Eine Übernahme
-bräuchte: eine sparsamere Fassung des Netzes (es hat mehr als die Hälfte der Dreiecke der ganzen Figur), Bärte, die Gesichtstypen
-und Regler des Baukastens (MakeHuman liefert dafür freie Formziele) sowie Anpassung von Helm, Haube und Haar.
-Neu erzeugen: `node werkzeuge/werkstatt/freier-kopf.mjs <Ordner makehuman/data>`.
+Die Werkstatt zeigte einen Kopf aus dem Grundnetz von MakeHuman (CC0 1.0) umschaltbar neben der prozeduralen Form. Er wirkte
+deutlich glaubwürdiger und ist nach Freigabe übernommen (siehe unten „Köpfe“).
 
 Bewegungsdaten: Der Laufzyklus 09_01 der CMU-Datenbank diente nur als Maßstab für W3; eine umschaltbare Fassung gibt es dafür
 nicht, weil Schrittlänge und Fußplatzierung im Spiel dem Tempo und Gelände folgen müssen.
@@ -140,3 +136,24 @@ Vollständiger Testlauf am Stand 0.18.4: 34 Testdateien, rot waren zwei.
   herüber, und die Rechnung brach ab. Behoben (`gewebe.js`: Das Gewebe beginnt dann in Ruhe), eigene Prüfung in `x-figur-f`.
 
 Werkstatt: Die Ansicht „Oberkörper“ zielt jetzt auf die Brust (vorher auf den Gürtel, der Kopf lag hinter der Leiste).
+
+## Köpfe (0.19.0)
+
+Spielfigur und nahe Bewohner haben Köpfe aus den freien Daten von MakeHuman (CC0 1.0, `quellen/nachweise/figuren.json`). Die
+prozedurale Kopfform und der Umschalter in der Werkstatt sind entfernt.
+
+- Werkzeug `werkzeuge/figuren/kopf-makehuman.mjs <Ordner makehuman/data>`: schneidet den Kopf aus, vereinfacht eine Hälfte
+  (Quadriken; Augen, Mund und Nase bleiben fein) in vier Stufen, berechnet Verschattung und die Hülle für das Haar und schreibt
+  `public/medien/modelle/kopf-makehuman.json` (130 kB).
+- `src/figur/kopfnetz.js` liest, mischt und spiegelt die Daten; `src/figur/gesicht.js` setzt Augäpfel, Wimpern, Brauen, Bart,
+  Farben, Lidschlag und Mimik. Die Schnittstelle von `baueKopf` ist gleich geblieben.
+- Gesichtstypen und die sechs Regler des Baukastens wirken über Formziele der Daten (`form` in `src/daten/aussehen.js`); gespeicherte
+  Figuren behalten ihre Werte, sehen aber neu aus. Frauen, Alte und Kinder haben eigene Formen.
+- Der Bart wölbt und färbt die Haut und trägt einzelne Büschel; Hauben und Kopftücher richten sich nach dem Kopf darunter.
+
+| Dreiecke des Kopfes je Stufe | vorher | jetzt |
+| --- | --- | --- |
+| hoch / mittel / niedrig / einfach | 3308 / 2548 / 1550 / 1132 | 3336 / 2516 / 1536 / 1150 |
+
+Grenzen: Aus der Ferne zeigen die Bewohner weiter ihre schlichte Fernfassung. Der Regler Nasenlänge wirkt nur noch bis ±13 %
+(vorher ±20 %), sonst hinge die Nasenspitze. Der Schulterkragen unter Helm und Haube ist unverändert.

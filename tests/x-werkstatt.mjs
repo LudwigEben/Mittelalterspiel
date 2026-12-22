@@ -19,7 +19,20 @@ const INVENTAR = { kleidung: { kotte: 'krapprot', beinlinge: 'braun', schuhe: 'l
 const lader = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
 const { erzeugeSpeicher } = await lader.ssrLoadModule('/src/speichern/speicher.js'), { CONFIG, SPIELSTAND_VERSION } = await lader.ssrLoadModule('/src/config.js');
 const code = erzeugeSpeicher().exportiere({ figur: { ...FIGUR, groesse: 1.7 }, inventar: INVENTAR });
+const { kopfNetz } = await lader.ssrLoadModule('/src/figur/kopfnetz.js');
 await lader.close();
+// ----- Kopfnetz (Daten von MakeHuman): Feinheiten, Symmetrie, Formen, Hülle für das Haar -----
+{
+  const bau = (stufe, gewichte = {}, faktoren = {}) => kopfNetz({ stufe, H: 1.8, streck: [1.05, 1, 1], gewichte, faktoren }), N = Object.fromEntries(['hoch', 'mittel', 'niedrig', 'einfach'].map((s) => [s, bau(s)])), zahl = (k) => k.index.length / 3;
+  pruefe('Kopfnetz: jede Stufe schlichter als die höhere, höchstens 2800/2060/1200/880 Dreiecke', zahl(N.hoch) <= 2800 && zahl(N.mittel) <= 2060 && zahl(N.niedrig) <= 1200 && zahl(N.einfach) <= 880 && zahl(N.hoch) > zahl(N.mittel) && zahl(N.niedrig) > zahl(N.einfach), Object.values(N).map(zahl).join(', '));
+  const gleich = Object.values(N).every((k) => { for (let i = 0; i < k.gegen.length; i++) { const j = k.gegen[i]; if (Math.abs(k.pos[i * 3] + (i === j ? 0 : k.pos[j * 3])) > 1e-6 || k.pos[i * 3 + 1] !== k.pos[j * 3 + 1] || k.pos[i * 3 + 2] !== k.pos[j * 3 + 2]) return false; } return k.pos.every(Number.isFinite); });
+  pruefe('Kopfnetz: beide Gesichtshälften gleich, alle Zahlen gültig', gleich);
+  const weg = (g) => { const k = bau('hoch', g); let m = 0; for (let i = 0; i < k.pos.length; i++) m = Math.max(m, Math.abs(k.pos[i] - N.hoch.pos[i])); return m * 1000; }, formen = { frau: { frau: 1 }, alt: { altMann: 1 }, kind: { kind: 1 }, rund: { rund: 1 }, eckig: { eckig: 1 } }, w = Object.entries(formen).map(([k, g]) => [k, weg(g)]);
+  pruefe('Kopfnetz: Frau, Alter, Kind und Gesichtstypen verändern die Form sichtbar (3 bis 40 mm)', w.every(([, v]) => v > 3 && v < 40), w.map(([k, v]) => `${k} ${v.toFixed(0)} mm`).join(', '));
+  // (Hülle: keine Ecke des Schädels oberhalb der Ohren ragt mehr als 2 mm hinaus, sonst träte Haut durch das Haar)
+  const ragt = [{}, ...Object.values(formen)].map((g) => { const k = bau('hoch', g); let m = -1; for (let i = 0; i < k.anzahl; i++) { const [x, y, z] = [k.pos[i * 3], k.pos[i * 3 + 1], k.pos[i * 3 + 2]]; if (y < 0.055 && !(z < 0 && y > 0)) continue; if (k.ohr[i] > 0) continue; m = Math.max(m, 1 - k.huelle(x, y, z)); } return m * 100; });
+  pruefe('Kopfnetz: Die Hülle für das Haar liegt auf dem Schädel (höchstens 2 mm darunter)', ragt.every((v) => v < 2), `${Math.max(...ragt).toFixed(1)} mm`);
+}
 
 const server = await starteServer();
 let abbruch = null;
@@ -153,7 +166,7 @@ try {
     pruefe('Stoff: keine Konsolenfehler', !fehler.length, fehler.slice(0, 3).join(' | '));
     await browser.close();
   };
-  // ----- W5: Gesicht und Hände, Vergleichskopf -----
+  // ----- W5: Gesicht und Hände -----
   const teilF = async () => {
     const { browser, seite, fehler } = await oeffneWerkstatt(), z = (fn, a) => seite.evaluate(fn, a), m = await messeGesicht(seite);
     pruefe('Kopf: Breite 15 bis 18,5 cm, Länge 19 bis 21,5 cm (bei 1,80 m Größe; vorher 19,5 und 21,7 cm)', m.breite > 15 && m.breite < 18.5 && m.laenge > 19 && m.laenge < 21.5, `${m.breite} × ${m.laenge} cm`);
@@ -161,14 +174,7 @@ try {
     pruefe('Lider: 8 bis 30 Lidschläge je Minute, die Oberlider folgen dem Blick (mindestens 1 mm)', m.lidschlaege >= 8 && m.lidschlaege <= 30 && m.lidFolgt > 1, `${m.lidschlaege}, ${m.lidFolgt.toFixed(1)} mm`);
     pruefe('Miene: nach dem Sprint atmet der Mund mit und die Brauen senken sich', m.mund > 0.2 && m.brauen < -0.15, `${m.mund.toFixed(2)} / ${m.brauen.toFixed(2)}`);
     pruefe('Hände: Die Finger bewegen sich in Ruhe leicht (3 bis 20 mm)', m.finger > 3 && m.finger < 20, `${m.finger.toFixed(1)} mm`);
-    await z(() => { __werkstatt.zustand.haelt = false; __werkstatt.setzeAnsicht('gesicht'); });
-    await seite.click('#w-kopf button[data-w="frei"]'); await seite.waitForFunction(() => __werkstatt.freierKopf.geladen, null, { timeout: 30000 });
-    const frei = await z(() => { const K = __werkstatt.figur.kopf, eigen = K.children.find((c) => c.name === 'kopf'); let n = null; K.traverse((o) => { if (o.name === 'freier-kopf') n = o; }); __werkstatt.figur.lider.setze(1); return { eigen: eigen.visible, da: !!n, lid: n && n.morphTargetInfluences[0], text: /MakeHuman/.test(__werkstatt.bericht()) }; });
-    await seite.screenshot({ path: `${AUFNAHMEN}/werkstatt-freier-kopf.png` });
-    await z(() => __werkstatt.baueFigur()); const bleibt = await z(() => __werkstatt.freierKopf.geladen);
-    await seite.click('#w-kopf button[data-w="eigen"]');
-    const zurueck = await z(() => { let n = 0; const K = __werkstatt.figur.kopf; K.traverse((o) => { if (o.name === 'freier-kopf') n++; }); return n === 0 && K.children.find((c) => c.name === 'kopf').visible; });
-    pruefe('Vergleichskopf: einschalten, Lidschlag, Umkleiden, zurückschalten', !frei.eigen && frei.da && frei.lid === 1 && frei.text && bleibt && zurueck, JSON.stringify({ ...frei, bleibt, zurueck }));
+    await z(() => { __werkstatt.setzeAnsicht('gesicht'); __werkstatt.studio.springe(); __werkstatt.zeichne(0.01, 0); }); await seite.screenshot({ path: `${AUFNAHMEN}/werkstatt-gesicht.png` });
     pruefe('Gesicht: keine Konsolenfehler', !fehler.length && !(await z(() => __werkstatt.fehler.length)), fehler.slice(0, 3).join(' | '));
     await browser.close();
   };

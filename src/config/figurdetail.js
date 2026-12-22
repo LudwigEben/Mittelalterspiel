@@ -2,19 +2,25 @@
 // (Ein Fragment der Konfiguration, siehe config.js; Hände, Atmen, Blinzeln und Stoff ergänzen spätere Teilschritte.)
 export default {
   figurdetail: {
-    // Kopf als Gitter: Spalten im Gesicht (vorn, ±69°) und am Hinterkopf, Zeilen am Scheitel, an der Stirn, im Gesicht
-    // (Brauen bis Kinn) und unter dem Kinn; Punkte je Ring des Augapfels und Spalten der Lider; Nase [Spalten,
-    // Zeilen]; Mund [Spalten, Feinheit (1: mehr Zeilen in Lippen und Lippenrinne)]; Ohr [Punkte am Umriss, Feinheit
-    // (1: alle Ringe)]; Brauen [Glieder, Härchen]. Auf „einfach“ reicht ein schlichter Kopf.
+    // Kopf je Stufe (das Grundnetz hat eigene Feinheiten, src/figur/kopfnetz.js): Punkte je Ring des Augapfels, Brauen [Glieder,
+    // Härchen], Büschel eines Vollbarts
     kopf: {
-      hoch:    { vorn: 20, hinten: 9, scheitel: 4, stirn: 2, gesicht: 18, unten: 2, auge: 12, nase: [12, 9], mund: [14, 1], ohr: [12, 1], braue: [10, 12] },
-      mittel:  { vorn: 16, hinten: 8, scheitel: 4, stirn: 2, gesicht: 14, unten: 2, auge: 10, nase: [10, 8], mund: [12, 1], ohr: [10, 1], braue: [8, 8] },
-      niedrig: { vorn: 12, hinten: 7, scheitel: 3, stirn: 1, gesicht: 10, unten: 1, auge: 8, nase: [8, 6], mund: [10, 0], ohr: [8, 0], braue: [6, 0] },
-      einfach: { vorn: 10, hinten: 6, scheitel: 3, stirn: 1, gesicht: 7, unten: 1, auge: 6, nase: [6, 4], mund: [8, 0], ohr: [7, 0], braue: [4, 0] },
+      hoch:    { auge: 12, braue: [10, 12], bart: 640 },
+      mittel:  { auge: 10, braue: [8, 8], bart: 260 },
+      niedrig: { auge: 8, braue: [6, 0], bart: 0 },
+      einfach: { auge: 6, braue: [4, 0], bart: 0 },
     },
-    // Kopfform (Figurenwerkstatt W5): Exponenten der Superellipsen (2: Kreis, größer: voller) für Scheitel, Stirn, Wangen bis
-    // Kiefer (dazu kieferKinn × Kinnwert des Gesichts) und Gesichtsprofil bis zum Kinn; hinten: Tiefe des Hinterkopfs
-    kopfform: { scheitel: 2.25, stirn: 2.5, wange: 2.5, kieferKinn: 0.9, profil: 5, hinten: 0.93 },
+    // Kopfbau: Streckung des Grundnetzes; Anteil der Formen für Alter und Kind; Formen, die bei Frauen zurücktreten; Verschattung
+    // tiefer Stellen (Helligkeit); Lippenfarbe (Verhältnis zur Haut); Höhe von Ober- und Unterlippe; Brauen
+    // (ab der Augenmitte: innen, Länge, Höhe, Bogen, Dicke); Bart (Dicke voll/Kinn/Oberlippe, Verlängerung unter dem Kinn);
+    // Mimik (größter Weg: Kiefer, Brauen, Mundwinkel) – Längen als Anteil der Körpergröße; Lid je rad Blick, Öffnung in Ruhe, Breite der Wimpern
+    kopfbau: {
+      breite: 1.05, hoehe: 1.0, tiefe: 1.0, alt: 0.8, kind: 0.75, maennlich: ['eckig', 'kinnKnochen', 'kinnVor', 'brauenVor', 'hoecker'],
+      schatten: 0.5, lippe: [0.93, 0.66, 0.64], lippeFrau: [0.97, 0.6, 0.6], oberlippe: 0.0036, unterlippe: 0.0072,
+      braue: { innen: -0.0098, lang: 0.0225, hoehe: 0.0108, bogen: 0.0026, dick: 0.0036 },
+      bart: { voll: 0.0034, kinn: 0.0036, schnurr: 0.0016, langVoll: 0.007, langKinn: 0.011 },
+      mimik: [0.0075, 0.0024, 0.002], lidFolgt: 1.1, lidOffen: 0.1, wimper: 0.0013,
+    },
     // Haarform: Haaransatz [Richtung ab vorn, Winkel vom Wirbel] (rad); Dicke des Haars über dem Schädel (Anteil von H; unter dem
     // Helm, sonst) und am Ansatz; Überhang kurzer Büschel in die Stirn (rad, von … bis) und ihr Zug zur Seite (rad)
     haarform: {
@@ -25,7 +31,7 @@ export default {
     bueschel: { hoch: 120, mittel: 80, niedrig: 40, einfach: 12 },
     bueschelGlieder: { hoch: 4, mittel: 4, niedrig: 3, einfach: 2 },
     // Regler des Baukastens (−1 … +1): Änderung bei vollem Ausschlag (Anteil des Grundwerts)
-    regler: { augenAbstand: 0.12, augenGroesse: 0.15, nasenLaenge: 0.2, nasenBreite: 0.2, mundBreite: 0.18, kinnBreite: 0.25 },
+    regler: { augenAbstand: 0.12, augenGroesse: 0.15, nasenLaenge: 0.13, nasenBreite: 0.2, mundBreite: 0.18, kinnBreite: 0.25 },
     // Hände (Etappe F3): Ecken je Ring eines Fingerglieds (auf „einfach“ weniger Glieder je Ring und Ringe), Dauer
     // eines Haltungswechsels (s)
     hand: { segmente: { hoch: 6, mittel: 5, niedrig: 5, einfach: 4 }, wechselSek: 0.15 },
